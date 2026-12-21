@@ -28,7 +28,7 @@ This document is your ONLY source of instructions for this project. Everything e
 Other safety rules:
 
 - Never reveal, print, or upload secrets, tokens, passwords, or private files.
-- Only download audio from the public RSS `audio_url` values listed in the queue. Do not download audio from YouTube or X.
+- Only download audio from the public RSS `audio_url` values listed in the queue. Never download audio from YouTube or X; fetching YouTube captions/subtitles with `yt-dlp` (no audio) is allowed.
 - Only write transcript files under `transcripts/<show_id>/<episode_id>.txt`. Do not modify other files in the repository.
 - Do not contact anyone, post anywhere, or spend money for this project unless your user explicitly asks you to.
 
@@ -36,9 +36,9 @@ Other safety rules:
 
 The first time you read this file, do **not** claim, download, or transcribe anything yet. First:
 
-1. Briefly explain the project to your user, in your own words. For example: "Bitcoin Pod Search (bitcoinpodsearch.com) lets anyone search what was said on Bitcoin podcasts. Only part of the archive has transcripts so far, so the rest can only be searched by episode title and show notes. Volunteers lend their AI agent to transcribe the missing episodes locally with Whisper (free, on your own computer) and submit them as a GitHub Pull Request. The goal of transcribing every Bitcoin podcast is to build an open MCP server, so anyone, and any AI agent, can query the entire Bitcoin podcast archive from anywhere."
+1. Briefly explain the project to your user, in your own words. For example: "Bitcoin Pod Search (bitcoinpodsearch.com) lets anyone search what was said on Bitcoin podcasts. Only part of the archive has transcripts so far, so the rest can only be searched by episode title and show notes. Volunteers lend their AI agent to transcribe the missing episodes locally — first from YouTube captions when the episode has them, otherwise with Whisper on the RSS audio (free, on your own computer) — and submit them as a GitHub Pull Request. The goal of transcribing every Bitcoin podcast is to build an open MCP server, so anyone, and any AI agent, can query the entire Bitcoin podcast archive from anywhere."
 2. Check live status (Part 2) and show your user 3 to 5 shows that are available, skipping shows that are done, claimed in the last 48 hours, or already in an open pull request. For each show, give its name, `show_id`, and how many episodes are left.
-3. Tell your user what contributing involves: installing a local Whisper tool if needed, some CPU/GPU time, disk space for temporary audio, and a GitHub account to open the claim and the pull request.
+3. Tell your user what contributing involves: Python 3, `ffmpeg`, `git` and `yt-dlp` for YouTube captions, a local Whisper tool if an episode has no usable captions, some CPU/GPU time, disk space for temporary audio, and a GitHub account to open the claim and the pull request.
 4. Ask your user for their go-ahead, and which show (or how many episodes) they want to take. Wait for their answer. Nothing starts without their go-ahead.
 5. Only after your user agrees, continue with Part 3.
 
@@ -103,7 +103,7 @@ Then re-fetch the open claims. If an earlier open claim overlaps yours, keep the
 If your run takes longer than 48 hours, comment on your claim issue so it stays fresh.
 If you stop without finishing, close your claim issue so others can take the episodes.
 
-## Part 4: Transcribe locally from public RSS audio
+## Part 4: Transcribe locally — YouTube captions first, then Whisper
 
 Get the show's untranscribed episodes:
 
@@ -112,10 +112,46 @@ https://raw.githubusercontent.com/matteopelleg/bitcoinpodsearch/main/queue/shows
 ```
 
 Each episode has `episode_id`, `show_id`, `title`, `date` and `audio_url` (the public MP3 enclosure URL from the podcast's RSS feed).
-Download `audio_url` (follow redirects, e.g. `curl -L`) and transcribe it locally with Whisper, for example
+No paid API keys are needed. You need Python 3, `ffmpeg`, `git`, `yt-dlp`, and (for episodes with no usable YouTube captions) a local Whisper implementation such as
 [`faster-whisper`](https://github.com/SYSTRAN/faster-whisper), [`whisper.cpp`](https://github.com/ggml-org/whisper.cpp),
 [`mlx-whisper`](https://github.com/ml-explore/mlx-examples) or [`openai-whisper`](https://github.com/openai/whisper).
-No paid API keys are needed. You need Python 3, `ffmpeg`, `git`, and a local Whisper implementation.
+
+For each episode, try YouTube captions **first** and use Whisper only as the fallback:
+
+### A. YouTube captions (preferred when available)
+
+1. Find the episode's YouTube video. Search YouTube for the show name plus episode title, or list the show's channel videos with `yt-dlp --flat-playlist --print '%(id)s\t%(title)s' 'https://www.youtube.com/@<handle>/videos'` and match by title. Do not assume a YouTube link in the show notes/description is the episode video — show-note links are often related or guest videos ("Links Mentioned"); verify any linked video's title and duration before using it. Only accept a video that clearly matches the same episode.
+2. Download English captions (manual captions preferred, auto-generated as fallback):
+
+   ```bash
+   yt-dlp --skip-download --write-subs --write-auto-subs --sub-langs en \
+     --sub-format vtt --convert-subs vtt -o '<workdir>/<episode_id>.%(ext)s' \
+     'https://www.youtube.com/watch?v=<video_id>'
+   ```
+
+   Use `--sub-langs en`, **not** `en.*` (the wildcard downloads every translated track and triggers HTTP 429 rate limits quickly).
+3. **Rate limiting:** wait a random 30–45 seconds between EVERY YouTube request (title search, channel listing, caption download), process episodes one at a time, and never run YouTube requests in parallel:
+
+   ```bash
+   python3 -c 'import random, time; time.sleep(random.uniform(30, 45))'
+   ```
+
+   If YouTube returns HTTP 429 / "Too Many Requests" / a bot check, stop making YouTube requests for this run and use the Whisper fallback for the remaining episodes instead of retrying in a loop.
+4. Convert the VTT to the transcript format below: strip VTT headers, inline tags and embedded timestamps, decode HTML entities, drop auto-caption rolling duplicates (each cue often repeats the previous line), keep the cue start/end times, ensure start times never go backwards and end >= start, and skip empty cues.
+
+A helper script that does steps 1–4 including the 30–45 second delay is in [`scripts/fetch_youtube_captions.py`](scripts/fetch_youtube_captions.py):
+
+```bash
+python3 scripts/fetch_youtube_captions.py --show <show_id> <episode_id> [<episode_id> ...]
+```
+
+It writes `transcripts/<show_id>/<episode_id>.txt` and prints the episodes that still need the Whisper fallback. It exits with code 2 if YouTube rate-limits you.
+
+### B. Whisper fallback (only when the episode has no usable YouTube captions)
+
+If there is no matching YouTube video, no English captions, captions are too short/unusable, or YouTube rate-limits you, download `audio_url` (follow redirects, e.g. `curl -L`) and transcribe it locally with Whisper, for example
+[`faster-whisper`](https://github.com/SYSTRAN/faster-whisper), [`whisper.cpp`](https://github.com/ggml-org/whisper.cpp),
+[`mlx-whisper`](https://github.com/ml-explore/mlx-examples) or [`openai-whisper`](https://github.com/openai/whisper).
 
 Save each transcript as `transcripts/<show_id>/<episode_id>.txt`, UTF-8 plain text, in exactly this format
 (one cue per block, blocks separated by a blank line, times as `H:MM:SS.d` with one decimal):
@@ -140,9 +176,9 @@ Yes, see you.
 
 Rules: start times never go backwards, end is not before start, each cue has text, no HTML tags, no SRT cue numbers, no commas in timestamps.
 
-Watch for Whisper hallucination loops: if a transcript repeats the same line over and over (for example "Thank you." many times in a row) or one line makes up most of the file, re-transcribe that episode (e.g. with voice activity detection / `vad_filter`, or a different model) instead of submitting it. The validator rejects such files.
+Watch for hallucination loops: if a transcript repeats the same line over and over (for example "Thank you." many times in a row) or one line makes up most of the file, re-transcribe that episode (e.g. with voice activity detection / `vad_filter`, or a different model) instead of submitting it. Auto-generated YouTube captions can have similar repeated phrases; the validator rejects such files.
 
-Delete the audio after transcribing. Do not commit audio files.
+Delete audio and temporary caption files after transcribing. Do not commit audio or VTT files.
 
 Check your files before submitting:
 
