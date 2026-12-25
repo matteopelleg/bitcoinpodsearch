@@ -1,0 +1,3167 @@
+0:00:00.0 --> 0:00:03.5
+Welcome everyone to Bitcoin Optech newsletter number 362
+
+0:00:03.5 --> 0:00:05.7
+recap. Today we're going to be talking
+
+0:00:05.7 --> 0:00:09.2
+about compressing script scripters. We have a PR review
+
+0:00:09.2 --> 0:00:11.5
+club about orphans and Bitcoin core,
+
+0:00:11.9 --> 0:00:14.7
+and we have our usual releases and notable code segments.
+
+0:00:15.6 --> 0:00:18.7
+Rich and I are joined this week by Josh Doman. Josh, you
+
+0:00:18.7 --> 0:00:20.4
+want to introduce yourself?
+
+0:00:21.2 --> 0:00:23.2
+Thanks for having me. I'm Josh Doman. I'm an independent
+
+0:00:23.2 --> 0:00:24.0
+developer.
+
+0:00:25.0 --> 0:00:28.4
+Thanks for joining us. We may be joined by Gloria later in
+
+0:00:28.4 --> 0:00:29.5
+the recording,
+
+0:00:29.5 --> 0:00:32.0
+and we'll have her introduce herself when she joins us.
+
+0:00:34.2 --> 0:00:37.4
+We have one news item this week titled compressed descript
+
+0:00:37.4 --> 0:00:40.1
+ors. Josh, we had you on the show when
+
+0:00:40.1 --> 0:00:45.0
+we covered your descriptor encryption library in newsletter
+
+0:00:45.0 --> 0:00:47.5
+358. And well, it turns out that
+
+0:00:47.5 --> 0:00:51.1
+part of the encoding approach that you use for that
+
+0:00:51.1 --> 0:00:54.6
+descriptor encrypt library can be used as the base
+
+0:00:54.6 --> 0:00:58.0
+of an encoding scheme to cut down on storage size of wallet
+
+0:00:58.0 --> 0:00:59.4
+descriptors as well.
+
+0:00:59.4 --> 0:01:01.2
+Can you tell us what you've been working on here?
+
+0:01:02.2 --> 0:01:07.1
+Yeah, that's right. So for context, I released this
+
+0:01:07.1 --> 0:01:10.2
+encryption library a few weeks ago,
+
+0:01:10.2 --> 0:01:13.6
+which had two components. It had an encoding component to
+
+0:01:13.6 --> 0:01:15.7
+actually encode the descriptor.
+
+0:01:16.7 --> 0:01:19.5
+And then there was an encryption component. And it turns
+
+0:01:19.5 --> 0:01:24.2
+out that just the idea of encoding it to reduce its size by
+
+0:01:24.2 --> 0:01:27.3
+30-40% is useful in and of itself.
+
+0:01:27.5 --> 0:01:35.9
+And so I saw a comment by Shores in the context of talking
+
+0:01:35.9 --> 0:01:40.1
+about capital H in descriptors.
+
+0:01:40.1 --> 0:01:43.7
+And he was referencing how that might be useful perhaps to
+
+0:01:43.7 --> 0:01:45.5
+create smaller QR codes.
+
+0:01:45.6 --> 0:01:47.8
+And that kind of gave me the inspiration to say, okay,
+
+0:01:47.8 --> 0:01:50.5
+maybe it'd be useful just to have a smaller descriptor
+
+0:01:50.5 --> 0:01:53.9
+format for QR codes or for other types of data formats,
+
+0:01:54.5 --> 0:01:57.0
+like maybe sharing over NFC where you have a limited number
+
+0:01:57.0 --> 0:01:58.3
+of bytes you can use.
+
+0:01:58.4 --> 0:02:04.0
+And so I created a separate library called descriptor codec
+
+0:02:04.0 --> 0:02:09.6
+where you can pass in a string descriptor and it will enc
+
+0:02:09.6 --> 0:02:14.9
+ode it in a much more compact format that saves about 30-40%
+
+0:02:14.9 --> 0:02:15.2
+bytes
+
+0:02:15.2 --> 0:02:19.0
+using variable length encoding and also just by not having
+
+0:02:19.0 --> 0:02:22.5
+to use base 58 encoding for the XPUB, things like that.
+
+0:02:23.6 --> 0:02:28.4
+And I released that. I also released a companion little toy
+
+0:02:28.4 --> 0:02:32.6
+website called descriptorqr.org where you can generate QR
+
+0:02:32.6 --> 0:02:35.0
+codes from descriptors and scan them.
+
+0:02:35.7 --> 0:02:37.6
+And so that's what the library does and that's how it works
+
+0:02:37.6 --> 0:02:37.8
+.
+
+0:02:39.5 --> 0:02:43.9
+Okay. First question. Can the website be run offline?
+
+0:02:45.2 --> 0:02:50.8
+You can build a website offline, yes. It's available in
+
+0:02:50.8 --> 0:02:51.5
+GitHub.
+
+0:02:52.4 --> 0:02:55.3
+Because, of course, you're working for a triple letter
+
+0:02:55.3 --> 0:02:58.5
+agency and storing all the descriptors with the IP
+
+0:02:58.5 --> 0:02:59.5
+addresses,
+
+0:02:59.8 --> 0:03:04.2
+which would be the natural reaction of BitKerns.
+
+0:03:04.7 --> 0:03:07.9
+Of course. I would also note that if you don't want to even
+
+0:03:07.9 --> 0:03:09.0
+generate QR code,
+
+0:03:09.1 --> 0:03:12.2
+you can use the descriptor codec library as a command line
+
+0:03:12.2 --> 0:03:12.5
+tool.
+
+0:03:13.6 --> 0:03:15.5
+And you don't have to worry about anything going on with
+
+0:03:15.5 --> 0:03:16.2
+the internet.
+
+0:03:17.7 --> 0:03:19.8
+Okay. That's helpful, of course.
+
+0:03:20.5 --> 0:03:25.5
+So the output script descriptors, of course, are a better
+
+0:03:25.5 --> 0:03:27.4
+backup for wallets
+
+0:03:27.4 --> 0:03:33.3
+because they get rid of the separation of XPUBs and script
+
+0:03:33.3 --> 0:03:36.5
+composition and have it all together.
+
+0:03:37.0 --> 0:03:41.2
+What made you say, oh, I really need to store this as a QR
+
+0:03:41.2 --> 0:03:41.8
+code?
+
+0:03:42.8 --> 0:03:44.1
+Well, it's a great question.
+
+0:03:44.8 --> 0:03:48.6
+Our last discussion was about this encryption library.
+
+0:03:49.6 --> 0:03:53.0
+And you presented some very good perspectives on why
+
+0:03:53.0 --> 0:03:56.6
+someone might not want to necessarily encrypt their
+
+0:03:56.6 --> 0:03:59.2
+descriptor or store it on a blockchain at all.
+
+0:03:59.9 --> 0:04:02.1
+And I felt that that was perfectly reasonable.
+
+0:04:02.7 --> 0:04:05.9
+And I think that many people still want to back up their
+
+0:04:05.9 --> 0:04:07.9
+descriptors offline, right?
+
+0:04:08.0 --> 0:04:10.2
+You might want to print it out on paper and store it next
+
+0:04:10.2 --> 0:04:11.2
+to your seed phrases.
+
+0:04:12.2 --> 0:04:18.2
+And if you print it out as a human-readable string, it'd be
+
+0:04:18.2 --> 0:04:21.6
+hard to take that back into your software later to be able
+
+0:04:21.6 --> 0:04:23.1
+to access your funds.
+
+0:04:24.0 --> 0:04:26.7
+Alternatively, you could just run it through a run-of-the-
+
+0:04:26.7 --> 0:04:28.9
+mill QR code generator, right?
+
+0:04:30.9 --> 0:04:33.6
+The downside of that is, depending on how large your
+
+0:04:33.6 --> 0:04:36.7
+descriptor is, that QR code might be very, very large.
+
+0:04:36.9 --> 0:04:37.9
+It might be harder to print out.
+
+0:04:38.0 --> 0:04:39.0
+It might be harder to scan.
+
+0:04:40.3 --> 0:04:43.5
+And so if we can just encode it to reduce the size, that's
+
+0:04:43.5 --> 0:04:45.4
+free byte savings.
+
+0:04:45.6 --> 0:04:47.2
+It makes it easier to print out.
+
+0:04:47.9 --> 0:04:48.4
+It's sparser.
+
+0:04:48.6 --> 0:04:49.9
+It's easier to scan.
+
+0:04:50.4 --> 0:04:51.8
+That seems like a win all around.
+
+0:04:52.7 --> 0:04:52.9
+Right.
+
+0:04:53.0 --> 0:04:54.0
+That sounds very reasonable.
+
+0:04:55.6 --> 0:04:59.6
+So I assume you looked at things like how exactly the
+
+0:04:59.6 --> 0:05:01.1
+encoding goes.
+
+0:05:01.2 --> 0:05:03.5
+Probably only use capital letters because that's more
+
+0:05:03.5 --> 0:05:04.7
+efficient for QR codes.
+
+0:05:10.1 --> 0:05:11.7
+I don't quite understand your question.
+
+0:05:11.8 --> 0:05:12.4
+Could you repeat that?
+
+0:05:13.5 --> 0:05:16.3
+What did you use for the encoding?
+
+0:05:17.2 --> 0:05:18.2
+What's your approach?
+
+0:05:18.8 --> 0:05:19.3
+I understand.
+
+0:05:20.2 --> 0:05:28.2
+So every component of the descriptor is given a byte tag.
+
+0:05:29.0 --> 0:05:33.4
+And so what the encoder does is it moves along.
+
+0:05:33.7 --> 0:05:37.5
+And if it sees, for example, witness script hash, it just
+
+0:05:37.5 --> 0:05:38.9
+gives it the witness script hashtag.
+
+0:05:39.1 --> 0:05:40.7
+And it moves along the descriptor in that way.
+
+0:05:41.3 --> 0:05:44.4
+The tap leaves are given bytes, et cetera.
+
+0:05:45.5 --> 0:05:49.9
+And then it sees things like, for example, derivation paths
+
+0:05:49.9 --> 0:05:53.6
+, those will be encoded using variable length encoding.
+
+0:05:54.1 --> 0:05:59.0
+If it sees things like a block height, that will be a
+
+0:05:59.0 --> 0:06:01.4
+variable length encoding.
+
+0:06:01.8 --> 0:06:04.4
+And it's using in the background the Rust miniscript
+
+0:06:04.4 --> 0:06:06.0
+library to do all this.
+
+0:06:06.3 --> 0:06:07.9
+So that's an incredibly useful library.
+
+0:06:08.0 --> 0:06:10.1
+It wouldn't have been possible just so easily without it
+
+0:06:10.1 --> 0:06:14.1
+because it fully enumerates all possible descriptors.
+
+0:06:14.3 --> 0:06:18.2
+And so every type of descriptor is handled by the encoding
+
+0:06:18.2 --> 0:06:19.0
+scheme.
+
+0:06:19.8 --> 0:06:22.8
+And in the future, if new types of descriptors become
+
+0:06:22.8 --> 0:06:25.9
+possible, if we have a software or things like that, then
+
+0:06:25.9 --> 0:06:28.5
+that will need to be incorporated into this library as a
+
+0:06:28.5 --> 0:06:29.0
+tag.
+
+0:06:29.8 --> 0:06:31.6
+I have two related questions.
+
+0:06:31.8 --> 0:06:35.1
+One, is anyone else doing something like this?
+
+0:06:35.1 --> 0:06:40.0
+Is the goal here to eventually have this be a BIP to
+
+0:06:40.0 --> 0:06:45.2
+coordinate the production and consumption of these things
+
+0:06:45.2 --> 0:06:47.2
+by other softwares as well?
+
+0:06:48.2 --> 0:06:48.9
+That's a good question.
+
+0:06:49.9 --> 0:06:54.7
+I am not familiar with other tools right now to encode
+
+0:06:54.7 --> 0:06:57.3
+descriptors in this way.
+
+0:06:57.5 --> 0:06:59.4
+If they exist, that would be news to me.
+
+0:07:00.2 --> 0:07:02.4
+But I'd be very interested to see whether people have built
+
+0:07:02.4 --> 0:07:02.7
+.
+
+0:07:03.6 --> 0:07:05.2
+Whether or not it should belong as a BIP, I think it
+
+0:07:05.2 --> 0:07:08.3
+depends on whether there's community interest in that.
+
+0:07:09.0 --> 0:07:13.7
+This is a useful tool to make things smaller.
+
+0:07:13.9 --> 0:07:16.9
+If you're going to pass things over machine to machine, it
+
+0:07:16.9 --> 0:07:20.7
+'s not necessarily as useful for human readable descriptors.
+
+0:07:20.9 --> 0:07:23.3
+If there's interest from that, from the industry, then,
+
+0:07:23.3 --> 0:07:25.7
+yeah, I think it would be great for this to turn something
+
+0:07:25.7 --> 0:07:26.2
+like a BIP.
+
+0:07:26.5 --> 0:07:29.4
+But I'm not going to propose that unless there's interest
+
+0:07:29.4 --> 0:07:30.4
+from others.
+
+0:07:31.3 --> 0:07:33.5
+Well, that leads to my next question, which was, is there
+
+0:07:33.5 --> 0:07:35.4
+interest from the community?
+
+0:07:35.6 --> 0:07:38.2
+Maybe more generally, what's the feedback been?
+
+0:07:38.2 --> 0:07:41.8
+I saw Maxim Orlovsky replied, but I'm not sure if you had
+
+0:07:41.8 --> 0:07:45.5
+feedback outside of that delving Bitcoin thread.
+
+0:07:46.8 --> 0:07:50.9
+Yeah, I haven't received a great deal of feedback online.
+
+0:07:51.9 --> 0:07:55.8
+I personally, as I said, use this in my encryption tool,
+
+0:07:55.8 --> 0:08:00.0
+which did receive a little bit more feedback.
+
+0:08:01.1 --> 0:08:04.8
+That placed second at the Bitcoin 25 hackathon.
+
+0:08:04.9 --> 0:08:06.7
+People seem pretty interested by that software.
+
+0:08:07.8 --> 0:08:12.6
+I also could imagine that Salvatoshi's encryption scheme,
+
+0:08:12.6 --> 0:08:16.4
+which is different than mine, could all potentially benefit
+
+0:08:16.4 --> 0:08:19.5
+from something like this if the goal is to represent things
+
+0:08:19.5 --> 0:08:21.2
+in a more compact format.
+
+0:08:22.3 --> 0:08:26.3
+But I have not received feedback from wallet manufacturers
+
+0:08:26.3 --> 0:08:28.6
+or software providers.
+
+0:08:28.8 --> 0:08:30.8
+But I also haven't reached out to those people yet.
+
+0:08:32.7 --> 0:08:34.1
+Merch, any other questions?
+
+0:08:36.1 --> 0:08:37.5
+I think I'm good. Thank you.
+
+0:08:38.3 --> 0:08:43.1
+Josh, we obviously noted the delving post in the write-up.
+
+0:08:43.2 --> 0:08:45.5
+We have you on here to get exposure to the idea.
+
+0:08:45.9 --> 0:08:48.4
+If somebody's interested in this, I assume that you would
+
+0:08:48.4 --> 0:08:50.6
+just want feedback on that delving thread.
+
+0:08:50.8 --> 0:08:53.0
+Are you looking for other things from potential listeners?
+
+0:08:54.0 --> 0:08:56.2
+Yeah, please give feedback on the delving thread.
+
+0:08:56.4 --> 0:08:57.4
+I'd love to hear what you think.
+
+0:08:57.9 --> 0:08:59.5
+And if there's ways that I can improve it, I'd love to hear
+
+0:08:59.5 --> 0:09:00.0
+that too.
+
+0:09:00.6 --> 0:09:02.1
+Great. Josh, thank you for your time.
+
+0:09:02.2 --> 0:09:03.0
+Thanks for joining us.
+
+0:09:03.2 --> 0:09:04.3
+You're welcome to hang on if you want.
+
+0:09:04.9 --> 0:09:05.5
+Thanks for having me.
+
+0:09:05.9 --> 0:09:10.8
+Moving to our monthly segment on a Bitcoin Core PR Review
+
+0:09:10.8 --> 0:09:12.0
+Club meeting.
+
+0:09:12.0 --> 0:09:16.8
+This month, we highlighted the Improved TX Orphanage Denial
+
+0:09:16.8 --> 0:09:18.6
+of Service Bounds PR.
+
+0:09:19.2 --> 0:09:23.7
+And we have the author of this PR as well as the host of
+
+0:09:23.7 --> 0:09:26.9
+the PR Review Club from a few weeks ago.
+
+0:09:27.5 --> 0:09:28.5
+Gloria has joined us.
+
+0:09:28.5 --> 0:09:29.9
+Gloria, you missed the intro portion.
+
+0:09:30.0 --> 0:09:32.7
+So maybe you want to just intro yourself for folks who
+
+0:09:32.7 --> 0:09:33.9
+should know you.
+
+0:09:34.2 --> 0:09:34.5
+Hi.
+
+0:09:34.7 --> 0:09:35.2
+Yeah, sorry.
+
+0:09:35.2 --> 0:09:35.2
+Sorry.
+
+0:09:35.4 --> 0:09:36.4
+I was late.
+
+0:09:37.7 --> 0:09:41.3
+I got distracted at lunch talking about things like this PR
+
+0:09:41.3 --> 0:09:41.7
+.
+
+0:09:43.3 --> 0:09:43.9
+I work on Bitcoin Core.
+
+0:09:43.9 --> 0:09:46.6
+I work on Bitcoin Core at Chaincode Labs.
+
+0:09:47.2 --> 0:09:50.7
+A lot of what I work on is transaction relay and mempool
+
+0:09:50.7 --> 0:09:51.6
+things.
+
+0:09:52.8 --> 0:09:56.9
+And this kind of long-running project that you may or may
+
+0:09:56.9 --> 0:10:01.5
+not have heard of because we've talked a lot about it on
+
+0:10:01.5 --> 0:10:04.0
+Optech is package relay.
+
+0:10:05.1 --> 0:10:10.0
+We have some kind of different components of it that are in
+
+0:10:10.0 --> 0:10:13.6
+right now and some that are still in the works.
+
+0:10:13.7 --> 0:10:18.6
+And one kind of long-running portion of it has been orphan
+
+0:10:18.6 --> 0:10:19.4
+resolution.
+
+0:10:21.6 --> 0:10:25.5
+And part of orphan resolution is this data structure that
+
+0:10:25.5 --> 0:10:31.9
+we use to temporarily store these transactions while we are
+
+0:10:31.9 --> 0:10:34.5
+waiting for...
+
+0:10:34.5 --> 0:10:35.1
+Yes, Merch?
+
+0:10:36.0 --> 0:10:37.2
+What's an orphan?
+
+0:10:38.3 --> 0:10:38.8
+Okay, sure.
+
+0:10:39.1 --> 0:10:39.4
+Okay.
+
+0:10:39.8 --> 0:10:43.4
+I always forget how much context I've given.
+
+0:10:43.4 --> 0:10:47.6
+So, an orphan transaction is, from the perspective of a
+
+0:10:47.6 --> 0:10:52.1
+particular node trying to validate this transaction, one
+
+0:10:52.1 --> 0:10:54.1
+that has missing inputs.
+
+0:10:54.8 --> 0:10:58.5
+So, usually this will happen when a transaction spends from
+
+0:10:58.5 --> 0:11:03.0
+an unconfirmed transaction that you haven't received yet.
+
+0:11:03.7 --> 0:11:07.3
+It is also possible that it spends completely non-existent
+
+0:11:07.3 --> 0:11:10.0
+UTXOs that somebody just made up.
+
+0:11:10.4 --> 0:11:13.3
+There's no way to tell the difference between these two
+
+0:11:13.3 --> 0:11:14.1
+scenarios.
+
+0:11:15.7 --> 0:11:20.9
+But because we do often run into the scenario of just
+
+0:11:20.9 --> 0:11:26.0
+missing a parent because we just came online or they
+
+0:11:26.0 --> 0:11:30.2
+announced it, you know, they announced it to us a long time
+
+0:11:30.2 --> 0:11:32.2
+ago and we forgot about...
+
+0:11:32.2 --> 0:11:33.0
+No, that doesn't make sense.
+
+0:11:33.5 --> 0:11:36.9
+It could be spending a low fee rate parent that they just
+
+0:11:36.9 --> 0:11:40.1
+didn't send to us because we had sent them a fee filter.
+
+0:11:40.8 --> 0:11:43.8
+And this is kind of like a package relay scenario.
+
+0:11:45.4 --> 0:11:48.2
+We want the ability to handle these cases.
+
+0:11:48.2 --> 0:11:52.0
+And actually, the orphanage has existed since Satoshi era
+
+0:11:52.0 --> 0:11:52.7
+times.
+
+0:11:52.8 --> 0:11:55.8
+It used to hold more than just transactions that were orph
+
+0:11:55.8 --> 0:11:58.2
+ans or missing inputs specifically.
+
+0:11:59.0 --> 0:12:02.6
+I think maybe that data that has diverged into multiple
+
+0:12:02.6 --> 0:12:03.9
+data structures.
+
+0:12:04.7 --> 0:12:07.9
+But yeah, it's a separate data structure from the mempool,
+
+0:12:07.9 --> 0:12:11.6
+which is the transactions that we have already validated
+
+0:12:11.6 --> 0:12:15.3
+and have considered to be consensus and policy valid.
+
+0:12:15.3 --> 0:12:18.2
+And we think these are probably going to be mined in a
+
+0:12:18.2 --> 0:12:19.2
+future block.
+
+0:12:20.0 --> 0:12:22.8
+So mempool has indexes on fee rates and whatnot.
+
+0:12:24.6 --> 0:12:28.6
+Whereas the orphanage is just a really best guess, best
+
+0:12:28.6 --> 0:12:30.6
+effort data structure.
+
+0:12:31.2 --> 0:12:34.5
+And the primary concern there is denial of service.
+
+0:12:35.2 --> 0:12:40.0
+So prior to, I think, 2012, actually, the orphanage didn't
+
+0:12:40.0 --> 0:12:41.4
+even have bounds.
+
+0:12:45.4 --> 0:12:47.8
+And yeah, that's pretty bad.
+
+0:12:48.4 --> 0:12:53.3
+In many ways, 2012 Bitcoin nodes were pretty vulnerable to
+
+0:12:53.3 --> 0:12:54.7
+denial of service.
+
+0:12:55.2 --> 0:12:58.8
+So the solution at the time was to just cap it at 100 and
+
+0:12:58.8 --> 0:13:02.8
+then evict a random one when, well, actually, it initially
+
+0:13:02.8 --> 0:13:05.3
+evicted by TXID order, like just the order of the data
+
+0:13:05.3 --> 0:13:07.7
+structure, which was using the hash of the transaction.
+
+0:13:08.9 --> 0:13:12.5
+And then they later changed it to be like a little RNG
+
+0:13:12.5 --> 0:13:16.4
+within your nodes logic, not like a cryptographically
+
+0:13:16.4 --> 0:13:19.7
+secure source of entropy, but just a way for you to
+
+0:13:19.7 --> 0:13:23.2
+randomly evict transactions that your peer wouldn't be able
+
+0:13:23.2 --> 0:13:25.1
+to anticipate the order of.
+
+0:13:25.1 --> 0:13:29.9
+But still has this problem where, you know, it's optimized
+
+0:13:29.9 --> 0:13:34.4
+really well for denial of service, but it is extremely ch
+
+0:13:34.4 --> 0:13:35.5
+urnable.
+
+0:13:36.3 --> 0:13:40.0
+And in the presence of adversaries, then completely useless
+
+0:13:40.0 --> 0:13:40.2
+.
+
+0:13:41.1 --> 0:13:43.8
+Because if you can imagine, if I'm using the orphanage as
+
+0:13:43.8 --> 0:13:47.4
+this, you can think of it as like a temporary workspace to
+
+0:13:47.4 --> 0:13:51.2
+make it possible to download packages and receive them.
+
+0:13:51.6 --> 0:13:55.0
+Today, we have this opportunistic logic where if there's a
+
+0:13:55.0 --> 0:13:57.9
+low fee rate parent and we happen to have held on to the
+
+0:13:57.9 --> 0:14:01.0
+child transaction in the orphanage, we'll go ahead and
+
+0:14:01.0 --> 0:14:02.8
+submit those as a package.
+
+0:14:03.1 --> 0:14:06.5
+And this is enough to kind of in normal cases allow
+
+0:14:06.5 --> 0:14:08.6
+packages to propagate.
+
+0:14:08.9 --> 0:14:12.4
+But of course, the peer-to-peer network is not this, well,
+
+0:14:12.4 --> 0:14:15.0
+we shouldn't assume it to be this like very nice
+
+0:14:15.0 --> 0:14:17.7
+environment where people are only sending valid
+
+0:14:17.7 --> 0:14:19.4
+transactions, right?
+
+0:14:20.1 --> 0:14:21.9
+And so we've been aware of this.
+
+0:14:22.0 --> 0:14:23.8
+It's not a vulnerability per se.
+
+0:14:23.8 --> 0:14:27.3
+It's just a known limitation of the fact that we use this
+
+0:14:27.3 --> 0:14:30.8
+opportunistic data structure that is much more heavily
+
+0:14:30.8 --> 0:14:34.0
+optimized for denial of service than it is for like
+
+0:14:34.0 --> 0:14:35.9
+fairness amongst peers.
+
+0:14:37.2 --> 0:14:42.8
+So this project, which I think I started maybe six months
+
+0:14:42.8 --> 0:14:48.1
+ago or so, was to address a lot of these limitations and
+
+0:14:48.1 --> 0:14:53.2
+create a DOS protection mechanism that was a lot more
+
+0:14:53.2 --> 0:14:55.2
+comprehensive.
+
+0:14:55.9 --> 0:14:59.6
+So for example, if a lot of peers are sending you the same
+
+0:14:59.6 --> 0:15:03.5
+orphan, you probably shouldn't need to count the memory
+
+0:15:03.5 --> 0:15:07.3
+usage of that transaction multiple times, right?
+
+0:15:08.0 --> 0:15:10.7
+But at the same time, because we build these indexes of
+
+0:15:10.7 --> 0:15:14.3
+each announcement and we also have indexes on the inputs of
+
+0:15:14.3 --> 0:15:15.7
+the transactions,
+
+0:15:15.7 --> 0:15:20.6
+how do we account for kind of the additional computational
+
+0:15:20.6 --> 0:15:24.5
+complexity or additional latency even of handling
+
+0:15:24.5 --> 0:15:27.9
+transactions that are very large and have a lot of inputs
+
+0:15:27.9 --> 0:15:28.5
+and et cetera?
+
+0:15:29.6 --> 0:15:30.2
+All right.
+
+0:15:30.3 --> 0:15:32.4
+Let me recap a little bit.
+
+0:15:32.7 --> 0:15:35.2
+So we learned that orphans are transactions for which we
+
+0:15:35.2 --> 0:15:37.0
+don't know some of the inputs.
+
+0:15:37.3 --> 0:15:39.5
+And that means, of course, that we, for example, don't know
+
+0:15:39.5 --> 0:15:41.7
+the fee rate of the transaction because we don't know how
+
+0:15:41.7 --> 0:15:42.9
+much money comes in.
+
+0:15:43.8 --> 0:15:47.5
+And we use this opportunistically to do package relay
+
+0:15:47.5 --> 0:15:51.6
+because if we have a child and then learn about the parent
+
+0:15:51.6 --> 0:15:55.6
+and they happen to only work as a package where the parent
+
+0:15:55.6 --> 0:15:57.4
+is maybe too low fee rate,
+
+0:15:57.4 --> 0:16:02.3
+we can submit them to our mempool tests together.
+
+0:16:03.2 --> 0:16:06.6
+So previously we had just one single orphanage and we
+
+0:16:06.6 --> 0:16:10.7
+randomly evicted one whenever it overflowed.
+
+0:16:10.8 --> 0:16:15.2
+It was limited to 100, I think, and to 100,000 V-bytes?
+
+0:16:16.6 --> 0:16:17.1
+Yeah.
+
+0:16:18.1 --> 0:16:18.3
+Right.
+
+0:16:18.4 --> 0:16:22.1
+So if someone just sent us a bunch of made-up transactions
+
+0:16:22.1 --> 0:16:26.0
+with inputs that didn't exist, we would drop everything on
+
+0:16:26.0 --> 0:16:27.3
+the floor over time.
+
+0:16:28.3 --> 0:16:33.2
+And now you're saying that instead of just randomly keeping
+
+0:16:33.2 --> 0:16:37.2
+everything in one bucket and randomly dropping stuff, we
+
+0:16:37.2 --> 0:16:41.4
+use announcements where we remember who told us about what.
+
+0:16:42.0 --> 0:16:45.4
+And we can have announcements from multiple people for the
+
+0:16:45.4 --> 0:16:46.8
+same transaction.
+
+0:16:47.0 --> 0:16:47.5
+Is that right?
+
+0:16:48.1 --> 0:16:48.9
+Yeah.
+
+0:16:48.9 --> 0:16:48.9
+Yeah.
+
+0:16:49.1 --> 0:16:54.7
+So we define a way of measuring DOS in multiple categories,
+
+0:16:54.7 --> 0:17:00.1
+including memory and latency or computation, for each
+
+0:17:00.1 --> 0:17:02.9
+transaction, as well as each peer.
+
+0:17:03.9 --> 0:17:06.7
+And globally for the orphanage.
+
+0:17:07.3 --> 0:17:12.5
+And so this allows us to create a more fair mechanism.
+
+0:17:13.0 --> 0:17:16.8
+And the accounting is such that when multiple peers
+
+0:17:16.8 --> 0:17:21.2
+announce the same thing, they're not double counted unless
+
+0:17:21.2 --> 0:17:24.5
+we really need the space or the whatever.
+
+0:17:25.6 --> 0:17:30.0
+And so the algorithm is when we're at the global limit, we
+
+0:17:30.0 --> 0:17:34.4
+will look at which peer is DOSiest on any of the metrics,
+
+0:17:34.4 --> 0:17:39.0
+and then we'll evict their oldest transactions first.
+
+0:17:39.6 --> 0:17:43.6
+So there's no randomness anymore, but this is kind of the
+
+0:17:43.6 --> 0:17:47.6
+sensible thing to do in an honest or a dishonest case.
+
+0:17:47.9 --> 0:17:50.3
+It's fine to just do oldest first.
+
+0:17:51.3 --> 0:17:51.5
+Right.
+
+0:17:51.6 --> 0:17:54.6
+So if that were also announced by another peer for whom it
+
+0:17:54.6 --> 0:17:57.9
+was not the oldest, we wouldn't drop it, but we'd drop just
+
+0:17:57.9 --> 0:18:00.1
+the oldest announcement, right?
+
+0:18:00.7 --> 0:18:00.9
+Yeah.
+
+0:18:01.1 --> 0:18:04.1
+So we have to continue evicting until we drop under our
+
+0:18:04.1 --> 0:18:05.8
+global limit, though.
+
+0:18:06.5 --> 0:18:07.0
+Exactly.
+
+0:18:07.0 --> 0:18:10.7
+There's a good and bad.
+
+0:18:10.8 --> 0:18:14.6
+It's good in that no peer can affect the evictions of
+
+0:18:14.6 --> 0:18:18.7
+another peer's orphans, because if somebody else has
+
+0:18:18.7 --> 0:18:22.3
+announced it, then we'll still hold on to it.
+
+0:18:22.8 --> 0:18:26.1
+The downside is you might go through quite a few rounds of
+
+0:18:26.1 --> 0:18:30.0
+eviction before you actually find something that doesn't
+
+0:18:30.0 --> 0:18:32.1
+have a duplicate to evict.
+
+0:18:32.1 --> 0:18:37.4
+And so the PR has a number of benchmarks to handle these
+
+0:18:37.4 --> 0:18:42.4
+kinds of worst case scenarios to see kind of what the
+
+0:18:42.4 --> 0:18:45.1
+potential latency is.
+
+0:18:45.9 --> 0:18:48.9
+What happens if, you know, the first, like, everybody
+
+0:18:48.9 --> 0:18:52.0
+announces the same stuff, like, kind of randomly, but it
+
+0:18:52.0 --> 0:18:55.4
+just so happens that, like, their last transaction is, like
+
+0:18:55.4 --> 0:18:57.6
+, the unique one of something else?
+
+0:18:57.8 --> 0:19:01.2
+What happens if you have to, like, delete basically
+
+0:19:01.2 --> 0:19:05.2
+everything before you get to something that actually makes
+
+0:19:05.2 --> 0:19:07.1
+a dent in the memory limit?
+
+0:19:07.7 --> 0:19:12.0
+And, of course, that's why we have more than just a memory
+
+0:19:12.0 --> 0:19:14.6
+score for these transactions.
+
+0:19:14.6 --> 0:19:17.6
+We also do keep track of the total number of announcements.
+
+0:19:19.0 --> 0:19:21.8
+And that's not a deduplicated thing.
+
+0:19:21.9 --> 0:19:26.1
+That's every peer plus orphan counts as one.
+
+0:19:26.6 --> 0:19:30.5
+And we actually also add input count to that.
+
+0:19:30.9 --> 0:19:34.2
+So transactions with a ton of inputs will have a pretty
+
+0:19:34.2 --> 0:19:36.8
+large impact on our outpoints index.
+
+0:19:38.1 --> 0:19:40.7
+And so we make sure to keep those down.
+
+0:19:40.7 --> 0:19:45.5
+And this was, we picked a ratio that was chosen after some
+
+0:19:45.5 --> 0:19:50.4
+benchmarking and analysis of, it wasn't, like, profiling
+
+0:19:50.4 --> 0:19:54.3
+per se, but an analysis of how long it takes for us to
+
+0:19:54.3 --> 0:19:58.3
+update each data structure within the orphanage compar
+
+0:19:58.3 --> 0:19:59.3
+atively.
+
+0:19:59.3 --> 0:20:03.7
+So if we have multiple honest or non-malicious peers and
+
+0:20:03.7 --> 0:20:07.8
+one malicious peer, they might send us a bunch of big
+
+0:20:07.8 --> 0:20:12.2
+transactions with lots of inputs that actually, some of
+
+0:20:12.2 --> 0:20:14.4
+which might be made up.
+
+0:20:15.2 --> 0:20:18.5
+And the other announcements from other peers, A, probably
+
+0:20:18.5 --> 0:20:22.3
+get resolved more quickly because once they announce an
+
+0:20:22.3 --> 0:20:25.7
+orphan to us, we would ask back, hey, can you also give me
+
+0:20:25.7 --> 0:20:26.3
+the parent?
+
+0:20:26.3 --> 0:20:27.2
+I don't know about it.
+
+0:20:27.6 --> 0:20:31.6
+And as soon as, of course, parent and child are present, we
+
+0:20:31.6 --> 0:20:34.2
+can just submit them as a package.
+
+0:20:35.3 --> 0:20:42.6
+So does that mean that the opportunistic 1P1C relay should
+
+0:20:42.6 --> 0:20:47.7
+be way more robust in this context?
+
+0:20:47.7 --> 0:20:50.3
+Yeah, way, way, way more robust.
+
+0:20:50.7 --> 0:20:54.9
+So with the total cap 100 thing, you could just have one in
+
+0:20:54.9 --> 0:20:58.3
+bound peer that is just flooding you with orphans and
+
+0:20:58.3 --> 0:21:01.8
+causing enough churn where nothing really stays in the
+
+0:21:01.8 --> 0:21:04.2
+orphanage longer than a second.
+
+0:21:04.5 --> 0:21:07.2
+And that could be enough, right, for you to have requested
+
+0:21:07.2 --> 0:21:10.2
+the parent, it comes, and then you've already forgotten
+
+0:21:10.2 --> 0:21:11.3
+about the child.
+
+0:21:11.5 --> 0:21:13.8
+So this whole thing is kaput.
+
+0:21:13.8 --> 0:21:19.5
+But yeah, like we wanted to, here's another thing, is we
+
+0:21:19.5 --> 0:21:24.4
+wanted to optimize for the normal case as well.
+
+0:21:24.5 --> 0:21:27.4
+So you could have one peer that's sending you a bunch of
+
+0:21:27.4 --> 0:21:29.9
+stuff and because they're an attacker.
+
+0:21:30.3 --> 0:21:33.6
+But you could also just have one peer that is like a good
+
+0:21:33.6 --> 0:21:36.7
+outbound of yours that happens to be the most helpful
+
+0:21:36.7 --> 0:21:40.3
+transaction relay peer because, I don't know, you're in F
+
+0:21:40.3 --> 0:21:43.9
+remont and, you know, you're in Alto and they're in Fremont
+
+0:21:43.9 --> 0:21:45.1
+or whatever.
+
+0:21:45.3 --> 0:21:46.7
+And your ping times are just so fast.
+
+0:21:46.8 --> 0:21:49.0
+They're the first ones to give you the orphans and the
+
+0:21:49.0 --> 0:21:50.1
+parents all the time.
+
+0:21:50.1 --> 0:21:53.7
+And in that case, they might be an honest peer that is
+
+0:21:53.7 --> 0:21:55.7
+using the whole orphanage.
+
+0:21:57.1 --> 0:22:01.3
+And we didn't want to, like, limit those peers.
+
+0:22:01.4 --> 0:22:03.8
+If there's no attackers, you have this space available.
+
+0:22:03.8 --> 0:22:07.6
+You should be able to give the peer as much space as they
+
+0:22:07.6 --> 0:22:12.5
+are, you know, helpfully using and only evict when you
+
+0:22:12.5 --> 0:22:15.6
+actually reach the capacity,
+
+0:22:15.6 --> 0:22:20.7
+actually reach the limit that you set as the DOS limit.
+
+0:22:21.2 --> 0:22:21.3
+Yes.
+
+0:22:21.6 --> 0:22:21.7
+Right.
+
+0:22:21.9 --> 0:22:24.7
+So, but if they are an honest peer that just happens to
+
+0:22:24.7 --> 0:22:27.1
+send you a lot of orphans and resolves them,
+
+0:22:27.4 --> 0:22:30.0
+they would also reduce their memory load again as soon as
+
+0:22:30.0 --> 0:22:31.7
+they send the parents, right?
+
+0:22:32.2 --> 0:22:35.5
+So do you also track sort of the historical record?
+
+0:22:35.5 --> 0:22:41.0
+They sent me orphans and resolved them or, like, would that
+
+0:22:41.0 --> 0:22:43.9
+maybe be part of the scoring?
+
+0:22:45.4 --> 0:22:47.2
+We do not in this PR.
+
+0:22:47.6 --> 0:22:52.5
+So the original idea I had was to do this kind of token
+
+0:22:52.5 --> 0:22:55.8
+bucket mechanism where everybody starts out with the same
+
+0:22:55.8 --> 0:22:56.9
+number of tokens.
+
+0:22:57.0 --> 0:22:58.0
+Like, they're not real tokens.
+
+0:22:58.0 --> 0:22:58.6
+They're just counters.
+
+0:22:58.7 --> 0:22:59.7
+They're integers, right?
+
+0:23:00.3 --> 0:23:03.0
+Tokens for, like, how much space or how much, you know, of
+
+0:23:03.0 --> 0:23:05.2
+each metric you're allowed to use.
+
+0:23:05.2 --> 0:23:09.0
+And then the more useful you are, like, these tokens will
+
+0:23:09.0 --> 0:23:10.0
+replenish.
+
+0:23:10.5 --> 0:23:15.4
+Whereas if you keep sending orphans that don't end up being
+
+0:23:15.4 --> 0:23:19.1
+useful at all, then gradually those tokens are not returned
+
+0:23:19.1 --> 0:23:21.4
+to those peers and you eventually go to zero.
+
+0:23:23.3 --> 0:23:23.8
+Right.
+
+0:23:23.9 --> 0:23:26.8
+But if, like, multiple people announced to you, you'd have
+
+0:23:26.8 --> 0:23:29.6
+to give back and call them useful announcements anyway for
+
+0:23:29.6 --> 0:23:30.9
+everyone, right?
+
+0:23:31.6 --> 0:23:32.9
+Yeah, yeah, exactly.
+
+0:23:33.2 --> 0:23:37.6
+And there's kind of, it's not entirely clear how fair this
+
+0:23:37.6 --> 0:23:42.2
+is, given that you could have policy differences with your
+
+0:23:42.2 --> 0:23:43.1
+peers.
+
+0:23:44.8 --> 0:23:50.1
+You could have received things out of order for other
+
+0:23:50.1 --> 0:23:51.4
+reasons.
+
+0:23:51.4 --> 0:23:54.8
+Like, there are completely benign reasons for why somebody
+
+0:23:54.8 --> 0:23:56.5
+'s orphan might not pan out.
+
+0:23:57.0 --> 0:24:02.8
+And, like, kind of one layer removed at just the how we
+
+0:24:02.8 --> 0:24:09.1
+choose our peers layer, we have these kinds of eviction
+
+0:24:09.1 --> 0:24:13.9
+preferences where we have a lot of inbounds.
+
+0:24:14.2 --> 0:24:15.3
+We'll rotate them.
+
+0:24:16.2 --> 0:24:18.7
+A peer that's, like, never been useful to us in terms of
+
+0:24:18.7 --> 0:24:22.3
+giving transactions, we might select them for eviction
+
+0:24:22.3 --> 0:24:25.9
+sooner than another one that we are, you know, actively
+
+0:24:25.9 --> 0:24:26.9
+having a dialogue.
+
+0:24:27.0 --> 0:24:29.6
+And giving each other useful data with.
+
+0:24:30.2 --> 0:24:35.1
+So, yeah, the token bucket idea did not seem necessary.
+
+0:24:35.9 --> 0:24:38.8
+I think we are, like, still thinking about potentially
+
+0:24:38.8 --> 0:24:42.8
+having different limits for outbounds versus inbounds just
+
+0:24:42.8 --> 0:24:46.5
+because we inherently are much more selective and kind of
+
+0:24:46.5 --> 0:24:50.4
+assume better behavior from outbounds because we choose who
+
+0:24:50.4 --> 0:24:54.4
+our outbounds are instead of, like, inbounds are people who
+
+0:24:54.4 --> 0:24:56.0
+connected to us.
+
+0:24:56.0 --> 0:25:01.0
+So they're much more, like, inbounds.
+
+0:25:01.0 --> 0:25:04.2
+When we're designing this data structure, whereas outbounds
+
+0:25:04.2 --> 0:25:06.9
+, we can kind of be a little more generous towards.
+
+0:25:08.5 --> 0:25:10.7
+But, yeah, it's a good point.
+
+0:25:11.0 --> 0:25:15.1
+Like, there's room for, I think, baking in more reactivity
+
+0:25:15.1 --> 0:25:17.9
+to different behaviors with peers.
+
+0:25:18.2 --> 0:25:23.1
+I think in terms of timers, for example, in the transaction
+
+0:25:23.1 --> 0:25:27.2
+relay mechanism, so not the orphanage, we could kind of
+
+0:25:27.2 --> 0:25:31.6
+give peers more or less time to respond to things or before
+
+0:25:31.6 --> 0:25:36.1
+we retry with other peers, for example, based on how they
+
+0:25:36.1 --> 0:25:38.7
+have responded in the past.
+
+0:25:39.2 --> 0:25:45.9
+So we discussed earlier that the original limit was 100,000
+
+0:25:45.9 --> 0:25:46.5
+VB.
+
+0:25:47.1 --> 0:25:50.5
+And I saw in the description of the PR review club that now
+
+0:25:50.5 --> 0:25:54.5
+there's a limit of 100,000 VB per peer.
+
+0:25:54.9 --> 0:25:57.9
+Does that mean that our orphanage is now up to 12.5 meg
+
+0:25:57.9 --> 0:25:58.8
+abytes big?
+
+0:26:00.2 --> 0:26:05.8
+So it's 101,000 VBytes per peer.
+
+0:26:07.8 --> 0:26:14.0
+Well, actually, that would translate to up to 404,000 bytes
+
+0:26:14.0 --> 0:26:14.5
+.
+
+0:26:14.7 --> 0:26:17.3
+Because if it's all witness data, I mean, a normal
+
+0:26:17.3 --> 0:26:20.5
+transaction isn't 100% witness data, but the cap is
+
+0:26:20.5 --> 0:26:22.7
+actually closer to 400 bytes.
+
+0:26:23.3 --> 0:26:27.3
+In terms of memory usage, you have to add that multiplier
+
+0:26:27.3 --> 0:26:28.5
+to VBytes.
+
+0:26:29.4 --> 0:26:34.6
+Yeah, so the potential memory usage has gone up by a little
+
+0:26:34.6 --> 0:26:35.4
+bit.
+
+0:26:35.4 --> 0:26:39.0
+So if you think about the original limit being 100
+
+0:26:39.0 --> 0:26:43.8
+transactions times, let's just call it 400, 400, you get to
+
+0:26:43.8 --> 0:26:45.3
+40 megabytes.
+
+0:26:46.7 --> 0:26:50.0
+That was the original worst case, right?
+
+0:26:50.1 --> 0:26:53.3
+And now we are doing it as a multiplier of the number of
+
+0:26:53.3 --> 0:26:54.0
+peers.
+
+0:26:55.6 --> 0:26:57.7
+The default is 125.
+
+0:26:58.6 --> 0:27:02.0
+It's more like 10 if you don't do inbounds.
+
+0:27:03.3 --> 0:27:09.3
+But 125 times 404 is like, it's higher than 40 megs, but it
+
+0:27:09.3 --> 0:27:12.4
+'s only higher by a little bit.
+
+0:27:13.1 --> 0:27:13.2
+Right.
+
+0:27:13.2 --> 0:27:18.3
+So I thought that previously the limit was 100 transactions
+
+0:27:18.3 --> 0:27:23.7
+or 101 kilovie bytes, but it's 100 times 101.
+
+0:27:24.5 --> 0:27:28.8
+So, yeah, that used to be a little over 10 megabytes, sorry
+
+0:27:28.8 --> 0:27:32.0
+, 40 megabytes because of witness data.
+
+0:27:32.0 --> 0:27:36.3
+And now with 125 peers.
+
+0:27:37.9 --> 0:27:39.0
+I think it's like 50.
+
+0:27:39.3 --> 0:27:41.0
+So it's like a quarter more or so.
+
+0:27:41.4 --> 0:27:41.7
+Yeah.
+
+0:27:41.9 --> 0:27:44.6
+50 something megabyte maximum.
+
+0:27:45.1 --> 0:27:47.0
+Of course, that would be if the transactions were
+
+0:27:47.0 --> 0:27:49.4
+completely witness data, which is unlikely.
+
+0:27:49.7 --> 0:27:53.5
+And then all of our peers were filling our orphanage, which
+
+0:27:53.5 --> 0:27:58.1
+also seems pretty unlikely unless we're like being attacked
+
+0:27:58.1 --> 0:27:59.6
+by not just one peer.
+
+0:28:00.3 --> 0:28:00.5
+Okay.
+
+0:28:00.6 --> 0:28:02.5
+So, yeah, go ahead.
+
+0:28:02.5 --> 0:28:06.0
+I just want to add, since we're talking about memory and
+
+0:28:06.0 --> 0:28:09.4
+have this document of a bunch of things we could do to the
+
+0:28:09.4 --> 0:28:10.4
+orphanage.
+
+0:28:10.4 --> 0:28:15.3
+And one of them is like the way that C transaction data is
+
+0:28:15.3 --> 0:28:18.8
+stored in memory is pretty inefficient.
+
+0:28:20.1 --> 0:28:23.6
+It's actually, I think, more than double what the serial
+
+0:28:23.6 --> 0:28:26.2
+ized size of that transaction could be.
+
+0:28:26.7 --> 0:28:29.5
+And of course, we have all these other data structures like
+
+0:28:29.5 --> 0:28:32.5
+the outpoints index that I was talking about where I was
+
+0:28:32.5 --> 0:28:36.2
+like in the worst case block where you have like 27,000
+
+0:28:36.2 --> 0:28:37.7
+inputs or something.
+
+0:28:37.7 --> 0:28:41.6
+Like this data structure is like even bigger than the main
+
+0:28:41.6 --> 0:28:42.1
+one.
+
+0:28:43.5 --> 0:28:46.9
+So, yeah, that's not the exact number, the 50 and the 40
+
+0:28:46.9 --> 0:28:49.4
+that we were just talking about.
+
+0:28:49.7 --> 0:28:50.6
+It's actually higher.
+
+0:28:51.8 --> 0:28:56.3
+But we were thinking this is, first of all, very tolerable
+
+0:28:56.3 --> 0:29:00.1
+for like how modern computers run Bitcoin nodes today and
+
+0:29:00.1 --> 0:29:04.0
+because it's quite similar to the original value.
+
+0:29:04.9 --> 0:29:08.0
+But there are things that we could do to make this much
+
+0:29:08.0 --> 0:29:09.0
+more compact.
+
+0:29:09.0 --> 0:29:12.8
+And if we wanted to, for example, increase the limits
+
+0:29:12.8 --> 0:29:17.2
+without really increasing the limits, we could be like, oh,
+
+0:29:17.2 --> 0:29:21.1
+let's store orphans in serialized form and like build a
+
+0:29:21.1 --> 0:29:25.0
+custom kind of like shared pointer thing within the orphan
+
+0:29:25.0 --> 0:29:29.0
+age to better utilize the space and thus be able to increase
+
+0:29:29.0 --> 0:29:32.8
+the global limit without really increasing the global
+
+0:29:32.8 --> 0:29:33.9
+limits.
+
+0:29:34.4 --> 0:29:36.3
+Yeah, I just wanted to add that might be interesting.
+
+0:29:36.3 --> 0:29:39.5
+Okay, I have one more question.
+
+0:29:39.9 --> 0:29:42.9
+So in the past couple months, we've been talking a lot
+
+0:29:42.9 --> 0:29:46.6
+about different node types that may have diverging mempool
+
+0:29:46.6 --> 0:29:47.6
+policies.
+
+0:29:48.0 --> 0:29:53.1
+So assuming that all of the node populations were running
+
+0:29:53.1 --> 0:29:58.4
+this new TX orphanage, but there were two groups of nodes
+
+0:29:58.4 --> 0:30:02.6
+that had vastly diverging mempool policies.
+
+0:30:02.9 --> 0:30:07.8
+How would you say does that change how transactions get
+
+0:30:07.8 --> 0:30:11.9
+propagated on a network and may still be in the orphanage
+
+0:30:11.9 --> 0:30:14.4
+when blocks come in or not?
+
+0:30:17.0 --> 0:30:22.3
+So like in the singleton transactions realm, there's no
+
+0:30:22.3 --> 0:30:24.6
+difference, right?
+
+0:30:24.8 --> 0:30:28.2
+Because orphanage is just when you're missing inputs.
+
+0:30:28.5 --> 0:30:31.0
+So I guess this would mostly impact situations where you
+
+0:30:31.0 --> 0:30:32.4
+have policy differences.
+
+0:30:32.7 --> 0:30:35.4
+Some nodes consider a transaction invalid and some nodes
+
+0:30:35.4 --> 0:30:38.2
+will not, but, you know, they reject it based on their
+
+0:30:38.2 --> 0:30:40.1
+policy and some people accept it.
+
+0:30:40.5 --> 0:30:47.8
+Maybe these transactions get spent by unconfirmed children.
+
+0:30:47.8 --> 0:30:51.8
+And then those are propagated to the nodes that rejected
+
+0:30:51.8 --> 0:30:52.5
+them.
+
+0:30:52.7 --> 0:30:54.3
+They would say it's missing inputs.
+
+0:30:54.8 --> 0:30:59.2
+They would request it from the originating nodes.
+
+0:31:00.2 --> 0:31:03.4
+Yeah, you would waste a little bit of bandwidth where you
+
+0:31:03.4 --> 0:31:06.2
+'re redownloading this invalid transaction.
+
+0:31:06.9 --> 0:31:11.1
+And then you'd reject it immediately because it's in your
+
+0:31:11.1 --> 0:31:15.0
+rejections cache for not meeting policy.
+
+0:31:17.1 --> 0:31:19.9
+Wouldn't you be able to tell that from the TX idea already?
+
+0:31:20.4 --> 0:31:24.9
+No, I mean, so the vast majority of transactions are segwit
+
+0:31:24.9 --> 0:31:25.9
+, right?
+
+0:31:26.4 --> 0:31:29.0
+Particularly the ones that these nodes are rejecting for
+
+0:31:29.0 --> 0:31:30.1
+policy reasons.
+
+0:31:32.6 --> 0:31:34.0
+But this is true.
+
+0:31:34.0 --> 0:31:34.6
+Oh my God.
+
+0:31:34.6 --> 0:31:36.9
+Are you thinking of a concrete set of nodes?
+
+0:31:38.2 --> 0:31:43.5
+In the like 90s percent of transactions are segwit.
+
+0:31:44.0 --> 0:31:47.5
+And of course, when you're missing an input, you only know
+
+0:31:47.5 --> 0:31:49.1
+the parent by its TX ID.
+
+0:31:50.4 --> 0:31:52.9
+And we, well, okay.
+
+0:31:54.8 --> 0:31:56.8
+Depends on when this.
+
+0:31:57.7 --> 0:31:57.8
+Okay.
+
+0:31:58.1 --> 0:32:01.6
+So because the witness TX ID could have changed.
+
+0:32:02.1 --> 0:32:07.0
+If we rejected something based on its witness data and we
+
+0:32:07.0 --> 0:32:11.4
+would still have to download the same TX ID because we don
+
+0:32:11.4 --> 0:32:13.8
+'t know if the witness data might have changed.
+
+0:32:13.9 --> 0:32:17.3
+There might be two ways of spending the same output.
+
+0:32:18.1 --> 0:32:21.1
+Say a keep have spend and an inscription.
+
+0:32:21.5 --> 0:32:23.7
+And we just don't like the transaction with the inscription
+
+0:32:23.7 --> 0:32:23.9
+.
+
+0:32:24.3 --> 0:32:25.7
+But yeah.
+
+0:32:25.8 --> 0:32:26.0
+Okay.
+
+0:32:26.1 --> 0:32:26.4
+I see.
+
+0:32:27.0 --> 0:32:27.7
+All right.
+
+0:32:27.7 --> 0:32:28.0
+Yeah.
+
+0:32:29.0 --> 0:32:29.2
+Yeah.
+
+0:32:29.4 --> 0:32:31.8
+But so the good thing is that you would probably download
+
+0:32:31.8 --> 0:32:34.1
+again, but you wouldn't validate it again.
+
+0:32:34.4 --> 0:32:39.9
+So it would be not great for your bandwidth, but well, not
+
+0:32:39.9 --> 0:32:41.3
+not great.
+
+0:32:41.4 --> 0:32:45.3
+As in like there would be a slight difference in how much
+
+0:32:45.3 --> 0:32:46.9
+bandwidth is used.
+
+0:32:48.0 --> 0:32:49.7
+But because of the rejection caching that we do, if you
+
+0:32:49.7 --> 0:32:52.9
+receive the same transaction again, you won't look at it
+
+0:32:52.9 --> 0:32:53.1
+twice.
+
+0:32:55.2 --> 0:32:55.8
+All right.
+
+0:32:55.8 --> 0:32:56.0
+All right.
+
+0:32:56.0 --> 0:33:00.8
+Is the rejection caching the same as like this extra pool
+
+0:33:00.8 --> 0:33:06.2
+that I've heard this label or is that something different?
+
+0:33:06.9 --> 0:33:07.5
+As different.
+
+0:33:08.2 --> 0:33:13.0
+So we have an extra pool which contains transactions that
+
+0:33:13.0 --> 0:33:18.2
+we've rejected or replaced that we'll keep around just in
+
+0:33:18.2 --> 0:33:21.2
+case they confirm in a block.
+
+0:33:21.2 --> 0:33:23.9
+And we can use that to reconstruct the compact block.
+
+0:33:24.6 --> 0:33:28.4
+The rejections cache, we don't hold on to the transactions.
+
+0:33:28.4 --> 0:33:32.1
+It's just a rolling bloom filter of the WTXIDs of
+
+0:33:32.1 --> 0:33:35.3
+transactions that we have rejected.
+
+0:33:35.9 --> 0:33:39.5
+So as Merch mentioned, definitely not a TXID because that
+
+0:33:39.5 --> 0:33:43.3
+would be very problematic if someone could send us a
+
+0:33:43.3 --> 0:33:46.5
+transaction with a different witness.
+
+0:33:46.6 --> 0:33:47.3
+We can reject it.
+
+0:33:47.3 --> 0:33:50.1
+And then we just like reject all versions of that
+
+0:33:50.1 --> 0:33:51.5
+transaction by TXID.
+
+0:33:53.2 --> 0:33:58.0
+So we throw rejected WTXIDs into this rolling bloom filter.
+
+0:33:58.4 --> 0:34:01.7
+It has like a one in one million probability of doing like
+
+0:34:01.7 --> 0:34:03.1
+a false positive.
+
+0:34:03.4 --> 0:34:07.3
+But it's in general, it's very compact, but fairly reliable
+
+0:34:07.3 --> 0:34:10.7
+for us to say like, hey, have I seen this transaction
+
+0:34:10.7 --> 0:34:11.5
+before?
+
+0:34:11.8 --> 0:34:13.7
+Like, should I just throw it, drop it on the floor?
+
+0:34:15.1 --> 0:34:20.2
+And so we'll do that to save our computation from being
+
+0:34:20.2 --> 0:34:21.6
+wasted.
+
+0:34:22.6 --> 0:34:25.6
+But like I said, that's different from whether or not we'll
+
+0:34:25.6 --> 0:34:27.2
+redownload the transaction.
+
+0:34:28.5 --> 0:34:28.9
+Right.
+
+0:34:29.4 --> 0:34:32.4
+So if someone could send us a transaction with a broken
+
+0:34:32.4 --> 0:34:35.6
+witness and we would reject the TXID, that would be
+
+0:34:35.6 --> 0:34:38.4
+problematic because witness data is actually malleable.
+
+0:34:39.8 --> 0:34:44.0
+But I think we covered that earlier in this news recap,
+
+0:34:44.0 --> 0:34:46.5
+maybe a hundred episodes ago.
+
+0:34:48.9 --> 0:34:54.2
+You and Murch talked about the size of this data structure
+
+0:34:54.2 --> 0:34:55.9
+being capped.
+
+0:34:56.0 --> 0:34:59.8
+I also see that in the write-up for this review club, there
+
+0:34:59.8 --> 0:35:03.5
+'s also a limit on that has been changed on the default
+
+0:35:03.5 --> 0:35:07.9
+announcement limit going from a hundred to three thousand.
+
+0:35:07.9 --> 0:35:12.1
+Can you talk about the announcement limit and the rational
+
+0:35:12.1 --> 0:35:14.2
+es behind three thousand?
+
+0:35:15.4 --> 0:35:15.7
+Sure.
+
+0:35:16.2 --> 0:35:20.6
+So one could say the original announcement limit.
+
+0:35:21.1 --> 0:35:23.5
+We never enforced an announcement limit, but we allow a
+
+0:35:23.5 --> 0:35:25.2
+hundred unique transactions.
+
+0:35:25.5 --> 0:35:25.7
+Right.
+
+0:35:25.7 --> 0:35:28.3
+And then we have a set of announcers for each of them on
+
+0:35:28.3 --> 0:35:28.9
+master.
+
+0:35:29.3 --> 0:35:31.6
+We already keep track of multiple announcers.
+
+0:35:31.6 --> 0:35:37.3
+And I guess, you know, 100 times 125 is like the effective
+
+0:35:37.3 --> 0:35:40.8
+announcer announcement limit on master.
+
+0:35:41.4 --> 0:35:43.9
+Although in practice, I imagine must be a lot lower.
+
+0:35:45.3 --> 0:35:51.6
+So, yeah, with the worst case scenario I mentioned before,
+
+0:35:51.6 --> 0:35:57.4
+which is that like all of the oldest transactions from
+
+0:35:57.4 --> 0:36:02.3
+every peer is like a duplicate of another announcement from
+
+0:36:02.3 --> 0:36:03.9
+another peer.
+
+0:36:04.2 --> 0:36:06.4
+Then we're going to be erasing.
+
+0:36:06.8 --> 0:36:08.5
+Like we always pick the dossiest peer, right?
+
+0:36:08.6 --> 0:36:09.6
+We evict one.
+
+0:36:09.8 --> 0:36:11.2
+Then we pick the next dossiest peer.
+
+0:36:11.5 --> 0:36:12.2
+We evict one.
+
+0:36:12.4 --> 0:36:16.3
+And then we're just like evicting round robin until we get
+
+0:36:16.3 --> 0:36:18.8
+to the very last transactions.
+
+0:36:18.8 --> 0:36:21.0
+And we finally find one that's unique.
+
+0:36:21.0 --> 0:36:24.1
+And we actually can free up memory by deleting this
+
+0:36:24.1 --> 0:36:25.2
+transaction.
+
+0:36:25.9 --> 0:36:29.7
+This is kind of the worst case scenario we can contrive for
+
+0:36:29.7 --> 0:36:32.0
+the new eviction policy.
+
+0:36:33.0 --> 0:36:38.4
+So, it would be pretty bad if we had no announcement limit.
+
+0:36:38.8 --> 0:36:41.0
+And there was, you know, it probably wouldn't happen in
+
+0:36:41.0 --> 0:36:43.8
+practice, but we could have this really, really awful path
+
+0:36:43.8 --> 0:36:44.8
+ological case.
+
+0:36:46.1 --> 0:36:48.4
+And so, basically what we did was we wrote a benchmark for
+
+0:36:48.4 --> 0:36:48.8
+this.
+
+0:36:49.5 --> 0:36:51.8
+And we used 125 peer.
+
+0:36:51.9 --> 0:36:52.7
+I think we used 125.
+
+0:36:52.8 --> 0:36:55.6
+Like we used a realistic number of peers.
+
+0:36:56.0 --> 0:36:59.4
+And then we benchmarked the worst case to fit within our
+
+0:36:59.4 --> 0:37:02.8
+memory limits, but to see what is the overall latency of
+
+0:37:02.8 --> 0:37:04.6
+this worst case scenario.
+
+0:37:05.3 --> 0:37:08.6
+And we basically wanted to bring it to a millisecond or a
+
+0:37:08.6 --> 0:37:10.6
+couple of milliseconds.
+
+0:37:11.5 --> 0:37:14.8
+That seemed acceptable for something that can happen very
+
+0:37:14.8 --> 0:37:18.8
+regularly within one message that you process from a peer
+
+0:37:18.8 --> 0:37:21.2
+on the peer-to-peer network.
+
+0:37:21.9 --> 0:37:27.3
+And then we also tried to, like, create a nice, easy-to-re
+
+0:37:27.3 --> 0:37:30.2
+ason-about limit per peer.
+
+0:37:31.7 --> 0:37:37.6
+And so, what we came up with was 24 per peer at a time,
+
+0:37:37.6 --> 0:37:39.8
+like unique.
+
+0:37:40.2 --> 0:37:43.8
+So, total 3,000 if you have 125 peers.
+
+0:37:44.5 --> 0:37:49.5
+And the 24 is like this magical number where if we think
+
+0:37:49.5 --> 0:37:54.3
+about the worst case single honest transaction that you
+
+0:37:54.3 --> 0:37:57.2
+might be working on with a peer,
+
+0:37:58.9 --> 0:38:01.7
+what's, like, what's the most amount of missing inputs
+
+0:38:01.7 --> 0:38:06.5
+transactions you might have with this peer that's relevant
+
+0:38:06.5 --> 0:38:08.4
+to one transaction?
+
+0:38:08.7 --> 0:38:09.5
+And that's 24.
+
+0:38:09.5 --> 0:38:12.5
+So, you have, like, this one missing transaction and then
+
+0:38:12.5 --> 0:38:14.7
+24 transactions that spend from it.
+
+0:38:14.8 --> 0:38:16.3
+That's, like, the default policy limit.
+
+0:38:17.0 --> 0:38:19.3
+It's a descendant package of size 25.
+
+0:38:21.4 --> 0:38:26.3
+And so, this kind of, like, neatly encompassed, like, okay,
+
+0:38:26.3 --> 0:38:30.1
+everybody can be announcing one descendant package
+
+0:38:30.1 --> 0:38:32.1
+guaranteed at a time.
+
+0:38:32.4 --> 0:38:35.3
+And also, if we have this, like, crazy scenario where
+
+0:38:35.3 --> 0:38:38.0
+everybody has the exact same thing except for the last
+
+0:38:38.0 --> 0:38:39.4
+couple transactions,
+
+0:38:40.3 --> 0:38:43.5
+it would take us less than a few milliseconds to actually
+
+0:38:43.5 --> 0:38:45.7
+run this addiction album.
+
+0:38:47.1 --> 0:38:51.2
+So, of course, if you had a transaction with 24 parents and
+
+0:38:51.2 --> 0:38:55.7
+one child, that would still also be in the current ancestor
+
+0:38:55.7 --> 0:38:56.4
+limit.
+
+0:38:57.5 --> 0:39:01.0
+But would we ever then ask back for all 24 parents?
+
+0:39:02.0 --> 0:39:05.5
+No, because the child is the only one that can possibly be
+
+0:39:05.5 --> 0:39:08.6
+missing inputs, uncomfirmed inputs.
+
+0:39:10.0 --> 0:39:12.0
+Like, each of the parents.
+
+0:39:12.9 --> 0:39:14.0
+No, no, I mean, sorry.
+
+0:39:14.8 --> 0:39:18.4
+Someone announces an orphan to me, and it has 24 unknown
+
+0:39:18.4 --> 0:39:19.1
+inputs.
+
+0:39:19.7 --> 0:39:23.6
+Would I ask for all 24 inputs, the parent transactions?
+
+0:39:25.5 --> 0:39:25.9
+Yes.
+
+0:39:26.4 --> 0:39:26.7
+Okay.
+
+0:39:26.9 --> 0:39:27.2
+Yes.
+
+0:39:27.4 --> 0:39:30.0
+And can we, but we, do we then also submit that as a
+
+0:39:30.0 --> 0:39:30.7
+package?
+
+0:39:30.8 --> 0:39:32.4
+I thought it was only for 1P1C.
+
+0:39:32.4 --> 0:39:32.8
+No.
+
+0:39:33.1 --> 0:39:33.5
+No.
+
+0:39:33.7 --> 0:39:34.1
+No, no, no.
+
+0:39:34.1 --> 0:39:40.5
+So, orphan resolution has existed a long time before 1P1C
+
+0:39:40.5 --> 0:39:41.3
+has.
+
+0:39:41.7 --> 0:39:45.3
+The 1P1C logic is just specifically for the case where the
+
+0:39:45.3 --> 0:39:47.0
+parents are low fee rate.
+
+0:39:47.7 --> 0:39:52.6
+So, the network doesn't really have any support for 24
+
+0:39:52.6 --> 0:39:55.5
+parents being bummed by one child.
+
+0:39:55.9 --> 0:39:59.6
+It's just if, like, you just came out of IBD, and, like,
+
+0:39:59.6 --> 0:40:03.3
+these 24 parents had been circulated, you know, a few
+
+0:40:03.3 --> 0:40:06.2
+minutes ago, and somebody spends from all of them, and you
+
+0:40:06.2 --> 0:40:09.0
+receive the child, and you're like, oh, sorry, guys.
+
+0:40:09.0 --> 0:40:11.5
+I wasn't here when you guys broadcast the parents.
+
+0:40:11.6 --> 0:40:12.8
+Could you just send them to me, please?
+
+0:40:13.6 --> 0:40:17.3
+That's a scenario that's been around for a really long time
+
+0:40:17.3 --> 0:40:17.6
+.
+
+0:40:19.4 --> 0:40:20.3
+So, yeah.
+
+0:40:20.6 --> 0:40:23.4
+If all of them are low fee rate, we're out of luck.
+
+0:40:23.8 --> 0:40:24.1
+Sorry.
+
+0:40:24.5 --> 0:40:27.5
+Still working on the arbitrary package validation stuff.
+
+0:40:28.5 --> 0:40:32.5
+But if it's just 1P1C, then this is...
+
+0:40:32.5 --> 0:40:35.4
+So, if 23 are high fee rate and one is low fee rate, it'll
+
+0:40:35.4 --> 0:40:36.3
+still work?
+
+0:40:37.2 --> 0:40:38.2
+Unfortunately not.
+
+0:40:38.3 --> 0:40:43.4
+But I have a PR that disables that stupid restriction.
+
+0:40:43.9 --> 0:40:48.1
+It truly is an unnecessary restriction.
+
+0:40:50.0 --> 0:40:53.7
+That was put in there, like, in 2022 or something.
+
+0:40:54.5 --> 0:40:58.5
+I had a PR up for, like, a year to remove it.
+
+0:40:59.2 --> 0:41:02.8
+But, yeah, if you want to review that, that'd be great.
+
+0:41:03.3 --> 0:41:03.9
+All right.
+
+0:41:04.1 --> 0:41:06.5
+So, this is all my questions.
+
+0:41:06.7 --> 0:41:07.2
+Back to you, Mike.
+
+0:41:08.9 --> 0:41:11.4
+You know, I think we did a good job diving deep, and it's
+
+0:41:11.4 --> 0:41:12.2
+great.
+
+0:41:12.4 --> 0:41:13.6
+I mean, that's a PR review club.
+
+0:41:13.7 --> 0:41:15.3
+That's what we're supposed to do.
+
+0:41:15.9 --> 0:41:18.5
+And, Gloria, is there anything that you'd want to say to
+
+0:41:18.5 --> 0:41:22.5
+tie all of this work on the orphanage lately?
+
+0:41:22.9 --> 0:41:26.2
+The orphanage has become more of a load-bearing data
+
+0:41:26.2 --> 0:41:28.8
+structure than it has in the past.
+
+0:41:28.8 --> 0:41:33.0
+Do you want to tie that back to the work that you're doing
+
+0:41:33.0 --> 0:41:36.9
+in this bigger picture that you mentioned earlier in the
+
+0:41:36.9 --> 0:41:38.8
+chat on package relay?
+
+0:41:39.3 --> 0:41:44.3
+Like, maybe just spell out, like, why is the orphanage?
+
+0:41:44.4 --> 0:41:47.0
+Why exactly is the orphanage becoming so load-bearing
+
+0:41:47.0 --> 0:41:47.8
+recently?
+
+0:41:48.6 --> 0:41:51.4
+Yeah, I like the term load-bearing.
+
+0:41:51.5 --> 0:41:53.4
+I think that's a good way to describe it.
+
+0:41:54.4 --> 0:41:56.8
+I feel the same way about the extra pools.
+
+0:41:56.9 --> 0:41:58.8
+We have these opportunistic data structures.
+
+0:41:59.2 --> 0:42:02.2
+Yeah, they're best effort, but unfortunately, completely
+
+0:42:02.2 --> 0:42:03.1
+unreliable.
+
+0:42:03.6 --> 0:42:06.8
+And while we can't make them completely robust, like, 100%
+
+0:42:06.8 --> 0:42:10.5
+guaranteed, whatever, we can do a lot better than just,
+
+0:42:10.5 --> 0:42:14.3
+like, you know, 100 and you evict one.
+
+0:42:16.4 --> 0:42:21.3
+Yeah, so in the greater package relay kind of picture,
+
+0:42:21.3 --> 0:42:26.0
+package relay is all about making transaction relay more
+
+0:42:26.0 --> 0:42:31.9
+efficient and, like, the peer-to-peer marketplace of
+
+0:42:31.9 --> 0:42:36.3
+transaction broadcast, an efficient one.
+
+0:42:36.3 --> 0:42:41.9
+And I think package relay, you know, as written in the bib,
+
+0:42:41.9 --> 0:42:45.4
+has a couple different use cases.
+
+0:42:47.3 --> 0:42:51.4
+One is to try to get rid of TXID-based relay, which we
+
+0:42:51.4 --> 0:42:56.8
+talked about, actually, about, like, witness malleation.
+
+0:42:57.4 --> 0:43:02.2
+Why trying to talk about transactions with your peers using
+
+0:43:02.2 --> 0:43:06.8
+the TXID relay is really problematic because you, it's not
+
+0:43:06.8 --> 0:43:11.3
+specific enough for you to really be able to not have to re
+
+0:43:11.3 --> 0:43:14.7
+-download things over and over again.
+
+0:43:15.6 --> 0:43:19.5
+Because if it's by TXID, you have to basically always be
+
+0:43:19.5 --> 0:43:24.6
+optimistic that this time I download it, it will be a valid
+
+0:43:24.6 --> 0:43:26.2
+version of it.
+
+0:43:26.6 --> 0:43:32.1
+But if peers only talk to each other via WTXID, then you
+
+0:43:32.1 --> 0:43:35.3
+wouldn't have this problem.
+
+0:43:36.6 --> 0:43:42.6
+So that's one use case of package relay, which requires the
+
+0:43:42.6 --> 0:43:44.4
+orphanage.
+
+0:43:44.8 --> 0:43:48.6
+And that's why it's so relevant to package relay is, sorry,
+
+0:43:48.6 --> 0:43:52.5
+orphan resolution right now is the only time that we need
+
+0:43:52.5 --> 0:43:56.0
+to talk about TXIDs in the transaction relay.
+
+0:43:56.3 --> 0:43:58.3
+And that's why it's not the same as the functionality of
+
+0:43:58.3 --> 0:43:58.7
+peers.
+
+0:43:59.1 --> 0:44:02.2
+It's the only time we still use it.
+
+0:44:02.6 --> 0:44:05.4
+But if we were to just, like, have a protocol where we
+
+0:44:05.4 --> 0:44:08.8
+asked people, hey, can you give me the ancestors, but do it
+
+0:44:08.8 --> 0:44:09.6
+by a WTXID?
+
+0:44:09.6 --> 0:44:12.7
+I know what the TXIDs are, and I know I'm missing, well, at
+
+0:44:12.7 --> 0:44:14.5
+least, you know, N of them.
+
+0:44:14.7 --> 0:44:17.1
+Can you just tell me the WTXIDs?
+
+0:44:17.1 --> 0:44:18.8
+And then I'll work on downloading those.
+
+0:44:19.9 --> 0:44:23.4
+And then the other one is for fee bumping, right?
+
+0:44:23.4 --> 0:44:28.3
+We have this very deep-rooted limitation where because we
+
+0:44:28.3 --> 0:44:32.8
+don't analyze packages at a time, we miss transactions that
+
+0:44:32.8 --> 0:44:36.1
+are going to be bumped but aren't enough by themselves.
+
+0:44:37.3 --> 0:44:40.8
+And that's also, as we've implemented it today, this
+
+0:44:40.8 --> 0:44:43.8
+situation where we're reactive, right?
+
+0:44:43.8 --> 0:44:46.2
+We're like, hey, I got a low-fury transaction.
+
+0:44:46.4 --> 0:44:47.6
+I'm missing something.
+
+0:44:47.9 --> 0:44:50.3
+Or I got a child, I got an orphan transaction.
+
+0:44:50.6 --> 0:44:53.2
+It must be bumping something, but I'm missing that data.
+
+0:44:53.6 --> 0:44:58.4
+Being able to store that in this load-bearing data
+
+0:44:58.4 --> 0:45:02.5
+structure makes all this way, way more reliable.
+
+0:45:04.0 --> 0:45:06.9
+And so orphan resolution is something that makes package
+
+0:45:06.9 --> 0:45:09.8
+relay so, so, so much more useful.
+
+0:45:11.0 --> 0:45:14.0
+And I had been thinking of it as, like, a nice-to-have
+
+0:45:14.0 --> 0:45:19.7
+after package relay, but it really does change the game, I
+
+0:45:19.7 --> 0:45:20.6
+think,
+
+0:45:20.7 --> 0:45:23.7
+if you're able to guarantee that you're going to remember
+
+0:45:23.7 --> 0:45:25.9
+at least a few transactions per peer.
+
+0:45:27.0 --> 0:45:29.7
+Because if, you know, the nature of package relay is, like,
+
+0:45:29.7 --> 0:45:31.9
+you have to remember something.
+
+0:45:33.2 --> 0:45:34.7
+It's like you have a transaction that, like, requires
+
+0:45:34.7 --> 0:45:37.4
+something else, whether it's a bumping thing or if it's a
+
+0:45:37.4 --> 0:45:38.2
+missing parent.
+
+0:45:39.2 --> 0:45:43.4
+Having this place to store unvalidated data is really
+
+0:45:43.4 --> 0:45:44.5
+useful.
+
+0:45:45.4 --> 0:45:48.9
+And so all of these changes that we're making are very
+
+0:45:48.9 --> 0:45:50.7
+useful to package relay.
+
+0:45:50.9 --> 0:45:54.0
+And I think after this is done, we're basically going to be
+
+0:45:54.0 --> 0:45:56.7
+working on arbitrary package validation.
+
+0:45:57.1 --> 0:46:00.1
+And then hopefully we can get something a lot bigger than 1
+
+0:46:00.1 --> 0:46:01.7
+P1C in a year's time.
+
+0:46:03.6 --> 0:46:04.1
+Excellent.
+
+0:46:05.3 --> 0:46:07.6
+Merch, anything else before we wrap up PR review?
+
+0:46:08.4 --> 0:46:10.0
+Gloria, thank you for joining.
+
+0:46:10.7 --> 0:46:13.1
+I think this was much more productive with you joining us
+
+0:46:13.1 --> 0:46:16.1
+than me and Merch worrying about having to do this without
+
+0:46:16.1 --> 0:46:16.4
+you.
+
+0:46:16.5 --> 0:46:17.7
+So thank you for your time.
+
+0:46:18.3 --> 0:46:19.4
+Thanks so much for having me.
+
+0:46:19.9 --> 0:46:20.3
+Cheers.
+
+0:46:20.9 --> 0:46:22.0
+Releases and release candidates.
+
+0:46:22.2 --> 0:46:26.1
+We have LND 0.19.2 Beta RC2.
+
+0:46:26.4 --> 0:46:29.4
+I think the RC1 also came out late last week, but I don't
+
+0:46:29.4 --> 0:46:32.2
+think that we covered it in the newsletter.
+
+0:46:33.0 --> 0:46:37.3
+This RC2 release candidate includes 10 bug fixes.
+
+0:46:37.8 --> 0:46:42.7
+It also adds support in LND for Testnet 4 and Cignet pure
+
+0:46:42.7 --> 0:46:44.4
+seed services.
+
+0:46:44.7 --> 0:46:48.6
+So previously they had Testnet and Mainnet, but not Testnet
+
+0:46:48.6 --> 0:46:49.8
+4 and Cignet.
+
+0:46:50.1 --> 0:46:52.8
+So you can now find peers in LND that way.
+
+0:46:53.2 --> 0:46:57.2
+It also adds a database cleanup that will, quote, lower
+
+0:46:57.2 --> 0:47:01.0
+disk and memory requirements for nodes significantly,
+
+0:47:01.0 --> 0:47:01.8
+unquote.
+
+0:47:02.3 --> 0:47:04.9
+So that's a database, optional database migration.
+
+0:47:06.2 --> 0:47:08.1
+And then there's also other features as well.
+
+0:47:08.2 --> 0:47:10.9
+So check out the release notes for details on those 10 bug
+
+0:47:10.9 --> 0:47:12.6
+fixes and those other features.
+
+0:47:14.5 --> 0:47:16.6
+Notable code and documentation changes.
+
+0:47:16.8 --> 0:47:18.7
+Core Lightning 8377.
+
+0:47:19.0 --> 0:47:21.4
+This is a PR that implements some of the recent changes to
+
+0:47:21.4 --> 0:47:23.7
+the Bolt spec that we covered previously.
+
+0:47:24.1 --> 0:47:27.2
+The first change to the Bolt spec implemented here is the
+
+0:47:27.2 --> 0:47:31.3
+change to make the payment secret field, which is S,
+
+0:47:31.3 --> 0:47:34.0
+mandatory in Bolt 11 invoices.
+
+0:47:34.8 --> 0:47:37.2
+The advantage of that is that it prevents payment probing
+
+0:47:37.2 --> 0:47:40.5
+attacks by requiring all invoices to include those payment
+
+0:47:40.5 --> 0:47:41.3
+secrets.
+
+0:47:41.3 --> 0:47:42.3
+We covered that change to the Bolt reports.
+
+0:47:42.3 --> 0:47:45.1
+We covered that change to the Bolt repository, which was 12
+
+0:47:45.1 --> 0:47:45.6
+42.
+
+0:47:46.1 --> 0:47:48.2
+And that was in newsletter 350.
+
+0:47:49.2 --> 0:47:52.7
+And then the second change is that Core Lightning will now
+
+0:47:52.7 --> 0:47:57.8
+enforce that a sender must not pay a Bolt 11 invoice if a
+
+0:47:57.8 --> 0:48:01.1
+mandatory field has an incorrect length.
+
+0:48:01.1 --> 0:48:05.3
+And this change was in the Bolt's PR 1243.
+
+0:48:05.3 --> 0:48:08.9
+And it clarified that a mandatory field that is present but
+
+0:48:08.9 --> 0:48:12.6
+has an incorrect length, that the invoice should actually
+
+0:48:12.6 --> 0:48:15.5
+be failed instead of skipping that field.
+
+0:48:15.9 --> 0:48:18.2
+Previously, it was ambiguous about how that should be
+
+0:48:18.2 --> 0:48:18.8
+handled.
+
+0:48:19.9 --> 0:48:20.6
+Yeah, go ahead, Merge.
+
+0:48:21.4 --> 0:48:25.5
+I was wondering, you said that this changes probing.
+
+0:48:26.2 --> 0:48:28.3
+How does it change probing?
+
+0:48:28.7 --> 0:48:32.3
+Or did you read more up on that?
+
+0:48:34.9 --> 0:48:37.6
+So the requirement that all invoices include payment
+
+0:48:37.6 --> 0:48:38.9
+secrets.
+
+0:48:39.3 --> 0:48:43.3
+Now, if you double click on that, I return null.
+
+0:48:43.4 --> 0:48:46.3
+I don't have an answer for why those payment secrets
+
+0:48:46.3 --> 0:48:48.0
+prevent probing attacks.
+
+0:48:49.1 --> 0:48:54.0
+So I think the payment secret would only become relevant in
+
+0:48:54.0 --> 0:48:59.4
+the last hop where the sender actually receives...
+
+0:49:00.4 --> 0:49:05.5
+Sorry, the recipient receives the HGLS, the multi-hop
+
+0:49:05.5 --> 0:49:11.0
+contract, and then they would parse out the innermost onion
+
+0:49:11.0 --> 0:49:12.4
+and...
+
+0:49:14.4 --> 0:49:15.4
+Sorry.
+
+0:49:15.9 --> 0:49:19.8
+There's a piece from the PR that I can pull out.
+
+0:49:20.5 --> 0:49:22.9
+The payment secret prevents intermediate nodes in the
+
+0:49:22.9 --> 0:49:26.3
+payment path from probing for the destination by generating
+
+0:49:26.3 --> 0:49:28.0
+their own payment onions.
+
+0:49:29.4 --> 0:49:30.1
+Aha.
+
+0:49:30.7 --> 0:49:31.0
+Okay.
+
+0:49:31.1 --> 0:49:36.7
+So if an intermediate node malleates the multi-hop payment,
+
+0:49:36.7 --> 0:49:39.4
+they can learn something.
+
+0:49:39.8 --> 0:49:43.9
+I was going to say, if the sender is probing, often they
+
+0:49:43.9 --> 0:49:48.3
+will try to find information about an intermediate hop,
+
+0:49:48.8 --> 0:49:52.0
+and they would learn whether the intermediate hop has
+
+0:49:52.0 --> 0:49:54.0
+sufficient funds to forward
+
+0:49:54.0 --> 0:49:59.0
+by whether or not the probe passes the intermediate node
+
+0:49:59.0 --> 0:50:03.0
+and comes back from downstream or is returned by the
+
+0:50:03.0 --> 0:50:05.0
+intermediate node.
+
+0:50:05.1 --> 0:50:07.8
+So I was surprised that it would affect probing.
+
+0:50:08.6 --> 0:50:09.2
+But yeah.
+
+0:50:09.8 --> 0:50:13.8
+So if it means that the intermediate hop is malleating
+
+0:50:13.8 --> 0:50:17.3
+something and then checking whether the neighbor is the
+
+0:50:17.3 --> 0:50:18.1
+recipient,
+
+0:50:18.5 --> 0:50:19.8
+that would make more sense.
+
+0:50:19.8 --> 0:50:20.6
+Yeah.
+
+0:50:20.6 --> 0:50:20.6
+Yeah.
+
+0:50:20.6 --> 0:50:20.7
+Yeah.
+
+0:50:20.7 --> 0:50:27.8
+And that last component of the Bolt 11 invoice changes
+
+0:50:27.8 --> 0:50:31.4
+about the mandatory field being present
+
+0:50:31.4 --> 0:50:34.6
+and having to have the correct length and not just skipping
+
+0:50:34.6 --> 0:50:35.4
+that field.
+
+0:50:35.4 --> 0:50:36.7
+We talked about that.
+
+0:50:36.7 --> 0:50:40.1
+That was in newsletter and podcast 358.
+
+0:50:41.1 --> 0:50:42.5
+BDK 1957.
+
+0:50:43.2 --> 0:50:46.3
+This PR improves the performance of syncing and full scans
+
+0:50:46.3 --> 0:50:48.7
+when using the Electrum backend.
+
+0:50:49.5 --> 0:50:54.0
+Specifically, the full scan time was cut by about 50%.
+
+0:50:54.0 --> 0:50:58.1
+And those performance improvements were achieved by a
+
+0:50:58.1 --> 0:51:03.0
+combination of batching RPC calls and also caching certain
+
+0:51:03.0 --> 0:51:04.0
+RPC calls,
+
+0:51:04.0 --> 0:51:07.8
+which cut down on the network traffic, the need to round
+
+0:51:07.8 --> 0:51:12.2
+trip, while also eliminating any redundant work as well.
+
+0:51:12.9 --> 0:51:15.8
+So a performance optimization there if you're using Elect
+
+0:51:15.8 --> 0:51:17.3
+rum as your backend.
+
+0:51:18.6 --> 0:51:19.9
+BIPs 1888.
+
+0:51:20.3 --> 0:51:22.9
+This harkens back to some discussions we've had recently.
+
+0:51:23.5 --> 0:51:27.9
+One in newsletter 360 talking about H as the heart, capital
+
+0:51:27.9 --> 0:51:32.8
+H, as the hardened derivation path marker in BIP 380.
+
+0:51:32.8 --> 0:51:35.6
+Merch as our resident BIP editor.
+
+0:51:36.2 --> 0:51:37.5
+What's going on here?
+
+0:51:38.4 --> 0:51:39.0
+Okay.
+
+0:51:39.0 --> 0:51:39.0
+Okay.
+
+0:51:39.0 --> 0:51:45.8
+So 380 is a BIP that deals with descriptors and
+
+0:51:45.8 --> 0:51:53.2
+specifically with, I think, derivation from various types
+
+0:51:53.2 --> 0:51:55.3
+of descriptors.
+
+0:51:56.1 --> 0:52:03.2
+And originally, BIP 380 introduced capital H as a second
+
+0:52:03.2 --> 0:52:08.9
+alternative for the hardened derivation marker.
+
+0:52:08.9 --> 0:52:12.9
+So hardened derivation is a derivation step where you need
+
+0:52:12.9 --> 0:52:17.0
+to have the private key in order to derive the child rather
+
+0:52:17.0 --> 0:52:18.4
+than unhardened,
+
+0:52:18.5 --> 0:52:22.1
+where you simply need the public key in order to derive a
+
+0:52:22.1 --> 0:52:22.8
+child.
+
+0:52:23.6 --> 0:52:27.9
+So, for example, if you have an XPub and it has a hardened
+
+0:52:27.9 --> 0:52:32.3
+derivation step below, those additional keys cannot be
+
+0:52:32.3 --> 0:52:36.2
+derived by other people that only know the XPub.
+
+0:52:36.4 --> 0:52:37.5
+They need the private key.
+
+0:52:41.4 --> 0:52:45.0
+Traditionally, the marker to symbolize that was a single
+
+0:52:45.0 --> 0:52:46.2
+quotation mark.
+
+0:52:47.1 --> 0:52:51.5
+And now, of course, with strings, the quotation mark often
+
+0:52:51.5 --> 0:52:54.3
+delimits the end of a string.
+
+0:52:54.3 --> 0:52:59.1
+And this is sort of an RPC interface hazard because if
+
+0:52:59.1 --> 0:53:04.2
+people put their string arguments or parameters for RPC
+
+0:53:04.2 --> 0:53:08.9
+calls in single quotes instead of double quotes,
+
+0:53:09.4 --> 0:53:13.5
+the single quote as a hardened derivation marker would end
+
+0:53:13.5 --> 0:53:17.1
+the string there, so it has to be escaped.
+
+0:53:17.1 --> 0:53:21.2
+And I think a lot of people struggle with the RPC for, like
+
+0:53:21.2 --> 0:53:25.3
+, what exactly needs to be escaped and what doesn't.
+
+0:53:25.9 --> 0:53:28.9
+So I believe the lowercase h was introduced as an
+
+0:53:28.9 --> 0:53:33.4
+alternative hardened derivation marker in order to make
+
+0:53:33.4 --> 0:53:35.0
+this problem go away,
+
+0:53:35.1 --> 0:53:38.5
+where we don't delimit strings accidentally with single
+
+0:53:38.5 --> 0:53:39.9
+quotation marks.
+
+0:53:40.7 --> 0:53:45.6
+I don't exactly know how the uppercase h came to pass, but
+
+0:53:45.6 --> 0:53:49.0
+it might be because people were thinking about QR codes
+
+0:53:49.0 --> 0:53:52.2
+being more efficiently encodable
+
+0:53:52.2 --> 0:53:56.6
+if you have only numbers and uppercase letters.
+
+0:53:56.6 --> 0:54:01.6
+And that was also what I was bringing up with Josh earlier.
+
+0:54:02.5 --> 0:54:06.6
+So there's a different QR code encoding mode that has a
+
+0:54:06.6 --> 0:54:13.0
+smaller alphabet, so it makes more compact QR codes, i.e.
+
+0:54:13.0 --> 0:54:15.8
+the grid is smaller in the QR code,
+
+0:54:15.8 --> 0:54:18.2
+which means that it's easier to scan.
+
+0:54:19.5 --> 0:54:25.2
+So that uses only uppercase, and maybe people were thinking
+
+0:54:25.2 --> 0:54:29.9
+about, well, eventually output descriptors might be
+
+0:54:29.9 --> 0:54:34.0
+represented as QR codes for import or export,
+
+0:54:34.2 --> 0:54:37.4
+and in that case we might want to be able to use uppercase.
+
+0:54:38.4 --> 0:54:44.8
+However, there was an inconsistency where the test vectors
+
+0:54:44.8 --> 0:54:49.9
+forbid uppercase age, but the text of the bib specifically
+
+0:54:49.9 --> 0:54:53.9
+introduced it as a second alternative hardened derivation
+
+0:54:53.9 --> 0:54:54.5
+marker.
+
+0:54:55.4 --> 0:55:01.0
+So this was recently fixed when someone discovered it, and
+
+0:55:01.0 --> 0:55:06.9
+specifically this is now fixed because apparently nobody
+
+0:55:06.9 --> 0:55:11.7
+has been implementing the uppercase age as a hardened deriv
+
+0:55:11.7 --> 0:55:12.9
+ation marker,
+
+0:55:13.6 --> 0:55:15.8
+and so it is just being dropped.
+
+0:55:16.1 --> 0:55:18.8
+You don't use the uppercase age anymore.
+
+0:55:18.8 --> 0:55:22.5
+If your implementation or project handles this differently,
+
+0:55:22.5 --> 0:55:26.6
+there was a discussion on the mailing list, and I know that
+
+0:55:26.6 --> 0:55:30.5
+we've also relayed the message here before.
+
+0:55:30.7 --> 0:55:34.0
+If someone is using uppercase age as the hardened deriv
+
+0:55:34.0 --> 0:55:38.9
+ation marker, please speak up, because otherwise this is
+
+0:55:38.9 --> 0:55:40.6
+dropped from the bib now.
+
+0:55:41.3 --> 0:55:44.7
+And, yeah, that's, well, at least Bitcoin Core and REST Min
+
+0:55:44.7 --> 0:55:46.9
+uscript do not do it right now.
+
+0:55:47.2 --> 0:55:51.7
+So, to our knowledge, we are safe to drop it.
+
+0:55:52.5 --> 0:55:52.7
+Yeah.
+
+0:55:53.5 --> 0:55:56.8
+Anyway, this is just to bring everything into consistency
+
+0:55:56.8 --> 0:56:00.8
+and make it a little simpler, and if that doesn't affect
+
+0:56:00.8 --> 0:56:02.2
+you, that's fine.
+
+0:56:03.6 --> 0:56:05.1
+Yep, reach out if it does.
+
+0:56:05.4 --> 0:56:07.8
+I believe there was a mailing list post on it, and we
+
+0:56:07.8 --> 0:56:10.9
+obviously referenced the newsletter where we talked about
+
+0:56:10.9 --> 0:56:11.4
+that,
+
+0:56:11.4 --> 0:56:15.7
+and we have the bibs1888 here for you to come squeal.
+
+0:56:16.2 --> 0:56:17.8
+Thanks for summarizing that, Merch.
+
+0:56:18.1 --> 0:56:21.1
+Thank you to our guests, Gloria and Josh, and my co-host,
+
+0:56:21.1 --> 0:56:23.3
+Merch, and you all for listening.
+
+0:56:24.0 --> 0:56:24.2
+Cheers.
+
+0:56:24.9 --> 0:56:25.3
+Cheers.
+
+0:56:25.3 --> 0:56:25.4
+Cheers.

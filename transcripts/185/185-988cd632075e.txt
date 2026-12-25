@@ -1,0 +1,3011 @@
+0:00:00.0 --> 0:00:04.0
+Welcome, everybody. Bitcoin Optech newsletter number 256
+
+0:00:04.0 --> 0:00:06.0
+recap on Twitter Spaces.
+
+0:00:06.4 --> 0:00:10.0
+It's Thursday, June 22nd, and we're going to be talking
+
+0:00:10.0 --> 0:00:14.7
+about both 11 invoices and submarine swaps and just-in-time
+
+0:00:14.7 --> 0:00:15.5
+channels.
+
+0:00:15.9 --> 0:00:19.8
+We're going to talk a little bit about mempool and policy.
+
+0:00:20.7 --> 0:00:23.5
+We have a slew of interesting changes to clients and
+
+0:00:23.5 --> 0:00:27.3
+service software that is implementing cool Bitcoin
+
+0:00:27.3 --> 0:00:28.5
+technology.
+
+0:00:28.5 --> 0:00:33.3
+We have an Eclair release and a few LDK PRs to get into
+
+0:00:33.3 --> 0:00:34.2
+today.
+
+0:00:35.7 --> 0:00:38.6
+Introductions. I'm Mike Schmidt. I'm a contributor at Opt
+
+0:00:38.6 --> 0:00:41.3
+ech and also executive director at Brink, where we're
+
+0:00:41.3 --> 0:00:43.0
+funding Bitcoin open source developers.
+
+0:00:43.6 --> 0:00:43.8
+Merch?
+
+0:00:44.5 --> 0:00:48.5
+Hi, I'm Merch. I work at TrainCode Labs on Bitcoin stuff.
+
+0:00:49.3 --> 0:00:49.8
+Thomas?
+
+0:00:50.3 --> 0:00:51.5
+Hi, this is Thomas.
+
+0:00:51.5 --> 0:00:55.5
+Well, I'm the founder of Electrum and also the author of
+
+0:00:55.5 --> 0:00:58.9
+this proposal regarding both 11 invoices.
+
+0:00:59.3 --> 0:01:02.3
+I think we can jump right into it. Thomas, thanks for
+
+0:01:02.3 --> 0:01:03.0
+joining us.
+
+0:01:03.2 --> 0:01:06.4
+The first and only news item we have this week is the
+
+0:01:06.4 --> 0:01:11.0
+proposal to extend both 11 invoices to request two payments
+
+0:01:11.0 --> 0:01:11.2
+.
+
+0:01:11.8 --> 0:01:15.9
+So, Thomas, we have both 11, which is an invoice protocol
+
+0:01:15.9 --> 0:01:19.2
+for requesting payments over Lightning.
+
+0:01:19.9 --> 0:01:24.8
+And right now, the use is one invoice and one payment.
+
+0:01:24.8 --> 0:01:27.8
+So, I guess if you wanted to do two payments, you would
+
+0:01:27.8 --> 0:01:29.1
+have two invoices.
+
+0:01:29.8 --> 0:01:32.9
+But maybe you can explain why there might be reasons that
+
+0:01:32.9 --> 0:01:36.1
+we would want two payments from one invoice.
+
+0:01:36.3 --> 0:01:39.3
+And feel free to provide any context or background to kind
+
+0:01:39.3 --> 0:01:41.8
+of work your way into your proposal here.
+
+0:01:42.1 --> 0:01:42.8
+Yeah, okay.
+
+0:01:43.1 --> 0:01:45.9
+Well, I'm going to try to do this from memory because I don
+
+0:01:45.9 --> 0:01:49.0
+'t have my computer screen in front of me at the moment.
+
+0:01:49.0 --> 0:01:55.0
+But, yeah, the idea is, I call it bundled payments.
+
+0:01:55.5 --> 0:02:00.1
+The idea is that you have some Lightning service providers
+
+0:02:00.1 --> 0:02:02.7
+that will accept a whole invoice.
+
+0:02:03.2 --> 0:02:08.1
+And then they will pay you either in a submine swap or by
+
+0:02:08.1 --> 0:02:10.2
+creating a channel.
+
+0:02:10.4 --> 0:02:14.2
+They are going to do a non-chain payment or a Lightning
+
+0:02:14.2 --> 0:02:18.7
+payment in a just-in-time channel with the HTLC that you
+
+0:02:18.7 --> 0:02:19.8
+send them.
+
+0:02:20.1 --> 0:02:23.0
+And then, since we want the transaction to be atomic, the
+
+0:02:23.0 --> 0:02:25.7
+pre-image is going to be revealed by the user.
+
+0:02:26.1 --> 0:02:28.1
+And this is what settles the transaction.
+
+0:02:29.1 --> 0:02:31.8
+In both sides of the swap, if it's a swap or if it's a just
+
+0:02:31.8 --> 0:02:33.3
+-in-time channel,
+
+0:02:33.6 --> 0:02:38.5
+then the service providers actually create a channel with
+
+0:02:38.5 --> 0:02:42.1
+an HTLC and then the user settles this HTLC.
+
+0:02:43.7 --> 0:02:48.8
+So, in both situations, the service provider takes a risk,
+
+0:02:48.8 --> 0:02:51.9
+which is they send a transaction on-chain.
+
+0:02:51.9 --> 0:02:57.0
+And if the user, in the end, does not show up and doesn't
+
+0:02:57.0 --> 0:03:01.2
+reveal the pre-image, they will have to get refunded on-
+
+0:03:01.2 --> 0:03:01.9
+chain.
+
+0:03:02.0 --> 0:03:05.1
+So, there are some costs that are on-chain for which they
+
+0:03:05.1 --> 0:03:06.1
+take the risk.
+
+0:03:06.6 --> 0:03:08.4
+Or they don't want to take the risk, actually.
+
+0:03:08.9 --> 0:03:12.5
+So, the way it currently works with submine swap providers,
+
+0:03:12.5 --> 0:03:14.3
+such as Lightning Loop,
+
+0:03:14.5 --> 0:03:18.9
+is that Lightning Loop internally is going to send two invo
+
+0:03:18.9 --> 0:03:20.4
+ices, I suppose.
+
+0:03:20.9 --> 0:03:23.8
+Or that's also what Bolts can do if you don't use their
+
+0:03:23.8 --> 0:03:24.5
+website,
+
+0:03:24.6 --> 0:03:27.3
+because on the website, it's a bit awkward to show two invo
+
+0:03:27.3 --> 0:03:27.8
+ices.
+
+0:03:28.3 --> 0:03:31.4
+But there is an invoice that is for the prepayment of the
+
+0:03:31.4 --> 0:03:32.4
+mining fee.
+
+0:03:32.4 --> 0:03:35.3
+And then, there is another invoice that is the invoice for
+
+0:03:35.3 --> 0:03:37.9
+which the provider does not have the pre-image.
+
+0:03:38.5 --> 0:03:40.0
+So, am I still on?
+
+0:03:40.6 --> 0:03:41.4
+Yeah, you're doing good.
+
+0:03:41.6 --> 0:03:42.1
+Yeah, okay.
+
+0:03:42.6 --> 0:03:47.3
+So, yeah, the general idea is that, with the prepayment, is
+
+0:03:47.3 --> 0:03:50.3
+that the prepayment has a different pre-image,
+
+0:03:50.6 --> 0:03:53.2
+and the service provider has this pre-image.
+
+0:03:53.4 --> 0:03:57.5
+And then, the main payment is the payment for the hold
+
+0:03:57.5 --> 0:03:58.5
+invoice.
+
+0:04:00.0 --> 0:04:06.1
+So, the main payment, the two payments are bundled in the
+
+0:04:06.1 --> 0:04:11.5
+sense that, very often, because the fee payment is small,
+
+0:04:11.6 --> 0:04:15.2
+it's possible to find the path to pay the fee, but you will
+
+0:04:15.2 --> 0:04:19.1
+not necessarily find the path for the main payment,
+
+0:04:19.2 --> 0:04:20.1
+which is much larger.
+
+0:04:20.5 --> 0:04:24.7
+So, what the service provider should do is they should not
+
+0:04:24.7 --> 0:04:29.2
+settle the prepayment until the main payment has arrived.
+
+0:04:29.2 --> 0:04:32.1
+So, this is why you cannot really just consider those as
+
+0:04:32.1 --> 0:04:33.1
+two payments.
+
+0:04:33.8 --> 0:04:38.9
+It's like a big NPP from the service provider's perspective
+
+0:04:38.9 --> 0:04:43.7
+, because they should wait until both payments have arrived,
+
+0:04:43.9 --> 0:04:46.8
+before they settle the prepayment, and then they go on-
+
+0:04:46.8 --> 0:04:47.4
+chain.
+
+0:04:48.4 --> 0:04:48.7
+Yeah.
+
+0:04:49.2 --> 0:04:52.5
+And in order to do that, currently, you need software that
+
+0:04:52.5 --> 0:04:53.6
+can handle this.
+
+0:04:54.0 --> 0:04:58.8
+So, this is why we have specialized software in the wallet.
+
+0:04:59.2 --> 0:05:00.4
+That's the case in Electrum.
+
+0:05:00.6 --> 0:05:04.2
+We have this in, we support Submarine Swaps in Electrum
+
+0:05:04.2 --> 0:05:05.9
+with our own server.
+
+0:05:06.6 --> 0:05:08.9
+And it's also the same with Lightning Loop.
+
+0:05:09.0 --> 0:05:12.6
+So, Lightning Loop, if you go to their website, you see
+
+0:05:12.6 --> 0:05:15.1
+that they call this no-show penalty.
+
+0:05:15.6 --> 0:05:17.2
+But that means the same.
+
+0:05:17.2 --> 0:05:21.2
+It means that if you don't reveal the pre-image on-chain,
+
+0:05:21.2 --> 0:05:23.1
+they are going to charge you something anyway.
+
+0:05:23.3 --> 0:05:26.7
+So, I have not reversed and joined yet how it works, but I
+
+0:05:26.7 --> 0:05:29.7
+guess it works in the same way with two invoices.
+
+0:05:30.5 --> 0:05:32.7
+And actually, yeah, when I say I have not reversed and
+
+0:05:32.7 --> 0:05:33.5
+joined yet,
+
+0:05:33.6 --> 0:05:37.7
+I also want to mention that the server side of the loop is
+
+0:05:37.7 --> 0:05:39.3
+not open source.
+
+0:05:39.8 --> 0:05:42.0
+So, they don't want to open source this because it's the
+
+0:05:42.0 --> 0:05:43.4
+core of their business.
+
+0:05:44.0 --> 0:05:48.2
+Now, if I talk about the just-in-time channel service of,
+
+0:05:48.2 --> 0:05:51.3
+we have this, for example, in Phoenix.
+
+0:05:51.6 --> 0:05:56.2
+Phoenix has a channel that is opened to you by their server
+
+0:05:56.2 --> 0:05:56.5
+.
+
+0:05:56.9 --> 0:05:59.5
+And it's a similar situation because they do not open
+
+0:05:59.5 --> 0:06:01.2
+source that part of Eclair.
+
+0:06:01.7 --> 0:06:04.8
+I mean, Eclair is open source, but not the additional logic
+
+0:06:04.8 --> 0:06:07.2
+that is used in this particular service.
+
+0:06:07.2 --> 0:06:10.2
+So, it's not possible for me to tell exactly what they are
+
+0:06:10.2 --> 0:06:12.2
+doing, but my suspicion.
+
+0:06:12.6 --> 0:06:16.6
+And in the mailing list, I was kind of asking whether Ec
+
+0:06:16.6 --> 0:06:20.1
+lair is actually receiving the pre-image,
+
+0:06:20.1 --> 0:06:22.9
+whether Phoenix is sending the pre-image before the on-
+
+0:06:22.9 --> 0:06:24.6
+chain transaction or after.
+
+0:06:25.2 --> 0:06:29.4
+And I noticed that Bastien carefully avoided to answer that
+
+0:06:29.4 --> 0:06:29.7
+.
+
+0:06:29.8 --> 0:06:32.7
+And they also do not open source this part of Eclair, so we
+
+0:06:32.7 --> 0:06:33.5
+don't know.
+
+0:06:34.0 --> 0:06:37.5
+But my guess is that Phoenix actually sends the pre-image
+
+0:06:37.5 --> 0:06:41.1
+before so that the server doesn't take any risk of the
+
+0:06:41.1 --> 0:06:42.3
+briefing attack.
+
+0:06:43.0 --> 0:06:46.3
+And then, once they have received the pre-image, it means
+
+0:06:46.3 --> 0:06:47.7
+that they can be paid.
+
+0:06:48.3 --> 0:06:49.7
+So, then they open a channel.
+
+0:06:50.4 --> 0:06:52.6
+So, this is how I believe it would work.
+
+0:06:52.9 --> 0:06:56.6
+Although, in the mailing list, Bastien suggested also, I
+
+0:06:56.6 --> 0:07:00.5
+mean, he suggested that there are two ways to do this that
+
+0:07:00.5 --> 0:07:01.7
+are not trustless.
+
+0:07:01.9 --> 0:07:04.9
+And then, the third way is what I propose with a pre-pay
+
+0:07:04.9 --> 0:07:07.2
+ment, with two bundled payments.
+
+0:07:07.6 --> 0:07:12.0
+Okay, let me try to recap the situation so far.
+
+0:07:12.6 --> 0:07:16.8
+So, there are a number of use cases in which there are two
+
+0:07:16.8 --> 0:07:21.4
+payments that need to be flowing into a node before one
+
+0:07:21.4 --> 0:07:23.0
+payment flows out.
+
+0:07:23.4 --> 0:07:27.3
+And there is currently no good way of combining that both
+
+0:07:27.3 --> 0:07:31.2
+of those pre-conditions for the forwarding as well as
+
+0:07:31.2 --> 0:07:35.0
+receiving the other payment have happened at the same time
+
+0:07:35.0 --> 0:07:38.7
+already before the other payment is forwarded.
+
+0:07:39.2 --> 0:07:42.3
+So, there is a good way to do it.
+
+0:07:42.5 --> 0:07:46.1
+But you need to distribute specialized software.
+
+0:07:46.4 --> 0:07:49.9
+So, you need to have a user base that has your software.
+
+0:07:49.9 --> 0:07:53.9
+It's the case if you have, I mean, if you are Lightning
+
+0:07:53.9 --> 0:07:58.2
+Labs and people install LoopD, the local client for Loop on
+
+0:07:58.2 --> 0:08:02.0
+their computer, then the software handles this.
+
+0:08:02.5 --> 0:08:03.9
+And it's the same with Phoenix.
+
+0:08:04.1 --> 0:08:07.4
+I mean, Phoenix handles this with a private protocol with
+
+0:08:07.4 --> 0:08:08.0
+Eclair.
+
+0:08:08.0 --> 0:08:13.1
+But my proposal, the goal of my proposal is to open this up
+
+0:08:13.1 --> 0:08:18.6
+to possible competitors by not making the requirement that
+
+0:08:18.6 --> 0:08:23.5
+the payment comes from a wallet that is aware of this logic
+
+0:08:23.5 --> 0:08:24.1
+.
+
+0:08:24.3 --> 0:08:27.1
+The on-chain payment has to come from, has to be handled
+
+0:08:27.1 --> 0:08:30.4
+with specialized logic because there is either some channel
+
+0:08:30.4 --> 0:08:33.8
+being open or some swap that is going to be swept on-chain.
+
+0:08:33.9 --> 0:08:35.8
+So, there has to be this logic on-chain.
+
+0:08:36.3 --> 0:08:40.5
+But my idea is that the off-chain payment could be achieved
+
+0:08:40.5 --> 0:08:42.0
+by any wallet.
+
+0:08:42.5 --> 0:08:46.1
+So, for example, if you could do a submarine swap where you
+
+0:08:46.1 --> 0:08:49.6
+don't use the same wallet to send and to receive.
+
+0:08:49.8 --> 0:08:51.5
+And this is very important.
+
+0:08:51.5 --> 0:08:55.2
+If you look, if you have ever used the Bolt website, they
+
+0:08:55.2 --> 0:08:59.0
+do, I mean, this is exactly what they, the situation they
+
+0:08:59.0 --> 0:08:59.9
+are in.
+
+0:09:00.6 --> 0:09:06.0
+The website handles the on-chain logic, the JavaScript on
+
+0:09:06.0 --> 0:09:08.0
+their webpage.
+
+0:09:08.5 --> 0:09:12.2
+But they do show you a lightning invoice.
+
+0:09:12.4 --> 0:09:14.5
+So, they don't provide a wallet.
+
+0:09:14.7 --> 0:09:16.4
+They expect you to pay with your wallet.
+
+0:09:17.1 --> 0:09:20.0
+And because they cannot show anything else than a Bolt 11
+
+0:09:20.0 --> 0:09:23.2
+invoice, they will not have this prepayment on their
+
+0:09:23.2 --> 0:09:24.0
+website.
+
+0:09:24.1 --> 0:09:25.8
+So, they are vulnerable to this attack.
+
+0:09:26.1 --> 0:09:26.3
+All right.
+
+0:09:26.6 --> 0:09:28.8
+I think I get the big picture now.
+
+0:09:29.2 --> 0:09:32.5
+So, could you get a little more into what you're proposing
+
+0:09:32.5 --> 0:09:35.8
+with the multiple invoices or multiple payments in one
+
+0:09:35.8 --> 0:09:36.3
+invoice?
+
+0:09:37.0 --> 0:09:37.4
+Yeah.
+
+0:09:37.6 --> 0:09:42.2
+Well, my proposal was to do this in Bolt 11 because I
+
+0:09:42.2 --> 0:09:45.5
+believe it would be deployed faster.
+
+0:09:45.5 --> 0:09:49.5
+Because it's very simple to do it in Bolt 11 and because it
+
+0:09:49.5 --> 0:09:53.2
+does not require any more messages to be exchanged.
+
+0:09:53.9 --> 0:09:57.6
+And actually, Dave Harding, I don't know if he's online
+
+0:09:57.6 --> 0:10:02.5
+here, but he even proposed to simplify by doing a key send.
+
+0:10:02.6 --> 0:10:06.0
+So, we don't even need to include the pre-image hash for
+
+0:10:06.0 --> 0:10:08.1
+the prepayment in the invoice.
+
+0:10:08.4 --> 0:10:11.1
+So, the only thing that we need to add is an amount.
+
+0:10:11.1 --> 0:10:15.5
+So, yeah, my proposal is to extend the invoice by a field.
+
+0:10:15.9 --> 0:10:19.1
+And I think it could be done in Bolt 11.
+
+0:10:19.4 --> 0:10:22.2
+But then the feedback I received is that it should be done
+
+0:10:22.2 --> 0:10:23.2
+in Bolt 12.
+
+0:10:23.6 --> 0:10:27.3
+I am not convinced, but I'm happy if it's done in Bolt 12
+
+0:10:27.3 --> 0:10:28.1
+anyway.
+
+0:10:28.4 --> 0:10:32.4
+I think I do see that Bolt 12 is superior to Bolt 11, of
+
+0:10:32.4 --> 0:10:33.3
+course.
+
+0:10:33.3 --> 0:10:36.6
+But my concern is that it's going to take a lot more time
+
+0:10:36.6 --> 0:10:39.5
+to have the ecosystem support Bolt 12.
+
+0:10:40.3 --> 0:10:43.8
+Whereas, it could be deployed much faster if it was adopted
+
+0:10:43.8 --> 0:10:44.9
+in Bolt 11.
+
+0:10:44.9 --> 0:10:47.8
+But, yeah, anyway, in that case, it will also need to be
+
+0:10:47.8 --> 0:10:49.5
+done in Bolt 12, I guess.
+
+0:10:49.7 --> 0:10:52.7
+Because in the end, we want this to be supported in the
+
+0:10:52.7 --> 0:10:53.5
+long run.
+
+0:10:53.7 --> 0:10:57.1
+So, yeah, my proposal is just to have an invoice that is
+
+0:10:57.1 --> 0:11:00.5
+telling you that there is a prepayment that is either
+
+0:11:00.5 --> 0:11:02.0
+optional or required.
+
+0:11:02.4 --> 0:11:08.1
+So, if it's optional, then it means that the service takes
+
+0:11:08.1 --> 0:11:13.5
+the risk to have a user who pays only with a single payment
+
+0:11:13.5 --> 0:11:14.5
+hash.
+
+0:11:14.9 --> 0:11:17.6
+And if it's required, then the user needs to send the prep
+
+0:11:17.6 --> 0:11:19.7
+ayment on a different payment hash.
+
+0:11:19.7 --> 0:11:23.3
+So, in the case, if it's required, the prepayment would be
+
+0:11:23.3 --> 0:11:26.3
+subtracted from the main amount so that it remains
+
+0:11:26.3 --> 0:11:29.5
+compatible for the clients who do not understand.
+
+0:11:29.5 --> 0:11:33.1
+You mentioned some of the feedback about, so from Matt Cor
+
+0:11:33.1 --> 0:11:36.8
+ralo, who mentioned that, hey, there's certain things of
+
+0:11:36.8 --> 0:11:41.1
+Bolt 11 that still aren't implemented that aren't even new.
+
+0:11:41.5 --> 0:11:45.1
+And potentially adding this proposal to Bolt 11 might not
+
+0:11:45.1 --> 0:11:46.2
+be a great idea.
+
+0:11:46.9 --> 0:11:50.0
+And you mentioned TBAS comments suggesting adding it to
+
+0:11:50.0 --> 0:11:51.3
+offers instead.
+
+0:11:51.3 --> 0:11:56.6
+There was additional discussion around splicing out being a
+
+0:11:56.6 --> 0:11:58.5
+similar proposal.
+
+0:11:59.0 --> 0:12:02.9
+And why not modify the protocol you're talking about to, or
+
+0:12:02.9 --> 0:12:07.4
+what is the relation to splice outs versus submarine swaps?
+
+0:12:07.5 --> 0:12:11.1
+If we get splice outs, does that help this protocol or the
+
+0:12:11.1 --> 0:12:13.5
+use case that it enables in any way?
+
+0:12:14.3 --> 0:12:15.1
+I'm not sure.
+
+0:12:15.1 --> 0:12:18.9
+I mean, first, splicing is probably not going to be there
+
+0:12:18.9 --> 0:12:20.2
+for a long time.
+
+0:12:20.8 --> 0:12:23.7
+But it's also not achieving the same thing because when you
+
+0:12:23.7 --> 0:12:27.5
+splice out, you just lower the capacity of your channel.
+
+0:12:27.8 --> 0:12:31.1
+So, submarine swaps are useful for merchants who want to
+
+0:12:31.1 --> 0:12:32.9
+have incoming capacity.
+
+0:12:33.2 --> 0:12:35.8
+And they cannot achieve that with a splice, I suppose.
+
+0:12:36.3 --> 0:12:39.2
+Even if splicing would only add capacity to your side, so
+
+0:12:39.2 --> 0:12:41.9
+it wouldn't increase the amount of money that you can
+
+0:12:41.9 --> 0:12:42.6
+receive.
+
+0:12:42.7 --> 0:12:43.4
+That's what you mean, right?
+
+0:12:43.9 --> 0:12:44.1
+Right.
+
+0:12:44.2 --> 0:12:45.7
+But we are talking about splicing out.
+
+0:12:45.7 --> 0:12:48.2
+I mean, we are talking, yeah, yeah, yeah.
+
+0:12:48.2 --> 0:12:50.0
+But even in the other direction, right?
+
+0:12:50.7 --> 0:12:53.4
+There was also another piece of feedback from RoastBeef
+
+0:12:53.4 --> 0:12:57.9
+that I think you touched on a bit already under the header
+
+0:12:57.9 --> 0:13:01.3
+in our write-up of dedicated logic required for submarine
+
+0:13:01.3 --> 0:13:01.8
+swaps.
+
+0:13:02.4 --> 0:13:02.7
+Yeah.
+
+0:13:03.1 --> 0:13:04.3
+Maybe you can speak to that.
+
+0:13:05.0 --> 0:13:05.9
+Well, it's the same.
+
+0:13:05.9 --> 0:13:10.0
+The dedicated logic has to be with the on-chain part
+
+0:13:10.0 --> 0:13:14.7
+because you need, like I said, you need to sweep funds on-
+
+0:13:14.7 --> 0:13:15.5
+chain.
+
+0:13:15.8 --> 0:13:18.4
+So, there has to be some code that does that.
+
+0:13:19.2 --> 0:13:23.1
+My proposal is not about removing that.
+
+0:13:23.1 --> 0:13:24.1
+It's impossible to remove.
+
+0:13:24.2 --> 0:13:28.2
+Indeed, you need to have some client that is able to do
+
+0:13:28.2 --> 0:13:28.8
+that.
+
+0:13:29.6 --> 0:13:33.2
+But this doesn't have to be the same as the client that is
+
+0:13:33.2 --> 0:13:35.7
+doing the on-chain payment.
+
+0:13:35.9 --> 0:13:38.5
+And it also doesn't have to be the same entity.
+
+0:13:38.5 --> 0:13:40.4
+It doesn't have to be the same person.
+
+0:13:40.4 --> 0:13:43.4
+So, this is why I was mentioning that it would enable
+
+0:13:43.4 --> 0:13:44.4
+competition.
+
+0:13:45.5 --> 0:13:50.1
+For example, you can understand that if Lightning Loops had
+
+0:13:50.1 --> 0:13:54.7
+a client that shows an invoice, then instead of paying
+
+0:13:54.7 --> 0:13:58.4
+directly with the local L&D, they could actually show a
+
+0:13:58.4 --> 0:14:00.0
+Lightning invoice.
+
+0:14:00.6 --> 0:14:03.1
+And this invoice could be paid by any wallet.
+
+0:14:03.8 --> 0:14:05.7
+So, they could have more users.
+
+0:14:05.7 --> 0:14:09.2
+They could also, of course, lose users because some users
+
+0:14:09.2 --> 0:14:12.3
+could, I mean, the L&D users could decide to use a
+
+0:14:12.3 --> 0:14:15.6
+different service than Lightning Loop more easily.
+
+0:14:15.6 --> 0:14:19.6
+Because currently, the situation is that a service that is
+
+0:14:19.6 --> 0:14:23.9
+trying to compete with them, such as Bolt, Bolt, with a Z,
+
+0:14:23.9 --> 0:14:26.6
+is exposing itself to this risk.
+
+0:14:26.8 --> 0:14:30.1
+This risk of the briefing attack because they have to pay
+
+0:14:30.1 --> 0:14:31.8
+the on-chain fee first.
+
+0:14:31.8 --> 0:14:35.8
+So, my proposal, the goal is just to make competition
+
+0:14:35.8 --> 0:14:38.8
+possible in a way that is trustless.
+
+0:14:39.7 --> 0:14:41.5
+Murch, what else should we be asking about?
+
+0:14:41.9 --> 0:14:45.2
+Honestly, this is a little bit out of my area of expertise.
+
+0:14:45.6 --> 0:14:47.9
+So, I think my questions are answered.
+
+0:14:48.6 --> 0:14:49.4
+Yeah, okay.
+
+0:14:49.6 --> 0:14:52.9
+My feeling is that I'm not sure whether...
+
+0:14:52.9 --> 0:14:56.6
+Okay, I don't want to sound pessimistic, but I'm not sure
+
+0:14:56.6 --> 0:15:00.7
+whether my proposal is really understood well by everybody.
+
+0:15:01.3 --> 0:15:05.9
+But I do see that both these companies who are designing
+
+0:15:05.9 --> 0:15:09.9
+the protocol, Lightning Labs and I think,
+
+0:15:10.5 --> 0:15:11.5
+they propose...
+
+0:15:11.5 --> 0:15:16.1
+I mean, they have this business model either with the
+
+0:15:16.1 --> 0:15:20.9
+submarine swap service or with the just-in-time channels,
+
+0:15:21.4 --> 0:15:24.2
+and they do not open source their service.
+
+0:15:24.5 --> 0:15:27.9
+So, I'm wondering whether there is a conflict of interest
+
+0:15:27.9 --> 0:15:31.0
+here, because the fact that they don't open source it means
+
+0:15:31.0 --> 0:15:33.5
+that they are probably not willing to play the game of
+
+0:15:33.5 --> 0:15:34.8
+competition there.
+
+0:15:34.8 --> 0:15:36.8
+So, yeah, it's a bit...
+
+0:15:36.8 --> 0:15:40.2
+Well, I'm not sure if that's fair to say, given that they
+
+0:15:40.2 --> 0:15:43.8
+built their business model around it, and they have tooling
+
+0:15:43.8 --> 0:15:44.6
+for it now.
+
+0:15:44.7 --> 0:15:48.1
+So, I wouldn't call it unfair if they say, well, we don't
+
+0:15:48.1 --> 0:15:50.5
+need this because we have it already.
+
+0:15:51.3 --> 0:15:51.7
+But...
+
+0:15:51.7 --> 0:15:55.8
+It's perfectly fine not to open source their services.
+
+0:15:56.1 --> 0:15:57.9
+I totally accept that.
+
+0:15:58.1 --> 0:16:00.4
+Where I am not sure...
+
+0:16:00.4 --> 0:16:02.9
+What I'm saying is that I'm not sure if it's a good thing
+
+0:16:02.9 --> 0:16:04.5
+that they also design...
+
+0:16:04.5 --> 0:16:09.6
+They do design the protocol, and they might not be incentiv
+
+0:16:09.6 --> 0:16:11.1
+ized to...
+
+0:16:11.1 --> 0:16:14.4
+I mean, they might not see the interest of this proposal
+
+0:16:14.4 --> 0:16:16.4
+because it doesn't go in...
+
+0:16:16.4 --> 0:16:17.4
+It doesn't favor them.
+
+0:16:17.6 --> 0:16:18.2
+Yeah, yeah.
+
+0:16:18.7 --> 0:16:20.0
+I can agree with that.
+
+0:16:20.0 --> 0:16:22.4
+I think that is a slightly different nuance.
+
+0:16:22.4 --> 0:16:25.5
+But, yeah, so for them, it's maybe not as important to
+
+0:16:25.5 --> 0:16:28.4
+solve this problem anymore because they have solutions in
+
+0:16:28.4 --> 0:16:29.2
+place already.
+
+0:16:29.9 --> 0:16:32.4
+And given that they are contributors to the protocol
+
+0:16:32.4 --> 0:16:35.9
+discussion, they just might not need to prioritize it like
+
+0:16:35.9 --> 0:16:36.9
+you have to.
+
+0:16:37.4 --> 0:16:40.1
+Yeah, they have solutions, and they are in a dominant
+
+0:16:40.1 --> 0:16:40.9
+position.
+
+0:16:41.3 --> 0:16:44.0
+So, Thomas, I guess the call to action for the audience is
+
+0:16:44.0 --> 0:16:47.2
+if they're curious on the technicals, obviously read the
+
+0:16:47.2 --> 0:16:49.5
+mailing list discussion that's going on.
+
+0:16:49.5 --> 0:16:52.9
+If they are in the business of providing these sorts of
+
+0:16:52.9 --> 0:16:56.9
+services or considering providing these sorts of services,
+
+0:16:56.9 --> 0:17:00.2
+namely the submarine swaps and the just-in-time channels,
+
+0:17:00.2 --> 0:17:03.2
+potentially lightning service providers, etc., to maybe
+
+0:17:03.2 --> 0:17:07.7
+weigh in on this discussion to make sure that businesses
+
+0:17:07.7 --> 0:17:12.3
+and users and library developers are being heard in this
+
+0:17:12.3 --> 0:17:13.6
+discussion.
+
+0:17:14.1 --> 0:17:16.9
+Would you have any other call to action for the listeners?
+
+0:17:17.7 --> 0:17:20.6
+Well, I mean, they should maybe...
+
+0:17:20.6 --> 0:17:24.2
+I mean, if they don't really understand how it works, maybe
+
+0:17:24.2 --> 0:17:27.4
+they should just play with submarine swaps, with the
+
+0:17:27.4 --> 0:17:30.9
+different providers that exist, that they would better
+
+0:17:30.9 --> 0:17:33.6
+grasp exactly what I'm talking about.
+
+0:17:33.6 --> 0:17:38.2
+Like, how is it different to use lightning loops and to use
+
+0:17:38.2 --> 0:17:38.8
+bolts?
+
+0:17:39.8 --> 0:17:42.3
+Okay, I cannot really say that bolts is a satisfying
+
+0:17:42.3 --> 0:17:45.6
+alternative because it's using JavaScript.
+
+0:17:46.3 --> 0:17:50.0
+So, it's also not completely costless.
+
+0:17:50.2 --> 0:17:53.9
+But at least you would understand that they show an invoice
+
+0:17:53.9 --> 0:17:57.9
+and you can pay that invoice with any wallet, basically.
+
+0:17:58.2 --> 0:17:59.2
+So, it's very different.
+
+0:17:59.2 --> 0:18:01.2
+Initially, when I...
+
+0:18:01.2 --> 0:18:04.4
+I mean, okay, now the...
+
+0:18:04.4 --> 0:18:08.0
+What I want to do in Electrum is to have this just-in-time
+
+0:18:08.0 --> 0:18:10.2
+channel service implemented.
+
+0:18:10.9 --> 0:18:15.2
+But initially, we also considered to use submarine swaps as
+
+0:18:15.2 --> 0:18:19.2
+a way to receive on-chain when you do not have any channels
+
+0:18:19.2 --> 0:18:19.6
+.
+
+0:18:20.1 --> 0:18:22.3
+Instead of having the service open channel to you, they
+
+0:18:22.3 --> 0:18:24.3
+would just do a submarine swap to you.
+
+0:18:24.7 --> 0:18:25.8
+But it's the same story.
+
+0:18:26.0 --> 0:18:28.8
+I mean, so the sender and the receiver are different
+
+0:18:28.8 --> 0:18:29.6
+entities.
+
+0:18:29.8 --> 0:18:34.5
+And the sender needs to send prepayment unless the service
+
+0:18:34.5 --> 0:18:37.9
+takes the risk of the crashing attack.
+
+0:18:38.4 --> 0:18:39.6
+Well, Thomas, thank you.
+
+0:18:39.9 --> 0:18:40.0
+Yeah.
+
+0:18:40.5 --> 0:18:40.9
+Yeah.
+
+0:18:41.0 --> 0:18:44.6
+Thanks for providing an overview of your proposal and some
+
+0:18:44.6 --> 0:18:46.1
+of the context here.
+
+0:18:46.5 --> 0:18:50.1
+If folks are interested, I would encourage them to jump on
+
+0:18:50.1 --> 0:18:54.8
+the mailing list to Opine per Thomas' seeking feedback and
+
+0:18:54.8 --> 0:18:58.7
+potentially some additional voices compared to who's Opine
+
+0:18:58.7 --> 0:18:59.4
+so far.
+
+0:19:00.1 --> 0:19:01.7
+Thomas, you're welcome to stay on.
+
+0:19:01.8 --> 0:19:04.3
+Thanks for joining us for this newsletter.
+
+0:19:04.6 --> 0:19:06.1
+But if you need to jump, we understand.
+
+0:19:06.6 --> 0:19:07.0
+Thank you.
+
+0:19:07.0 --> 0:19:07.1
+Thank you.
+
+0:19:07.2 --> 0:19:11.2
+And yeah, I just wanted to add that we are going to also
+
+0:19:11.2 --> 0:19:13.7
+help design this in Bolt 12.
+
+0:19:13.9 --> 0:19:15.9
+I mean, I'm not religious about Bolt 11.
+
+0:19:16.4 --> 0:19:19.6
+I just want this to happen as quickly as possible because I
+
+0:19:19.6 --> 0:19:23.0
+think it's important for the general ecosystem.
+
+0:19:23.4 --> 0:19:23.5
+Yeah.
+
+0:19:23.6 --> 0:19:23.8
+Okay.
+
+0:19:23.9 --> 0:19:24.7
+Thanks for having me.
+
+0:19:25.1 --> 0:19:25.6
+Thanks, Thomas.
+
+0:19:27.4 --> 0:19:30.0
+Next segment of the newsletter is related to our weekly
+
+0:19:30.0 --> 0:19:32.5
+series we've been doing for the last few weeks about
+
+0:19:32.5 --> 0:19:34.0
+waiting for confirmation.
+
+0:19:34.0 --> 0:19:37.6
+This is waiting for confirmation number six titled Policy
+
+0:19:37.6 --> 0:19:38.7
+Consistency.
+
+0:19:39.7 --> 0:19:43.2
+Merch, last week we talked about policy rules, which are
+
+0:19:43.2 --> 0:19:47.0
+these additional set of rules around transaction validation
+
+0:19:47.0 --> 0:19:50.8
+that are applied in addition to Bitcoin consensus rules.
+
+0:19:51.0 --> 0:19:54.7
+And since these policy rules aren't consensus, someone
+
+0:19:54.7 --> 0:19:58.5
+operating a node kind of has a large degree of subjectivity
+
+0:19:58.5 --> 0:20:02.2
+about which policies to enforce and to what degree.
+
+0:20:02.4 --> 0:20:04.3
+Merch, maybe you can opine a bit.
+
+0:20:04.5 --> 0:20:07.2
+What do you think listeners should be thinking about when
+
+0:20:07.2 --> 0:20:10.1
+considering their policy specifically relative to the rest
+
+0:20:10.1 --> 0:20:11.1
+of the network?
+
+0:20:11.1 --> 0:20:15.2
+Yeah, it's funny that you're starting off like that because
+
+0:20:15.2 --> 0:20:19.1
+we originally had titled this section as policy as an emer
+
+0:20:19.1 --> 0:20:22.3
+gent construct from individual choices.
+
+0:20:22.7 --> 0:20:26.0
+But the more we looked into all the settings that we
+
+0:20:26.0 --> 0:20:30.5
+provide in Bitcoin Core and thinking about the use cases in
+
+0:20:30.5 --> 0:20:33.6
+which people might want to change them,
+
+0:20:33.6 --> 0:20:37.9
+we found that actually we exposed very little of the policy
+
+0:20:37.9 --> 0:20:40.4
+rules to user configuration.
+
+0:20:41.3 --> 0:20:45.1
+And we have not come up with a ton of choices that users
+
+0:20:45.1 --> 0:20:48.9
+can make right now that make sense to us.
+
+0:20:48.9 --> 0:20:54.3
+So mostly the things that I've brought along as ones that
+
+0:20:54.3 --> 0:20:59.9
+can be changed easily are how quickly transactions expire
+
+0:20:59.9 --> 0:21:04.5
+from your mempool and how big your mempool is.
+
+0:21:05.0 --> 0:21:08.8
+And those, I think, are mostly relevant if you're doing
+
+0:21:08.8 --> 0:21:12.9
+some sort of data analysis or if you have a reason to keep
+
+0:21:12.9 --> 0:21:16.2
+transactions around longer than usual.
+
+0:21:16.5 --> 0:21:20.2
+Other than that, it actually seems to me that we have been
+
+0:21:20.2 --> 0:21:24.4
+fairly conservative in providing options to change policy.
+
+0:21:25.1 --> 0:21:28.3
+And I want to get a little more into why that is the case.
+
+0:21:28.7 --> 0:21:32.0
+So I think this is a little touched upon before in the
+
+0:21:32.0 --> 0:21:34.4
+other posts that we have made.
+
+0:21:34.9 --> 0:21:38.7
+But really, overall, our goal is that every mempool has the
+
+0:21:38.7 --> 0:21:40.4
+same transactions.
+
+0:21:40.4 --> 0:21:44.5
+Because when we have the same content in our mempools, all
+
+0:21:44.5 --> 0:21:47.6
+of us can estimate better the fee rates.
+
+0:21:48.2 --> 0:21:51.1
+We can better anticipate what will be in the next block.
+
+0:21:51.2 --> 0:21:54.5
+And we can relay blocks more quickly using compact block
+
+0:21:54.5 --> 0:21:55.1
+relay.
+
+0:21:55.6 --> 0:21:59.8
+But, of course, the transactions, unconfirmed transactions,
+
+0:21:59.8 --> 0:22:02.5
+are not protected by proof of work.
+
+0:22:02.8 --> 0:22:05.2
+They are just anyone can write them.
+
+0:22:05.4 --> 0:22:08.9
+Anyone can write multiple versions that spent the same UTX
+
+0:22:08.9 --> 0:22:09.3
+Os.
+
+0:22:09.3 --> 0:22:13.5
+So they're a DOS vector that is much more accessible to
+
+0:22:13.5 --> 0:22:16.7
+users than, for example, blocks.
+
+0:22:16.7 --> 0:22:23.4
+Because blocks have to be substantiated with proof of work.
+
+0:22:23.4 --> 0:22:26.8
+And therefore, it's really expensive to create any
+
+0:22:26.8 --> 0:22:30.5
+meaningful amount of data to propagate blocks with.
+
+0:22:31.4 --> 0:22:34.6
+So while our goal would be to have homogenous mempools
+
+0:22:34.6 --> 0:22:36.4
+across the network,
+
+0:22:36.6 --> 0:22:41.2
+we actually only forward transactions at best effort across
+
+0:22:41.2 --> 0:22:42.5
+the network.
+
+0:22:42.5 --> 0:22:45.5
+So we are trying to get every transaction to everyone, but
+
+0:22:45.5 --> 0:22:46.9
+we can't guarantee it.
+
+0:22:47.2 --> 0:22:50.8
+And especially in a dynamic environment where nodes come
+
+0:22:50.8 --> 0:22:52.8
+online and go offline at will,
+
+0:22:53.4 --> 0:22:56.6
+they might just not be around when a transaction is relayed
+
+0:22:56.6 --> 0:22:57.1
+to them,
+
+0:22:58.0 --> 0:23:00.9
+or when a transaction is first submitted to the network and
+
+0:23:00.9 --> 0:23:02.5
+relayed among peers.
+
+0:23:03.1 --> 0:23:07.0
+And it doesn't make sense to go back and continuously reb
+
+0:23:07.0 --> 0:23:09.2
+roadcast all transactions,
+
+0:23:09.2 --> 0:23:11.6
+as that will just increase the bandwidth use.
+
+0:23:12.1 --> 0:23:16.1
+And for the most part, the nodes that do absolutely need to
+
+0:23:16.1 --> 0:23:17.8
+get all transactions,
+
+0:23:18.1 --> 0:23:20.2
+they tend to be online all the time anyway.
+
+0:23:21.1 --> 0:23:21.9
+So, yeah.
+
+0:23:22.1 --> 0:23:23.3
+Does that make sense so far?
+
+0:23:23.5 --> 0:23:23.7
+Yeah.
+
+0:23:23.9 --> 0:23:24.4
+Yeah, that's great.
+
+0:23:24.8 --> 0:23:25.2
+Keep going.
+
+0:23:25.8 --> 0:23:26.1
+Okay.
+
+0:23:26.2 --> 0:23:29.6
+So one point that has come up a little bit also in the
+
+0:23:29.6 --> 0:23:32.5
+context of increasing your mempool size
+
+0:23:32.5 --> 0:23:35.9
+and your expiration times is that it changes what
+
+0:23:35.9 --> 0:23:41.4
+interactions you can have with fee bumping and CPFPing
+
+0:23:41.4 --> 0:23:42.1
+transactions.
+
+0:23:42.3 --> 0:23:46.9
+So, for example, if your parent transaction has too low of
+
+0:23:46.9 --> 0:23:47.8
+a fee rate,
+
+0:23:48.4 --> 0:23:51.2
+and the fee rate gets enforced individually on every
+
+0:23:51.2 --> 0:23:52.8
+transaction right now,
+
+0:23:52.9 --> 0:23:54.7
+because we don't have package relay yet,
+
+0:23:54.7 --> 0:23:57.9
+then you wouldn't be able to submit the parent transaction
+
+0:23:57.9 --> 0:23:59.5
+to your own mempool anymore,
+
+0:23:59.5 --> 0:24:03.6
+if it's below the mempool's dynamic minimum fee rate.
+
+0:24:03.7 --> 0:24:06.4
+So if you have a bigger mempool, of course, you can still
+
+0:24:06.4 --> 0:24:08.4
+submit the parent transaction
+
+0:24:08.4 --> 0:24:11.9
+and then submit the child transaction with the high fee to
+
+0:24:11.9 --> 0:24:15.3
+have a package fee rate across the two of them
+
+0:24:15.3 --> 0:24:17.2
+that is sufficient to get mined.
+
+0:24:17.2 --> 0:24:21.2
+But you're sort of lying to yourself a little bit if none
+
+0:24:21.2 --> 0:24:24.4
+of your peers have similarly big mempools
+
+0:24:24.4 --> 0:24:26.5
+and therefore none of your peers accept the parent
+
+0:24:26.5 --> 0:24:27.2
+transaction
+
+0:24:27.2 --> 0:24:31.6
+and therefore you see your package in your mempool,
+
+0:24:31.9 --> 0:24:36.0
+but it still doesn't get to the minors because none of your
+
+0:24:36.0 --> 0:24:38.3
+peers actually accept it to their mempools
+
+0:24:38.3 --> 0:24:41.0
+and so it doesn't get relayed across the network.
+
+0:24:41.0 --> 0:24:45.6
+Similarly with RBF, if your mempool is smaller, you might
+
+0:24:45.6 --> 0:24:48.7
+drop transactions earlier than other people
+
+0:24:48.7 --> 0:24:52.3
+and then would be able to submit a new transaction that
+
+0:24:52.3 --> 0:24:55.7
+spends the same inputs that gets accepted to your mempool
+
+0:24:55.7 --> 0:24:59.2
+because your mempool no longer has the original that was in
+
+0:24:59.2 --> 0:24:59.7
+conflict
+
+0:24:59.7 --> 0:25:03.2
+and you don't have to consider the RBF rules in that case
+
+0:25:03.2 --> 0:25:06.3
+because the original is already gone from your mempool,
+
+0:25:06.3 --> 0:25:09.9
+so you don't need to have, you don't have to exceed the
+
+0:25:09.9 --> 0:25:10.9
+absolute fee,
+
+0:25:10.9 --> 0:25:14.5
+you don't have to exceed the fee rate by a certain margin,
+
+0:25:15.1 --> 0:25:17.0
+you just can submit a new transaction.
+
+0:25:17.3 --> 0:25:21.1
+But again, if nobody else has the small mempool as you,
+
+0:25:21.5 --> 0:25:25.5
+they might still have the original and they will apply the
+
+0:25:25.5 --> 0:25:26.5
+RBF rules
+
+0:25:26.5 --> 0:25:29.9
+if your transaction hasn't signaled replaceability
+
+0:25:29.9 --> 0:25:32.5
+or even if it has signaled replaceability,
+
+0:25:32.5 --> 0:25:36.1
+you need to overshoot by a certain margin for the
+
+0:25:36.1 --> 0:25:39.0
+replacement to overwrite the original.
+
+0:25:39.3 --> 0:25:43.0
+So whenever your mempool size differs from that of your
+
+0:25:43.0 --> 0:25:43.7
+peers,
+
+0:25:44.0 --> 0:25:46.8
+you might be able to have interactions with your mempool
+
+0:25:46.8 --> 0:25:49.7
+that are not replicated across the network
+
+0:25:49.7 --> 0:25:53.2
+and therefore might not have the effect that you intend
+
+0:25:53.2 --> 0:25:54.5
+across the network
+
+0:25:54.5 --> 0:25:56.5
+and especially in the minors mempools.
+
+0:25:57.1 --> 0:26:02.0
+And what I'm basically saying is if we all generally run
+
+0:26:02.0 --> 0:26:04.8
+with the same values for our mempools,
+
+0:26:04.8 --> 0:26:09.4
+we will experience the best outcome because our mempools
+
+0:26:09.4 --> 0:26:10.8
+will behave similarly
+
+0:26:10.8 --> 0:26:13.7
+when you can submit new transactions to your mempool.
+
+0:26:14.0 --> 0:26:16.7
+You can expect them to also be submitted to other people's
+
+0:26:16.7 --> 0:26:17.5
+mempools.
+
+0:26:17.8 --> 0:26:20.4
+You can expect them to arrive at the minors.
+
+0:26:20.8 --> 0:26:26.8
+In a way, I'm hoping that it illustrates why we should all
+
+0:26:26.8 --> 0:26:28.7
+be converging on similar policies.
+
+0:26:29.7 --> 0:26:32.5
+And right now, I actually don't see a ton of policies
+
+0:26:32.5 --> 0:26:36.6
+where people should have vastly diverging opinions
+
+0:26:36.6 --> 0:26:38.5
+unless they have specific use cases.
+
+0:26:38.9 --> 0:26:41.4
+Like, for example, mempool.space certainly wants to run
+
+0:26:41.4 --> 0:26:42.4
+with a bigger mempool
+
+0:26:42.4 --> 0:26:45.1
+in order to show all the transactions that are still
+
+0:26:45.1 --> 0:26:45.6
+waiting
+
+0:26:45.6 --> 0:26:48.0
+that most nodes have dropped already.
+
+0:26:48.6 --> 0:26:51.1
+Or, yeah, that might also make sense for a miner.
+
+0:26:51.3 --> 0:26:55.1
+But, yeah, that's pretty much the gist of our post this
+
+0:26:55.1 --> 0:26:55.8
+week.
+
+0:26:56.6 --> 0:26:59.8
+Do you feel that lately, these last six months,
+
+0:26:59.9 --> 0:27:03.4
+since there's been a bunch of interesting protocols
+
+0:27:03.4 --> 0:27:06.5
+using the Bitcoin blockchain,
+
+0:27:06.8 --> 0:27:11.1
+that there is a pressure to change any of these policy
+
+0:27:11.1 --> 0:27:11.8
+rules?
+
+0:27:11.8 --> 0:27:14.7
+So, for example, we've had Yoast on,
+
+0:27:14.8 --> 0:27:17.6
+and there's other individuals and projects
+
+0:27:17.6 --> 0:27:21.6
+that are doing things like relaying certain transactions
+
+0:27:21.6 --> 0:27:22.7
+through Noster.
+
+0:27:23.4 --> 0:27:28.9
+And we have people submitting non-standard transactions
+
+0:27:28.9 --> 0:27:33.5
+directly to miners to get four megabyte transactions
+
+0:27:33.5 --> 0:27:34.1
+approved
+
+0:27:34.1 --> 0:27:39.3
+or, for whatever reason, routing transactions to mempool
+
+0:27:39.3 --> 0:27:40.6
+spaces,
+
+0:27:40.9 --> 0:27:43.4
+new transaction accelerator, etc.
+
+0:27:44.0 --> 0:27:46.4
+Like, are those, in your mind,
+
+0:27:46.6 --> 0:27:51.8
+pressures to loosen the policy in any way at the Bitcoin
+
+0:27:51.8 --> 0:27:52.6
+core level?
+
+0:27:52.6 --> 0:27:56.5
+I think it's certainly a prompt to look at
+
+0:27:56.5 --> 0:27:59.7
+whether all of our standardness rules and policy settings
+
+0:27:59.7 --> 0:28:00.7
+still make sense.
+
+0:28:01.4 --> 0:28:04.5
+And there was also a very good write-up by Instagips
+
+0:28:04.5 --> 0:28:05.2
+recently
+
+0:28:05.2 --> 0:28:09.2
+that we want to actually get into a little bit next week
+
+0:28:09.2 --> 0:28:13.3
+that looks at all the policies and the reasons why we have
+
+0:28:13.3 --> 0:28:14.1
+those.
+
+0:28:14.4 --> 0:28:16.1
+So, if you can wait a little,
+
+0:28:16.3 --> 0:28:18.3
+we'll have something on that next week, hopefully.
+
+0:28:18.9 --> 0:28:20.4
+But for the most part,
+
+0:28:20.9 --> 0:28:27.8
+while Bitcoin is a system that is stupid at the protocol
+
+0:28:27.8 --> 0:28:28.1
+level
+
+0:28:28.1 --> 0:28:32.6
+and the intelligence mostly sits on the edge of the network
+
+0:28:32.6 --> 0:28:36.1
+where people can craft more complicated contracts,
+
+0:28:36.1 --> 0:28:38.3
+but on the chain,
+
+0:28:38.9 --> 0:28:41.9
+we only see the predicates,
+
+0:28:42.7 --> 0:28:49.1
+some sort of logical prompt that is proven to be afforded
+
+0:28:49.1 --> 0:28:53.1
+or that has been fulfilled by some witness.
+
+0:28:53.7 --> 0:28:55.2
+That's the system that we have.
+
+0:28:55.3 --> 0:28:57.2
+We don't want to run the smart contracts
+
+0:28:57.2 --> 0:28:59.2
+where everybody has to run the smart contract
+
+0:28:59.2 --> 0:29:02.2
+on their own machine in order to see what the outcome was.
+
+0:29:02.6 --> 0:29:05.6
+We want to have the smart contracts
+
+0:29:05.6 --> 0:29:08.8
+where people prove that they have fulfilled the conditions
+
+0:29:08.8 --> 0:29:09.5
+of the contract
+
+0:29:09.5 --> 0:29:11.7
+and you never need to learn what the conditions were.
+
+0:29:12.1 --> 0:29:16.7
+So, when I think about what I want to see in the Bitcoin
+
+0:29:16.7 --> 0:29:17.1
+network
+
+0:29:17.1 --> 0:29:18.6
+and what my focus is,
+
+0:29:19.1 --> 0:29:21.3
+it's Bitcoin, the currency,
+
+0:29:21.7 --> 0:29:23.8
+and that's my focus.
+
+0:29:24.4 --> 0:29:28.4
+Honestly, I see people doing inscriptions, for example,
+
+0:29:28.6 --> 0:29:31.2
+and while that's all fine and dandy
+
+0:29:31.2 --> 0:29:35.3
+and they can use the blockchain as a very inefficient
+
+0:29:35.3 --> 0:29:35.8
+medium
+
+0:29:35.8 --> 0:29:37.2
+for publishing data,
+
+0:29:37.2 --> 0:29:40.8
+I don't think that's what we're interested in developing
+
+0:29:40.8 --> 0:29:42.0
+and building.
+
+0:29:42.7 --> 0:29:45.1
+So, if they have a bit of a hype for a few months
+
+0:29:45.1 --> 0:29:47.9
+and increase the demand for blog space,
+
+0:29:48.1 --> 0:29:52.2
+that's fine and it seems to be tapering off now
+
+0:29:52.2 --> 0:29:54.5
+and that's more than fine as well.
+
+0:29:55.0 --> 0:29:56.3
+But other than that,
+
+0:29:56.5 --> 0:29:59.3
+I have not really seen big pressures
+
+0:29:59.3 --> 0:30:07.8
+or good, well-founded reasons for revisiting standardness.
+
+0:30:08.0 --> 0:30:10.8
+There was a proposal to drop all standardness rules,
+
+0:30:11.1 --> 0:30:14.5
+which I don't think showed any good evidence
+
+0:30:14.5 --> 0:30:16.1
+that this is the right way to go.
+
+0:30:16.7 --> 0:30:19.6
+There is, of course, the use case that we don't have
+
+0:30:19.6 --> 0:30:20.8
+package relay yet,
+
+0:30:21.0 --> 0:30:24.3
+which was an issue for Lightning implementations
+
+0:30:24.3 --> 0:30:26.5
+around the peak fee rates,
+
+0:30:27.0 --> 0:30:28.8
+where they ran into the issue
+
+0:30:28.8 --> 0:30:31.0
+where they couldn't submit parent transactions anymore
+
+0:30:31.0 --> 0:30:32.5
+in order to CPFP them.
+
+0:30:33.2 --> 0:30:35.9
+And maybe that's a good makeshift solution
+
+0:30:35.9 --> 0:30:38.8
+until we do get package relay on the network
+
+0:30:38.8 --> 0:30:44.1
+to have a way to get parents with their children to minors,
+
+0:30:44.2 --> 0:30:47.5
+or maybe minors should have a way
+
+0:30:47.5 --> 0:30:52.2
+to allow you to submit that directly to them intermittently
+
+0:30:52.2 --> 0:30:52.4
+.
+
+0:30:52.9 --> 0:30:53.7
+But in the long run,
+
+0:30:53.8 --> 0:30:56.4
+we want that to be fixed at the protocol level
+
+0:30:56.4 --> 0:30:59.7
+where people are able to submit
+
+0:30:59.7 --> 0:31:03.1
+the most worthy transactions to be mined
+
+0:31:03.1 --> 0:31:06.1
+in a way that it propagates on the network proper.
+
+0:31:06.8 --> 0:31:09.3
+So, yeah, I have not seen a lot of evidence
+
+0:31:09.3 --> 0:31:11.6
+that our standardness rules are completely wrong.
+
+0:31:11.6 --> 0:31:15.3
+I don't think that inscriptions offer whatsoever
+
+0:31:15.3 --> 0:31:17.6
+any reason to change standardness.
+
+0:31:18.0 --> 0:31:21.2
+And, yeah, we're working on the one for Lightning.
+
+0:31:21.4 --> 0:31:22.0
+Did I miss any?
+
+0:31:22.2 --> 0:31:23.2
+I don't think so.
+
+0:31:23.6 --> 0:31:25.4
+No, that was a good response.
+
+0:31:25.6 --> 0:31:27.4
+Thanks for giving your opinion on that.
+
+0:31:27.7 --> 0:31:31.9
+You alluded to the topic of next week's entry in this
+
+0:31:31.9 --> 0:31:32.4
+series,
+
+0:31:32.5 --> 0:31:35.2
+which is what policies have been adopted
+
+0:31:35.2 --> 0:31:38.1
+in order to fit the network's interest as a whole.
+
+0:31:38.4 --> 0:31:40.6
+And so I guess we'll look forward to that next week.
+
+0:31:40.6 --> 0:31:42.3
+Anything else you'd say in wrapping up?
+
+0:31:42.6 --> 0:31:42.8
+No.
+
+0:31:43.2 --> 0:31:43.7
+Yeah.
+
+0:31:44.2 --> 0:31:46.7
+I'm curious myself what I'll write for next week.
+
+0:31:46.9 --> 0:31:48.6
+So let's leave it at that.
+
+0:31:50.6 --> 0:31:51.1
+Awesome.
+
+0:31:52.3 --> 0:31:55.4
+Next section of the newsletter is our monthly segment
+
+0:31:55.4 --> 0:31:57.8
+in which we feature interesting updates
+
+0:31:57.8 --> 0:31:59.8
+to Bitcoin wallets and services.
+
+0:32:00.7 --> 0:32:04.7
+And we have seven of those, six of those this week.
+
+0:32:05.1 --> 0:32:08.9
+The first one is Greenlight, open sourcing some of their
+
+0:32:08.9 --> 0:32:09.5
+libraries.
+
+0:32:09.5 --> 0:32:13.7
+And so we had covered Greenlight in a previous changes to
+
+0:32:13.7 --> 0:32:15.7
+services and client software segment
+
+0:32:15.7 --> 0:32:20.8
+in which they announced their service, which is essentially
+
+0:32:20.8 --> 0:32:23.0
+core Lightning nodes in the cloud,
+
+0:32:23.0 --> 0:32:27.8
+in which you separate the node operation, which in this
+
+0:32:27.8 --> 0:32:30.3
+case, the provider is Blockstream,
+
+0:32:30.3 --> 0:32:34.9
+from the control of the funds held by the node, which would
+
+0:32:34.9 --> 0:32:35.7
+be the user.
+
+0:32:36.4 --> 0:32:39.6
+So you get a Lightning node, but you still control the
+
+0:32:39.6 --> 0:32:42.3
+funds and you don't have to worry about the node's
+
+0:32:42.3 --> 0:32:42.9
+operation
+
+0:32:42.9 --> 0:32:46.3
+as much as that's outsourced to a service provider.
+
+0:32:46.3 --> 0:32:50.3
+And so this bit of news was the announcement of open sour
+
+0:32:50.3 --> 0:32:54.5
+cing a bunch of libraries related to that Greenlight node in
+
+0:32:54.5 --> 0:32:55.6
+the cloud service.
+
+0:32:56.4 --> 0:33:00.5
+And so Greenlight exposes a bunch of services to users and
+
+0:33:00.5 --> 0:33:02.7
+developers over gRPC,
+
+0:33:03.1 --> 0:33:06.7
+which allow applications to integrate and also users then
+
+0:33:06.7 --> 0:33:09.0
+to manage and control their node,
+
+0:33:09.4 --> 0:33:12.2
+running the Blockstream infrastructure behind the scenes.
+
+0:33:12.2 --> 0:33:15.8
+And there's also a large number of different language bind
+
+0:33:15.8 --> 0:33:18.1
+ings for easier integration, etc.
+
+0:33:18.1 --> 0:33:21.7
+And I believe that Greenlight already has a few partners
+
+0:33:21.7 --> 0:33:24.1
+that are running on this infrastructure currently.
+
+0:33:25.2 --> 0:33:27.2
+Merch, thumbs up? All right.
+
+0:33:28.2 --> 0:33:31.8
+The next piece of software that we noted was TAPSIM.
+
+0:33:32.1 --> 0:33:34.9
+And this had actually come up in a previous newsletter.
+
+0:33:35.2 --> 0:33:38.7
+We were talking with Johan and there's a discussion of Matt
+
+0:33:38.7 --> 0:33:40.6
+in newsletter 254,
+
+0:33:40.9 --> 0:33:43.4
+but I thought it was worth noting again here.
+
+0:33:43.4 --> 0:33:47.4
+And TAPSIM is a script execution, debugging and
+
+0:33:47.4 --> 0:33:50.0
+visualization tool for TAPScript.
+
+0:33:50.5 --> 0:33:53.3
+And it's specifically built for using BTCD.
+
+0:33:53.5 --> 0:33:56.9
+So the Go implementation for Bitcoin.
+
+0:33:57.4 --> 0:34:01.7
+And it's inspired by a similar tool, BTCDeb, which is
+
+0:34:01.7 --> 0:34:03.2
+written by Kale Alm.
+
+0:34:04.0 --> 0:34:09.0
+And TAPSIM lets you hook into the BTCD's script execution
+
+0:34:09.0 --> 0:34:10.0
+engine.
+
+0:34:10.3 --> 0:34:13.3
+And then you can actually interact with that as you
+
+0:34:13.3 --> 0:34:16.9
+progress through the state of every step of the script
+
+0:34:16.9 --> 0:34:17.4
+execution.
+
+0:34:17.9 --> 0:34:21.4
+So you can actually use your keyboard left and right arrows
+
+0:34:21.4 --> 0:34:23.6
+to step through script execution.
+
+0:34:23.9 --> 0:34:26.5
+And then there's some visuals that go along with that,
+
+0:34:26.5 --> 0:34:29.7
+including visualizations for what does the script look like
+
+0:34:29.7 --> 0:34:30.0
+,
+
+0:34:30.1 --> 0:34:32.7
+the stack, the alt stack and the witness stack.
+
+0:34:33.0 --> 0:34:35.1
+So that was a pretty cool tool.
+
+0:34:35.7 --> 0:34:37.9
+Merch, I'm not sure if you got a chance to use that or if
+
+0:34:37.9 --> 0:34:41.3
+your familiarity is just the discussion we had previously.
+
+0:34:41.5 --> 0:34:43.7
+I'm not more familiar about this.
+
+0:34:43.9 --> 0:34:44.6
+It sounds fun.
+
+0:34:45.3 --> 0:34:49.9
+It sort of seems to fit a similar niche as a manuscript and
+
+0:34:49.9 --> 0:34:51.9
+manuscript policy,
+
+0:34:52.1 --> 0:34:57.2
+where you try to abstract away the actual TAP script from
+
+0:34:57.2 --> 0:35:01.0
+what the user needs to know and define.
+
+0:35:01.6 --> 0:35:05.4
+So I'm wondering if when someone has looked more at this,
+
+0:35:05.4 --> 0:35:08.2
+whether they are complementary or whether they're
+
+0:35:08.2 --> 0:35:10.2
+alternatives to each other more.
+
+0:35:10.3 --> 0:35:12.7
+Next piece of software is Bitcoin Keeper.
+
+0:35:13.5 --> 0:35:16.2
+So Bitcoin Keeper is a mobile wallet that supports multi-s
+
+0:35:16.2 --> 0:35:19.1
+ig and different hardware signing devices.
+
+0:35:19.5 --> 0:35:25.3
+And as of this 1.0.4 release, it also supports CoinJoin via
+
+0:35:25.3 --> 0:35:27.7
+the Whirlpool protocol.
+
+0:35:28.8 --> 0:35:33.1
+And I think it's the first iOS Whirlpool CoinJoin wallet.
+
+0:35:33.5 --> 0:35:37.2
+But I think it actually might also be the first CoinJoin
+
+0:35:37.2 --> 0:35:38.6
+wallet on iOS.
+
+0:35:39.0 --> 0:35:42.6
+Not 100% sure on that, but I thought that was notable to
+
+0:35:42.6 --> 0:35:45.9
+discuss as iOS users may have not had CoinJoin options
+
+0:35:45.9 --> 0:35:46.8
+previously.
+
+0:35:46.8 --> 0:35:48.5
+Merch, any thoughts on Bitcoin Keeper?
+
+0:35:48.9 --> 0:35:50.7
+I have also not looked at that one yet.
+
+0:35:51.5 --> 0:35:54.0
+Next piece of software is EtaWallet.
+
+0:35:54.2 --> 0:35:55.6
+I think I'm pronouncing that right.
+
+0:35:55.6 --> 0:36:00.4
+And that's a new Bitcoin mobile and Lightning wallet that
+
+0:36:00.4 --> 0:36:03.1
+is currently in test net only.
+
+0:36:03.1 --> 0:36:06.3
+So it's sort of in development, maybe even in the proof of
+
+0:36:06.3 --> 0:36:08.0
+concept realm right now.
+
+0:36:08.0 --> 0:36:10.9
+And it uses LDK behind the scenes for providing Lightning
+
+0:36:10.9 --> 0:36:14.9
+features in the wallet, as well as some different libraries
+
+0:36:14.9 --> 0:36:18.9
+from Synonym that built on top of LDK specifically for
+
+0:36:18.9 --> 0:36:20.8
+using in mobile apps.
+
+0:36:20.8 --> 0:36:24.4
+And one thing that was interesting about this wallet is
+
+0:36:24.4 --> 0:36:27.4
+that it was inspired from a design and usability
+
+0:36:27.4 --> 0:36:31.1
+perspective from the Bitcoin design community's reference
+
+0:36:31.1 --> 0:36:34.6
+design for a quote unquote daily spending wallet.
+
+0:36:34.6 --> 0:36:38.9
+So the Bitcoin design community puts out these open source
+
+0:36:38.9 --> 0:36:43.4
+reference designs based on their knowledge of usability and
+
+0:36:43.4 --> 0:36:47.5
+perhaps some research, what would be a good user flow for
+
+0:36:47.5 --> 0:36:49.5
+different scenarios.
+
+0:36:49.5 --> 0:36:52.1
+And so they came up with a collection of those different
+
+0:36:52.1 --> 0:36:54.8
+scenarios and put them into this daily spending wallet
+
+0:36:54.8 --> 0:36:55.9
+reference design.
+
+0:36:55.9 --> 0:37:00.9
+And the author of this software used that design and built
+
+0:37:00.9 --> 0:37:03.8
+a working wallet on top of that.
+
+0:37:03.8 --> 0:37:06.8
+So I thought that was interesting that these designs that
+
+0:37:06.8 --> 0:37:09.5
+had been put out open source were picked up and used in a
+
+0:37:09.5 --> 0:37:10.2
+wallet.
+
+0:37:12.1 --> 0:37:15.4
+Next piece of software is BTC Warp.
+
+0:37:15.8 --> 0:37:18.9
+BTC Warp is actually a proof of concept as well.
+
+0:37:19.5 --> 0:37:23.2
+And it uses ZK-SNARKs to prove the validity of the longest
+
+0:37:23.2 --> 0:37:25.2
+valid proof of work chain.
+
+0:37:25.2 --> 0:37:29.4
+And so for this initial proof of concept release, it's
+
+0:37:29.4 --> 0:37:32.5
+initially syncing for light clients.
+
+0:37:33.2 --> 0:37:38.0
+And as a quick TLDR on ZK-SNARKs, ZK-SNARKs allow you to
+
+0:37:38.0 --> 0:37:43.9
+generate a proof that some computation has some particular
+
+0:37:43.9 --> 0:37:47.8
+output in such a way that the proof can be verified
+
+0:37:47.8 --> 0:37:48.9
+extremely quickly,
+
+0:37:48.9 --> 0:37:52.6
+even if the underlying computation takes very long to run.
+
+0:37:52.6 --> 0:37:56.6
+That is me reading Vitalik's quote on ZK-SNARKs.
+
+0:37:56.6 --> 0:38:00.8
+The blog post that we noted pointed out that even light
+
+0:38:00.8 --> 0:38:05.8
+clients still need to store over 60 megabytes of data.
+
+0:38:06.2 --> 0:38:09.2
+And they know that they think that this is infeasible for
+
+0:38:09.2 --> 0:38:12.2
+some users, I guess, depending on the device or
+
+0:38:12.2 --> 0:38:13.2
+connectivity.
+
+0:38:13.2 --> 0:38:18.9
+And their proposal using ZK-SNARKs, these succinct proofs,
+
+0:38:18.9 --> 0:38:22.9
+BTC Warp would then allow these light clients to instantly
+
+0:38:22.9 --> 0:38:26.9
+verify proof of work chain with a bunch of less storage.
+
+0:38:26.9 --> 0:38:30.9
+In fact, only 30 kilobytes as opposed to 60 megabytes.
+
+0:38:30.9 --> 0:38:33.8
+And their goal is to be able to snark the full Bitcoin
+
+0:38:33.8 --> 0:38:37.1
+blockchain for full nodes, but they're starting with light
+
+0:38:37.1 --> 0:38:38.6
+nodes as a first step.
+
+0:38:38.6 --> 0:38:42.2
+That's kind of interesting because we just had talked about
+
+0:38:42.2 --> 0:38:44.3
+zero sync a couple of weeks ago.
+
+0:38:44.3 --> 0:38:48.3
+And zero sync is, from what I understand, doing exactly the
+
+0:38:48.3 --> 0:38:51.8
+same thing or trying to achieve the same thing where they
+
+0:38:51.8 --> 0:38:56.4
+have a snark based, not ZK-SNARK, but snark based proof of
+
+0:38:56.4 --> 0:38:58.3
+the header chain in the works right now.
+
+0:38:58.3 --> 0:39:02.0
+And I think they're also at the proof of concept stage.
+
+0:39:02.0 --> 0:39:05.9
+Yeah, I think zero sync was mentioned towards the end of
+
+0:39:05.9 --> 0:39:09.8
+the write up that these folks did who drafted the BTC Warp
+
+0:39:09.8 --> 0:39:14.0
+proof of concept and their blog post is fairly in depth.
+
+0:39:14.0 --> 0:39:18.0
+If you're into ZK or snark stuff, take a look at that.
+
+0:39:18.0 --> 0:39:20.7
+They wrote up a lot about their design choices and things
+
+0:39:20.7 --> 0:39:21.4
+like that.
+
+0:39:21.4 --> 0:39:25.2
+And we've noted the application to Bitcoin Lite clients
+
+0:39:25.2 --> 0:39:29.6
+here, but I think they have some other cross chain ideas
+
+0:39:29.6 --> 0:39:32.5
+for how this could be used as well.
+
+0:39:32.5 --> 0:39:35.2
+So I figured we'd highlight the Bitcoin portion and we'll
+
+0:39:35.2 --> 0:39:37.6
+leave it to anybody who's interested to figure out what
+
+0:39:37.6 --> 0:39:39.4
+they're doing with some of the cross chain stuff.
+
+0:39:39.4 --> 0:39:44.5
+Short correction, zero sync uses Starks and they here use
+
+0:39:44.5 --> 0:39:46.3
+Re-Case-SNARK.
+
+0:39:48.4 --> 0:39:55.0
+Last entry for this segment is LN Prototest 0.4, 0.0.4
+
+0:39:55.0 --> 0:39:56.8
+being released.
+
+0:39:56.8 --> 0:39:59.9
+There wasn't anything particular about this release that I
+
+0:39:59.9 --> 0:40:02.4
+wanted to highlight, but I don't think that we had
+
+0:40:02.4 --> 0:40:04.4
+highlighted this project previously.
+
+0:40:04.4 --> 0:40:07.6
+So LN Prototest is a project that is a test suite for
+
+0:40:07.6 --> 0:40:11.5
+Lightning, including quote, "A set of test helpers written
+
+0:40:11.5 --> 0:40:15.6
+in Python 3 designed to make it easy to write new tests
+
+0:40:15.6 --> 0:40:17.7
+when you propose changes to the Lightning Network Protocol,
+
+0:40:17.7 --> 0:40:22.0
+as well as testing existing implementations."
+
+0:40:22.0 --> 0:40:26.6
+And I chatted with Vincenzo earlier and right now there is
+
+0:40:26.6 --> 0:40:30.5
+potential work done on other implementations, but right now
+
+0:40:30.5 --> 0:40:34.2
+Core Lightning is the one that is best supported for that.
+
+0:40:34.2 --> 0:40:35.3
+Murch?
+
+0:40:35.3 --> 0:40:37.5
+Yeah, I saw that Vincenzo is here.
+
+0:40:37.5 --> 0:40:40.0
+I invited him in case he wanted to say something about it.
+
+0:40:40.0 --> 0:40:44.1
+Well, if he joins, he can opine and augment on that project
+
+0:40:44.1 --> 0:40:44.4
+.
+
+0:40:44.4 --> 0:40:47.2
+I know it's something that Rusty originally came up with
+
+0:40:47.2 --> 0:40:49.9
+and I think Vincenzo is leading now from a maintainer
+
+0:40:49.9 --> 0:40:50.4
+perspective.
+
+0:40:50.4 --> 0:40:54.3
+Yeah, I knew that Christian Decker a long, long time ago
+
+0:40:54.3 --> 0:40:59.6
+had some sort of integration test suite that tried to run
+
+0:40:59.6 --> 0:41:03.1
+all of the basic functions in the Lightning Network against
+
+0:41:03.1 --> 0:41:04.7
+all of the major clients.
+
+0:41:04.7 --> 0:41:09.5
+And he was occasionally posting updates about what parts of
+
+0:41:09.5 --> 0:41:13.0
+it were compatible by now and what still needed work.
+
+0:41:13.0 --> 0:41:17.4
+So I assume that this is sort of the spiritual descendant
+
+0:41:17.4 --> 0:41:19.0
+of that project.
+
+0:41:19.0 --> 0:41:24.0
+But yeah, I don't follow Lightning that closely, so I'm a
+
+0:41:24.0 --> 0:41:26.2
+little out of the loop on that.
+
+0:41:26.2 --> 0:41:30.4
+Moving on to releases and release candidates, we have Ec
+
+0:41:30.4 --> 0:41:35.5
+lair 0.9.0, which is a new release for Eclair and it adds
+
+0:41:35.5 --> 0:41:39.4
+support for dual funding, splicing and Bolt 12 offers.
+
+0:41:40.2 --> 0:41:44.2
+In digging into some of the release notes here, it's noted
+
+0:41:44.2 --> 0:41:48.0
+that these features are fully implemented in Eclair, but
+
+0:41:48.0 --> 0:41:50.5
+they're waiting on the specification work to be finalized
+
+0:41:50.5 --> 0:41:53.0
+and other implementations to be ready for cross
+
+0:41:53.0 --> 0:41:54.3
+compatibility tests.
+
+0:41:54.3 --> 0:41:57.3
+So somewhat hearkening back to what we just mentioned with
+
+0:41:57.3 --> 0:42:00.2
+LN ProtoTest is this notion of compatibility between the
+
+0:42:00.2 --> 0:42:02.0
+different implementations.
+
+0:42:02.0 --> 0:42:04.6
+So these features are supported and they're implemented,
+
+0:42:04.6 --> 0:42:06.3
+but they're experimental for now.
+
+0:42:06.3 --> 0:42:10.6
+And with regards to the splicing implementation, the
+
+0:42:10.6 --> 0:42:14.5
+implementation that Eclair has in this release is a
+
+0:42:14.5 --> 0:42:18.0
+prototype that differs from the current splicing proposal.
+
+0:42:18.0 --> 0:42:21.3
+They've noted that they found multiple improvements that
+
+0:42:21.3 --> 0:42:23.3
+will be added to the specification.
+
+0:42:23.3 --> 0:42:27.3
+And also regarding offer support, the release notes say, "
+
+0:42:27.3 --> 0:42:30.7
+To be able to receive payments for offers, you will need to
+
+0:42:30.7 --> 0:42:31.1
+use a plugin."
+
+0:42:31.1 --> 0:42:33.1
+So there's a plugin that supports offers.
+
+0:42:33.1 --> 0:42:36.1
+The splicing is a little bit different than the spec and
+
+0:42:36.1 --> 0:42:39.7
+all of these features are currently experimental, which I
+
+0:42:39.7 --> 0:42:43.4
+guess is sort of what you'd expect at this point in some of
+
+0:42:43.4 --> 0:42:47.1
+the early stages of some of this being rolled out.
+
+0:42:47.1 --> 0:42:49.2
+The only other thing to note about this release, and I don
+
+0:42:49.2 --> 0:42:52.8
+'t think we put this in the newsletter, but I saw it in the
+
+0:42:52.8 --> 0:42:56.4
+release notes, is that this release also makes plugins more
+
+0:42:56.4 --> 0:42:56.8
+powerful.
+
+0:42:56.8 --> 0:43:00.2
+It also introduces mitigations of various types of denial
+
+0:43:00.2 --> 0:43:03.7
+of service and improves performance in a bunch of different
+
+0:43:03.7 --> 0:43:04.8
+areas of the code base.
+
+0:43:04.8 --> 0:43:10.6
+So, Merch, did you have anything else to say on Eclair?
+
+0:43:10.6 --> 0:43:13.8
+I don't know about it specifically, but it's interesting
+
+0:43:13.8 --> 0:43:17.2
+how, although Lightning does not have a consensus system
+
+0:43:17.2 --> 0:43:20.8
+and therefore basically all the clients would be able to
+
+0:43:20.8 --> 0:43:24.4
+iterate more quickly in whatever directions they want.
+
+0:43:24.4 --> 0:43:29.0
+I think it takes so long for these proposals like dual
+
+0:43:29.0 --> 0:43:34.3
+funding, splicing offers to get evened out and rolled out
+
+0:43:34.3 --> 0:43:36.1
+to the whole network.
+
+0:43:36.1 --> 0:43:38.1
+It's been, I don't remember how long.
+
+0:43:38.1 --> 0:43:42.1
+Splicing is probably three, four, five years old at this
+
+0:43:42.1 --> 0:43:43.6
+point as a concept.
+
+0:43:43.6 --> 0:43:47.7
+Dual funding was in the original Lightning white paper, I
+
+0:43:47.7 --> 0:43:51.0
+think, mentioned as the way that you could fund channels.
+
+0:43:51.0 --> 0:43:55.5
+And it's only really rolling out in full now.
+
+0:43:55.5 --> 0:44:00.7
+So, it's kind of fascinating to see how large projects like
+
+0:44:00.7 --> 0:44:04.3
+this, what sort of release cycles you can have on certain
+
+0:44:04.3 --> 0:44:05.6
+things and other things.
+
+0:44:05.6 --> 0:44:08.4
+That harkens back a little bit to what Thomas was saying
+
+0:44:08.4 --> 0:44:11.4
+earlier about talking about extending Bolt 11 versus
+
+0:44:11.4 --> 0:44:13.6
+extending offers.
+
+0:44:13.6 --> 0:44:16.2
+So, yeah, it's a common theme.
+
+0:44:17.2 --> 0:44:19.6
+We have two PRs that we wanted to cover this week before we
+
+0:44:19.6 --> 0:44:20.8
+jump into those,
+
+0:44:20.8 --> 0:44:22.4
+which are both LDK PRs.
+
+0:44:22.4 --> 0:44:25.2
+I wanted to open the floor to any questions or comments
+
+0:44:25.2 --> 0:44:26.4
+that people have.
+
+0:44:26.4 --> 0:44:30.2
+Feel free to request speaker access as we go through these
+
+0:44:30.2 --> 0:44:34.2
+PRs or you can also comment on this Twitter space and we'll
+
+0:44:34.2 --> 0:44:36.0
+try to read that for the audience as well.
+
+0:44:37.7 --> 0:44:43.7
+First PR this week is LDK 2294, adding support for replying
+
+0:44:43.7 --> 0:44:47.8
+to onion messages and bringing LDK closer to full support
+
+0:44:47.8 --> 0:44:48.7
+for offers.
+
+0:44:48.7 --> 0:44:52.0
+The PR noted adding support for handling Bolt 12 offer
+
+0:44:52.0 --> 0:44:54.3
+messages and more generally replying to onion messages.
+
+0:44:54.3 --> 0:44:59.9
+Onion messages.
+
+0:44:59.9 --> 0:45:02.3
+So, the onion messages allow a lightning node to send a
+
+0:45:02.3 --> 0:45:05.7
+message to another node in a way that minimizes the amount
+
+0:45:05.7 --> 0:45:09.8
+of overhead compared to sending HTLC based messages or
+
+0:45:09.8 --> 0:45:11.5
+payments.
+
+0:45:11.5 --> 0:45:14.3
+And so, it's a way to send messages outside of using
+
+0:45:14.3 --> 0:45:16.4
+actually passing HTLCs around.
+
+0:45:16.4 --> 0:45:21.2
+So, these onion messages are used by offers to allow one
+
+0:45:21.2 --> 0:45:26.1
+node to offer to pay another node, allowing the receiving
+
+0:45:26.1 --> 0:45:29.1
+node to return the detailed invoice or any other necessary
+
+0:45:29.1 --> 0:45:30.0
+information.
+
+0:45:30.0 --> 0:45:32.7
+And so, LDK needed to support replying to replying to rep
+
+0:45:32.7 --> 0:45:35.6
+lying to the onion messages in order to support offers.
+
+0:45:35.6 --> 0:45:39.4
+And so, not only are onion messages replies supported, but
+
+0:45:39.4 --> 0:45:42.6
+working towards the Bolt 12 offers as well.
+
+0:45:42.6 --> 0:45:44.1
+Murch, thumbs up.
+
+0:45:44.1 --> 0:45:44.8
+Yeah.
+
+0:45:44.8 --> 0:45:45.2
+Yeah.
+
+0:45:45.2 --> 0:45:49.6
+Well, I guess the question that you kind of begged a little
+
+0:45:49.6 --> 0:45:54.0
+bit there is, why would we put a messaging system into a
+
+0:45:54.0 --> 0:45:55.6
+payment network?
+
+0:45:56.1 --> 0:46:00.8
+And I think the point that one can make here is, you can't
+
+0:46:00.8 --> 0:46:05.8
+really stop people from using the payment mechanism to send
+
+0:46:05.8 --> 0:46:07.1
+messages.
+
+0:46:07.6 --> 0:46:10.5
+You can just have a multi-hop payment request that you
+
+0:46:10.5 --> 0:46:12.9
+forward that locks up some funds.
+
+0:46:12.9 --> 0:46:16.3
+And then in the end, instead of providing sufficient
+
+0:46:16.3 --> 0:46:19.9
+information to actually create a contract, it delivers a
+
+0:46:19.9 --> 0:46:21.3
+message to the recipient.
+
+0:46:21.3 --> 0:46:24.9
+So, people would be able to build a very inefficient
+
+0:46:24.9 --> 0:46:28.9
+messaging system that would be indistinguishable from just
+
+0:46:28.9 --> 0:46:30.7
+failed payment attempts.
+
+0:46:30.7 --> 0:46:36.1
+And so, to put in onion messaging directly is just a way of
+
+0:46:36.1 --> 0:46:42.8
+accepting the truth or this fact and making it such that it
+
+0:46:42.8 --> 0:46:46.8
+doesn't have a big footprint and locks up funds unnecess
+
+0:46:46.8 --> 0:46:47.6
+arily.
+
+0:46:47.6 --> 0:46:50.2
+Yeah. I think there were some services, I don't know if
+
+0:46:50.2 --> 0:46:53.2
+they're still around, or software that actually was using
+
+0:46:53.2 --> 0:46:58.7
+HTLCs to send messages, which is basically, I guess, obsol
+
+0:46:58.7 --> 0:47:00.7
+eted by this more efficient version.
+
+0:47:01.6 --> 0:47:05.8
+Next PR that we highlighted this week was LDK 2156.
+
+0:47:05.8 --> 0:47:10.4
+And digging into this one a bit, some of the quotes from
+
+0:47:10.4 --> 0:47:14.8
+this particular PR is, there's no way great, well, okay, so
+
+0:47:14.8 --> 0:47:17.8
+first, it's adding, they've already had support in LDK for
+
+0:47:17.8 --> 0:47:20.2
+key send payments, and they've already had support for
+
+0:47:20.2 --> 0:47:22.3
+simplified multi-path payments.
+
+0:47:22.3 --> 0:47:25.4
+So, those were both supported, but you couldn't use them in
+
+0:47:25.4 --> 0:47:27.2
+conjunction with each other.
+
+0:47:28.0 --> 0:47:30.6
+So, as part of the implementation to use both of these
+
+0:47:30.6 --> 0:47:34.6
+together, it was noted that there's no great way to tell
+
+0:47:34.6 --> 0:47:36.2
+when a node supports this.
+
+0:47:36.2 --> 0:47:39.8
+So, they leave it up to the user to decide when they want
+
+0:47:39.8 --> 0:47:42.3
+to route or send multi-path key sends.
+
+0:47:42.3 --> 0:47:47.6
+And since multi-path payments, key sends requires a payment
+
+0:47:47.6 --> 0:47:52.3
+secret, which previously was not included in the LDK API
+
+0:47:52.3 --> 0:47:53.6
+structure.
+
+0:47:54.1 --> 0:47:56.3
+There could be some issues with breaking deserialization.
+
+0:47:57.2 --> 0:47:59.8
+So, there's a bunch of flags and configuration options that
+
+0:47:59.8 --> 0:48:02.3
+we noted in the newsletter so that folks know what they're
+
+0:48:02.3 --> 0:48:03.2
+doing there.
+
+0:48:03.2 --> 0:48:06.7
+And the note about payment secrets is that it's specified
+
+0:48:06.7 --> 0:48:10.3
+by the recipient, and it's a 256-bit secret that is in
+
+0:48:10.3 --> 0:48:13.9
+place to prevent forwarding nodes from probing the payment
+
+0:48:13.9 --> 0:48:15.0
+recipient.
+
+0:48:15.8 --> 0:48:18.6
+So, that's the reason for the payment secret, which is the
+
+0:48:18.6 --> 0:48:21.8
+reason for the compatibility potential break.
+
+0:48:22.3 --> 0:48:25.9
+And so, now LDK can support key send payments with NPP.
+
+0:48:26.8 --> 0:48:28.6
+Merch, any thoughts on that, LDK PR?
+
+0:48:28.8 --> 0:48:32.8
+Honestly, I'd need a reminder, but I think key send is the
+
+0:48:32.8 --> 0:48:36.7
+one where you include the spending secret for the multi in
+
+0:48:36.7 --> 0:48:38.9
+the last half of the onion.
+
+0:48:38.9 --> 0:48:43.1
+So, that the sender, isn't it that you basically can make
+
+0:48:43.1 --> 0:48:47.2
+donations by telling the recipient what secret to use to
+
+0:48:47.2 --> 0:48:49.0
+pull in the payment?
+
+0:48:50.0 --> 0:48:52.8
+So, if not, that's the level of understanding that I have
+
+0:48:52.8 --> 0:48:54.7
+of Lightning these days.
+
+0:48:54.9 --> 0:48:56.3
+Yeah, and I think it was also named.
+
+0:48:56.4 --> 0:48:59.7
+Named at some point spontaneous payments as well.
+
+0:49:00.4 --> 0:49:03.3
+Yeah, the person sending the payment chooses the hash pre-
+
+0:49:03.3 --> 0:49:03.9
+image.
+
+0:49:04.5 --> 0:49:06.6
+Mike, I think we need to get a co-host that understands
+
+0:49:06.6 --> 0:49:07.4
+Lightning.
+
+0:49:09.3 --> 0:49:12.7
+I've spoken with a few experts, but they are also, as you
+
+0:49:12.7 --> 0:49:16.6
+can imagine, due to our Lightning coverage each week, very
+
+0:49:16.6 --> 0:49:20.6
+busy doing the creating of this and not so much the
+
+0:49:20.6 --> 0:49:23.4
+covering of the creating of it.
+
+0:49:24.9 --> 0:49:26.4
+Vincenzo commented on the web.
+
+0:49:26.4 --> 0:49:28.8
+Vincenzo commented on the web saying he's on web so he can
+
+0:49:28.8 --> 0:49:29.3
+'t talk.
+
+0:49:29.3 --> 0:49:33.6
+So, maybe we can have him in the future to talk about a
+
+0:49:33.6 --> 0:49:36.6
+future update to Alan ProtoTest.
+
+0:49:37.1 --> 0:49:38.7
+Then maybe we should just wrap here.
+
+0:49:38.7 --> 0:49:40.6
+Then I can go to lunch.
+
+0:49:42.3 --> 0:49:43.7
+Well, we're right at the hour mark.
+
+0:49:43.8 --> 0:49:44.3
+So, perfect.
+
+0:49:44.9 --> 0:49:46.0
+Thanks, everybody, for joining.
+
+0:49:46.5 --> 0:49:48.8
+Thanks to Thomas for coming in.
+
+0:49:48.9 --> 0:49:50.3
+And thanks to my co-host, Murch.
+
+0:49:50.7 --> 0:49:52.4
+And we'll see you next week, everybody.
+
+0:49:52.8 --> 0:49:52.9
+Cheers.
+
+0:49:53.2 --> 0:49:54.4
+Thanks for another great episode.
+
+0:49:54.6 --> 0:49:55.1
+Thank you.

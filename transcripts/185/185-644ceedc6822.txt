@@ -1,0 +1,7904 @@
+0:00:00.0 --> 0:00:02.6
+Bitcoin Optech newsletter number 228 recap.
+
+0:00:03.1 --> 0:00:05.4
+I'm Mike Schmidt, a contributor at Optech
+
+0:00:05.4 --> 0:00:07.4
+and executive director at Brink,
+
+0:00:07.5 --> 0:00:10.7
+where we fund open source Bitcoin developers.
+
+0:00:11.8 --> 0:00:12.8
+Hey, Merch.
+
+0:00:13.2 --> 0:00:14.6
+Hi, I'm Merch.
+
+0:00:14.9 --> 0:00:16.8
+I am also an Optech contributor
+
+0:00:16.8 --> 0:00:18.6
+and I work at Chaincode Labs.
+
+0:00:19.4 --> 0:00:19.9
+All right.
+
+0:00:20.3 --> 0:00:24.0
+Well, we have one news item this week,
+
+0:00:24.0 --> 0:00:28.4
+a few releases and five PRs to review.
+
+0:00:29.6 --> 0:00:31.3
+All right, let's jump into the newsletter.
+
+0:00:32.6 --> 0:00:35.5
+So Antoine Riard posted to the Lightning Dev mailing list
+
+0:00:35.5 --> 0:00:39.8
+a proposal around reputation credentials
+
+0:00:39.8 --> 0:00:42.4
+to mitigate jamming attacks.
+
+0:00:43.3 --> 0:00:47.1
+And so we've had a couple of discussions on this recently,
+
+0:00:47.3 --> 0:00:49.1
+but as a quick overview,
+
+0:00:50.2 --> 0:00:53.6
+in Lightning, you have channels between nodes
+
+0:00:53.6 --> 0:00:57.8
+and one potential, a couple of potential attack vectors
+
+0:00:57.8 --> 0:01:01.8
+under a class of attacks called channel jamming attacks
+
+0:01:01.8 --> 0:01:07.2
+are either filling up the limited HTLC slots
+
+0:01:07.2 --> 0:01:10.6
+for a particular, between particular nodes
+
+0:01:10.6 --> 0:01:15.8
+or filling up the value or liquidity in those channels.
+
+0:01:16.2 --> 0:01:17.8
+And so both of those types of attacks
+
+0:01:17.8 --> 0:01:20.2
+are called channel jamming attacks.
+
+0:01:20.7 --> 0:01:26.1
+And we had some research that Clara and Sergey
+
+0:01:26.1 --> 0:01:28.8
+had published a few weeks ago
+
+0:01:28.8 --> 0:01:32.3
+and Clara came on and discussed some of that on recap.
+
+0:01:32.8 --> 0:01:34.9
+I think that was 226,
+
+0:01:35.4 --> 0:01:37.3
+but some of the research that they've done
+
+0:01:37.3 --> 0:01:40.7
+and some potential recommended paths forward.
+
+0:01:41.4 --> 0:01:42.8
+And Antoine has a post here
+
+0:01:42.8 --> 0:01:44.2
+to the Lightning Dev mailing list
+
+0:01:44.2 --> 0:01:46.4
+that sort of builds on that
+
+0:01:46.4 --> 0:01:51.5
+and comes up with a credential-based reputation proposal.
+
+0:01:51.9 --> 0:01:54.8
+And I think he has some sample code as well
+
+0:01:54.8 --> 0:01:58.4
+and some documentation around the spec
+
+0:01:58.4 --> 0:02:00.9
+for this particular approach.
+
+0:02:01.6 --> 0:02:03.9
+I'll pause there and merch.
+
+0:02:04.8 --> 0:02:07.0
+Any comments on framing this up
+
+0:02:07.0 --> 0:02:09.2
+before we move forward with the proposal?
+
+0:02:09.2 --> 0:02:12.5
+Yeah, let me rephrase that.
+
+0:02:12.5 --> 0:02:15.5
+I think it's more of an alternative approach
+
+0:02:15.5 --> 0:02:17.4
+rather than building on top of
+
+0:02:17.4 --> 0:02:19.0
+what we heard about two weeks ago.
+
+0:02:20.8 --> 0:02:24.4
+And let me say one more thing about jamming.
+
+0:02:24.6 --> 0:02:25.8
+So as you said already,
+
+0:02:26.1 --> 0:02:29.3
+you can either block all the slots in the channel,
+
+0:02:29.4 --> 0:02:31.5
+which is the number of payments
+
+0:02:31.5 --> 0:02:33.6
+that can be in flight at the same time,
+
+0:02:34.0 --> 0:02:37.9
+which we store in hash time lock contracts.
+
+0:02:38.2 --> 0:02:41.5
+So for each payment that is being forwarded at a time,
+
+0:02:41.6 --> 0:02:45.2
+we have one hash time lock contract in flight.
+
+0:02:45.4 --> 0:02:51.1
+And so we distinguish slow jamming and quick jamming.
+
+0:02:51.6 --> 0:02:55.4
+Slow jamming being somebody fills up
+
+0:02:55.4 --> 0:02:59.1
+one of those limited resources,
+
+0:02:59.1 --> 0:03:02.7
+either the slots or the forwarding capacity.
+
+0:03:04.0 --> 0:03:06.0
+And holds it for a very long time.
+
+0:03:07.0 --> 0:03:11.5
+Or quick jamming is just very quickly
+
+0:03:11.5 --> 0:03:14.9
+doing a rapid succession of many payments
+
+0:03:14.9 --> 0:03:19.4
+and temporarily locking up
+
+0:03:19.4 --> 0:03:25.1
+the limited resource.
+
+0:03:26.1 --> 0:03:30.1
+So these two things require different types of fixes,
+
+0:03:30.1 --> 0:03:32.7
+as we heard about two weeks ago.
+
+0:03:33.7 --> 0:03:37.3
+For the slow jamming,
+
+0:03:37.6 --> 0:03:39.8
+we noticed that very quickly
+
+0:03:39.8 --> 0:03:42.3
+that while somebody is holding our resources
+
+0:03:42.3 --> 0:03:43.7
+and they're not giving them up,
+
+0:03:44.1 --> 0:03:47.2
+and they're keeping it for a very low time.
+
+0:03:47.3 --> 0:03:48.6
+So it's easy to recognize,
+
+0:03:48.6 --> 0:03:57.4
+but to rectify it is we just need to find out
+
+0:03:57.4 --> 0:03:59.1
+whether or not we want to give resources
+
+0:03:59.1 --> 0:04:00.5
+to people in the first place.
+
+0:04:01.3 --> 0:04:03.4
+So that's where reputation might come in.
+
+0:04:03.8 --> 0:04:05.5
+And the quick jamming one is
+
+0:04:05.5 --> 0:04:10.2
+we just try to get people to compensate us
+
+0:04:10.2 --> 0:04:12.5
+for every attempt of a payment
+
+0:04:12.5 --> 0:04:14.8
+through our channel with an upfront fee.
+
+0:04:16.4 --> 0:04:19.1
+So these are the mitigations from our proposal
+
+0:04:19.1 --> 0:04:20.7
+that we heard two weeks ago.
+
+0:04:21.1 --> 0:04:22.2
+And I think that's relevant
+
+0:04:22.2 --> 0:04:25.8
+because I think the new proposal by Antoine
+
+0:04:25.8 --> 0:04:27.5
+is maybe best understood
+
+0:04:27.5 --> 0:04:30.4
+by putting it into the context of the previous.
+
+0:04:31.6 --> 0:04:32.8
+All right, back to you.
+
+0:04:33.6 --> 0:04:35.8
+Yeah, thanks for elaborating there.
+
+0:04:37.2 --> 0:04:39.0
+So to get into a little bit
+
+0:04:39.0 --> 0:04:41.1
+of what Antoine is proposing,
+
+0:04:42.3 --> 0:04:45.0
+right now when you're spending,
+
+0:04:45.3 --> 0:04:47.8
+you choose a path to the receiving node
+
+0:04:47.8 --> 0:04:49.9
+across multiple hops
+
+0:04:49.9 --> 0:04:53.3
+and hopefully independent forwarding nodes.
+
+0:04:54.3 --> 0:04:56.2
+And you can describe instructions
+
+0:04:56.2 --> 0:04:57.5
+about how to forward that on
+
+0:04:57.5 --> 0:04:58.5
+and who to relay next.
+
+0:04:58.6 --> 0:05:00.3
+And there's all kinds of encryption
+
+0:05:00.3 --> 0:05:02.1
+so that everybody only sees
+
+0:05:02.1 --> 0:05:03.6
+the minimum amount that they need.
+
+0:05:03.6 --> 0:05:05.6
+in order to perform that routing.
+
+0:05:06.2 --> 0:05:08.6
+And what Antoine is proposing here
+
+0:05:08.6 --> 0:05:10.9
+is that each forwarding node
+
+0:05:10.9 --> 0:05:14.0
+should only accept those instructions,
+
+0:05:14.4 --> 0:05:15.1
+those routing instructions,
+
+0:05:15.3 --> 0:05:16.5
+if there's one or more
+
+0:05:16.5 --> 0:05:19.4
+of these introduced credential tokens
+
+0:05:19.4 --> 0:05:21.2
+that were issued previously
+
+0:05:21.2 --> 0:05:22.7
+by that forwarding node.
+
+0:05:23.3 --> 0:05:24.9
+So instead of just sort of blindly
+
+0:05:24.9 --> 0:05:26.0
+following the instructions,
+
+0:05:26.0 --> 0:05:29.0
+I require some sort of credential
+
+0:05:29.0 --> 0:05:31.5
+to even consider routing
+
+0:05:31.5 --> 0:05:32.8
+that payment further.
+
+0:05:33.6 --> 0:05:36.7
+And so there's a couple ideas
+
+0:05:36.7 --> 0:05:38.7
+about how those credentials
+
+0:05:38.7 --> 0:05:40.8
+could be created and distributed.
+
+0:05:41.6 --> 0:05:43.8
+I think Antoine introduces
+
+0:05:43.8 --> 0:05:46.4
+the notion of bootstrapping
+
+0:05:46.4 --> 0:05:48.2
+this credential-based system
+
+0:05:48.2 --> 0:05:50.2
+by having upfront fees.
+
+0:05:50.9 --> 0:05:52.7
+but there were some other ideas
+
+0:05:52.7 --> 0:05:54.3
+tossed in the mailing list as well,
+
+0:05:54.3 --> 0:05:55.2
+which we can get to.
+
+0:05:56.0 --> 0:05:57.9
+I'll pause there, Merch,
+
+0:05:58.1 --> 0:06:01.6
+to have you opine on,
+
+0:06:02.8 --> 0:06:05.2
+I guess, the conceptual nature
+
+0:06:05.2 --> 0:06:06.5
+of this proposal
+
+0:06:06.5 --> 0:06:08.1
+in terms of introducing
+
+0:06:08.1 --> 0:06:10.3
+credential tokens as a concept
+
+0:06:10.3 --> 0:06:11.7
+and then also the idea
+
+0:06:11.7 --> 0:06:13.9
+of distributing these credential tokens
+
+0:06:13.9 --> 0:06:15.8
+initially with upfront fees.
+
+0:06:17.3 --> 0:06:17.8
+Right.
+
+0:06:17.9 --> 0:06:19.6
+So the credential tokens,
+
+0:06:19.8 --> 0:06:20.7
+you can think of them
+
+0:06:20.7 --> 0:06:23.3
+as a pass or ticket
+
+0:06:23.3 --> 0:06:25.3
+for someone to be able
+
+0:06:25.3 --> 0:06:26.9
+to route a payment through you.
+
+0:06:27.5 --> 0:06:29.7
+And you as a forwarding node
+
+0:06:29.7 --> 0:06:32.6
+would basically create
+
+0:06:32.6 --> 0:06:33.9
+a champion token,
+
+0:06:34.6 --> 0:06:35.9
+a blinded token,
+
+0:06:36.5 --> 0:06:39.8
+that you hand to a potential sender
+
+0:06:39.8 --> 0:06:41.4
+and they hold on to it
+
+0:06:41.4 --> 0:06:42.6
+until they want to use it
+
+0:06:42.6 --> 0:06:43.3
+and then they show,
+
+0:06:43.7 --> 0:06:44.8
+oh, I have a pass,
+
+0:06:44.9 --> 0:06:46.5
+I can send a payment for you.
+
+0:06:48.4 --> 0:06:52.8
+I think what clearly can be said
+
+0:06:52.8 --> 0:06:53.9
+at that point already
+
+0:06:53.9 --> 0:06:56.6
+is the whole introduction
+
+0:06:56.6 --> 0:06:59.3
+of another pass system
+
+0:06:59.3 --> 0:07:02.2
+or credential system
+
+0:07:02.2 --> 0:07:05.8
+will introduce a lot of complexity
+
+0:07:05.8 --> 0:07:08.8
+because you now have to have
+
+0:07:08.8 --> 0:07:10.3
+a way to acquire them.
+
+0:07:10.6 --> 0:07:11.8
+You have to store them,
+
+0:07:12.2 --> 0:07:13.9
+but remember like
+
+0:07:13.9 --> 0:07:14.8
+what they were for
+
+0:07:14.8 --> 0:07:16.9
+and how much payment
+
+0:07:16.9 --> 0:07:19.9
+they can allow to pass through.
+
+0:07:21.7 --> 0:07:24.3
+I think the acquisition of them
+
+0:07:24.3 --> 0:07:28.1
+is going to slow down
+
+0:07:28.1 --> 0:07:29.7
+and maybe be a UX issue,
+
+0:07:29.9 --> 0:07:31.0
+especially for someone
+
+0:07:31.0 --> 0:07:32.5
+like a mobile client.
+
+0:07:34.5 --> 0:07:35.9
+Honestly, so lightning
+
+0:07:35.9 --> 0:07:39.1
+is not my main focus of interest.
+
+0:07:39.4 --> 0:07:41.1
+So I'm spitballing
+
+0:07:41.1 --> 0:07:42.1
+a little bit here now.
+
+0:07:42.4 --> 0:07:43.4
+I've also not followed
+
+0:07:43.4 --> 0:07:44.2
+the whole discussion.
+
+0:07:44.4 --> 0:07:45.2
+I've read into it
+
+0:07:45.2 --> 0:07:45.9
+a little bit now.
+
+0:07:46.1 --> 0:07:47.7
+But so if I'm saying
+
+0:07:47.7 --> 0:07:48.5
+something wrong here,
+
+0:07:48.6 --> 0:07:50.8
+please feel free to correct me
+
+0:07:50.8 --> 0:07:53.7
+either now or later
+
+0:07:53.7 --> 0:07:55.3
+on our Twitter thread.
+
+0:07:56.3 --> 0:07:59.3
+But the notion that
+
+0:07:59.3 --> 0:08:00.7
+if you're a mobile client
+
+0:08:00.7 --> 0:08:02.4
+and you're only online occasionally
+
+0:08:02.4 --> 0:08:04.1
+and then when you want
+
+0:08:04.1 --> 0:08:04.8
+to make a payment,
+
+0:08:04.9 --> 0:08:07.3
+you first have to find a route
+
+0:08:07.3 --> 0:08:09.1
+and then acquire tokens
+
+0:08:09.1 --> 0:08:10.8
+for each hop along the route
+
+0:08:10.8 --> 0:08:12.8
+seems to me like
+
+0:08:12.8 --> 0:08:14.5
+a huge increase in complexity.
+
+0:08:16.0 --> 0:08:19.1
+The benefit that I've perceived
+
+0:08:19.1 --> 0:08:21.7
+that this proposal has so far
+
+0:08:21.7 --> 0:08:25.2
+is where the approach
+
+0:08:25.2 --> 0:08:26.4
+we heard two weeks ago
+
+0:08:26.4 --> 0:08:27.9
+would require you to pay
+
+0:08:27.9 --> 0:08:28.8
+upfront fees
+
+0:08:28.8 --> 0:08:29.8
+that are unconditional
+
+0:08:29.8 --> 0:08:31.1
+and are paid
+
+0:08:31.1 --> 0:08:32.0
+on every attempt
+
+0:08:32.0 --> 0:08:32.8
+for a payment.
+
+0:08:33.5 --> 0:08:34.9
+With these tokens,
+
+0:08:35.3 --> 0:08:37.2
+you do get some passes
+
+0:08:37.2 --> 0:08:38.8
+and you have to acquire them once,
+
+0:08:39.2 --> 0:08:41.1
+but they are returned to you
+
+0:08:41.1 --> 0:08:42.2
+or you get new tokens
+
+0:08:42.2 --> 0:08:43.0
+whenever you make
+
+0:08:43.0 --> 0:08:43.9
+a successful payment.
+
+0:08:44.6 --> 0:08:47.0
+So while you have to
+
+0:08:47.0 --> 0:08:48.3
+sort of buy yourself
+
+0:08:48.3 --> 0:08:51.6
+or make an effort
+
+0:08:51.6 --> 0:08:53.0
+to be credentialed
+
+0:08:53.0 --> 0:08:53.8
+for the first time,
+
+0:08:54.2 --> 0:08:54.9
+after that,
+
+0:08:55.0 --> 0:08:56.8
+you can continue to send
+
+0:08:56.8 --> 0:08:58.2
+with the tokens
+
+0:08:58.2 --> 0:08:59.3
+that are returned to you.
+
+0:09:00.3 --> 0:09:00.9
+So then,
+
+0:09:01.1 --> 0:09:02.4
+I guess in that scenario,
+
+0:09:02.9 --> 0:09:04.5
+you're putting up
+
+0:09:04.5 --> 0:09:05.3
+some value
+
+0:09:05.3 --> 0:09:07.1
+to initially acquire
+
+0:09:07.1 --> 0:09:08.9
+some trust
+
+0:09:08.9 --> 0:09:11.1
+to get those credentials,
+
+0:09:11.3 --> 0:09:12.6
+but moving forward,
+
+0:09:12.6 --> 0:09:12.9
+I guess,
+
+0:09:13.0 --> 0:09:13.9
+based on
+
+0:09:13.9 --> 0:09:15.8
+previous success
+
+0:09:15.8 --> 0:09:17.1
+or speed
+
+0:09:17.1 --> 0:09:17.6
+or
+
+0:09:17.6 --> 0:09:18.6
+et cetera,
+
+0:09:18.9 --> 0:09:20.4
+if you're a good
+
+0:09:20.4 --> 0:09:21.9
+routing partner,
+
+0:09:21.9 --> 0:09:23.2
+then you could potentially
+
+0:09:23.2 --> 0:09:24.3
+be earning those tokens
+
+0:09:24.3 --> 0:09:26.6
+outside of just
+
+0:09:26.6 --> 0:09:28.0
+payment.
+
+0:09:28.8 --> 0:09:30.0
+So it does become,
+
+0:09:30.2 --> 0:09:30.4
+I guess,
+
+0:09:30.5 --> 0:09:32.5
+then a reputation-based
+
+0:09:32.5 --> 0:09:34.5
+system after that
+
+0:09:34.5 --> 0:09:35.5
+initial bootstrapping,
+
+0:09:36.0 --> 0:09:36.5
+which is
+
+0:09:36.5 --> 0:09:37.8
+somewhat similar
+
+0:09:37.8 --> 0:09:39.7
+to the research
+
+0:09:39.7 --> 0:09:40.3
+we talked about
+
+0:09:40.3 --> 0:09:40.8
+previously,
+
+0:09:40.9 --> 0:09:41.1
+right?
+
+0:09:41.5 --> 0:09:43.3
+I think that
+
+0:09:43.3 --> 0:09:43.9
+the
+
+0:09:43.9 --> 0:09:46.2
+effective
+
+0:09:46.2 --> 0:09:47.8
+game theory
+
+0:09:47.8 --> 0:09:48.6
+of how it would
+
+0:09:48.6 --> 0:09:49.2
+play out
+
+0:09:49.2 --> 0:09:49.5
+and,
+
+0:09:50.0 --> 0:09:51.1
+or I should say,
+
+0:09:51.1 --> 0:09:52.2
+the games that people
+
+0:09:52.2 --> 0:09:52.8
+are playing
+
+0:09:52.8 --> 0:09:53.7
+and the positions
+
+0:09:53.7 --> 0:09:54.8
+that they get into
+
+0:09:54.8 --> 0:09:55.9
+would end up
+
+0:09:55.9 --> 0:09:56.5
+being different.
+
+0:09:57.0 --> 0:09:57.9
+So with the
+
+0:09:57.9 --> 0:10:00.6
+proposal we heard
+
+0:10:00.6 --> 0:10:01.4
+two weeks ago,
+
+0:10:01.5 --> 0:10:03.0
+my first instinct
+
+0:10:03.0 --> 0:10:03.6
+would be
+
+0:10:03.6 --> 0:10:05.4
+you might
+
+0:10:05.4 --> 0:10:06.8
+grant people
+
+0:10:06.8 --> 0:10:07.5
+a trusted
+
+0:10:07.5 --> 0:10:08.6
+status
+
+0:10:08.6 --> 0:10:10.2
+if you
+
+0:10:10.2 --> 0:10:10.8
+have
+
+0:10:10.8 --> 0:10:11.6
+out-of-band
+
+0:10:11.6 --> 0:10:12.8
+reasons to do so.
+
+0:10:13.2 --> 0:10:13.3
+So,
+
+0:10:13.5 --> 0:10:13.9
+I don't know,
+
+0:10:14.1 --> 0:10:16.0
+your friend
+
+0:10:16.0 --> 0:10:17.2
+also comes online
+
+0:10:17.2 --> 0:10:17.9
+with a lightning
+
+0:10:17.9 --> 0:10:18.7
+note and you know
+
+0:10:18.7 --> 0:10:19.3
+that they're not
+
+0:10:19.3 --> 0:10:20.0
+going to try to
+
+0:10:20.0 --> 0:10:20.4
+join you,
+
+0:10:20.5 --> 0:10:20.9
+so you
+
+0:10:20.9 --> 0:10:22.1
+immediately give
+
+0:10:22.1 --> 0:10:23.0
+them a trusted
+
+0:10:23.0 --> 0:10:23.9
+status as an
+
+0:10:23.9 --> 0:10:25.1
+initial setting.
+
+0:10:26.2 --> 0:10:27.0
+And it is
+
+0:10:27.0 --> 0:10:27.4
+sort of
+
+0:10:27.4 --> 0:10:28.3
+a
+
+0:10:28.3 --> 0:10:31.0
+little bit
+
+0:10:31.0 --> 0:10:32.3
+of good faith
+
+0:10:32.3 --> 0:10:32.9
+that you put
+
+0:10:32.9 --> 0:10:34.1
+into these
+
+0:10:34.1 --> 0:10:34.9
+people that you
+
+0:10:34.9 --> 0:10:35.9
+provide trust
+
+0:10:35.9 --> 0:10:36.0
+to.
+
+0:10:36.7 --> 0:10:37.5
+they can abuse
+
+0:10:37.5 --> 0:10:38.5
+it probably
+
+0:10:38.5 --> 0:10:39.5
+exactly once,
+
+0:10:39.6 --> 0:10:39.7
+right?
+
+0:10:40.1 --> 0:10:40.9
+Once they
+
+0:10:40.9 --> 0:10:42.7
+send a
+
+0:10:42.7 --> 0:10:43.0
+gem,
+
+0:10:43.6 --> 0:10:44.7
+you will take
+
+0:10:44.7 --> 0:10:45.4
+their status
+
+0:10:45.4 --> 0:10:46.1
+as trusted
+
+0:10:46.1 --> 0:10:47.2
+and relegate
+
+0:10:47.2 --> 0:10:47.9
+them to being
+
+0:10:47.9 --> 0:10:48.6
+only use,
+
+0:10:48.9 --> 0:10:49.9
+being able to
+
+0:10:49.9 --> 0:10:51.2
+only use part
+
+0:10:51.2 --> 0:10:52.1
+of your resources.
+
+0:10:52.6 --> 0:10:53.8
+So with the
+
+0:10:53.8 --> 0:10:54.5
+proposal we
+
+0:10:54.5 --> 0:10:55.0
+heard two weeks
+
+0:10:55.0 --> 0:10:55.3
+ago,
+
+0:10:55.9 --> 0:10:58.5
+you only
+
+0:10:58.5 --> 0:10:59.7
+score or
+
+0:10:59.7 --> 0:11:00.5
+provide a
+
+0:11:00.5 --> 0:11:01.3
+reputation for
+
+0:11:01.3 --> 0:11:01.9
+your neighbors,
+
+0:11:02.0 --> 0:11:02.5
+you keep that
+
+0:11:02.5 --> 0:11:03.0
+locally,
+
+0:11:03.8 --> 0:11:06.0
+and for each
+
+0:11:06.0 --> 0:11:06.3
+neighbor,
+
+0:11:06.4 --> 0:11:06.7
+you either
+
+0:11:06.7 --> 0:11:07.3
+call them
+
+0:11:07.3 --> 0:11:08.1
+trusted or
+
+0:11:08.1 --> 0:11:08.8
+not trusted.
+
+0:11:09.4 --> 0:11:09.9
+And trusted
+
+0:11:09.9 --> 0:11:11.2
+neighbors can
+
+0:11:11.2 --> 0:11:12.0
+use all of
+
+0:11:12.0 --> 0:11:12.6
+your resources,
+
+0:11:12.8 --> 0:11:13.3
+so they can
+
+0:11:13.3 --> 0:11:14.4
+use all
+
+0:11:14.4 --> 0:11:16.1
+483 HTLC
+
+0:11:16.1 --> 0:11:16.6
+slots,
+
+0:11:17.2 --> 0:11:17.8
+and they can
+
+0:11:17.8 --> 0:11:18.5
+use the
+
+0:11:18.5 --> 0:11:19.1
+whole capacity
+
+0:11:19.1 --> 0:11:20.0
+for forwarding.
+
+0:11:20.6 --> 0:11:21.2
+Non-trusted
+
+0:11:21.2 --> 0:11:22.0
+nodes can only
+
+0:11:22.0 --> 0:11:22.8
+use a subset
+
+0:11:22.8 --> 0:11:23.2
+of,
+
+0:11:23.5 --> 0:11:24.7
+so maybe
+
+0:11:24.7 --> 0:11:27.0
+you only use
+
+0:11:27.0 --> 0:11:27.7
+three quarters
+
+0:11:27.7 --> 0:11:28.7
+of your resources
+
+0:11:28.7 --> 0:11:29.8
+for non-trusted
+
+0:11:29.8 --> 0:11:30.4
+requests.
+
+0:11:31.0 --> 0:11:32.3
+so a non-trusted
+
+0:11:32.3 --> 0:11:32.9
+node could
+
+0:11:32.9 --> 0:11:34.0
+never jam you
+
+0:11:34.0 --> 0:11:34.8
+because they
+
+0:11:34.8 --> 0:11:35.4
+just never
+
+0:11:35.4 --> 0:11:36.0
+have access
+
+0:11:36.0 --> 0:11:36.6
+to all of
+
+0:11:36.6 --> 0:11:37.3
+your resources.
+
+0:11:38.2 --> 0:11:38.7
+They can,
+
+0:11:38.9 --> 0:11:39.2
+however,
+
+0:11:39.9 --> 0:11:41.2
+lock up your
+
+0:11:41.2 --> 0:11:41.8
+channel for
+
+0:11:41.8 --> 0:11:42.8
+other non-trusted
+
+0:11:42.8 --> 0:11:43.7
+users,
+
+0:11:43.9 --> 0:11:44.7
+but that does
+
+0:11:44.7 --> 0:11:45.9
+not block
+
+0:11:45.9 --> 0:11:46.6
+your trusted
+
+0:11:46.6 --> 0:11:47.9
+peers or
+
+0:11:47.9 --> 0:11:51.8
+recursively or
+
+0:11:51.8 --> 0:11:52.6
+transitively
+
+0:11:52.6 --> 0:11:54.4
+the trusted peers
+
+0:11:54.4 --> 0:11:55.2
+of your trusted
+
+0:11:55.2 --> 0:11:56.1
+peers to forward
+
+0:11:56.1 --> 0:11:57.0
+something for you.
+
+0:11:57.0 --> 0:11:58.0
+here,
+
+0:11:58.8 --> 0:12:00.5
+so basically
+
+0:12:00.5 --> 0:12:01.7
+once that is
+
+0:12:01.7 --> 0:12:02.0
+abused,
+
+0:12:02.3 --> 0:12:03.0
+you take away
+
+0:12:03.0 --> 0:12:03.4
+the trusted
+
+0:12:03.4 --> 0:12:04.1
+status and
+
+0:12:04.1 --> 0:12:04.8
+they're relegated
+
+0:12:04.8 --> 0:12:05.4
+to be like
+
+0:12:05.4 --> 0:12:06.1
+everybody else.
+
+0:12:06.6 --> 0:12:07.0
+Here,
+
+0:12:07.1 --> 0:12:07.9
+it seems to me
+
+0:12:07.9 --> 0:12:08.5
+like the
+
+0:12:08.5 --> 0:12:09.8
+long con would
+
+0:12:09.8 --> 0:12:11.7
+be I play a
+
+0:12:11.7 --> 0:12:12.5
+good peer for
+
+0:12:12.5 --> 0:12:12.9
+a while,
+
+0:12:13.2 --> 0:12:14.0
+and then once
+
+0:12:14.0 --> 0:12:15.3
+I've acquired a
+
+0:12:15.3 --> 0:12:16.5
+ton of these
+
+0:12:16.5 --> 0:12:17.0
+tokens,
+
+0:12:17.6 --> 0:12:18.9
+I distribute them
+
+0:12:18.9 --> 0:12:19.6
+to a number of
+
+0:12:19.6 --> 0:12:20.3
+different nodes,
+
+0:12:20.8 --> 0:12:21.5
+and then I can
+
+0:12:21.5 --> 0:12:22.7
+jam someone
+
+0:12:22.7 --> 0:12:23.5
+because I have
+
+0:12:23.5 --> 0:12:24.1
+a lot of their
+
+0:12:24.1 --> 0:12:25.7
+tokens and just
+
+0:12:25.7 --> 0:12:26.4
+lock up all
+
+0:12:26.4 --> 0:12:26.9
+their funds
+
+0:12:26.9 --> 0:12:27.6
+with a slow
+
+0:12:27.6 --> 0:12:27.9
+jam.
+
+0:12:28.9 --> 0:12:29.3
+I don't know
+
+0:12:29.3 --> 0:12:30.5
+if that's fair.
+
+0:12:31.1 --> 0:12:32.2
+Quick question
+
+0:12:32.2 --> 0:12:32.7
+on that.
+
+0:12:32.8 --> 0:12:33.8
+These Chalmian
+
+0:12:33.8 --> 0:12:34.7
+tokens that are
+
+0:12:34.7 --> 0:12:35.2
+distributed,
+
+0:12:36.1 --> 0:12:37.5
+that's done in
+
+0:12:37.5 --> 0:12:38.1
+a way such
+
+0:12:38.1 --> 0:12:38.8
+that if you
+
+0:12:38.8 --> 0:12:39.9
+issue credentials
+
+0:12:39.9 --> 0:12:40.7
+to the same
+
+0:12:40.7 --> 0:12:42.6
+entity,
+
+0:12:43.9 --> 0:12:46.7
+that's not
+
+0:12:46.7 --> 0:12:47.1
+tied.
+
+0:12:47.3 --> 0:12:48.1
+If I issue
+
+0:12:48.1 --> 0:12:48.7
+two credential
+
+0:12:48.7 --> 0:12:49.3
+tokens to
+
+0:12:49.3 --> 0:12:49.7
+you,
+
+0:12:50.5 --> 0:12:51.5
+and then you
+
+0:12:51.5 --> 0:12:52.2
+abuse with
+
+0:12:52.2 --> 0:12:52.8
+one of them,
+
+0:12:52.8 --> 0:12:53.6
+I can't then
+
+0:12:53.6 --> 0:12:54.3
+figure out a
+
+0:12:54.3 --> 0:12:54.9
+way to mark
+
+0:12:54.9 --> 0:12:55.5
+that second
+
+0:12:55.5 --> 0:12:56.7
+token as
+
+0:12:56.7 --> 0:12:57.8
+also tainted,
+
+0:12:58.2 --> 0:12:58.5
+is that
+
+0:12:58.5 --> 0:12:58.7
+right?
+
+0:12:59.5 --> 0:13:00.0
+Correct.
+
+0:13:00.3 --> 0:13:01.1
+So they're
+
+0:13:01.1 --> 0:13:02.0
+supposed to be
+
+0:13:02.0 --> 0:13:02.7
+blinded,
+
+0:13:03.1 --> 0:13:04.3
+as in the
+
+0:13:04.3 --> 0:13:05.3
+person that
+
+0:13:05.3 --> 0:13:05.8
+handed them
+
+0:13:05.8 --> 0:13:06.5
+out for their
+
+0:13:06.5 --> 0:13:06.8
+node,
+
+0:13:07.0 --> 0:13:07.9
+or the node
+
+0:13:07.9 --> 0:13:08.4
+that issued
+
+0:13:08.4 --> 0:13:08.8
+them,
+
+0:13:09.2 --> 0:13:09.9
+can recognize,
+
+0:13:10.0 --> 0:13:10.6
+yes, this is a
+
+0:13:10.6 --> 0:13:11.3
+token for me,
+
+0:13:11.5 --> 0:13:12.6
+but he does not
+
+0:13:12.6 --> 0:13:13.3
+know where it
+
+0:13:13.3 --> 0:13:13.7
+came from.
+
+0:13:13.9 --> 0:13:15.5
+They're fungible
+
+0:13:15.5 --> 0:13:16.3
+between each
+
+0:13:16.3 --> 0:13:16.8
+other, and
+
+0:13:16.8 --> 0:13:17.3
+they're not
+
+0:13:17.3 --> 0:13:19.5
+assigned over to
+
+0:13:19.5 --> 0:13:20.0
+a specific
+
+0:13:20.0 --> 0:13:20.5
+recipient.
+
+0:13:21.1 --> 0:13:22.0
+I think there
+
+0:13:22.0 --> 0:13:22.5
+was something
+
+0:13:22.5 --> 0:13:23.0
+in the mailing
+
+0:13:23.0 --> 0:13:23.6
+list that
+
+0:13:23.6 --> 0:13:24.5
+could be
+
+0:13:24.5 --> 0:13:25.5
+assigned to
+
+0:13:25.5 --> 0:13:26.0
+a specific
+
+0:13:26.0 --> 0:13:27.1
+node, so
+
+0:13:27.1 --> 0:13:28.5
+that basically
+
+0:13:28.5 --> 0:13:29.3
+both sides
+
+0:13:29.3 --> 0:13:30.8
+are locked
+
+0:13:30.8 --> 0:13:32.2
+in, but
+
+0:13:32.2 --> 0:13:34.6
+I think you
+
+0:13:34.6 --> 0:13:35.5
+can't really,
+
+0:13:36.2 --> 0:13:37.0
+that would make
+
+0:13:37.0 --> 0:13:37.9
+the UX a lot
+
+0:13:37.9 --> 0:13:39.1
+worse also.
+
+0:13:39.6 --> 0:13:41.0
+Yeah, on a
+
+0:13:41.0 --> 0:13:41.6
+similar note,
+
+0:13:41.8 --> 0:13:42.4
+we noted in
+
+0:13:42.4 --> 0:13:42.9
+the newsletter
+
+0:13:42.9 --> 0:13:44.4
+that, I
+
+0:13:44.4 --> 0:13:45.6
+guess, Clara
+
+0:13:45.6 --> 0:13:46.7
+actually brought
+
+0:13:46.7 --> 0:13:48.7
+up whether it
+
+0:13:48.7 --> 0:13:49.4
+was transferable
+
+0:13:49.4 --> 0:13:50.3
+between users,
+
+0:13:50.4 --> 0:13:51.0
+and then all
+
+0:13:51.0 --> 0:13:51.3
+of a sudden you
+
+0:13:51.3 --> 0:13:51.6
+get this
+
+0:13:51.6 --> 0:13:53.4
+marketplace of
+
+0:13:53.4 --> 0:13:54.5
+credential tokens.
+
+0:13:55.9 --> 0:13:57.4
+Yeah, but it
+
+0:13:57.4 --> 0:13:57.8
+sounds like
+
+0:13:57.8 --> 0:13:59.4
+because those
+
+0:13:59.4 --> 0:14:00.0
+tokens are
+
+0:14:00.0 --> 0:14:01.7
+issued in a
+
+0:14:01.7 --> 0:14:02.5
+blinded way,
+
+0:14:02.8 --> 0:14:04.3
+that even if
+
+0:14:04.3 --> 0:14:05.0
+there was a
+
+0:14:05.0 --> 0:14:07.1
+marketplace, you
+
+0:14:07.1 --> 0:14:07.5
+would have to
+
+0:14:07.5 --> 0:14:08.1
+be trusting the
+
+0:14:08.1 --> 0:14:08.9
+person selling you
+
+0:14:08.9 --> 0:14:09.4
+these credential
+
+0:14:09.4 --> 0:14:10.6
+tokens to not
+
+0:14:10.6 --> 0:14:13.7
+spend it, because
+
+0:14:13.7 --> 0:14:14.8
+there's no way to
+
+0:14:14.8 --> 0:14:15.9
+prove the chain
+
+0:14:15.9 --> 0:14:17.0
+of ownership or
+
+0:14:17.0 --> 0:14:18.2
+prove that they
+
+0:14:18.2 --> 0:14:19.3
+couldn't use that
+
+0:14:19.3 --> 0:14:20.1
+token again in the
+
+0:14:20.1 --> 0:14:20.5
+future.
+
+0:14:20.9 --> 0:14:22.0
+Right, and the
+
+0:14:22.0 --> 0:14:22.8
+issue of the
+
+0:14:22.8 --> 0:14:23.7
+token, of course,
+
+0:14:23.8 --> 0:14:24.7
+sees the, sorry,
+
+0:14:25.1 --> 0:14:26.1
+we keep saying
+
+0:14:26.1 --> 0:14:27.6
+token, and maybe
+
+0:14:27.6 --> 0:14:28.5
+in the context of
+
+0:14:28.5 --> 0:14:29.2
+cryptocurrencies,
+
+0:14:29.5 --> 0:14:30.3
+token is a bad
+
+0:14:30.3 --> 0:14:31.5
+term to use,
+
+0:14:31.7 --> 0:14:32.3
+because it could
+
+0:14:32.3 --> 0:14:34.0
+get confused with
+
+0:14:34.0 --> 0:14:35.2
+shit coins, but
+
+0:14:35.2 --> 0:14:37.6
+what we're really
+
+0:14:37.6 --> 0:14:38.4
+talking about is
+
+0:14:38.4 --> 0:14:39.0
+this credential
+
+0:14:39.0 --> 0:14:40.9
+pass, but why
+
+0:14:40.9 --> 0:14:41.9
+we say token is
+
+0:14:41.9 --> 0:14:43.3
+because it's based
+
+0:14:43.3 --> 0:14:44.7
+on an idea of a
+
+0:14:44.7 --> 0:14:45.6
+Charmian eCash
+
+0:14:45.6 --> 0:14:47.2
+token, I think.
+
+0:14:47.5 --> 0:14:50.8
+So, yeah, the
+
+0:14:50.8 --> 0:14:53.0
+server sees the
+
+0:14:53.0 --> 0:14:54.0
+token when they
+
+0:14:54.0 --> 0:14:54.2
+create it, and
+
+0:14:54.2 --> 0:14:57.3
+there's no way to
+
+0:14:57.3 --> 0:14:58.3
+prove that they
+
+0:14:58.3 --> 0:14:59.1
+didn't hand it
+
+0:14:59.1 --> 0:15:00.0
+out to multiple
+
+0:15:00.0 --> 0:15:02.2
+people, or that
+
+0:15:02.2 --> 0:15:03.4
+they at some
+
+0:15:03.4 --> 0:15:04.4
+point just stop
+
+0:15:04.4 --> 0:15:06.0
+accepting all of
+
+0:15:06.0 --> 0:15:06.7
+the tokens that
+
+0:15:06.7 --> 0:15:07.9
+they gave out, or
+
+0:15:07.9 --> 0:15:09.1
+that they start
+
+0:15:09.1 --> 0:15:10.0
+charging more
+
+0:15:10.0 --> 0:15:12.7
+credentials for the
+
+0:15:12.7 --> 0:15:13.5
+same amount of
+
+0:15:13.5 --> 0:15:15.2
+forwarding, or
+
+0:15:15.2 --> 0:15:16.2
+anything like that.
+
+0:15:16.4 --> 0:15:17.0
+there were a few
+
+0:15:17.0 --> 0:15:20.0
+examples of criteria
+
+0:15:20.0 --> 0:15:21.2
+that you might use
+
+0:15:21.2 --> 0:15:22.8
+to distribute
+
+0:15:22.8 --> 0:15:24.0
+credential tokens,
+
+0:15:24.1 --> 0:15:25.2
+either initially or
+
+0:15:25.2 --> 0:15:26.6
+in an ongoing way,
+
+0:15:27.1 --> 0:15:28.5
+and you can really
+
+0:15:28.5 --> 0:15:29.4
+use any criteria,
+
+0:15:29.5 --> 0:15:30.5
+like you said,
+
+0:15:30.7 --> 0:15:31.3
+you know, if I know
+
+0:15:31.3 --> 0:15:32.1
+you, I could just
+
+0:15:32.1 --> 0:15:33.2
+give you a bunch of
+
+0:15:33.2 --> 0:15:33.9
+these credential
+
+0:15:33.9 --> 0:15:35.2
+passes or credential
+
+0:15:35.2 --> 0:15:37.6
+tokens, you know,
+
+0:15:37.7 --> 0:15:38.4
+based on that.
+
+0:15:38.5 --> 0:15:39.5
+It doesn't have to be
+
+0:15:39.5 --> 0:15:41.1
+algorithmic or anything,
+
+0:15:41.1 --> 0:15:43.1
+but one route that
+
+0:15:43.1 --> 0:15:44.7
+was mentioned that I
+
+0:15:44.7 --> 0:15:45.5
+was curious of your
+
+0:15:45.5 --> 0:15:47.0
+opinion on, and I
+
+0:15:47.0 --> 0:15:48.3
+think that Antoine
+
+0:15:48.3 --> 0:15:48.9
+mentioned that there
+
+0:15:48.9 --> 0:15:49.5
+would need to be more
+
+0:15:49.5 --> 0:15:50.6
+research into this,
+
+0:15:50.7 --> 0:15:52.3
+but the notion of
+
+0:15:52.3 --> 0:15:53.7
+UTXO ownership
+
+0:15:53.7 --> 0:15:56.3
+proofs, what are
+
+0:15:56.3 --> 0:15:57.2
+your thoughts on
+
+0:15:57.2 --> 0:15:58.2
+that, on something
+
+0:15:58.2 --> 0:15:59.1
+like that as a
+
+0:15:59.1 --> 0:16:01.0
+criteria to, I
+
+0:16:01.0 --> 0:16:02.1
+guess, earn these
+
+0:16:02.1 --> 0:16:03.0
+credential passes?
+
+0:16:04.1 --> 0:16:05.7
+I think that this
+
+0:16:05.7 --> 0:16:07.2
+ties into some,
+
+0:16:07.7 --> 0:16:09.0
+into a push of
+
+0:16:09.0 --> 0:16:09.7
+trying to make
+
+0:16:09.7 --> 0:16:10.3
+Lightning more
+
+0:16:10.3 --> 0:16:10.8
+private.
+
+0:16:11.9 --> 0:16:13.8
+Currently, when
+
+0:16:13.8 --> 0:16:15.1
+people create a
+
+0:16:15.1 --> 0:16:15.9
+channel, they have
+
+0:16:15.9 --> 0:16:17.0
+to put up a
+
+0:16:17.0 --> 0:16:18.6
+commitment
+
+0:16:18.6 --> 0:16:19.8
+transaction, and
+
+0:16:19.8 --> 0:16:21.0
+basically, they
+
+0:16:21.0 --> 0:16:22.1
+show everyone and
+
+0:16:22.1 --> 0:16:23.4
+tell everyone, we
+
+0:16:23.4 --> 0:16:24.0
+have a channel
+
+0:16:24.0 --> 0:16:25.5
+here, and this
+
+0:16:25.5 --> 0:16:26.7
+channel belongs to
+
+0:16:26.7 --> 0:16:27.6
+that UTXO.
+
+0:16:27.7 --> 0:16:28.7
+This is the UTXO
+
+0:16:28.7 --> 0:16:29.5
+that we use to
+
+0:16:29.5 --> 0:16:30.2
+establish the
+
+0:16:30.2 --> 0:16:30.5
+channel.
+
+0:16:31.0 --> 0:16:31.7
+So, of course,
+
+0:16:32.1 --> 0:16:33.2
+this creates an
+
+0:16:33.2 --> 0:16:34.1
+on-chain footprint
+
+0:16:34.1 --> 0:16:35.5
+that directly links
+
+0:16:35.5 --> 0:16:36.9
+this pseudonymous,
+
+0:16:38.7 --> 0:16:40.1
+like the name of
+
+0:16:40.1 --> 0:16:40.9
+the channel, the
+
+0:16:40.9 --> 0:16:42.2
+nodes, node ideas
+
+0:16:42.2 --> 0:16:43.5
+of the channel that
+
+0:16:43.5 --> 0:16:44.3
+are involved, the
+
+0:16:44.3 --> 0:16:45.1
+two channel owners,
+
+0:16:45.6 --> 0:16:47.2
+with an on-chain
+
+0:16:47.2 --> 0:16:48.5
+UTXO, right?
+
+0:16:49.2 --> 0:16:50.5
+So, there have been
+
+0:16:50.5 --> 0:16:52.1
+some ideas flying
+
+0:16:52.1 --> 0:16:54.1
+around on how we
+
+0:16:54.1 --> 0:16:55.7
+could be able to
+
+0:16:55.7 --> 0:16:57.6
+prove that we have
+
+0:16:57.6 --> 0:16:58.9
+a UTXO as the
+
+0:16:58.9 --> 0:17:00.1
+two channel owners
+
+0:17:00.1 --> 0:17:01.4
+without revealing
+
+0:17:01.4 --> 0:17:02.8
+which UTXO this is
+
+0:17:02.8 --> 0:17:03.3
+exactly.
+
+0:17:03.9 --> 0:17:04.8
+So, I think this is
+
+0:17:04.8 --> 0:17:06.2
+related to that idea
+
+0:17:06.2 --> 0:17:08.1
+that, hey, I
+
+0:17:08.1 --> 0:17:09.5
+showed that we
+
+0:17:09.5 --> 0:17:10.6
+don't, we, our
+
+0:17:10.6 --> 0:17:11.2
+channel is not
+
+0:17:11.2 --> 0:17:12.1
+virtual, but we
+
+0:17:12.1 --> 0:17:12.8
+actually have a
+
+0:17:12.8 --> 0:17:14.5
+UTXO somewhere, or
+
+0:17:14.5 --> 0:17:15.4
+even that I have an
+
+0:17:15.4 --> 0:17:16.9
+unrelated UTXO of a
+
+0:17:16.9 --> 0:17:18.5
+certain amount, and
+
+0:17:18.5 --> 0:17:20.3
+for this proof, I get
+
+0:17:20.3 --> 0:17:21.2
+an initial token.
+
+0:17:21.3 --> 0:17:23.1
+So, basically, as a
+
+0:17:23.1 --> 0:17:24.3
+way of how I could
+
+0:17:24.3 --> 0:17:26.9
+bootstrap my initial
+
+0:17:26.9 --> 0:17:29.2
+token acquisition, and
+
+0:17:29.2 --> 0:17:30.5
+then after I have
+
+0:17:30.5 --> 0:17:31.6
+tokens and I make
+
+0:17:31.6 --> 0:17:32.7
+good-faith payments
+
+0:17:32.7 --> 0:17:34.0
+for a while, I
+
+0:17:34.0 --> 0:17:35.5
+would just basically
+
+0:17:35.5 --> 0:17:36.4
+have enough tokens
+
+0:17:36.4 --> 0:17:37.4
+to keep it rolling.
+
+0:17:39.2 --> 0:17:40.0
+Makes sense.
+
+0:17:40.9 --> 0:17:41.6
+Anything else you'd
+
+0:17:41.6 --> 0:17:43.1
+like to comment on
+
+0:17:43.1 --> 0:17:44.2
+on this proposal?
+
+0:17:44.7 --> 0:17:46.0
+It sounds like we
+
+0:17:46.0 --> 0:17:47.1
+don't like to get
+
+0:17:47.1 --> 0:17:48.0
+too opinionated here,
+
+0:17:48.1 --> 0:17:48.7
+but it sounds like
+
+0:17:48.7 --> 0:17:50.1
+you're preferential to
+
+0:17:50.1 --> 0:17:51.9
+a local reputation
+
+0:17:51.9 --> 0:17:54.6
+based channel jamming
+
+0:17:54.6 --> 0:17:55.8
+attack mitigation
+
+0:17:55.8 --> 0:17:57.9
+versus sort of
+
+0:17:57.9 --> 0:17:59.1
+spilling over a lot
+
+0:17:59.1 --> 0:18:01.9
+of logic into these
+
+0:18:01.9 --> 0:18:03.3
+tokens and potential
+
+0:18:03.3 --> 0:18:04.5
+marketplace and having
+
+0:18:04.5 --> 0:18:05.5
+things outside of the
+
+0:18:05.5 --> 0:18:06.2
+node itself and
+
+0:18:06.2 --> 0:18:07.1
+additional things to
+
+0:18:07.1 --> 0:18:08.1
+keep track of, etc.
+
+0:18:08.6 --> 0:18:09.1
+Is that right?
+
+0:18:10.6 --> 0:18:11.2
+Yeah.
+
+0:18:11.3 --> 0:18:13.9
+So, I want to add a
+
+0:18:13.9 --> 0:18:14.9
+disclaimer at first
+
+0:18:14.9 --> 0:18:15.1
+here.
+
+0:18:15.8 --> 0:18:16.8
+I'm not a
+
+0:18:16.8 --> 0:18:18.0
+lightning expert, and
+
+0:18:18.0 --> 0:18:19.2
+I have spent
+
+0:18:19.2 --> 0:18:20.6
+insufficient time to
+
+0:18:20.6 --> 0:18:21.8
+heavily opine on
+
+0:18:21.8 --> 0:18:22.8
+this, but my
+
+0:18:22.8 --> 0:18:24.3
+initial response to
+
+0:18:24.3 --> 0:18:25.7
+reading this feels
+
+0:18:25.7 --> 0:18:28.7
+like it is a lot
+
+0:18:28.7 --> 0:18:30.8
+more complex, and
+
+0:18:30.8 --> 0:18:33.5
+it is not obvious to
+
+0:18:33.5 --> 0:18:34.7
+me what the big
+
+0:18:34.7 --> 0:18:35.5
+benefits is.
+
+0:18:35.6 --> 0:18:37.0
+I think the biggest
+
+0:18:37.0 --> 0:18:37.9
+benefit that I've
+
+0:18:37.9 --> 0:18:39.5
+identified so far is
+
+0:18:39.5 --> 0:18:42.3
+that we wouldn't
+
+0:18:42.3 --> 0:18:43.0
+have the upfront
+
+0:18:43.0 --> 0:18:43.5
+fee.
+
+0:18:46.1 --> 0:18:47.4
+As in, like, you
+
+0:18:47.4 --> 0:18:49.3
+don't pay fees for a
+
+0:18:49.3 --> 0:18:50.6
+failed attempt
+
+0:18:50.6 --> 0:18:51.9
+necessarily, but in
+
+0:18:51.9 --> 0:18:53.2
+a way you still do
+
+0:18:53.2 --> 0:18:55.6
+because if a payment
+
+0:18:55.6 --> 0:18:56.4
+doesn't go through,
+
+0:18:56.5 --> 0:18:57.2
+you would lose a
+
+0:18:57.2 --> 0:18:58.0
+credential token
+
+0:18:58.0 --> 0:18:58.4
+probably.
+
+0:18:58.6 --> 0:18:59.1
+You wouldn't get
+
+0:18:59.1 --> 0:19:00.6
+back the credential
+
+0:19:00.6 --> 0:19:01.0
+token.
+
+0:19:01.8 --> 0:19:06.0
+So, I think that if
+
+0:19:06.0 --> 0:19:07.6
+this proposal came up
+
+0:19:07.6 --> 0:19:09.3
+again, I would want
+
+0:19:09.3 --> 0:19:10.4
+to know better
+
+0:19:10.4 --> 0:19:13.0
+how it compares to
+
+0:19:13.0 --> 0:19:15.0
+previous ideas and
+
+0:19:15.0 --> 0:19:16.4
+what the benefits
+
+0:19:16.4 --> 0:19:20.8
+are that mitigate
+
+0:19:20.8 --> 0:19:21.7
+the additional
+
+0:19:21.7 --> 0:19:22.4
+complexity.
+
+0:19:22.8 --> 0:19:24.1
+Because I don't
+
+0:19:24.1 --> 0:19:25.9
+think it's very easy
+
+0:19:25.9 --> 0:19:26.8
+to argue that this is
+
+0:19:26.8 --> 0:19:27.6
+a lot more complex.
+
+0:19:28.1 --> 0:19:28.8
+I don't think that
+
+0:19:28.8 --> 0:19:30.6
+that is hard to
+
+0:19:30.6 --> 0:19:31.2
+argue at all.
+
+0:19:31.4 --> 0:19:33.6
+So, why do we
+
+0:19:33.6 --> 0:19:34.5
+need this additional
+
+0:19:34.5 --> 0:19:35.0
+complexity?
+
+0:19:35.2 --> 0:19:36.3
+What benefit does it
+
+0:19:36.3 --> 0:19:36.5
+have?
+
+0:19:36.5 --> 0:19:37.5
+That's not obvious
+
+0:19:37.5 --> 0:19:37.9
+to me.
+
+0:19:39.1 --> 0:19:40.7
+Well, perhaps if the
+
+0:19:40.7 --> 0:19:41.9
+discussion continues
+
+0:19:41.9 --> 0:19:42.5
+and we end up
+
+0:19:42.5 --> 0:19:43.7
+covering this sort
+
+0:19:43.7 --> 0:19:45.0
+of topic in a future
+
+0:19:45.0 --> 0:19:46.1
+newsletter, we can get
+
+0:19:46.1 --> 0:19:49.0
+Antoine on to discuss
+
+0:19:49.0 --> 0:19:49.9
+a little bit more
+
+0:19:49.9 --> 0:19:52.1
+about some of the
+
+0:19:52.1 --> 0:19:53.1
+pros and cons and
+
+0:19:53.1 --> 0:19:53.9
+some of the feedback
+
+0:19:53.9 --> 0:19:55.7
+that he gets over the
+
+0:19:55.7 --> 0:19:56.6
+coming weeks on this
+
+0:19:56.6 --> 0:19:57.1
+proposal.
+
+0:19:57.5 --> 0:19:59.1
+But it sounds like we
+
+0:19:59.1 --> 0:20:00.0
+can maybe wrap up this
+
+0:20:00.0 --> 0:20:00.3
+item?
+
+0:20:01.3 --> 0:20:01.5
+Yeah.
+
+0:20:02.2 --> 0:20:04.0
+getting the champions
+
+0:20:04.0 --> 0:20:05.2
+of proposals on to
+
+0:20:05.2 --> 0:20:06.1
+give something a fair
+
+0:20:06.1 --> 0:20:07.3
+shake definitely seems
+
+0:20:07.3 --> 0:20:08.3
+like a fair thing to
+
+0:20:08.3 --> 0:20:08.5
+do.
+
+0:20:09.3 --> 0:20:09.5
+Yeah.
+
+0:20:10.3 --> 0:20:12.8
+We do try to do that
+
+0:20:12.8 --> 0:20:14.3
+every week, but this
+
+0:20:14.3 --> 0:20:16.2
+week Antoine was busy
+
+0:20:16.2 --> 0:20:17.5
+with other obligations
+
+0:20:17.5 --> 0:20:18.5
+and couldn't join us,
+
+0:20:18.6 --> 0:20:19.0
+unfortunately.
+
+0:20:19.8 --> 0:20:20.2
+All right.
+
+0:20:20.4 --> 0:20:22.6
+I think, yeah, we can
+
+0:20:22.6 --> 0:20:23.4
+leave it at that.
+
+0:20:24.4 --> 0:20:25.6
+Well, at least I don't
+
+0:20:25.6 --> 0:20:26.4
+have anything else to
+
+0:20:26.4 --> 0:20:26.6
+add.
+
+0:20:27.8 --> 0:20:28.1
+OK.
+
+0:20:28.5 --> 0:20:28.9
+That's fine.
+
+0:20:29.9 --> 0:20:30.9
+We can move on to
+
+0:20:30.9 --> 0:20:31.4
+releases.
+
+0:20:32.0 --> 0:20:34.0
+This first one is the
+
+0:20:34.0 --> 0:20:37.3
+LND beta RC2 that is,
+
+0:20:37.5 --> 0:20:38.5
+I believe, the same one
+
+0:20:38.5 --> 0:20:40.4
+that we discussed and
+
+0:20:40.4 --> 0:20:41.6
+covered last week.
+
+0:20:41.8 --> 0:20:43.2
+Any comments on that
+
+0:20:43.2 --> 0:20:43.5
+merch?
+
+0:20:44.8 --> 0:20:46.4
+It still seemed to
+
+0:20:46.4 --> 0:20:50.2
+mostly be a bug fix.
+
+0:20:50.4 --> 0:20:51.8
+I think they added
+
+0:20:51.8 --> 0:20:52.4
+taproot.
+
+0:20:52.7 --> 0:20:53.5
+I think that was the
+
+0:20:53.5 --> 0:20:54.8
+same release that...
+
+0:20:54.8 --> 0:20:56.5
+No, wait, it's 15.5
+
+0:20:56.5 --> 0:20:56.9
+already.
+
+0:20:57.7 --> 0:20:58.1
+Yeah, no.
+
+0:20:59.5 --> 0:21:01.5
+It did have some bugs
+
+0:21:01.5 --> 0:21:03.3
+related to taproot with
+
+0:21:03.3 --> 0:21:04.2
+remote signing.
+
+0:21:04.5 --> 0:21:05.6
+It says in the release
+
+0:21:05.6 --> 0:21:06.0
+notes.
+
+0:21:06.7 --> 0:21:07.0
+OK.
+
+0:21:07.3 --> 0:21:07.5
+Yeah.
+
+0:21:07.6 --> 0:21:07.8
+OK.
+
+0:21:08.1 --> 0:21:10.2
+No, I think we talked...
+
+0:21:10.2 --> 0:21:11.6
+Did we talk about 15.5
+
+0:21:11.6 --> 0:21:12.5
+last week or...
+
+0:21:12.5 --> 0:21:13.5
+Yeah.
+
+0:21:13.8 --> 0:21:14.7
+We might have...
+
+0:21:14.7 --> 0:21:15.8
+It wasn't last week's
+
+0:21:15.8 --> 0:21:16.4
+newsletter, yeah.
+
+0:21:16.9 --> 0:21:17.2
+OK.
+
+0:21:18.1 --> 0:21:19.2
+Yeah, I think there was
+
+0:21:19.2 --> 0:21:20.0
+something with taproot
+
+0:21:20.0 --> 0:21:21.8
+fixes, but don't know
+
+0:21:21.8 --> 0:21:22.8
+anything else about it.
+
+0:21:22.9 --> 0:21:24.1
+Again, not a lightning
+
+0:21:24.1 --> 0:21:24.5
+expert.
+
+0:21:26.8 --> 0:21:28.7
+And the next release
+
+0:21:28.7 --> 0:21:30.1
+here is just the next
+
+0:21:30.1 --> 0:21:31.2
+release candidate for
+
+0:21:31.2 --> 0:21:33.9
+core lightning 22.11.
+
+0:21:35.1 --> 0:21:37.5
+And the release notes
+
+0:21:37.5 --> 0:21:39.1
+are this release
+
+0:21:39.1 --> 0:21:40.2
+introduces a change in
+
+0:21:40.2 --> 0:21:41.4
+the versioning number
+
+0:21:41.4 --> 0:21:43.1
+scheme, which should be
+
+0:21:43.1 --> 0:21:44.1
+backwards compatible.
+
+0:21:44.1 --> 0:21:46.4
+But I think we discussed
+
+0:21:46.4 --> 0:21:48.4
+that a bit last week as
+
+0:21:48.4 --> 0:21:48.8
+well.
+
+0:21:50.6 --> 0:21:51.1
+Yeah.
+
+0:21:51.1 --> 0:21:51.2
+Yeah.
+
+0:21:51.4 --> 0:21:52.8
+Actually, I looked around
+
+0:21:52.8 --> 0:21:55.1
+last week and people that
+
+0:21:55.1 --> 0:21:56.4
+are interested in what else
+
+0:21:56.4 --> 0:21:58.3
+is in this new major
+
+0:21:58.3 --> 0:22:02.1
+release, from the release
+
+0:22:02.1 --> 0:22:03.4
+tag itself, it's a little
+
+0:22:03.4 --> 0:22:04.0
+hard to find.
+
+0:22:04.1 --> 0:22:04.8
+But look at the
+
+0:22:04.8 --> 0:22:07.2
+changelog.md in the main
+
+0:22:07.2 --> 0:22:08.4
+folder of core lightning
+
+0:22:08.4 --> 0:22:10.6
+and you will find the
+
+0:22:10.6 --> 0:22:13.2
+actual write-up list of
+
+0:22:13.2 --> 0:22:15.1
+all the changes.
+
+0:22:16.4 --> 0:22:17.1
+Oh, okay.
+
+0:22:17.6 --> 0:22:18.6
+That makes sense.
+
+0:22:19.5 --> 0:22:19.8
+Yep.
+
+0:22:19.9 --> 0:22:20.5
+There it is.
+
+0:22:21.3 --> 0:22:21.5
+Okay.
+
+0:22:22.3 --> 0:22:22.6
+Wow.
+
+0:22:23.6 --> 0:22:24.7
+Interesting nickname for
+
+0:22:24.7 --> 0:22:26.0
+this release, the Alameda
+
+0:22:26.0 --> 0:22:26.9
+yield generator.
+
+0:22:29.7 --> 0:22:30.2
+Yeah.
+
+0:22:30.7 --> 0:22:31.6
+Core lightning is well
+
+0:22:31.6 --> 0:22:35.8
+known to have a bit of a
+
+0:22:35.8 --> 0:22:37.1
+competition every time who
+
+0:22:37.1 --> 0:22:38.0
+comes up with the most
+
+0:22:38.0 --> 0:22:39.3
+ridiculous version name.
+
+0:22:40.0 --> 0:22:42.8
+That's pretty ridiculous.
+
+0:22:44.0 --> 0:22:44.5
+Okay.
+
+0:22:44.9 --> 0:22:47.5
+One thing that maybe we
+
+0:22:47.5 --> 0:22:48.6
+want to comment on, maybe
+
+0:22:48.6 --> 0:22:49.3
+we don't want to comment
+
+0:22:49.3 --> 0:22:51.5
+on, is what's not in the
+
+0:22:51.5 --> 0:22:53.2
+release section this week,
+
+0:22:53.5 --> 0:22:54.4
+24.0.
+
+0:22:55.5 --> 0:22:56.5
+Well, yeah.
+
+0:22:56.7 --> 0:22:58.2
+So there's a story there.
+
+0:22:59.3 --> 0:23:00.7
+Right at the time when
+
+0:23:00.7 --> 0:23:03.3
+24.0 was tagged and
+
+0:23:03.3 --> 0:23:06.0
+packed up as a binary, we
+
+0:23:06.0 --> 0:23:07.5
+noticed that there were two
+
+0:23:07.5 --> 0:23:07.9
+bugs.
+
+0:23:07.9 --> 0:23:11.3
+So one bug is with the
+
+0:23:11.3 --> 0:23:14.4
+new Mac Ventura 13.0
+
+0:23:14.4 --> 0:23:16.9
+release, there is a crash
+
+0:23:16.9 --> 0:23:19.0
+bug in the GUI for Mac.
+
+0:23:20.1 --> 0:23:21.5
+There's something about
+
+0:23:21.5 --> 0:23:23.2
+when you close the window
+
+0:23:23.2 --> 0:23:26.0
+that the processes don't
+
+0:23:26.0 --> 0:23:26.7
+talk to each other
+
+0:23:26.7 --> 0:23:28.0
+correctly anymore and it
+
+0:23:28.0 --> 0:23:30.0
+causes the Bitcoin client
+
+0:23:30.0 --> 0:23:30.7
+to crash.
+
+0:23:30.9 --> 0:23:32.2
+So very uncool.
+
+0:23:33.1 --> 0:23:35.2
+And the second one is
+
+0:23:35.2 --> 0:23:38.0
+there is an issue with,
+
+0:23:38.6 --> 0:23:40.6
+let me try to get that
+
+0:23:40.6 --> 0:23:41.0
+straight.
+
+0:23:42.6 --> 0:23:47.1
+If you use preset, you
+
+0:23:47.1 --> 0:23:48.0
+take those in a
+
+0:23:48.0 --> 0:23:48.6
+transaction.
+
+0:23:49.6 --> 0:23:54.7
+And I think also run a
+
+0:23:54.7 --> 0:23:55.3
+coin selection.
+
+0:23:55.4 --> 0:23:57.1
+So the preset inputs are not
+
+0:23:57.1 --> 0:23:58.2
+sufficient to pay for the
+
+0:23:58.2 --> 0:23:59.9
+transaction by themselves.
+
+0:24:00.1 --> 0:24:02.4
+It may overcount the preset
+
+0:24:02.4 --> 0:24:05.3
+inputs and that can cause you
+
+0:24:05.3 --> 0:24:07.5
+to overpay fees in the
+
+0:24:07.5 --> 0:24:09.0
+context of using subtract fee
+
+0:24:09.0 --> 0:24:09.6
+from output.
+
+0:24:10.3 --> 0:24:12.9
+So if you're using your full
+
+0:24:12.9 --> 0:24:14.8
+node with a wallet, I would
+
+0:24:14.8 --> 0:24:16.9
+suggest that you hold off from
+
+0:24:16.9 --> 0:24:18.8
+upgrading to 24.0, even
+
+0:24:18.8 --> 0:24:19.7
+though the binary is
+
+0:24:19.7 --> 0:24:20.2
+available.
+
+0:24:21.1 --> 0:24:23.7
+There is a bug fix release
+
+0:24:23.7 --> 0:24:27.3
+coming hopefully within a
+
+0:24:27.3 --> 0:24:29.8
+week, which is going to be
+
+0:24:29.8 --> 0:24:31.2
+24.0.1.
+
+0:24:31.6 --> 0:24:33.9
+And we're going to have a
+
+0:24:33.9 --> 0:24:35.8
+fix for the new Macintosh
+
+0:24:35.8 --> 0:24:38.8
+version and we will, sorry,
+
+0:24:38.9 --> 0:24:41.6
+Mac OS, and we will also
+
+0:24:41.6 --> 0:24:42.4
+fix that quality.
+
+0:24:43.4 --> 0:24:44.0
+Okay.
+
+0:24:44.2 --> 0:24:46.1
+So a bug related if you're
+
+0:24:46.1 --> 0:24:49.0
+running on Mac and then
+
+0:24:49.0 --> 0:24:49.7
+there's a bug.
+
+0:24:50.3 --> 0:24:51.3
+It wasn't clear to me.
+
+0:24:51.4 --> 0:24:52.9
+It's in coin selection, but
+
+0:24:52.9 --> 0:24:54.3
+it only applies if you're
+
+0:24:54.3 --> 0:24:58.0
+doing manual coin selection
+
+0:24:58.0 --> 0:24:59.6
+or what's the scenario
+
+0:24:59.6 --> 0:25:00.0
+there?
+
+0:25:00.7 --> 0:25:01.2
+Correct.
+
+0:25:01.4 --> 0:25:04.4
+So if you preset inputs as
+
+0:25:04.4 --> 0:25:07.9
+in you do the either via
+
+0:25:07.9 --> 0:25:10.8
+the CLI, the command line
+
+0:25:10.8 --> 0:25:13.9
+interface, or via the
+
+0:25:13.9 --> 0:25:19.1
+there's a tool in between
+
+0:25:19.1 --> 0:25:20.2
+core where you can manually
+
+0:25:20.2 --> 0:25:21.7
+pick your VTX as you want
+
+0:25:21.7 --> 0:25:22.6
+to use in a transaction.
+
+0:25:22.8 --> 0:25:23.7
+I think either would
+
+0:25:23.7 --> 0:25:24.2
+apply.
+
+0:25:25.0 --> 0:25:28.0
+It causes the transaction
+
+0:25:28.0 --> 0:25:29.5
+building to start with a
+
+0:25:29.5 --> 0:25:30.9
+preset set of inputs.
+
+0:25:31.4 --> 0:25:33.4
+And there's an issue with
+
+0:25:33.4 --> 0:25:36.6
+deduplicating the preset
+
+0:25:36.6 --> 0:25:38.4
+inputs from the available
+
+0:25:38.4 --> 0:25:39.7
+coins with which we run
+
+0:25:39.7 --> 0:25:40.9
+coin selection later.
+
+0:25:41.5 --> 0:25:43.9
+So theoretically it can happen
+
+0:25:43.9 --> 0:25:46.4
+that if you have preset inputs
+
+0:25:46.4 --> 0:25:49.6
+and also need to pick more
+
+0:25:49.6 --> 0:25:51.7
+from your UGXO pool to build
+
+0:25:51.7 --> 0:25:53.8
+the transaction, that it
+
+0:25:53.8 --> 0:25:55.3
+picks the same ones twice.
+
+0:25:55.9 --> 0:26:01.0
+And obviously that can either
+
+0:26:01.0 --> 0:26:02.4
+cause you to not have enough
+
+0:26:02.4 --> 0:26:05.2
+funds to pay it, or if you do
+
+0:26:05.2 --> 0:26:06.3
+subtract fee from output,
+
+0:26:06.7 --> 0:26:09.6
+that you pay fees for the same
+
+0:26:09.6 --> 0:26:10.3
+output price.
+
+0:26:10.9 --> 0:26:13.4
+So if you're building
+
+0:26:13.4 --> 0:26:14.6
+transactions with your Bitcoin
+
+0:26:14.6 --> 0:26:17.1
+core, please hold off on the
+
+0:26:17.1 --> 0:26:17.6
+upgrade.
+
+0:26:18.6 --> 0:26:20.9
+Thanks for speaking to those,
+
+0:26:21.0 --> 0:26:21.2
+Merch.
+
+0:26:21.5 --> 0:26:23.0
+I figured it was worth mentioning
+
+0:26:23.0 --> 0:26:24.1
+even though it's not something
+
+0:26:24.1 --> 0:26:25.8
+that's directly in this newsletter.
+
+0:26:26.9 --> 0:26:29.1
+And we can talk about that more
+
+0:26:29.1 --> 0:26:32.9
+in next week when we note that
+
+0:26:32.9 --> 0:26:34.1
+in the newsletter as well, if there's
+
+0:26:34.1 --> 0:26:36.0
+anything further to discuss.
+
+0:26:37.2 --> 0:26:39.2
+In terms of notable code and
+
+0:26:39.2 --> 0:26:41.0
+documentation changes, the first one
+
+0:26:41.0 --> 0:26:43.0
+here is core Lightning 5727.
+
+0:26:44.0 --> 0:26:48.4
+And this PR changes the JSON request
+
+0:26:48.4 --> 0:26:52.3
+ID from numeric to a string type,
+
+0:26:52.5 --> 0:26:54.5
+which at first I thought was a
+
+0:26:54.5 --> 0:26:58.4
+rather bland change.
+
+0:26:58.4 --> 0:27:01.4
+But there's actually some interesting
+
+0:27:01.4 --> 0:27:03.9
+rationale for that and things that
+
+0:27:03.9 --> 0:27:06.2
+can be done that is noted in the
+
+0:27:06.2 --> 0:27:09.8
+documentation, particularly the scheme
+
+0:27:09.8 --> 0:27:13.7
+that core Lightning is recommending
+
+0:27:13.7 --> 0:27:16.6
+for creating that string identifier
+
+0:27:16.6 --> 0:27:19.8
+including information
+
+0:27:19.8 --> 0:27:24.5
+about the binary and the plugin
+
+0:27:24.5 --> 0:27:26.8
+and then having a counter based on
+
+0:27:26.8 --> 0:27:29.1
+that is sort of part one.
+
+0:27:29.2 --> 0:27:30.3
+And then part two is that you can
+
+0:27:30.3 --> 0:27:32.7
+chain these identifiers together
+
+0:27:32.7 --> 0:27:36.8
+to come up with a bit of context.
+
+0:27:37.1 --> 0:27:39.0
+So if a plugin is calling another plugin,
+
+0:27:39.1 --> 0:27:40.3
+which is calling another plugin,
+
+0:27:40.9 --> 0:27:43.1
+you sort of get this chaining of
+
+0:27:43.1 --> 0:27:45.7
+the identifier that keeps track of
+
+0:27:45.7 --> 0:27:48.4
+sort of that call stack, if you will.
+
+0:27:48.9 --> 0:27:50.5
+And that can, I guess, help with
+
+0:27:50.5 --> 0:27:53.1
+debugging or logging or associating
+
+0:27:53.1 --> 0:27:56.0
+these calls with the origin.
+
+0:27:57.0 --> 0:27:57.3
+Yeah.
+
+0:27:57.4 --> 0:27:58.9
+Let me jump in there a little bit.
+
+0:27:59.0 --> 0:28:01.8
+So this PR specifically
+
+0:28:01.8 --> 0:28:03.8
+deprecates the old numeric.
+
+0:28:04.1 --> 0:28:07.5
+So Core Lightning has been doing this
+
+0:28:07.5 --> 0:28:08.5
+for a while already,
+
+0:28:09.0 --> 0:28:10.0
+as far as I understand.
+
+0:28:10.8 --> 0:28:13.4
+And yes, the purpose of the new format
+
+0:28:13.4 --> 0:28:17.6
+is to keep track of the chain of events
+
+0:28:17.6 --> 0:28:20.8
+that led to a request being built
+
+0:28:20.8 --> 0:28:23.7
+and that's helpful for debug purposes,
+
+0:28:23.9 --> 0:28:24.3
+of course.
+
+0:28:26.5 --> 0:28:27.0
+Yeah.
+
+0:28:27.7 --> 0:28:28.2
+Yeah.
+
+0:28:28.3 --> 0:28:30.3
+I think that's probably good on that item.
+
+0:28:30.7 --> 0:28:31.2
+Yeah, cool.
+
+0:28:32.3 --> 0:28:36.4
+Next PR here is an Eclair PR 2499.
+
+0:28:37.2 --> 0:28:37.6
+Quote,
+
+0:28:38.1 --> 0:28:41.4
+allows specifying a blinded route to use
+
+0:28:41.4 --> 0:28:44.3
+when using a Bolt 12 offer to request payment.
+
+0:28:45.1 --> 0:28:46.9
+The route may include a route leading up
+
+0:28:46.9 --> 0:28:47.7
+to the user's node,
+
+0:28:47.8 --> 0:28:49.8
+plus additional hops going past it.
+
+0:28:50.0 --> 0:28:51.9
+The hops going past it won't be used,
+
+0:28:52.2 --> 0:28:53.8
+but it'll make it harder for the spender
+
+0:28:53.8 --> 0:28:56.0
+to determine how many hops the receiver is
+
+0:28:56.0 --> 0:28:58.7
+from the last non-blinded forwarding node
+
+0:28:58.7 --> 0:28:59.4
+in the route.
+
+0:29:00.6 --> 0:29:03.0
+So I took that literally
+
+0:29:03.0 --> 0:29:06.5
+from the newsletter description.
+
+0:29:07.5 --> 0:29:09.2
+Merch, do you want to augment
+
+0:29:09.2 --> 0:29:12.4
+on maybe what the motivation is
+
+0:29:12.4 --> 0:29:14.2
+behind specifying a blinded route
+
+0:29:14.2 --> 0:29:15.4
+when using offers
+
+0:29:15.4 --> 0:29:17.2
+and why you'd want to do that?
+
+0:29:18.3 --> 0:29:18.9
+So,
+
+0:29:19.2 --> 0:29:23.6
+we've been talking about offers
+
+0:29:23.6 --> 0:29:24.7
+for a very long time
+
+0:29:24.7 --> 0:29:27.1
+and I think it's an interesting topic
+
+0:29:27.1 --> 0:29:28.4
+insofar as
+
+0:29:28.4 --> 0:29:31.7
+it provides new mechanisms
+
+0:29:31.7 --> 0:29:33.5
+by which nodes
+
+0:29:33.5 --> 0:29:36.5
+can negotiate a payment.
+
+0:29:36.8 --> 0:29:39.7
+So, most people are probably familiar
+
+0:29:39.7 --> 0:29:41.1
+with LN invoices,
+
+0:29:42.0 --> 0:29:43.5
+which is Bolt 11,
+
+0:29:44.2 --> 0:29:46.0
+where essentially the recipient
+
+0:29:46.0 --> 0:29:47.9
+just provides instructions
+
+0:29:47.9 --> 0:29:49.8
+for a potential sender
+
+0:29:49.8 --> 0:29:52.6
+to create a multi-hop payment to them.
+
+0:29:53.2 --> 0:29:55.0
+Encoded as a pre-image
+
+0:29:55.0 --> 0:29:56.6
+that the sender will use
+
+0:29:56.6 --> 0:29:59.0
+to build up the chain of HTLCs.
+
+0:29:59.5 --> 0:30:01.4
+And the recipient, of course,
+
+0:30:01.4 --> 0:30:04.6
+has the, sorry,
+
+0:30:04.6 --> 0:30:08.1
+the recipient has the secret,
+
+0:30:08.8 --> 0:30:09.7
+the pre-image,
+
+0:30:10.0 --> 0:30:17.4
+and the HTLCs have only the hash of that,
+
+0:30:17.7 --> 0:30:19.1
+which then can be resolved
+
+0:30:19.1 --> 0:30:19.9
+with the pre-image.
+
+0:30:20.3 --> 0:30:20.9
+But anyway,
+
+0:30:21.7 --> 0:30:23.5
+with Bolt 12,
+
+0:30:23.6 --> 0:30:25.4
+you get a whole range
+
+0:30:25.4 --> 0:30:26.0
+of new things
+
+0:30:26.0 --> 0:30:26.8
+that you can do.
+
+0:30:26.9 --> 0:30:28.7
+So, you can ask in-band
+
+0:30:28.7 --> 0:30:31.2
+across via the Lightning network
+
+0:30:31.2 --> 0:30:32.3
+with onion messages.
+
+0:30:33.1 --> 0:30:34.3
+You can send a message
+
+0:30:34.3 --> 0:30:35.1
+to a node and say,
+
+0:30:35.2 --> 0:30:36.4
+hey, could you please
+
+0:30:36.4 --> 0:30:38.0
+generate an invoice for me?
+
+0:30:38.7 --> 0:30:40.9
+And this is called
+
+0:30:40.9 --> 0:30:44.9
+a request for an offer
+
+0:30:44.9 --> 0:30:48.6
+or, yeah,
+
+0:30:48.7 --> 0:30:51.6
+or this mechanism
+
+0:30:51.6 --> 0:30:52.8
+is generally described
+
+0:30:52.8 --> 0:30:53.4
+as offers.
+
+0:30:54.0 --> 0:30:55.4
+I guess, you know what?
+
+0:30:55.4 --> 0:30:56.6
+I really need to read up
+
+0:30:56.6 --> 0:30:57.2
+more on Lightning
+
+0:30:57.2 --> 0:30:58.5
+if we're doing so much Lightning
+
+0:30:58.5 --> 0:30:59.1
+every week.
+
+0:31:00.0 --> 0:31:01.6
+We really are, aren't we?
+
+0:31:02.7 --> 0:31:04.7
+Maybe that's a third co-host.
+
+0:31:05.0 --> 0:31:06.0
+We need to find
+
+0:31:06.0 --> 0:31:06.9
+a Lightning co-host.
+
+0:31:07.0 --> 0:31:07.6
+That's what we need.
+
+0:31:09.1 --> 0:31:12.8
+So, this is pretty popular
+
+0:31:12.8 --> 0:31:14.1
+among a number
+
+0:31:14.1 --> 0:31:15.2
+of implementations,
+
+0:31:15.4 --> 0:31:17.1
+but it's gotten a little pushback
+
+0:31:17.1 --> 0:31:18.3
+from Lightning Labs
+
+0:31:18.3 --> 0:31:20.2
+that not necessarily
+
+0:31:20.2 --> 0:31:21.5
+because it's a bad idea
+
+0:31:21.5 --> 0:31:23.9
+or just because
+
+0:31:23.9 --> 0:31:25.4
+they have different priorities
+
+0:31:25.4 --> 0:31:25.9
+right now
+
+0:31:25.9 --> 0:31:26.9
+that they want to spend
+
+0:31:26.9 --> 0:31:29.0
+their engineering resources on.
+
+0:31:29.5 --> 0:31:32.1
+So, the other implementations
+
+0:31:32.1 --> 0:31:33.1
+have been pushing forward
+
+0:31:33.1 --> 0:31:34.2
+on implementation
+
+0:31:34.2 --> 0:31:35.3
+of Bolt 12.
+
+0:31:36.1 --> 0:31:37.1
+So, Core Lightning,
+
+0:31:37.4 --> 0:31:37.8
+Eclair,
+
+0:31:37.8 --> 0:31:40.7
+and LDK
+
+0:31:40.7 --> 0:31:42.1
+also have been
+
+0:31:42.1 --> 0:31:43.1
+having here
+
+0:31:43.1 --> 0:31:43.4
+and there
+
+0:31:43.4 --> 0:31:44.0
+a news item.
+
+0:31:44.1 --> 0:31:44.9
+Hey, we can do
+
+0:31:44.9 --> 0:31:46.2
+this part of Bolt 12 now.
+
+0:31:46.4 --> 0:31:47.1
+We can do that
+
+0:31:47.1 --> 0:31:48.5
+part of Bolt 12 now.
+
+0:31:49.0 --> 0:31:49.3
+But,
+
+0:31:49.6 --> 0:31:51.6
+as we've just seen
+
+0:31:51.6 --> 0:31:52.9
+with research this week,
+
+0:31:53.4 --> 0:31:54.6
+about 90%
+
+0:31:54.6 --> 0:31:55.2
+of the nodes
+
+0:31:55.2 --> 0:31:55.8
+on the network
+
+0:31:55.8 --> 0:31:56.4
+are LND
+
+0:31:56.4 --> 0:31:57.3
+and don't support
+
+0:31:57.3 --> 0:31:58.2
+Bolt 12 yet.
+
+0:31:58.8 --> 0:31:59.9
+So, it's kind of
+
+0:31:59.9 --> 0:32:01.5
+fun to see
+
+0:32:01.5 --> 0:32:02.7
+how Bolt 12
+
+0:32:02.7 --> 0:32:03.7
+is getting picked up
+
+0:32:03.7 --> 0:32:06.0
+slowly by
+
+0:32:06.0 --> 0:32:07.1
+the subset
+
+0:32:07.1 --> 0:32:07.8
+of the network
+
+0:32:07.8 --> 0:32:08.8
+and I hope
+
+0:32:08.8 --> 0:32:09.4
+that eventually
+
+0:32:09.4 --> 0:32:10.6
+it will also encourage
+
+0:32:10.6 --> 0:32:11.8
+Lightning Labs
+
+0:32:11.8 --> 0:32:13.3
+to follow suit
+
+0:32:13.3 --> 0:32:14.7
+and start offering
+
+0:32:14.7 --> 0:32:16.1
+more Bolt 12 features.
+
+0:32:17.0 --> 0:32:17.4
+Anyway,
+
+0:32:17.6 --> 0:32:18.8
+this request
+
+0:32:18.8 --> 0:32:19.9
+specifically now,
+
+0:32:20.6 --> 0:32:22.4
+one of the big benefits
+
+0:32:22.4 --> 0:32:23.1
+of Bolt 12
+
+0:32:23.1 --> 0:32:24.0
+that it enables
+
+0:32:24.0 --> 0:32:26.0
+is it provides
+
+0:32:26.0 --> 0:32:27.6
+the recipient
+
+0:32:27.6 --> 0:32:28.9
+with an ability
+
+0:32:28.9 --> 0:32:30.2
+to get more privacy.
+
+0:32:30.7 --> 0:32:31.1
+Usually,
+
+0:32:31.4 --> 0:32:32.9
+with the Bolt 11 invoice,
+
+0:32:33.3 --> 0:32:33.8
+the recipient
+
+0:32:33.8 --> 0:32:35.0
+has just
+
+0:32:35.0 --> 0:32:36.1
+an invoice here
+
+0:32:36.1 --> 0:32:36.6
+and says,
+
+0:32:37.0 --> 0:32:37.9
+here I am
+
+0:32:37.9 --> 0:32:38.5
+in the network,
+
+0:32:38.9 --> 0:32:39.8
+find a route to me
+
+0:32:39.8 --> 0:32:40.8
+in order to pay me.
+
+0:32:40.9 --> 0:32:41.5
+So, the sender
+
+0:32:41.5 --> 0:32:43.4
+has great privacy
+
+0:32:43.4 --> 0:32:44.2
+because they're
+
+0:32:44.2 --> 0:32:45.1
+building the route
+
+0:32:45.1 --> 0:32:45.8
+and then,
+
+0:32:45.9 --> 0:32:46.2
+of course,
+
+0:32:46.3 --> 0:32:47.0
+it's a set
+
+0:32:47.0 --> 0:32:48.4
+of onion layers
+
+0:32:48.4 --> 0:32:50.0
+where each hop
+
+0:32:50.0 --> 0:32:50.8
+can only see
+
+0:32:50.8 --> 0:32:53.0
+the previous node
+
+0:32:53.0 --> 0:32:54.2
+that forwarded it
+
+0:32:54.2 --> 0:32:54.6
+to them
+
+0:32:54.6 --> 0:32:56.3
+and the next node
+
+0:32:56.3 --> 0:32:56.8
+that they're
+
+0:32:56.8 --> 0:32:57.6
+sending it to.
+
+0:32:58.3 --> 0:32:59.4
+And nobody
+
+0:32:59.4 --> 0:33:00.1
+can tell
+
+0:33:00.1 --> 0:33:01.8
+who the endpoints
+
+0:33:01.8 --> 0:33:02.3
+are except
+
+0:33:02.3 --> 0:33:02.9
+the endpoints.
+
+0:33:03.2 --> 0:33:04.3
+So, the sender
+
+0:33:04.3 --> 0:33:05.5
+only gets seen
+
+0:33:05.5 --> 0:33:06.4
+by the next hop
+
+0:33:06.4 --> 0:33:07.4
+as the sender,
+
+0:33:07.6 --> 0:33:08.2
+sorry,
+
+0:33:08.3 --> 0:33:09.1
+not even the sender,
+
+0:33:09.4 --> 0:33:10.8
+but just the previous node
+
+0:33:10.8 --> 0:33:11.5
+in the chain.
+
+0:33:12.3 --> 0:33:13.8
+And the recipient,
+
+0:33:14.0 --> 0:33:14.3
+of course,
+
+0:33:14.4 --> 0:33:16.1
+has almost no privacy
+
+0:33:16.1 --> 0:33:17.4
+from the sender
+
+0:33:17.4 --> 0:33:18.4
+because the sender
+
+0:33:18.4 --> 0:33:19.4
+knows who they're
+
+0:33:19.4 --> 0:33:20.3
+trying to send to.
+
+0:33:21.0 --> 0:33:22.1
+So, with Bolt 12,
+
+0:33:22.3 --> 0:33:23.0
+one of the things
+
+0:33:23.0 --> 0:33:23.5
+that you get
+
+0:33:23.5 --> 0:33:25.2
+is something
+
+0:33:25.2 --> 0:33:25.7
+we call
+
+0:33:25.7 --> 0:33:27.2
+a blinded route.
+
+0:33:28.0 --> 0:33:30.4
+and the blinded route
+
+0:33:30.4 --> 0:33:32.9
+allows people
+
+0:33:32.9 --> 0:33:33.7
+to include
+
+0:33:33.7 --> 0:33:35.1
+essentially
+
+0:33:35.1 --> 0:33:36.5
+the last few hops
+
+0:33:36.5 --> 0:33:37.7
+already as an onion
+
+0:33:37.7 --> 0:33:38.3
+package
+
+0:33:38.3 --> 0:33:40.8
+in their invoice.
+
+0:33:41.8 --> 0:33:41.8
+So,
+
+0:33:42.7 --> 0:33:44.5
+instead of knowing
+
+0:33:44.5 --> 0:33:46.6
+the recipient
+
+0:33:46.6 --> 0:33:48.2
+and building a path
+
+0:33:48.2 --> 0:33:49.1
+to the recipient,
+
+0:33:49.7 --> 0:33:50.6
+the sender now
+
+0:33:50.6 --> 0:33:52.2
+builds a route
+
+0:33:52.2 --> 0:33:54.4
+to the outer
+
+0:33:54.4 --> 0:33:55.1
+barrier
+
+0:33:55.1 --> 0:33:55.9
+barrier
+
+0:33:55.9 --> 0:33:57.5
+of that onion package.
+
+0:33:58.0 --> 0:33:58.6
+So, maybe
+
+0:33:58.6 --> 0:33:59.7
+if
+
+0:33:59.7 --> 0:34:01.7
+Zoe is the recipient,
+
+0:34:02.6 --> 0:34:04.1
+we would send it
+
+0:34:04.1 --> 0:34:05.6
+to Xavier
+
+0:34:05.6 --> 0:34:08.0
+two hops away
+
+0:34:08.0 --> 0:34:09.2
+because
+
+0:34:09.2 --> 0:34:10.5
+Zoe encoded
+
+0:34:10.5 --> 0:34:13.9
+a hop
+
+0:34:13.9 --> 0:34:14.6
+from Xavier
+
+0:34:14.6 --> 0:34:15.3
+to Yvonne
+
+0:34:15.3 --> 0:34:16.4
+to Zoe
+
+0:34:16.4 --> 0:34:18.0
+in this package
+
+0:34:18.0 --> 0:34:18.5
+and it's
+
+0:34:18.5 --> 0:34:19.7
+not visible
+
+0:34:19.7 --> 0:34:20.5
+to the sender
+
+0:34:20.5 --> 0:34:21.3
+what the last
+
+0:34:21.3 --> 0:34:22.2
+few hops are.
+
+0:34:23.2 --> 0:34:24.4
+And what I thought
+
+0:34:24.4 --> 0:34:25.4
+was really exciting
+
+0:34:25.4 --> 0:34:26.3
+about this
+
+0:34:26.3 --> 0:34:29.4
+news item
+
+0:34:29.4 --> 0:34:30.0
+here now
+
+0:34:30.0 --> 0:34:30.6
+is
+
+0:34:30.6 --> 0:34:32.0
+the realization
+
+0:34:32.0 --> 0:34:32.7
+that
+
+0:34:32.7 --> 0:34:33.8
+you, of course,
+
+0:34:33.9 --> 0:34:34.8
+do not have
+
+0:34:34.8 --> 0:34:36.0
+to leave
+
+0:34:36.0 --> 0:34:36.8
+the last hop
+
+0:34:36.8 --> 0:34:37.8
+as being the recipient.
+
+0:34:38.1 --> 0:34:38.5
+You could
+
+0:34:38.5 --> 0:34:39.4
+make up
+
+0:34:39.4 --> 0:34:40.0
+arbitrary
+
+0:34:40.0 --> 0:34:41.2
+additional hops
+
+0:34:41.2 --> 0:34:41.9
+after that
+
+0:34:41.9 --> 0:34:43.1
+and
+
+0:34:43.1 --> 0:34:43.8
+the
+
+0:34:43.8 --> 0:34:44.3
+onion
+
+0:34:44.3 --> 0:34:44.9
+might look
+
+0:34:44.9 --> 0:34:45.3
+a little
+
+0:34:45.3 --> 0:34:45.7
+bigger
+
+0:34:45.7 --> 0:34:46.1
+then
+
+0:34:46.1 --> 0:34:47.0
+but
+
+0:34:47.0 --> 0:34:47.2
+you
+
+0:34:47.2 --> 0:34:47.5
+don't
+
+0:34:47.5 --> 0:34:47.8
+have
+
+0:34:47.8 --> 0:34:47.9
+to
+
+0:34:47.9 --> 0:34:48.2
+use
+
+0:34:48.2 --> 0:34:48.4
+those
+
+0:34:48.4 --> 0:34:48.8
+hops,
+
+0:34:48.9 --> 0:34:49.1
+right?
+
+0:34:49.6 --> 0:34:50.1
+Because
+
+0:34:50.1 --> 0:34:51.6
+Zoe already
+
+0:34:51.6 --> 0:34:52.5
+knows the secret
+
+0:34:52.5 --> 0:34:54.0
+if there's
+
+0:34:54.0 --> 0:34:54.4
+two more
+
+0:34:54.4 --> 0:34:54.8
+hops,
+
+0:34:55.1 --> 0:34:55.6
+she would
+
+0:34:55.6 --> 0:34:56.0
+just not
+
+0:34:56.0 --> 0:34:56.7
+build up
+
+0:34:56.7 --> 0:34:57.0
+those
+
+0:34:57.0 --> 0:34:57.8
+HTLCs
+
+0:34:57.8 --> 0:34:58.3
+but use
+
+0:34:58.3 --> 0:34:58.7
+the secret
+
+0:34:58.7 --> 0:34:59.2
+directly
+
+0:34:59.2 --> 0:34:59.7
+to pull
+
+0:34:59.7 --> 0:35:00.0
+in the
+
+0:35:00.0 --> 0:35:00.3
+payment.
+
+0:35:01.3 --> 0:35:01.6
+Anyway,
+
+0:35:01.9 --> 0:35:02.7
+I thought
+
+0:35:02.7 --> 0:35:03.1
+that was
+
+0:35:03.1 --> 0:35:03.8
+kind of
+
+0:35:03.8 --> 0:35:04.7
+fun to
+
+0:35:04.7 --> 0:35:05.2
+think.
+
+0:35:05.2 --> 0:35:05.4
+Yeah,
+
+0:35:05.4 --> 0:35:05.6
+I think
+
+0:35:05.6 --> 0:35:07.4
+the term
+
+0:35:07.4 --> 0:35:08.4
+that I saw
+
+0:35:08.4 --> 0:35:08.8
+in the PR
+
+0:35:08.8 --> 0:35:09.2
+was
+
+0:35:09.2 --> 0:35:09.7
+these
+
+0:35:09.7 --> 0:35:10.9
+dummy hops
+
+0:35:10.9 --> 0:35:11.2
+so you
+
+0:35:11.2 --> 0:35:11.5
+could add
+
+0:35:11.5 --> 0:35:11.7
+these
+
+0:35:11.7 --> 0:35:12.3
+dummy hops
+
+0:35:12.3 --> 0:35:12.8
+at the
+
+0:35:12.8 --> 0:35:13.0
+end
+
+0:35:13.0 --> 0:35:13.4
+to
+
+0:35:13.4 --> 0:35:14.7
+obfuscate
+
+0:35:14.7 --> 0:35:15.3
+things
+
+0:35:15.3 --> 0:35:15.7
+a bit
+
+0:35:15.7 --> 0:35:16.2
+while
+
+0:35:16.2 --> 0:35:16.7
+actually
+
+0:35:16.7 --> 0:35:17.0
+having
+
+0:35:17.0 --> 0:35:17.2
+the
+
+0:35:17.2 --> 0:35:17.5
+ability
+
+0:35:17.5 --> 0:35:18.0
+to
+
+0:35:18.0 --> 0:35:18.4
+not
+
+0:35:18.4 --> 0:35:18.7
+pass
+
+0:35:18.7 --> 0:35:18.9
+those
+
+0:35:18.9 --> 0:35:19.2
+along
+
+0:35:19.2 --> 0:35:19.6
+obviously
+
+0:35:19.6 --> 0:35:20.1
+because
+
+0:35:20.1 --> 0:35:21.0
+those
+
+0:35:21.0 --> 0:35:21.3
+two
+
+0:35:21.3 --> 0:35:21.7
+after
+
+0:35:21.7 --> 0:35:22.0
+you
+
+0:35:22.0 --> 0:35:22.2
+are
+
+0:35:22.2 --> 0:35:22.5
+actually
+
+0:35:22.5 --> 0:35:22.8
+just
+
+0:35:22.8 --> 0:35:23.2
+dummies.
+
+0:35:24.5 --> 0:35:25.0
+What I
+
+0:35:25.0 --> 0:35:25.9
+don't quite
+
+0:35:25.9 --> 0:35:26.5
+understand
+
+0:35:26.5 --> 0:35:27.2
+here is
+
+0:35:27.2 --> 0:35:27.6
+though,
+
+0:35:28.4 --> 0:35:28.7
+I mean,
+
+0:35:28.9 --> 0:35:29.2
+does it
+
+0:35:29.2 --> 0:35:29.7
+matter what
+
+0:35:29.7 --> 0:35:30.1
+you put
+
+0:35:30.1 --> 0:35:30.4
+in the
+
+0:35:30.4 --> 0:35:30.6
+onion
+
+0:35:30.6 --> 0:35:31.0
+here?
+
+0:35:31.2 --> 0:35:31.4
+Couldn't
+
+0:35:31.4 --> 0:35:31.9
+you just
+
+0:35:31.9 --> 0:35:32.2
+put
+
+0:35:32.2 --> 0:35:34.7
+random
+
+0:35:34.7 --> 0:35:35.1
+data
+
+0:35:35.1 --> 0:35:35.5
+there?
+
+0:35:35.9 --> 0:35:36.4
+Because
+
+0:35:36.4 --> 0:35:37.3
+nobody but
+
+0:35:37.3 --> 0:35:37.9
+Zoe will
+
+0:35:37.9 --> 0:35:38.3
+unwrap
+
+0:35:38.3 --> 0:35:38.8
+that onion
+
+0:35:38.8 --> 0:35:39.3
+anyway.
+
+0:35:39.7 --> 0:35:41.6
+what does
+
+0:35:41.6 --> 0:35:42.0
+it help
+
+0:35:42.0 --> 0:35:42.5
+to make
+
+0:35:42.5 --> 0:35:43.9
+dummy hops
+
+0:35:43.9 --> 0:35:44.9
+here instead
+
+0:35:44.9 --> 0:35:45.3
+of just
+
+0:35:45.3 --> 0:35:45.9
+putting a
+
+0:35:45.9 --> 0:35:46.5
+little kernel
+
+0:35:46.5 --> 0:35:47.8
+of random
+
+0:35:47.8 --> 0:35:48.1
+data?
+
+0:35:49.4 --> 0:35:50.1
+That would
+
+0:35:50.1 --> 0:35:50.4
+be my
+
+0:35:50.4 --> 0:35:50.8
+follow-up
+
+0:35:50.8 --> 0:35:51.2
+question
+
+0:35:51.2 --> 0:35:51.4
+here,
+
+0:35:51.5 --> 0:35:51.9
+but I
+
+0:35:51.9 --> 0:35:52.1
+haven't
+
+0:35:52.1 --> 0:35:52.5
+looked into
+
+0:35:52.5 --> 0:35:52.8
+it yet.
+
+0:35:54.0 --> 0:35:54.5
+Yeah,
+
+0:35:54.6 --> 0:35:55.1
+that makes
+
+0:35:55.1 --> 0:35:55.3
+sense.
+
+0:35:55.4 --> 0:35:56.0
+I think I
+
+0:35:56.0 --> 0:35:56.4
+thought something
+
+0:35:56.4 --> 0:35:57.4
+about random
+
+0:35:57.4 --> 0:35:58.1
+pub keys or
+
+0:35:58.1 --> 0:35:58.4
+something,
+
+0:35:58.6 --> 0:35:59.4
+but I guess
+
+0:35:59.4 --> 0:35:59.8
+it could just
+
+0:35:59.8 --> 0:36:00.7
+be really
+
+0:36:00.7 --> 0:36:01.2
+anything.
+
+0:36:02.8 --> 0:36:03.0
+Yeah,
+
+0:36:03.2 --> 0:36:03.7
+a question
+
+0:36:03.7 --> 0:36:04.2
+for our
+
+0:36:04.2 --> 0:36:04.7
+future
+
+0:36:04.7 --> 0:36:05.2
+co-host.
+
+0:36:07.8 --> 0:36:08.7
+next PR
+
+0:36:08.7 --> 0:36:09.5
+is an
+
+0:36:09.5 --> 0:36:09.9
+LND
+
+0:36:09.9 --> 0:36:10.5
+PR
+
+0:36:10.5 --> 0:36:12.3
+7122
+
+0:36:12.3 --> 0:36:13.2
+and it
+
+0:36:13.2 --> 0:36:13.4
+adds
+
+0:36:13.4 --> 0:36:13.9
+support
+
+0:36:13.9 --> 0:36:14.5
+to
+
+0:36:14.5 --> 0:36:17.8
+LNCLI
+
+0:36:17.8 --> 0:36:18.9
+for processing
+
+0:36:18.9 --> 0:36:20.5
+PSBT files
+
+0:36:20.5 --> 0:36:21.2
+in binary
+
+0:36:21.2 --> 0:36:21.7
+format.
+
+0:36:22.1 --> 0:36:24.1
+So BIP-174,
+
+0:36:24.7 --> 0:36:25.5
+which is
+
+0:36:25.5 --> 0:36:26.0
+the BIP
+
+0:36:26.0 --> 0:36:27.4
+that specifies
+
+0:36:27.4 --> 0:36:28.4
+PSBT,
+
+0:36:28.7 --> 0:36:29.6
+partially signed
+
+0:36:29.6 --> 0:36:30.0
+Bitcoin
+
+0:36:30.0 --> 0:36:30.8
+transactions.
+
+0:36:31.3 --> 0:36:31.6
+In the
+
+0:36:31.6 --> 0:36:31.9
+spec,
+
+0:36:32.0 --> 0:36:32.5
+it notes
+
+0:36:32.5 --> 0:36:33.4
+that those
+
+0:36:33.4 --> 0:36:34.2
+partially signed
+
+0:36:34.2 --> 0:36:34.6
+Bitcoin
+
+0:36:34.6 --> 0:36:35.3
+transactions
+
+0:36:35.3 --> 0:36:36.1
+could be
+
+0:36:36.1 --> 0:36:36.7
+formatted
+
+0:36:36.7 --> 0:36:37.3
+in either
+
+0:36:37.3 --> 0:36:38.5
+base 58
+
+0:36:38.5 --> 0:36:39.9
+or binary
+
+0:36:39.9 --> 0:36:40.8
+formats.
+
+0:36:41.6 --> 0:36:42.5
+Base 64.
+
+0:36:42.9 --> 0:36:43.1
+Oh,
+
+0:36:43.2 --> 0:36:43.4
+sorry.
+
+0:36:44.2 --> 0:36:44.5
+So I
+
+0:36:44.5 --> 0:36:44.7
+used to
+
+0:36:44.7 --> 0:36:44.9
+saying
+
+0:36:44.9 --> 0:36:45.4
+base 58.
+
+0:36:45.8 --> 0:36:46.9
+Base 64
+
+0:36:46.9 --> 0:36:48.2
+or binary.
+
+0:36:48.9 --> 0:36:49.5
+And LND
+
+0:36:49.5 --> 0:36:50.4
+supported the
+
+0:36:50.4 --> 0:36:51.1
+base 64
+
+0:36:51.1 --> 0:36:52.4
+encoding of
+
+0:36:52.4 --> 0:36:54.8
+PSBTs in
+
+0:36:54.8 --> 0:36:55.5
+plain text or
+
+0:36:55.5 --> 0:36:56.2
+from a file,
+
+0:36:56.3 --> 0:36:57.1
+but not this
+
+0:36:57.1 --> 0:36:58.5
+binary PSBT
+
+0:36:58.5 --> 0:36:59.3
+format.
+
+0:36:59.7 --> 0:37:00.1
+And so
+
+0:37:00.1 --> 0:37:00.8
+this PR
+
+0:37:00.8 --> 0:37:02.0
+adds the
+
+0:37:02.0 --> 0:37:02.5
+capabilities
+
+0:37:02.5 --> 0:37:03.8
+to consume
+
+0:37:03.8 --> 0:37:04.7
+that PSBT
+
+0:37:04.7 --> 0:37:05.2
+in binary
+
+0:37:05.2 --> 0:37:05.6
+format.
+
+0:37:06.9 --> 0:37:08.0
+I want to
+
+0:37:08.0 --> 0:37:08.4
+jump in
+
+0:37:08.4 --> 0:37:09.2
+and talk a
+
+0:37:09.2 --> 0:37:09.5
+little bit
+
+0:37:09.5 --> 0:37:10.2
+about the
+
+0:37:10.2 --> 0:37:10.8
+marvels of
+
+0:37:10.8 --> 0:37:11.5
+PSBTs.
+
+0:37:12.3 --> 0:37:13.2
+Do it.
+
+0:37:14.3 --> 0:37:15.3
+If you want
+
+0:37:15.3 --> 0:37:16.1
+to generate
+
+0:37:16.1 --> 0:37:17.5
+a multi-participant
+
+0:37:17.5 --> 0:37:18.1
+transaction,
+
+0:37:18.4 --> 0:37:19.1
+or if you
+
+0:37:19.1 --> 0:37:19.9
+even just
+
+0:37:19.9 --> 0:37:20.4
+want to,
+
+0:37:21.0 --> 0:37:22.0
+by yourself,
+
+0:37:22.2 --> 0:37:22.8
+generate a
+
+0:37:22.8 --> 0:37:23.6
+transaction that
+
+0:37:23.6 --> 0:37:23.9
+is signed
+
+0:37:23.9 --> 0:37:24.5
+by multiple
+
+0:37:24.5 --> 0:37:25.1
+devices,
+
+0:37:25.6 --> 0:37:26.1
+you need to
+
+0:37:26.1 --> 0:37:27.0
+find a way
+
+0:37:27.0 --> 0:37:28.5
+to transfer
+
+0:37:28.5 --> 0:37:29.7
+these partially
+
+0:37:29.7 --> 0:37:30.5
+signed Bitcoin
+
+0:37:30.5 --> 0:37:31.3
+transactions or
+
+0:37:31.3 --> 0:37:32.1
+these incomplete
+
+0:37:32.1 --> 0:37:33.3
+Bitcoin transactions
+
+0:37:33.3 --> 0:37:34.4
+between the
+
+0:37:34.4 --> 0:37:37.1
+participants or
+
+0:37:37.1 --> 0:37:38.1
+between the
+
+0:37:38.1 --> 0:37:39.0
+multiple devices.
+
+0:37:40.0 --> 0:37:41.5
+So this was a
+
+0:37:41.5 --> 0:37:42.7
+problem that was
+
+0:37:42.7 --> 0:37:43.4
+encountered by
+
+0:37:43.4 --> 0:37:44.8
+multiple people
+
+0:37:44.8 --> 0:37:45.6
+or entities
+
+0:37:45.6 --> 0:37:47.1
+before, and
+
+0:37:47.1 --> 0:37:47.9
+they came up
+
+0:37:47.9 --> 0:37:48.6
+usually with
+
+0:37:48.6 --> 0:37:49.6
+their own ways
+
+0:37:49.6 --> 0:37:50.2
+of doing that.
+
+0:37:50.3 --> 0:37:51.2
+So, for example,
+
+0:37:51.4 --> 0:37:51.8
+when I was
+
+0:37:51.8 --> 0:37:52.3
+working at
+
+0:37:52.3 --> 0:37:53.2
+BitGo, we
+
+0:37:53.2 --> 0:37:54.2
+had essentially
+
+0:37:54.2 --> 0:37:54.9
+our own
+
+0:37:54.9 --> 0:37:56.7
+format on how
+
+0:37:56.7 --> 0:37:57.6
+we would send
+
+0:37:57.6 --> 0:38:01.7
+the incomplete
+
+0:38:01.7 --> 0:38:02.7
+transaction from
+
+0:38:02.7 --> 0:38:03.4
+the server to
+
+0:38:03.4 --> 0:38:04.5
+the client to
+
+0:38:04.5 --> 0:38:04.9
+add their
+
+0:38:04.9 --> 0:38:05.7
+signatures, and
+
+0:38:05.7 --> 0:38:06.3
+then the client
+
+0:38:06.3 --> 0:38:07.8
+would send the
+
+0:38:07.8 --> 0:38:08.2
+half-signed
+
+0:38:08.2 --> 0:38:09.0
+transaction back
+
+0:38:09.0 --> 0:38:09.7
+to the server
+
+0:38:09.7 --> 0:38:10.7
+for the server
+
+0:38:10.7 --> 0:38:11.5
+to countersign
+
+0:38:11.5 --> 0:38:12.4
+and get it
+
+0:38:12.4 --> 0:38:13.6
+ready to be
+
+0:38:13.6 --> 0:38:14.3
+sent off.
+
+0:38:14.9 --> 0:38:16.0
+So what PSBT
+
+0:38:16.0 --> 0:38:17.7
+did was it
+
+0:38:17.7 --> 0:38:19.0
+created a public
+
+0:38:19.0 --> 0:38:20.7
+standard on how
+
+0:38:20.7 --> 0:38:21.6
+to format all
+
+0:38:21.6 --> 0:38:22.2
+the necessary
+
+0:38:22.2 --> 0:38:23.7
+information so
+
+0:38:23.7 --> 0:38:24.8
+that other
+
+0:38:24.8 --> 0:38:26.2
+parties can
+
+0:38:26.2 --> 0:38:27.4
+provide their
+
+0:38:27.4 --> 0:38:28.5
+parts to.
+
+0:38:29.3 --> 0:38:30.3
+But now,
+
+0:38:30.4 --> 0:38:31.6
+instead of, I
+
+0:38:31.6 --> 0:38:31.9
+don't know,
+
+0:38:32.0 --> 0:38:33.1
+Ledger having a
+
+0:38:33.1 --> 0:38:33.7
+way of doing
+
+0:38:33.7 --> 0:38:34.3
+that, Trezor
+
+0:38:34.3 --> 0:38:35.1
+having a way of
+
+0:38:35.1 --> 0:38:35.7
+doing that,
+
+0:38:36.2 --> 0:38:37.0
+BitGo having a
+
+0:38:37.0 --> 0:38:37.6
+way of doing
+
+0:38:37.6 --> 0:38:38.2
+that, Bitcoin
+
+0:38:38.2 --> 0:38:39.0
+Core having a
+
+0:38:39.0 --> 0:38:39.7
+different way of
+
+0:38:39.7 --> 0:38:40.7
+doing that, we
+
+0:38:40.7 --> 0:38:41.7
+now have a
+
+0:38:41.7 --> 0:38:42.7
+shared language
+
+0:38:42.7 --> 0:38:43.9
+with which we
+
+0:38:43.9 --> 0:38:44.6
+can communicate
+
+0:38:44.6 --> 0:38:45.3
+these partially
+
+0:38:45.3 --> 0:38:45.9
+signed Bitcoin
+
+0:38:45.9 --> 0:38:46.5
+transactions.
+
+0:38:47.4 --> 0:38:49.7
+So BIP-174,
+
+0:38:50.1 --> 0:38:51.1
+the PSBT,
+
+0:38:51.7 --> 0:38:53.2
+essentially just
+
+0:38:53.2 --> 0:38:54.0
+came up with
+
+0:38:54.0 --> 0:38:55.5
+a best practice.
+
+0:38:56.3 --> 0:38:57.4
+Here is how we
+
+0:38:57.4 --> 0:38:58.4
+express an
+
+0:38:58.4 --> 0:38:58.9
+incomplete
+
+0:38:58.9 --> 0:39:00.2
+transaction and
+
+0:39:00.2 --> 0:39:01.1
+transfer it over
+
+0:39:01.1 --> 0:39:01.6
+the wire.
+
+0:39:02.5 --> 0:39:03.8
+And, yeah, so
+
+0:39:03.8 --> 0:39:04.6
+especially in the
+
+0:39:04.6 --> 0:39:05.3
+context of
+
+0:39:05.3 --> 0:39:06.1
+multi-signature
+
+0:39:06.1 --> 0:39:06.9
+contracting
+
+0:39:06.9 --> 0:39:08.5
+systems like
+
+0:39:08.5 --> 0:39:10.0
+Lightning,
+
+0:39:10.6 --> 0:39:12.0
+having support
+
+0:39:12.0 --> 0:39:13.4
+for PSBTs is
+
+0:39:13.4 --> 0:39:14.0
+pretty useful.
+
+0:39:14.7 --> 0:39:15.5
+And what
+
+0:39:15.5 --> 0:39:15.9
+Lightning,
+
+0:39:16.5 --> 0:39:17.0
+I'm sorry,
+
+0:39:17.1 --> 0:39:18.5
+LNCLI is
+
+0:39:18.5 --> 0:39:20.1
+doing here is
+
+0:39:20.1 --> 0:39:20.9
+it's just
+
+0:39:20.9 --> 0:39:21.7
+catching up to
+
+0:39:21.7 --> 0:39:24.2
+the last bit
+
+0:39:24.2 --> 0:39:25.4
+of BIP-174
+
+0:39:25.4 --> 0:39:26.1
+that they
+
+0:39:26.1 --> 0:39:26.7
+hadn't been
+
+0:39:26.7 --> 0:39:27.2
+done.
+
+0:39:27.4 --> 0:39:27.9
+Actually, I
+
+0:39:27.9 --> 0:39:28.5
+haven't verified
+
+0:39:28.5 --> 0:39:29.2
+that, so I
+
+0:39:29.2 --> 0:39:29.6
+shouldn't take
+
+0:39:29.6 --> 0:39:30.1
+that back.
+
+0:39:30.4 --> 0:39:30.9
+They are
+
+0:39:30.9 --> 0:39:31.7
+catching up with
+
+0:39:31.7 --> 0:39:32.4
+a piece of
+
+0:39:32.4 --> 0:39:33.0
+the bit that
+
+0:39:33.0 --> 0:39:33.5
+they haven't
+
+0:39:33.5 --> 0:39:33.9
+done yet.
+
+0:39:34.0 --> 0:39:34.3
+I don't know
+
+0:39:34.3 --> 0:39:34.9
+if it's the
+
+0:39:34.9 --> 0:39:35.4
+very last.
+
+0:39:37.7 --> 0:39:38.6
+Merch, you
+
+0:39:38.6 --> 0:39:39.3
+have a bit of
+
+0:39:39.3 --> 0:39:39.7
+hands-down
+
+0:39:39.7 --> 0:39:40.5
+experience with
+
+0:39:40.5 --> 0:39:41.6
+PSBTs.
+
+0:39:42.3 --> 0:39:43.2
+I can
+
+0:39:43.2 --> 0:39:43.5
+subtually
+
+0:39:43.5 --> 0:39:44.1
+understand
+
+0:39:44.1 --> 0:39:45.6
+that PSBTs
+
+0:39:45.6 --> 0:39:46.0
+can be
+
+0:39:46.0 --> 0:39:46.5
+encoded in
+
+0:39:46.5 --> 0:39:46.9
+these two
+
+0:39:46.9 --> 0:39:47.7
+different formats,
+
+0:39:47.9 --> 0:39:48.6
+the space64
+
+0:39:48.6 --> 0:39:49.4
+or in a
+
+0:39:49.4 --> 0:39:49.8
+file as
+
+0:39:49.8 --> 0:39:50.2
+binary.
+
+0:39:51.7 --> 0:39:53.4
+Why have
+
+0:39:53.4 --> 0:39:53.9
+those two
+
+0:39:53.9 --> 0:39:54.2
+options?
+
+0:39:54.4 --> 0:39:55.1
+Why not just
+
+0:39:55.1 --> 0:39:56.2
+have one
+
+0:39:56.2 --> 0:39:56.5
+format?
+
+0:39:56.9 --> 0:39:57.5
+Do you know
+
+0:39:57.5 --> 0:39:58.4
+the rationale
+
+0:39:58.4 --> 0:39:58.7
+and the
+
+0:39:58.7 --> 0:39:59.4
+motivation behind
+
+0:39:59.4 --> 0:40:00.0
+these different
+
+0:40:00.0 --> 0:40:00.4
+formats?
+
+0:40:01.5 --> 0:40:02.4
+I do not,
+
+0:40:02.6 --> 0:40:03.1
+but I can
+
+0:40:03.1 --> 0:40:03.5
+guess.
+
+0:40:04.8 --> 0:40:07.4
+So I wrote
+
+0:40:07.4 --> 0:40:08.2
+this news item
+
+0:40:08.2 --> 0:40:09.0
+actually, and
+
+0:40:09.0 --> 0:40:09.6
+I looked at
+
+0:40:09.6 --> 0:40:10.8
+BIP-174
+
+0:40:10.8 --> 0:40:13.4
+briefly.
+
+0:40:13.4 --> 0:40:14.6
+I think
+
+0:40:14.6 --> 0:40:17.0
+base64 would
+
+0:40:17.0 --> 0:40:17.9
+be something
+
+0:40:17.9 --> 0:40:19.3
+that is more
+
+0:40:19.3 --> 0:40:20.2
+human usable.
+
+0:40:21.4 --> 0:40:22.6
+The information
+
+0:40:22.6 --> 0:40:24.5
+is compactly
+
+0:40:24.5 --> 0:40:25.1
+represented.
+
+0:40:25.9 --> 0:40:26.9
+It's just
+
+0:40:26.9 --> 0:40:28.1
+64 different
+
+0:40:28.1 --> 0:40:29.0
+characters that
+
+0:40:29.0 --> 0:40:31.6
+represent binary
+
+0:40:31.6 --> 0:40:32.5
+data, essentially.
+
+0:40:33.3 --> 0:40:34.7
+And that would
+
+0:40:34.7 --> 0:40:35.8
+make it easier to
+
+0:40:35.8 --> 0:40:37.0
+copy it around
+
+0:40:37.0 --> 0:40:38.0
+or put it on a
+
+0:40:38.0 --> 0:40:39.0
+command line item.
+
+0:40:39.7 --> 0:40:40.7
+So having the
+
+0:40:40.7 --> 0:40:41.2
+plain text
+
+0:40:41.2 --> 0:40:43.0
+base64 is
+
+0:40:43.0 --> 0:40:43.8
+more convenient
+
+0:40:43.8 --> 0:40:44.6
+to use in the
+
+0:40:44.6 --> 0:40:45.3
+command line.
+
+0:40:46.1 --> 0:40:47.6
+And binary,
+
+0:40:47.9 --> 0:40:48.9
+it's just the
+
+0:40:48.9 --> 0:40:50.1
+under the hood
+
+0:40:50.1 --> 0:40:50.8
+language of
+
+0:40:50.8 --> 0:40:51.3
+computers.
+
+0:40:51.6 --> 0:40:52.6
+So if we,
+
+0:40:53.1 --> 0:40:55.4
+I don't know
+
+0:40:55.4 --> 0:40:56.5
+why the file
+
+0:40:56.5 --> 0:40:57.5
+isn't base64
+
+0:40:57.5 --> 0:40:58.3
+as well,
+
+0:40:58.8 --> 0:41:01.1
+but maybe it's
+
+0:41:01.1 --> 0:41:02.6
+just, let's
+
+0:41:02.6 --> 0:41:03.1
+pick something
+
+0:41:03.1 --> 0:41:03.7
+and that's how
+
+0:41:03.7 --> 0:41:04.4
+we're doing it.
+
+0:41:04.9 --> 0:41:06.3
+But in a
+
+0:41:06.3 --> 0:41:07.0
+file, we don't
+
+0:41:07.0 --> 0:41:07.5
+care whether
+
+0:41:07.5 --> 0:41:08.3
+it's a little
+
+0:41:08.3 --> 0:41:09.0
+longer or a
+
+0:41:09.0 --> 0:41:09.5
+little shorter.
+
+0:41:10.0 --> 0:41:10.7
+We're going to
+
+0:41:10.7 --> 0:41:11.8
+have to import
+
+0:41:11.8 --> 0:41:12.6
+the file anyway.
+
+0:41:13.2 --> 0:41:14.2
+We only see
+
+0:41:14.2 --> 0:41:14.9
+the file name.
+
+0:41:15.8 --> 0:41:17.6
+So whatever
+
+0:41:17.6 --> 0:41:19.0
+benefits binary
+
+0:41:19.0 --> 0:41:20.0
+might have here,
+
+0:41:20.6 --> 0:41:21.8
+the downsides of
+
+0:41:21.8 --> 0:41:22.5
+having a much
+
+0:41:22.5 --> 0:41:23.4
+longer string
+
+0:41:23.4 --> 0:41:24.4
+doesn't affect
+
+0:41:24.4 --> 0:41:24.8
+us here.
+
+0:41:25.0 --> 0:41:28.1
+So back to
+
+0:41:28.1 --> 0:41:29.1
+LND here
+
+0:41:29.1 --> 0:41:30.8
+briefly, I
+
+0:41:30.8 --> 0:41:31.4
+believe that
+
+0:41:31.4 --> 0:41:32.4
+LND already
+
+0:41:32.4 --> 0:41:33.9
+had been using
+
+0:41:33.9 --> 0:41:35.0
+base64 in
+
+0:41:35.0 --> 0:41:36.0
+files as well,
+
+0:41:36.4 --> 0:41:37.3
+but in the
+
+0:41:37.3 --> 0:41:38.2
+BIP, it only
+
+0:41:38.2 --> 0:41:39.1
+specifies the
+
+0:41:39.1 --> 0:41:40.3
+base64 plain
+
+0:41:40.3 --> 0:41:41.3
+text and the
+
+0:41:41.3 --> 0:41:42.0
+binary in the
+
+0:41:42.0 --> 0:41:42.3
+file.
+
+0:41:42.6 --> 0:41:43.8
+So I guess
+
+0:41:43.8 --> 0:41:44.6
+they had their
+
+0:41:44.6 --> 0:41:45.5
+own interpretation
+
+0:41:45.5 --> 0:41:46.0
+of how they
+
+0:41:46.0 --> 0:41:46.6
+wanted to do
+
+0:41:46.6 --> 0:41:46.9
+that.
+
+0:41:48.1 --> 0:41:48.8
+Okay, that's
+
+0:41:48.8 --> 0:41:48.9
+fair.
+
+0:41:49.1 --> 0:41:49.9
+Thanks for
+
+0:41:49.9 --> 0:41:50.2
+that.
+
+0:41:50.7 --> 0:41:51.8
+Next PR here,
+
+0:41:51.9 --> 0:41:53.7
+LBK 1852,
+
+0:41:54.5 --> 0:41:55.2
+and that
+
+0:41:55.2 --> 0:41:56.1
+allows LBK
+
+0:41:56.1 --> 0:41:57.3
+to accept a
+
+0:41:57.3 --> 0:41:57.7
+fee rate
+
+0:41:57.7 --> 0:41:58.7
+increase proposed
+
+0:41:58.7 --> 0:42:00.4
+by a channel
+
+0:42:00.4 --> 0:42:01.1
+peer even if
+
+0:42:01.1 --> 0:42:01.8
+that fee rate
+
+0:42:01.8 --> 0:42:02.4
+isn't high
+
+0:42:02.4 --> 0:42:02.9
+enough to
+
+0:42:02.9 --> 0:42:03.6
+safely keep the
+
+0:42:03.6 --> 0:42:04.3
+channel open
+
+0:42:04.3 --> 0:42:04.8
+at the current
+
+0:42:04.8 --> 0:42:05.3
+time.
+
+0:42:06.0 --> 0:42:06.7
+And digging
+
+0:42:06.7 --> 0:42:07.7
+into this PR
+
+0:42:07.7 --> 0:42:09.8
+bit, LBK
+
+0:42:09.8 --> 0:42:12.5
+when potentially
+
+0:42:12.5 --> 0:42:14.7
+interacting with
+
+0:42:14.7 --> 0:42:16.1
+a channel
+
+0:42:16.1 --> 0:42:17.0
+peer that
+
+0:42:17.0 --> 0:42:18.5
+let's say
+
+0:42:18.5 --> 0:42:19.3
+is LND
+
+0:42:19.3 --> 0:42:20.2
+and uses
+
+0:42:20.2 --> 0:42:22.2
+different fee
+
+0:42:22.2 --> 0:42:23.0
+estimation
+
+0:42:23.0 --> 0:42:23.8
+techniques,
+
+0:42:24.0 --> 0:42:25.3
+that LND
+
+0:42:25.3 --> 0:42:26.8
+node may
+
+0:42:26.8 --> 0:42:27.8
+come up
+
+0:42:27.8 --> 0:42:28.7
+with a
+
+0:42:28.7 --> 0:42:29.7
+lower fee
+
+0:42:29.7 --> 0:42:30.9
+rate due
+
+0:42:30.9 --> 0:42:31.4
+to that.
+
+0:42:32.4 --> 0:42:33.5
+And because
+
+0:42:33.5 --> 0:42:34.0
+that fee
+
+0:42:34.0 --> 0:42:34.4
+rate may
+
+0:42:34.4 --> 0:42:35.0
+actually be
+
+0:42:35.0 --> 0:42:35.8
+too low
+
+0:42:35.8 --> 0:42:37.3
+in LBK's
+
+0:42:37.3 --> 0:42:39.1
+expectation,
+
+0:42:40.1 --> 0:42:41.6
+LBK, I
+
+0:42:41.6 --> 0:42:42.1
+believe, would
+
+0:42:42.1 --> 0:42:42.8
+previously
+
+0:42:42.8 --> 0:42:44.1
+close that
+
+0:42:44.1 --> 0:42:44.6
+channel.
+
+0:42:45.2 --> 0:42:45.4
+And what
+
+0:42:45.4 --> 0:42:45.9
+this PR
+
+0:42:45.9 --> 0:42:46.7
+changes is
+
+0:42:46.7 --> 0:42:47.8
+that instead
+
+0:42:47.8 --> 0:42:48.5
+of closing
+
+0:42:48.5 --> 0:42:49.2
+that channel
+
+0:42:49.2 --> 0:42:50.3
+at that
+
+0:42:50.3 --> 0:42:51.6
+already lower
+
+0:42:51.6 --> 0:42:52.2
+fee rate,
+
+0:42:52.6 --> 0:42:53.2
+at least
+
+0:42:53.2 --> 0:42:53.9
+take a
+
+0:42:53.9 --> 0:42:54.1
+slightly
+
+0:42:54.1 --> 0:42:54.9
+higher fee
+
+0:42:54.9 --> 0:42:55.6
+rate and
+
+0:42:55.6 --> 0:42:56.1
+close it
+
+0:42:56.1 --> 0:42:56.8
+at that.
+
+0:42:56.9 --> 0:42:57.9
+So this
+
+0:42:57.9 --> 0:42:58.6
+PR changes
+
+0:42:58.6 --> 0:43:00.0
+the behavior
+
+0:43:00.0 --> 0:43:01.6
+to accept
+
+0:43:01.6 --> 0:43:03.4
+that higher
+
+0:43:03.4 --> 0:43:04.0
+fee rate
+
+0:43:04.0 --> 0:43:04.7
+even if it
+
+0:43:04.7 --> 0:43:05.3
+is lower
+
+0:43:05.3 --> 0:43:06.3
+than what
+
+0:43:06.3 --> 0:43:07.8
+LBK would
+
+0:43:07.8 --> 0:43:08.6
+recommend to
+
+0:43:08.6 --> 0:43:09.2
+keep the
+
+0:43:09.2 --> 0:43:10.1
+channel open
+
+0:43:10.1 --> 0:43:11.0
+and then
+
+0:43:11.0 --> 0:43:12.5
+close at
+
+0:43:12.5 --> 0:43:13.0
+that point.
+
+0:43:14.8 --> 0:43:15.3
+Merch,
+
+0:43:16.5 --> 0:43:17.1
+thoughts on
+
+0:43:17.1 --> 0:43:17.3
+that?
+
+0:43:17.5 --> 0:43:17.7
+Did you get
+
+0:43:17.7 --> 0:43:18.1
+a chance to
+
+0:43:18.1 --> 0:43:18.4
+dig into
+
+0:43:18.4 --> 0:43:19.2
+that PR
+
+0:43:19.2 --> 0:43:19.8
+and what
+
+0:43:19.8 --> 0:43:20.4
+Blue Matt
+
+0:43:20.4 --> 0:43:20.9
+was talking
+
+0:43:20.9 --> 0:43:21.6
+about with
+
+0:43:21.6 --> 0:43:22.6
+interactions
+
+0:43:22.6 --> 0:43:24.2
+with LND
+
+0:43:24.2 --> 0:43:24.7
+and their
+
+0:43:24.7 --> 0:43:25.4
+fee estimation?
+
+0:43:26.0 --> 0:43:27.0
+I have not
+
+0:43:27.0 --> 0:43:27.5
+dug into
+
+0:43:27.5 --> 0:43:28.7
+this deeply.
+
+0:43:29.6 --> 0:43:30.6
+So I
+
+0:43:30.6 --> 0:43:31.8
+think I
+
+0:43:31.8 --> 0:43:32.4
+want to
+
+0:43:32.4 --> 0:43:33.1
+take another
+
+0:43:33.1 --> 0:43:34.1
+spin at
+
+0:43:34.1 --> 0:43:37.1
+the underlying
+
+0:43:37.1 --> 0:43:37.9
+problem here.
+
+0:43:38.2 --> 0:43:38.7
+So when the
+
+0:43:38.7 --> 0:43:39.2
+network,
+
+0:43:39.6 --> 0:43:41.8
+as in the
+
+0:43:41.8 --> 0:43:42.5
+on-chain
+
+0:43:42.5 --> 0:43:43.6
+transaction
+
+0:43:43.6 --> 0:43:44.1
+queue, the
+
+0:43:44.1 --> 0:43:44.5
+mempool,
+
+0:43:45.2 --> 0:43:46.5
+starts exhibiting
+
+0:43:46.5 --> 0:43:47.2
+a lot higher
+
+0:43:47.2 --> 0:43:47.9
+fee rates,
+
+0:43:48.4 --> 0:43:49.1
+say, for
+
+0:43:49.1 --> 0:43:49.5
+example,
+
+0:43:49.7 --> 0:43:50.8
+if an
+
+0:43:50.8 --> 0:43:52.4
+unnamed
+
+0:43:52.4 --> 0:43:53.4
+large
+
+0:43:53.4 --> 0:43:53.9
+Bitcoin
+
+0:43:53.9 --> 0:43:54.5
+exchange
+
+0:43:54.5 --> 0:43:55.3
+just decides
+
+0:43:55.3 --> 0:43:55.7
+to do
+
+0:43:55.7 --> 0:43:56.1
+all of
+
+0:43:56.1 --> 0:43:56.4
+their
+
+0:43:56.4 --> 0:43:57.2
+half-yearly
+
+0:43:57.2 --> 0:43:58.2
+consolidations
+
+0:43:58.2 --> 0:43:58.5
+in one
+
+0:43:58.5 --> 0:43:59.1
+afternoon
+
+0:43:59.1 --> 0:44:00.0
+and suddenly
+
+0:44:00.0 --> 0:44:00.9
+increases the
+
+0:44:00.9 --> 0:44:01.5
+average fee
+
+0:44:01.5 --> 0:44:02.2
+rates by a
+
+0:44:02.2 --> 0:44:02.6
+factor of
+
+0:44:02.6 --> 0:44:02.9
+seven,
+
+0:44:03.6 --> 0:44:04.7
+then a
+
+0:44:04.7 --> 0:44:05.0
+lightning
+
+0:44:05.0 --> 0:44:05.5
+node might
+
+0:44:05.5 --> 0:44:05.8
+say,
+
+0:44:05.9 --> 0:44:06.1
+hey,
+
+0:44:06.7 --> 0:44:07.9
+dear peer,
+
+0:44:08.6 --> 0:44:09.3
+I would
+
+0:44:09.3 --> 0:44:10.3
+like us to
+
+0:44:10.3 --> 0:44:11.4
+increase the
+
+0:44:11.4 --> 0:44:12.4
+unilateral
+
+0:44:12.4 --> 0:44:13.7
+closing fees
+
+0:44:13.7 --> 0:44:14.1
+on our
+
+0:44:14.1 --> 0:44:15.3
+channel in
+
+0:44:15.3 --> 0:44:16.0
+light of the
+
+0:44:16.0 --> 0:44:16.5
+current
+
+0:44:16.5 --> 0:44:16.9
+mempool
+
+0:44:16.9 --> 0:44:17.6
+conditions
+
+0:44:17.6 --> 0:44:18.7
+and
+
+0:44:18.7 --> 0:44:20.2
+could we
+
+0:44:20.2 --> 0:44:20.8
+please
+
+0:44:20.8 --> 0:44:23.6
+renegotiate
+
+0:44:23.6 --> 0:44:24.0
+the state
+
+0:44:24.0 --> 0:44:24.3
+of our
+
+0:44:24.3 --> 0:44:24.9
+channel with
+
+0:44:24.9 --> 0:44:25.5
+new closing
+
+0:44:25.5 --> 0:44:26.1
+transactions
+
+0:44:26.1 --> 0:44:27.1
+that have a
+
+0:44:27.1 --> 0:44:27.6
+higher fee
+
+0:44:27.6 --> 0:44:27.9
+rate.
+
+0:44:28.5 --> 0:44:29.7
+So even
+
+0:44:29.7 --> 0:44:30.2
+if there's
+
+0:44:30.2 --> 0:44:30.9
+maybe not a
+
+0:44:30.9 --> 0:44:31.5
+payment being
+
+0:44:31.5 --> 0:44:32.2
+forwarded,
+
+0:44:32.6 --> 0:44:33.1
+nodes can
+
+0:44:33.1 --> 0:44:35.5
+always ratchet
+
+0:44:35.5 --> 0:44:36.5
+forward the
+
+0:44:36.5 --> 0:44:36.9
+state of
+
+0:44:36.9 --> 0:44:38.0
+their channel
+
+0:44:38.0 --> 0:44:38.8
+and create
+
+0:44:38.8 --> 0:44:39.4
+new closing
+
+0:44:39.4 --> 0:44:40.5
+transactions,
+
+0:44:40.6 --> 0:44:40.8
+right?
+
+0:44:41.3 --> 0:44:42.2
+So what
+
+0:44:42.2 --> 0:44:44.5
+is happening
+
+0:44:44.5 --> 0:44:45.4
+here is now
+
+0:44:45.4 --> 0:44:47.3
+the partner
+
+0:44:47.3 --> 0:44:48.3
+of LDK
+
+0:44:48.3 --> 0:44:48.9
+is saying,
+
+0:44:49.3 --> 0:44:49.4
+hey,
+
+0:44:49.5 --> 0:44:49.7
+I would
+
+0:44:49.7 --> 0:44:50.1
+like to
+
+0:44:50.1 --> 0:44:50.6
+increase the
+
+0:44:50.6 --> 0:44:51.3
+closing fees
+
+0:44:51.3 --> 0:44:51.6
+of our
+
+0:44:51.6 --> 0:44:51.9
+channel,
+
+0:44:52.3 --> 0:44:53.4
+which is a
+
+0:44:53.4 --> 0:44:54.2
+benign request
+
+0:44:54.2 --> 0:44:55.6
+because the
+
+0:44:55.6 --> 0:44:57.2
+closing fee
+
+0:44:57.2 --> 0:44:57.8
+is always
+
+0:44:57.8 --> 0:44:58.9
+paid by the
+
+0:44:58.9 --> 0:44:59.6
+closing party,
+
+0:44:59.7 --> 0:45:00.2
+I believe.
+
+0:45:00.9 --> 0:45:03.7
+So the
+
+0:45:03.7 --> 0:45:04.9
+LDK is now
+
+0:45:04.9 --> 0:45:05.4
+instead of
+
+0:45:05.4 --> 0:45:05.7
+saying,
+
+0:45:06.1 --> 0:45:06.2
+yeah,
+
+0:45:06.3 --> 0:45:06.6
+but your
+
+0:45:06.6 --> 0:45:07.4
+fees are still
+
+0:45:07.4 --> 0:45:08.0
+too low in
+
+0:45:08.0 --> 0:45:08.5
+closing the
+
+0:45:08.5 --> 0:45:08.8
+channel,
+
+0:45:09.2 --> 0:45:10.0
+it's going
+
+0:45:10.0 --> 0:45:10.3
+to say,
+
+0:45:10.4 --> 0:45:10.7
+sure,
+
+0:45:11.2 --> 0:45:12.6
+I like the
+
+0:45:12.6 --> 0:45:13.2
+idea of having
+
+0:45:13.2 --> 0:45:14.0
+more security.
+
+0:45:14.8 --> 0:45:15.7
+If that makes
+
+0:45:15.7 --> 0:45:16.3
+you comfortable,
+
+0:45:16.5 --> 0:45:16.9
+let's do
+
+0:45:16.9 --> 0:45:17.1
+it.
+
+0:45:17.6 --> 0:45:19.5
+I'm not
+
+0:45:19.5 --> 0:45:19.7
+sure.
+
+0:45:20.0 --> 0:45:20.5
+I think
+
+0:45:20.5 --> 0:45:22.1
+reading what
+
+0:45:22.1 --> 0:45:22.6
+we had
+
+0:45:22.6 --> 0:45:23.0
+written in
+
+0:45:23.0 --> 0:45:23.4
+our news
+
+0:45:23.4 --> 0:45:23.7
+item,
+
+0:45:25.4 --> 0:45:25.9
+a future
+
+0:45:25.9 --> 0:45:26.6
+change may
+
+0:45:26.6 --> 0:45:27.4
+close channels
+
+0:45:27.4 --> 0:45:28.0
+if the
+
+0:45:28.0 --> 0:45:28.5
+fee rate is
+
+0:45:28.5 --> 0:45:28.9
+still to
+
+0:45:28.9 --> 0:45:30.5
+low.
+
+0:45:30.8 --> 0:45:31.2
+I think
+
+0:45:31.2 --> 0:45:31.9
+that currently
+
+0:45:31.9 --> 0:45:32.8
+LDK does not
+
+0:45:32.8 --> 0:45:34.0
+hit it with a
+
+0:45:34.0 --> 0:45:34.5
+hammer yet.
+
+0:45:34.8 --> 0:45:35.7
+So it doesn't
+
+0:45:35.7 --> 0:45:36.5
+necessarily get
+
+0:45:36.5 --> 0:45:37.1
+shut down,
+
+0:45:37.5 --> 0:45:38.1
+even if the
+
+0:45:38.1 --> 0:45:38.9
+fee rate is
+
+0:45:38.9 --> 0:45:39.4
+too low.
+
+0:45:39.5 --> 0:45:41.7
+Yeah,
+
+0:45:41.8 --> 0:45:42.4
+I think
+
+0:45:42.4 --> 0:45:43.8
+that hypothetical
+
+0:45:43.8 --> 0:45:46.0
+is maybe
+
+0:45:46.0 --> 0:45:47.6
+exactly what
+
+0:45:47.6 --> 0:45:48.3
+happened here.
+
+0:45:48.6 --> 0:45:48.8
+Yeah,
+
+0:45:48.9 --> 0:45:49.6
+and I guess
+
+0:45:49.6 --> 0:45:51.9
+the peer
+
+0:45:51.9 --> 0:45:53.2
+to the
+
+0:45:53.2 --> 0:45:54.0
+LDK node
+
+0:45:54.0 --> 0:45:54.4
+in this
+
+0:45:54.4 --> 0:45:55.8
+example being
+
+0:45:55.8 --> 0:45:57.2
+LND was
+
+0:45:57.2 --> 0:45:57.9
+potentially
+
+0:45:57.9 --> 0:45:59.1
+suggesting fee
+
+0:45:59.1 --> 0:45:59.5
+rates that
+
+0:45:59.5 --> 0:46:00.0
+didn't even
+
+0:46:00.0 --> 0:46:00.6
+meet the
+
+0:46:00.6 --> 0:46:01.2
+mempool
+
+0:46:01.2 --> 0:46:02.2
+minimum fee
+
+0:46:02.2 --> 0:46:03.1
+rate due
+
+0:46:03.1 --> 0:46:03.6
+to the
+
+0:46:03.6 --> 0:46:04.5
+large quick
+
+0:46:04.5 --> 0:46:06.5
+increase due
+
+0:46:06.5 --> 0:46:07.0
+to those
+
+0:46:07.0 --> 0:46:07.6
+consolidation
+
+0:46:07.6 --> 0:46:08.7
+transactions that
+
+0:46:08.7 --> 0:46:09.3
+were dumped.
+
+0:46:09.5 --> 0:46:11.2
+And so that
+
+0:46:11.2 --> 0:46:11.6
+might have been
+
+0:46:11.6 --> 0:46:12.4
+the motivation
+
+0:46:12.4 --> 0:46:13.0
+for this
+
+0:46:13.0 --> 0:46:14.2
+particular pull
+
+0:46:14.2 --> 0:46:14.9
+request a couple
+
+0:46:14.9 --> 0:46:15.5
+weeks ago.
+
+0:46:16.2 --> 0:46:17.0
+Yes, the
+
+0:46:17.0 --> 0:46:17.9
+timing of this
+
+0:46:17.9 --> 0:46:18.5
+pull request
+
+0:46:18.5 --> 0:46:19.4
+seems auspicious,
+
+0:46:19.8 --> 0:46:20.9
+17 days ago.
+
+0:46:23.1 --> 0:46:24.0
+And there
+
+0:46:24.0 --> 0:46:26.5
+are multiple
+
+0:46:26.5 --> 0:46:27.1
+offending
+
+0:46:27.1 --> 0:46:28.5
+exchanges doing
+
+0:46:28.5 --> 0:46:29.3
+consolidation
+
+0:46:29.3 --> 0:46:31.0
+batches, right?
+
+0:46:31.3 --> 0:46:33.4
+Or was that
+
+0:46:33.4 --> 0:46:34.6
+proven to be
+
+0:46:34.6 --> 0:46:35.2
+one entity?
+
+0:46:35.5 --> 0:46:35.8
+I know
+
+0:46:35.8 --> 0:46:36.7
+there was
+
+0:46:36.7 --> 0:46:37.3
+actually there
+
+0:46:37.3 --> 0:46:37.7
+was another
+
+0:46:37.7 --> 0:46:38.4
+one a week
+
+0:46:38.4 --> 0:46:39.0
+later, right?
+
+0:46:39.3 --> 0:46:39.9
+So,
+
+0:46:39.9 --> 0:46:42.2
+well,
+
+0:46:43.3 --> 0:46:44.2
+so Binance
+
+0:46:44.2 --> 0:46:45.8
+dumped more
+
+0:46:45.8 --> 0:46:46.6
+than a whole
+
+0:46:46.6 --> 0:46:47.7
+mempool onto
+
+0:46:47.7 --> 0:46:48.3
+the mempool,
+
+0:46:48.8 --> 0:46:50.1
+which was
+
+0:46:50.1 --> 0:46:51.2
+especially funny
+
+0:46:51.2 --> 0:46:52.1
+because now
+
+0:46:52.1 --> 0:46:52.7
+they started
+
+0:46:52.7 --> 0:46:53.6
+pushing out
+
+0:46:53.6 --> 0:46:54.8
+the tail end
+
+0:46:54.8 --> 0:46:55.4
+of their own
+
+0:46:55.4 --> 0:46:56.1
+consolidation
+
+0:46:56.1 --> 0:46:57.2
+transactions from
+
+0:46:57.2 --> 0:46:57.7
+the mempool
+
+0:46:57.7 --> 0:46:58.2
+because they
+
+0:46:58.2 --> 0:46:59.0
+had just
+
+0:46:59.0 --> 0:46:59.8
+submitted too
+
+0:46:59.8 --> 0:47:00.7
+many transactions.
+
+0:47:02.0 --> 0:47:03.6
+that increased
+
+0:47:03.6 --> 0:47:04.2
+the minimum
+
+0:47:04.2 --> 0:47:05.1
+fee rate of
+
+0:47:05.1 --> 0:47:06.3
+sorry,
+
+0:47:06.8 --> 0:47:07.7
+just to
+
+0:47:07.7 --> 0:47:08.2
+reiterate,
+
+0:47:09.0 --> 0:47:09.6
+when I say
+
+0:47:09.6 --> 0:47:10.4
+the mempool
+
+0:47:10.4 --> 0:47:11.7
+and talking
+
+0:47:11.7 --> 0:47:12.3
+about an
+
+0:47:12.3 --> 0:47:13.2
+abstract construct
+
+0:47:13.2 --> 0:47:13.8
+that doesn't
+
+0:47:13.8 --> 0:47:14.6
+in reality
+
+0:47:14.6 --> 0:47:15.4
+exist, but
+
+0:47:15.4 --> 0:47:15.7
+more,
+
+0:47:16.4 --> 0:47:17.4
+each node has
+
+0:47:17.4 --> 0:47:17.8
+their own
+
+0:47:17.8 --> 0:47:18.2
+mempool,
+
+0:47:18.4 --> 0:47:19.8
+but they
+
+0:47:19.8 --> 0:47:21.7
+share a
+
+0:47:21.7 --> 0:47:22.5
+very largely
+
+0:47:22.5 --> 0:47:23.1
+overlapping
+
+0:47:23.1 --> 0:47:23.9
+behavior
+
+0:47:23.9 --> 0:47:25.3
+across the
+
+0:47:25.3 --> 0:47:25.8
+network,
+
+0:47:25.8 --> 0:47:26.7
+and I'm
+
+0:47:26.7 --> 0:47:27.5
+talking about
+
+0:47:27.5 --> 0:47:28.9
+what most
+
+0:47:28.9 --> 0:47:29.8
+mempools would
+
+0:47:29.8 --> 0:47:31.1
+contain with
+
+0:47:31.1 --> 0:47:31.8
+the default
+
+0:47:31.8 --> 0:47:32.8
+configuration,
+
+0:47:33.1 --> 0:47:33.3
+right?
+
+0:47:33.7 --> 0:47:34.4
+so the
+
+0:47:34.4 --> 0:47:35.1
+mempool is
+
+0:47:35.1 --> 0:47:36.2
+just shorthand
+
+0:47:36.2 --> 0:47:37.8
+for most
+
+0:47:37.8 --> 0:47:38.4
+of the nodes
+
+0:47:38.4 --> 0:47:39.0
+running with
+
+0:47:39.0 --> 0:47:39.4
+the default
+
+0:47:39.4 --> 0:47:40.2
+configuration
+
+0:47:40.2 --> 0:47:41.2
+will have
+
+0:47:41.2 --> 0:47:41.5
+this,
+
+0:47:41.6 --> 0:47:41.7
+right?
+
+0:47:42.2 --> 0:47:42.8
+Anyway,
+
+0:47:43.0 --> 0:47:43.9
+so the
+
+0:47:43.9 --> 0:47:44.2
+default
+
+0:47:44.2 --> 0:47:44.9
+configuration
+
+0:47:44.9 --> 0:47:45.5
+of Bitcoin
+
+0:47:45.5 --> 0:47:46.0
+core is
+
+0:47:46.0 --> 0:47:46.5
+to have
+
+0:47:46.5 --> 0:47:48.4
+300 megabytes
+
+0:47:48.4 --> 0:47:49.0
+of memory
+
+0:47:49.0 --> 0:47:50.3
+as allowed
+
+0:47:50.3 --> 0:47:52.0
+for keeping
+
+0:47:52.0 --> 0:47:52.5
+track of
+
+0:47:52.5 --> 0:47:53.0
+unconfirmed
+
+0:47:53.0 --> 0:47:53.5
+transactions,
+
+0:47:54.2 --> 0:47:54.7
+and when
+
+0:47:54.7 --> 0:47:55.2
+you dump
+
+0:47:55.2 --> 0:47:56.8
+something like
+
+0:47:56.8 --> 0:47:57.8
+90 to
+
+0:47:57.8 --> 0:47:59.9
+110 megabytes
+
+0:47:59.9 --> 0:48:00.9
+of transaction
+
+0:48:00.9 --> 0:48:01.4
+data,
+
+0:48:01.8 --> 0:48:02.8
+unpacking that
+
+0:48:02.8 --> 0:48:03.2
+and putting
+
+0:48:03.2 --> 0:48:03.7
+that into
+
+0:48:03.7 --> 0:48:04.2
+the mempool
+
+0:48:04.2 --> 0:48:05.1
+data structure
+
+0:48:05.1 --> 0:48:06.2
+and looking
+
+0:48:06.2 --> 0:48:06.6
+up the
+
+0:48:06.6 --> 0:48:07.4
+UTXOs that
+
+0:48:07.4 --> 0:48:07.8
+are being
+
+0:48:07.8 --> 0:48:08.4
+spent and
+
+0:48:08.4 --> 0:48:09.0
+adding that
+
+0:48:09.0 --> 0:48:09.6
+data and
+
+0:48:09.6 --> 0:48:10.1
+so forth,
+
+0:48:10.6 --> 0:48:13.1
+will end up
+
+0:48:13.1 --> 0:48:13.8
+having about
+
+0:48:13.8 --> 0:48:14.8
+300 megabyte
+
+0:48:14.8 --> 0:48:16.0
+of deserialized
+
+0:48:16.0 --> 0:48:16.9
+data in the
+
+0:48:16.9 --> 0:48:17.5
+memory.
+
+0:48:18.5 --> 0:48:19.7
+So with
+
+0:48:19.7 --> 0:48:20.7
+only 90 to
+
+0:48:20.7 --> 0:48:21.9
+110 blocks
+
+0:48:21.9 --> 0:48:22.4
+or so,
+
+0:48:22.7 --> 0:48:23.7
+you tend to
+
+0:48:23.7 --> 0:48:25.1
+exhaust the
+
+0:48:25.1 --> 0:48:25.9
+default limit
+
+0:48:25.9 --> 0:48:27.4
+of full
+
+0:48:27.4 --> 0:48:27.7
+nodes,
+
+0:48:28.0 --> 0:48:28.6
+and when you
+
+0:48:28.6 --> 0:48:29.2
+do that,
+
+0:48:29.5 --> 0:48:30.4
+you raise the
+
+0:48:30.4 --> 0:48:31.1
+minimum fee
+
+0:48:31.1 --> 0:48:32.1
+rate of that
+
+0:48:32.1 --> 0:48:32.6
+full node,
+
+0:48:32.8 --> 0:48:33.2
+because
+
+0:48:33.2 --> 0:48:34.3
+they start
+
+0:48:34.3 --> 0:48:35.0
+kicking out
+
+0:48:35.0 --> 0:48:35.6
+transactions
+
+0:48:35.6 --> 0:48:36.1
+that have
+
+0:48:36.1 --> 0:48:36.5
+a lower
+
+0:48:36.5 --> 0:48:37.1
+fee rate,
+
+0:48:38.3 --> 0:48:38.9
+so the
+
+0:48:38.9 --> 0:48:39.4
+lowest fee
+
+0:48:39.4 --> 0:48:39.6
+rate
+
+0:48:39.6 --> 0:48:40.1
+transactions
+
+0:48:40.1 --> 0:48:40.6
+get kicked
+
+0:48:40.6 --> 0:48:41.1
+out first,
+
+0:48:41.4 --> 0:48:42.3
+and if
+
+0:48:42.3 --> 0:48:43.7
+you end up
+
+0:48:43.7 --> 0:48:44.3
+dumping more
+
+0:48:44.3 --> 0:48:44.8
+than a whole
+
+0:48:44.8 --> 0:48:45.7
+mempool on it
+
+0:48:45.7 --> 0:48:47.0
+with 13.5
+
+0:48:47.0 --> 0:48:47.9
+such as
+
+0:48:47.9 --> 0:48:48.7
+per rebate,
+
+0:48:48.8 --> 0:48:49.2
+you're raising
+
+0:48:49.2 --> 0:48:49.8
+the minimum
+
+0:48:49.8 --> 0:48:50.9
+fee rate for
+
+0:48:50.9 --> 0:48:51.6
+anything to be
+
+0:48:51.6 --> 0:48:52.2
+added to the
+
+0:48:52.2 --> 0:48:52.6
+mempool,
+
+0:48:53.1 --> 0:48:54.3
+which is 13.5
+
+0:48:54.3 --> 0:48:54.9
+rebates.
+
+0:48:54.9 --> 0:48:57.6
+new transactions
+
+0:48:57.6 --> 0:48:58.6
+that paid less
+
+0:48:58.6 --> 0:48:59.0
+than that
+
+0:48:59.0 --> 0:48:59.8
+wouldn't even
+
+0:48:59.8 --> 0:49:00.5
+get accepted
+
+0:49:00.5 --> 0:49:01.3
+to the mempool
+
+0:49:01.3 --> 0:49:02.3
+of a node.
+
+0:49:02.8 --> 0:49:03.2
+They would just
+
+0:49:03.2 --> 0:49:03.8
+say, hey, you
+
+0:49:03.8 --> 0:49:04.4
+don't meet my
+
+0:49:04.4 --> 0:49:05.0
+minimum fee
+
+0:49:05.0 --> 0:49:05.2
+rate.
+
+0:49:06.0 --> 0:49:08.1
+So what I
+
+0:49:08.1 --> 0:49:08.9
+assume happened
+
+0:49:08.9 --> 0:49:09.8
+here and caused
+
+0:49:09.8 --> 0:49:11.2
+LDK to merge
+
+0:49:11.2 --> 0:49:12.0
+this pull request
+
+0:49:12.0 --> 0:49:14.6
+was the
+
+0:49:14.6 --> 0:49:17.2
+channel partner
+
+0:49:17.2 --> 0:49:18.7
+of the LDK
+
+0:49:18.7 --> 0:49:20.1
+node was
+
+0:49:20.1 --> 0:49:20.7
+saying, hey,
+
+0:49:20.9 --> 0:49:21.5
+I would like
+
+0:49:21.5 --> 0:49:22.0
+to increase
+
+0:49:22.0 --> 0:49:22.6
+the fee rate
+
+0:49:22.6 --> 0:49:23.2
+of our
+
+0:49:23.2 --> 0:49:24.4
+closing transactions
+
+0:49:24.4 --> 0:49:26.1
+because we
+
+0:49:26.1 --> 0:49:27.3
+wouldn't be able
+
+0:49:27.3 --> 0:49:29.1
+to, or it's
+
+0:49:29.1 --> 0:49:30.1
+unsafely low,
+
+0:49:30.6 --> 0:49:31.3
+but then actually
+
+0:49:31.3 --> 0:49:32.2
+propose a fee
+
+0:49:32.2 --> 0:49:32.9
+rate that still
+
+0:49:32.9 --> 0:49:33.4
+didn't meet
+
+0:49:33.4 --> 0:49:34.8
+those 13.5
+
+0:49:34.8 --> 0:49:36.1
+satoshis per
+
+0:49:36.1 --> 0:49:37.4
+rebate, and if
+
+0:49:37.4 --> 0:49:38.3
+they had used
+
+0:49:38.3 --> 0:49:38.8
+that closing
+
+0:49:38.8 --> 0:49:39.6
+transaction, it
+
+0:49:39.6 --> 0:49:40.2
+would still not
+
+0:49:40.2 --> 0:49:40.7
+have gotten
+
+0:49:40.7 --> 0:49:41.0
+it.
+
+0:49:44.0 --> 0:49:44.6
+Excellent.
+
+0:49:45.3 --> 0:49:46.0
+Combining a
+
+0:49:46.0 --> 0:49:47.2
+bit of the
+
+0:49:47.2 --> 0:49:48.3
+mempool
+
+0:49:48.3 --> 0:49:50.0
+weather report
+
+0:49:50.0 --> 0:49:50.6
+with
+
+0:49:50.6 --> 0:49:52.3
+this PR
+
+0:49:52.3 --> 0:49:52.9
+from LDK.
+
+0:49:53.2 --> 0:49:53.6
+I like it.
+
+0:49:54.7 --> 0:49:55.9
+Oh, the
+
+0:49:55.9 --> 0:49:57.0
+second one we
+
+0:49:57.0 --> 0:49:57.7
+can call out
+
+0:49:57.7 --> 0:49:59.1
+too, crypto.com
+
+0:49:59.1 --> 0:50:00.2
+did a similar
+
+0:50:00.2 --> 0:50:01.2
+bullshit a week
+
+0:50:01.2 --> 0:50:02.5
+later, but at
+
+0:50:02.5 --> 0:50:03.3
+least they dumped
+
+0:50:03.3 --> 0:50:04.2
+a lot less on
+
+0:50:04.2 --> 0:50:04.9
+the mempool, so
+
+0:50:04.9 --> 0:50:05.5
+they didn't
+
+0:50:05.5 --> 0:50:06.7
+monopolize the
+
+0:50:06.7 --> 0:50:07.5
+whole mempool,
+
+0:50:07.9 --> 0:50:08.5
+and they only
+
+0:50:08.5 --> 0:50:09.3
+did it at 8
+
+0:50:09.3 --> 0:50:09.7
+sat per
+
+0:50:09.7 --> 0:50:10.5
+rebate, and
+
+0:50:10.5 --> 0:50:11.1
+both of them
+
+0:50:11.1 --> 0:50:11.9
+overpaid because
+
+0:50:11.9 --> 0:50:12.5
+they could have
+
+0:50:12.5 --> 0:50:13.1
+totally just
+
+0:50:13.1 --> 0:50:13.8
+waited a day
+
+0:50:13.8 --> 0:50:14.3
+longer and
+
+0:50:14.3 --> 0:50:14.7
+done it at
+
+0:50:14.7 --> 0:50:15.4
+1 sat per
+
+0:50:15.4 --> 0:50:15.7
+rebate,
+
+0:50:16.1 --> 0:50:17.3
+slash round
+
+0:50:17.3 --> 0:50:17.6
+end.
+
+0:50:19.4 --> 0:50:20.3
+I think I
+
+0:50:20.3 --> 0:50:20.8
+asked you this
+
+0:50:20.8 --> 0:50:21.5
+last week or
+
+0:50:21.5 --> 0:50:22.4
+the week, maybe
+
+0:50:22.4 --> 0:50:22.9
+it was a couple
+
+0:50:22.9 --> 0:50:24.9
+weeks ago, in
+
+0:50:24.9 --> 0:50:26.7
+dollars, or I
+
+0:50:26.7 --> 0:50:27.0
+guess in
+
+0:50:27.0 --> 0:50:27.7
+Bitcoin, how
+
+0:50:27.7 --> 0:50:29.4
+much did they
+
+0:50:29.4 --> 0:50:30.5
+overpay in
+
+0:50:30.5 --> 0:50:31.2
+these two
+
+0:50:31.2 --> 0:50:32.0
+examples, if
+
+0:50:32.0 --> 0:50:33.0
+you've done the
+
+0:50:33.0 --> 0:50:33.8
+back of the
+
+0:50:33.8 --> 0:50:34.6
+napkin math on
+
+0:50:34.6 --> 0:50:34.8
+that?
+
+0:50:35.6 --> 0:50:36.3
+I think
+
+0:50:36.3 --> 0:50:36.9
+Binance
+
+0:50:36.9 --> 0:50:38.2
+overpaid by
+
+0:50:38.2 --> 0:50:39.5
+12.5 bitcoins
+
+0:50:39.5 --> 0:50:41.0
+or so, which,
+
+0:50:41.4 --> 0:50:42.0
+well, if they,
+
+0:50:42.6 --> 0:50:43.2
+okay, so
+
+0:50:43.2 --> 0:50:44.1
+there's a
+
+0:50:44.1 --> 0:50:44.9
+crutch here.
+
+0:50:46.1 --> 0:50:46.8
+A block
+
+0:50:46.8 --> 0:50:47.6
+holds 1
+
+0:50:47.6 --> 0:50:48.3
+million
+
+0:50:48.3 --> 0:50:49.1
+V-bytes.
+
+0:50:50.7 --> 0:50:51.6
+A Bitcoin
+
+0:50:51.6 --> 0:50:52.4
+is 100
+
+0:50:52.4 --> 0:50:52.9
+million
+
+0:50:52.9 --> 0:50:53.3
+sats.
+
+0:50:53.6 --> 0:50:54.5
+So if you
+
+0:50:54.5 --> 0:50:55.0
+buy 100
+
+0:50:55.0 --> 0:50:55.8
+blocks at
+
+0:50:55.8 --> 0:50:56.4
+1 sat per
+
+0:50:56.4 --> 0:50:56.9
+V-byte, you're
+
+0:50:56.9 --> 0:50:57.6
+paying exactly
+
+0:50:57.6 --> 0:50:58.2
+1 Bitcoin.
+
+0:50:58.9 --> 0:50:59.4
+Well, they
+
+0:50:59.4 --> 0:51:01.0
+paid for
+
+0:51:01.0 --> 0:51:01.7
+about 100
+
+0:51:01.7 --> 0:51:02.3
+blocks, which
+
+0:51:02.3 --> 0:51:02.8
+probably was
+
+0:51:02.8 --> 0:51:03.7
+more like 120
+
+0:51:03.7 --> 0:51:04.6
+blocks over the
+
+0:51:04.6 --> 0:51:06.0
+few days, and
+
+0:51:06.0 --> 0:51:07.7
+they paid 13.5
+
+0:51:07.7 --> 0:51:08.3
+sats per
+
+0:51:08.3 --> 0:51:09.5
+V-byte, so
+
+0:51:09.5 --> 0:51:10.8
+they must have
+
+0:51:10.8 --> 0:51:11.3
+paid something
+
+0:51:11.3 --> 0:51:12.1
+like at least
+
+0:51:12.1 --> 0:51:14.1
+13, 14, if
+
+0:51:14.1 --> 0:51:15.0
+it was 120
+
+0:51:15.0 --> 0:51:18.2
+plus 20% in
+
+0:51:18.2 --> 0:51:18.5
+fees.
+
+0:51:19.0 --> 0:51:20.4
+And I strongly
+
+0:51:20.4 --> 0:51:21.5
+suspect that if
+
+0:51:21.5 --> 0:51:22.2
+they had submitted
+
+0:51:22.2 --> 0:51:23.3
+it at 1 sat per
+
+0:51:23.3 --> 0:51:24.5
+V-byte, since
+
+0:51:24.5 --> 0:51:25.2
+blocks weren't
+
+0:51:25.2 --> 0:51:26.9
+full, they would
+
+0:51:26.9 --> 0:51:27.6
+have, instead of
+
+0:51:27.6 --> 0:51:28.4
+monopolizing the
+
+0:51:28.4 --> 0:51:30.2
+mempool, bid on
+
+0:51:30.2 --> 0:51:31.1
+all the extraneous
+
+0:51:31.1 --> 0:51:32.0
+block space that
+
+0:51:32.0 --> 0:51:32.9
+was available for
+
+0:51:32.9 --> 0:51:33.9
+up for grabs.
+
+0:51:34.6 --> 0:51:35.8
+And so I would
+
+0:51:35.8 --> 0:51:36.7
+say that they
+
+0:51:36.7 --> 0:51:38.1
+overpaid at
+
+0:51:38.1 --> 0:51:39.6
+least 10
+
+0:51:39.6 --> 0:51:40.5
+bitcoins, even
+
+0:51:40.5 --> 0:51:41.3
+if they could
+
+0:51:41.3 --> 0:51:42.3
+have gone way
+
+0:51:42.3 --> 0:51:43.2
+lower, even if
+
+0:51:43.2 --> 0:51:43.9
+they wanted to
+
+0:51:43.9 --> 0:51:45.0
+get through a bit
+
+0:51:45.0 --> 0:51:45.3
+quicker.
+
+0:51:46.3 --> 0:51:48.1
+And so I would
+
+0:51:48.1 --> 0:51:51.4
+say that's $150,000
+
+0:51:51.4 --> 0:51:53.7
+for consolidations
+
+0:51:53.7 --> 0:51:54.4
+that they paid
+
+0:51:54.4 --> 0:51:55.0
+that they didn't
+
+0:51:55.0 --> 0:51:55.4
+have to.
+
+0:51:56.1 --> 0:51:57.1
+And for crypto.com,
+
+0:51:57.1 --> 0:51:58.0
+I didn't do the
+
+0:51:58.0 --> 0:51:59.0
+calculation, but
+
+0:51:59.0 --> 0:52:00.6
+like a magnitude
+
+0:52:00.6 --> 0:52:01.2
+less, maybe.
+
+0:52:02.3 --> 0:52:03.5
+So doing that
+
+0:52:03.5 --> 0:52:04.4
+twice a year,
+
+0:52:04.5 --> 0:52:05.7
+even when the
+
+0:52:05.7 --> 0:52:06.7
+mempool, the
+
+0:52:06.7 --> 0:52:08.2
+mempool, is
+
+0:52:08.2 --> 0:52:09.1
+fairly empty,
+
+0:52:09.4 --> 0:52:11.6
+cost them roughly
+
+0:52:11.6 --> 0:52:13.3
+$300,000 a year
+
+0:52:13.3 --> 0:52:15.7
+to do it this
+
+0:52:15.7 --> 0:52:16.5
+way versus another
+
+0:52:16.5 --> 0:52:16.7
+way.
+
+0:52:17.3 --> 0:52:18.3
+To put it
+
+0:52:18.3 --> 0:52:19.4
+differently, they
+
+0:52:19.4 --> 0:52:20.2
+could pay somebody
+
+0:52:20.2 --> 0:52:20.8
+for a whole
+
+0:52:20.8 --> 0:52:21.7
+fucking year to
+
+0:52:21.7 --> 0:52:22.2
+fix this.
+
+0:52:25.7 --> 0:52:27.5
+Yeah, or they
+
+0:52:27.5 --> 0:52:28.5
+can consult with
+
+0:52:28.5 --> 0:52:29.6
+you for a few
+
+0:52:29.6 --> 0:52:31.3
+months and then
+
+0:52:31.3 --> 0:52:32.4
+donate to
+
+0:52:32.4 --> 0:52:33.1
+Rethyst charity.
+
+0:52:34.6 --> 0:52:35.1
+exactly.
+
+0:52:35.4 --> 0:52:35.6
+Yes.
+
+0:52:35.8 --> 0:52:36.6
+Well, I don't
+
+0:52:36.6 --> 0:52:37.2
+want to spend a
+
+0:52:37.2 --> 0:52:37.8
+few months on
+
+0:52:37.8 --> 0:52:38.5
+it, but I'm
+
+0:52:38.5 --> 0:52:39.2
+happy to explain
+
+0:52:39.2 --> 0:52:39.7
+it to them.
+
+0:52:40.9 --> 0:52:41.7
+Well, it doesn't
+
+0:52:41.7 --> 0:52:43.0
+look like CZ from
+
+0:52:43.0 --> 0:52:44.2
+Binance made it
+
+0:52:44.2 --> 0:52:45.4
+into this Twitter
+
+0:52:45.4 --> 0:52:46.3
+space today.
+
+0:52:46.5 --> 0:52:47.4
+So unfortunately,
+
+0:52:47.4 --> 0:52:48.1
+we won't be able
+
+0:52:48.1 --> 0:52:48.9
+to ask him
+
+0:52:48.9 --> 0:52:49.3
+directly.
+
+0:52:49.7 --> 0:52:51.7
+But CZ can
+
+0:52:51.7 --> 0:52:52.8
+feel free to reach
+
+0:52:52.8 --> 0:52:53.6
+out to Optech if
+
+0:52:53.6 --> 0:52:54.5
+he's concerned about
+
+0:52:54.5 --> 0:52:55.0
+burning those
+
+0:52:55.0 --> 0:52:55.5
+bitcoins.
+
+0:52:56.3 --> 0:52:57.4
+I mean, it
+
+0:52:57.4 --> 0:52:58.2
+means that they
+
+0:52:58.2 --> 0:52:59.1
+obviously are making
+
+0:52:59.1 --> 0:52:59.9
+too much money and
+
+0:52:59.9 --> 0:53:00.7
+it doesn't hurt them
+
+0:53:00.7 --> 0:53:01.6
+enough to fix it.
+
+0:53:02.1 --> 0:53:04.1
+But when it gets
+
+0:53:04.1 --> 0:53:05.0
+into the range where
+
+0:53:05.0 --> 0:53:06.0
+you can pay a person
+
+0:53:06.0 --> 0:53:07.1
+for a year to work
+
+0:53:07.1 --> 0:53:09.1
+on this, it's just
+
+0:53:09.1 --> 0:53:11.3
+it feels like, how
+
+0:53:11.3 --> 0:53:12.3
+about you just fix
+
+0:53:12.3 --> 0:53:13.2
+it once and then
+
+0:53:13.2 --> 0:53:14.0
+save that money?
+
+0:53:15.1 --> 0:53:16.2
+It's just sort of
+
+0:53:16.2 --> 0:53:18.6
+like, I don't know,
+
+0:53:18.7 --> 0:53:19.4
+hard to watch.
+
+0:53:20.4 --> 0:53:21.6
+In Merch, maybe I'm
+
+0:53:21.6 --> 0:53:22.6
+oversimplifying, but
+
+0:53:22.6 --> 0:53:24.0
+if they have some
+
+0:53:24.0 --> 0:53:24.7
+sort of a script
+
+0:53:24.7 --> 0:53:26.1
+that's going through
+
+0:53:26.1 --> 0:53:26.8
+in creating a
+
+0:53:26.8 --> 0:53:28.1
+consolidation transaction
+
+0:53:28.1 --> 0:53:28.9
+and then another one
+
+0:53:28.9 --> 0:53:29.5
+and another one
+
+0:53:29.5 --> 0:53:29.9
+and another one.
+
+0:53:31.4 --> 0:53:32.5
+I mean, can you
+
+0:53:32.5 --> 0:53:34.5
+just add a sleep
+
+0:53:34.5 --> 0:53:35.2
+in there?
+
+0:53:35.5 --> 0:53:36.0
+I mean, is this
+
+0:53:36.0 --> 0:53:39.1
+just sleeping between
+
+0:53:39.1 --> 0:53:40.3
+broadcasting those
+
+0:53:40.3 --> 0:53:41.3
+transactions?
+
+0:53:42.4 --> 0:53:43.5
+And there you go.
+
+0:53:43.6 --> 0:53:44.2
+You trickle them
+
+0:53:44.2 --> 0:53:45.6
+out over a week
+
+0:53:45.6 --> 0:53:46.0
+or two.
+
+0:53:46.8 --> 0:53:47.5
+I mean, to be
+
+0:53:47.5 --> 0:53:50.1
+fair, they must
+
+0:53:50.1 --> 0:53:51.5
+be automatically
+
+0:53:51.5 --> 0:53:52.8
+generating a bunch
+
+0:53:52.8 --> 0:53:53.6
+of transactions.
+
+0:53:54.2 --> 0:53:56.0
+And since they're
+
+0:53:56.0 --> 0:53:58.2
+probably sending a ton
+
+0:53:58.2 --> 0:53:59.2
+of money around,
+
+0:53:59.8 --> 0:54:01.2
+they are, I would
+
+0:54:01.2 --> 0:54:02.8
+suspect that somebody
+
+0:54:02.8 --> 0:54:03.8
+is creating those
+
+0:54:03.8 --> 0:54:05.6
+offline with a tool
+
+0:54:05.6 --> 0:54:06.7
+and then getting them
+
+0:54:06.7 --> 0:54:07.9
+all signed in a batch.
+
+0:54:08.5 --> 0:54:10.7
+So it's probably a lot
+
+0:54:10.7 --> 0:54:12.4
+more convenient to
+
+0:54:12.4 --> 0:54:14.2
+generate these all at
+
+0:54:14.2 --> 0:54:14.5
+once.
+
+0:54:14.8 --> 0:54:15.7
+And it probably
+
+0:54:15.7 --> 0:54:17.3
+involves some level
+
+0:54:17.3 --> 0:54:18.2
+of manual effort
+
+0:54:18.2 --> 0:54:18.9
+somewhere.
+
+0:54:20.0 --> 0:54:22.2
+But yeah, you could
+
+0:54:22.2 --> 0:54:23.2
+just generate them
+
+0:54:23.2 --> 0:54:24.3
+at a way lower fee
+
+0:54:24.3 --> 0:54:25.5
+and then instead
+
+0:54:25.5 --> 0:54:26.3
+of dumping them
+
+0:54:26.3 --> 0:54:27.0
+on the mempool,
+
+0:54:27.4 --> 0:54:28.5
+immediately you could
+
+0:54:28.5 --> 0:54:30.2
+just trickle them
+
+0:54:30.2 --> 0:54:30.5
+out.
+
+0:54:31.0 --> 0:54:33.8
+And they would go
+
+0:54:33.8 --> 0:54:34.8
+through just fine
+
+0:54:34.8 --> 0:54:35.3
+and they would
+
+0:54:35.3 --> 0:54:36.4
+cost a lot less.
+
+0:54:37.4 --> 0:54:38.8
+Well, you're somewhat
+
+0:54:38.8 --> 0:54:40.0
+steel-man to finance
+
+0:54:40.0 --> 0:54:40.8
+this case here,
+
+0:54:40.9 --> 0:54:42.5
+but yeah, to your point,
+
+0:54:42.5 --> 0:54:42.7
+I think.
+
+0:54:42.7 --> 0:54:43.4
+That was not my
+
+0:54:43.4 --> 0:54:44.1
+intention, no.
+
+0:54:44.9 --> 0:54:46.9
+I mean, the
+
+0:54:46.9 --> 0:54:47.9
+improvements could be
+
+0:54:47.9 --> 0:54:49.6
+done and I think
+
+0:54:49.6 --> 0:54:50.2
+it would be
+
+0:54:50.2 --> 0:54:51.6
+compatible with the
+
+0:54:51.6 --> 0:54:52.4
+reasons why they
+
+0:54:52.4 --> 0:54:53.4
+might be doing this.
+
+0:54:53.8 --> 0:54:55.1
+But yeah.
+
+0:54:56.6 --> 0:54:57.1
+Yeah.
+
+0:54:57.4 --> 0:54:57.7
+Yeah.
+
+0:54:57.8 --> 0:54:58.2
+Never mind.
+
+0:54:58.7 --> 0:54:59.1
+Okay.
+
+0:54:59.5 --> 0:55:00.5
+We'll move to our
+
+0:55:00.5 --> 0:55:01.7
+last PR for this week,
+
+0:55:01.8 --> 0:55:03.1
+which is LibSecP
+
+0:55:03.1 --> 0:55:05.2
+number 993.
+
+0:55:05.9 --> 0:55:08.0
+and LibSecP has
+
+0:55:08.0 --> 0:55:10.4
+build options
+
+0:55:10.4 --> 0:55:11.6
+which did not
+
+0:55:11.6 --> 0:55:12.6
+include some
+
+0:55:12.6 --> 0:55:13.4
+experimental
+
+0:55:13.4 --> 0:55:15.8
+modules in the
+
+0:55:15.8 --> 0:55:16.3
+past.
+
+0:55:16.6 --> 0:55:17.3
+And I think
+
+0:55:17.3 --> 0:55:18.7
+these have been
+
+0:55:18.7 --> 0:55:19.5
+labeled as
+
+0:55:19.5 --> 0:55:20.7
+experimental modules
+
+0:55:20.7 --> 0:55:22.2
+for a couple
+
+0:55:22.2 --> 0:55:23.3
+years, it seems.
+
+0:55:24.0 --> 0:55:25.3
+And now
+
+0:55:25.3 --> 0:55:26.1
+these
+
+0:55:26.1 --> 0:55:27.6
+experimental
+
+0:55:27.6 --> 0:55:28.6
+modules are now
+
+0:55:28.6 --> 0:55:29.8
+included by default
+
+0:55:29.8 --> 0:55:31.1
+when you build
+
+0:55:31.1 --> 0:55:32.1
+the LibSecP.
+
+0:55:32.5 --> 0:55:33.1
+And those
+
+0:55:33.1 --> 0:55:33.9
+modules are
+
+0:55:33.9 --> 0:55:35.7
+extra keys for
+
+0:55:35.7 --> 0:55:36.2
+working with
+
+0:55:36.2 --> 0:55:37.4
+X-only PubKeys,
+
+0:55:37.8 --> 0:55:39.0
+ECDH,
+
+0:55:39.6 --> 0:55:40.2
+and Schnorr.
+
+0:55:40.3 --> 0:55:41.1
+Elliptic Curve
+
+0:55:41.1 --> 0:55:41.9
+Diffie-Hellman.
+
+0:55:42.9 --> 0:55:43.9
+It's a
+
+0:55:43.9 --> 0:55:45.7
+way to generate
+
+0:55:45.7 --> 0:55:46.5
+a shared secret
+
+0:55:46.5 --> 0:55:47.1
+between two
+
+0:55:47.1 --> 0:55:47.5
+parties.
+
+0:55:48.5 --> 0:55:48.7
+And so
+
+0:55:48.7 --> 0:55:49.3
+these
+
+0:55:49.3 --> 0:55:50.7
+additional modules
+
+0:55:50.7 --> 0:55:51.5
+which were behind
+
+0:55:51.5 --> 0:55:52.1
+experimental
+
+0:55:52.1 --> 0:55:52.6
+and now
+
+0:55:52.6 --> 0:55:53.1
+default
+
+0:55:53.1 --> 0:55:54.0
+included.
+
+0:55:54.6 --> 0:55:55.1
+And there
+
+0:55:55.1 --> 0:55:55.5
+was some
+
+0:55:55.5 --> 0:55:56.6
+discussion about
+
+0:55:56.6 --> 0:55:57.6
+a fourth
+
+0:55:57.6 --> 0:55:58.6
+module potentially
+
+0:55:58.6 --> 0:55:59.6
+being built
+
+0:55:59.6 --> 0:56:00.2
+by default.
+
+0:56:00.7 --> 0:56:01.5
+But there
+
+0:56:01.5 --> 0:56:01.8
+were some
+
+0:56:01.8 --> 0:56:02.6
+concerns about
+
+0:56:02.6 --> 0:56:03.3
+how folks
+
+0:56:03.3 --> 0:56:04.1
+might use
+
+0:56:04.1 --> 0:56:04.5
+that
+
+0:56:04.5 --> 0:56:05.5
+particular
+
+0:56:05.5 --> 0:56:06.1
+module
+
+0:56:06.1 --> 0:56:07.0
+which is
+
+0:56:07.0 --> 0:56:07.6
+labeled
+
+0:56:07.6 --> 0:56:08.3
+recovery.
+
+0:56:08.8 --> 0:56:09.4
+And maybe
+
+0:56:09.4 --> 0:56:09.7
+Merch,
+
+0:56:09.7 --> 0:56:10.0
+you're more
+
+0:56:10.0 --> 0:56:10.6
+familiar with
+
+0:56:10.6 --> 0:56:11.0
+what that
+
+0:56:11.0 --> 0:56:11.7
+module does
+
+0:56:11.7 --> 0:56:12.4
+and why
+
+0:56:12.4 --> 0:56:12.7
+it's a
+
+0:56:12.7 --> 0:56:13.1
+concern.
+
+0:56:13.4 --> 0:56:14.2
+So three
+
+0:56:14.2 --> 0:56:14.6
+were turned
+
+0:56:14.6 --> 0:56:15.8
+on by default
+
+0:56:15.8 --> 0:56:17.1
+now for
+
+0:56:17.1 --> 0:56:17.5
+folks to
+
+0:56:17.5 --> 0:56:18.7
+use in
+
+0:56:18.7 --> 0:56:19.2
+LibSecP.
+
+0:56:19.3 --> 0:56:19.5
+And then
+
+0:56:19.5 --> 0:56:20.9
+you have to
+
+0:56:20.9 --> 0:56:21.8
+override that
+
+0:56:21.8 --> 0:56:22.5
+default if you
+
+0:56:22.5 --> 0:56:23.0
+want to do
+
+0:56:23.0 --> 0:56:23.5
+recovery.
+
+0:56:24.0 --> 0:56:25.1
+I am not
+
+0:56:25.1 --> 0:56:25.8
+super familiar
+
+0:56:25.8 --> 0:56:26.7
+with this.
+
+0:56:26.9 --> 0:56:27.5
+It sounds
+
+0:56:27.5 --> 0:56:28.2
+to me like
+
+0:56:28.2 --> 0:56:29.3
+a few
+
+0:56:29.3 --> 0:56:30.6
+parts of
+
+0:56:30.6 --> 0:56:31.5
+LibSecP
+
+0:56:31.5 --> 0:56:32.4
+have reached
+
+0:56:32.4 --> 0:56:32.9
+a level of
+
+0:56:32.9 --> 0:56:33.4
+maturity
+
+0:56:33.4 --> 0:56:34.0
+where people
+
+0:56:34.0 --> 0:56:35.0
+are confident
+
+0:56:35.0 --> 0:56:35.7
+to just
+
+0:56:35.7 --> 0:56:36.8
+roll them
+
+0:56:36.8 --> 0:56:37.3
+out by
+
+0:56:37.3 --> 0:56:37.8
+default.
+
+0:56:39.2 --> 0:56:39.6
+Key
+
+0:56:39.6 --> 0:56:40.2
+recovery
+
+0:56:40.2 --> 0:56:41.2
+is
+
+0:56:41.2 --> 0:56:44.9
+I don't
+
+0:56:44.9 --> 0:56:45.4
+know enough
+
+0:56:45.4 --> 0:56:45.9
+about it
+
+0:56:45.9 --> 0:56:47.2
+to apply
+
+0:56:47.2 --> 0:56:47.6
+on this
+
+0:56:47.6 --> 0:56:48.0
+at this
+
+0:56:48.0 --> 0:56:48.3
+point.
+
+0:56:48.8 --> 0:56:49.5
+Prone to
+
+0:56:49.5 --> 0:56:50.3
+misuse
+
+0:56:50.3 --> 0:56:51.6
+was from
+
+0:56:51.6 --> 0:56:52.1
+the quote
+
+0:56:52.1 --> 0:56:52.4
+there.
+
+0:56:53.5 --> 0:56:54.5
+So yes,
+
+0:56:54.5 --> 0:56:54.8
+if you're
+
+0:56:54.8 --> 0:56:55.5
+using LibSecP,
+
+0:56:55.7 --> 0:56:56.2
+take a look
+
+0:56:56.2 --> 0:56:56.6
+and see if
+
+0:56:56.6 --> 0:56:57.5
+those are
+
+0:56:57.5 --> 0:56:58.3
+useful to
+
+0:56:58.3 --> 0:56:58.4
+you.
+
+0:56:58.5 --> 0:56:58.8
+They've been
+
+0:56:58.8 --> 0:56:59.2
+available,
+
+0:56:59.3 --> 0:56:59.5
+but now
+
+0:56:59.5 --> 0:56:59.8
+they're on
+
+0:56:59.8 --> 0:57:00.3
+by default.
+
+0:57:00.7 --> 0:57:00.9
+All right.
+
+0:57:01.1 --> 0:57:01.7
+Thanks, Merch.
+
+0:57:02.9 --> 0:57:03.4
+Thanks.
+
+0:57:03.6 --> 0:57:04.2
+See you around.
+
+0:57:04.4 --> 0:57:05.2
+Bye.
+
+0:57:05.2 --> 0:57:06.0
+- Night.

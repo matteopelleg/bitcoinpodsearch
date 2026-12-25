@@ -1,0 +1,4283 @@
+0:00:00.2 --> 0:00:04.0
+Welcome everyone to Bitcoin Optech newsletter number 356
+
+0:00:04.0 --> 0:00:05.4
+recap on Riverside.
+
+0:00:05.9 --> 0:00:08.6
+Today we're going to be talking about whether attributing
+
+0:00:08.6 --> 0:00:11.6
+lightning failures is bad for privacy,
+
+0:00:12.2 --> 0:00:14.7
+a bunch of stack exchange questions, a lot of them about
+
+0:00:14.7 --> 0:00:16.8
+the Bitcoin peer-to-peer network,
+
+0:00:17.4 --> 0:00:20.0
+and we have our regular releases and notable code segments
+
+0:00:20.0 --> 0:00:20.6
+as well.
+
+0:00:21.0 --> 0:00:23.2
+I'm Mike Schmidt, contributor at Optech and executive
+
+0:00:23.2 --> 0:00:24.3
+director at Brink.
+
+0:00:24.8 --> 0:00:25.1
+Merch?
+
+0:00:25.5 --> 0:00:28.4
+Hi, I'm Merch. I work at Localhost Research.
+
+0:00:28.7 --> 0:00:29.2
+Carla?
+
+0:00:30.0 --> 0:00:33.6
+Hi, I'm Carla. I work on Lightning Protocol at Chaincode
+
+0:00:33.6 --> 0:00:34.1
+Labs.
+
+0:00:35.3 --> 0:00:35.6
+Joost?
+
+0:00:36.7 --> 0:00:40.3
+I'm Joost. I work at Lightning Development at Spiral.
+
+0:00:40.6 --> 0:00:41.0
+Elias?
+
+0:00:41.7 --> 0:00:46.8
+Hi, I'm Elias. I work on LDK and back in 2020, I authored a
+
+0:00:46.8 --> 0:00:48.6
+paper on Lightning Privacy.
+
+0:00:48.9 --> 0:00:51.4
+Awesome. Thank you three special guests for joining us.
+
+0:00:51.6 --> 0:00:55.6
+You are all three going to contribute to our news item this
+
+0:00:55.6 --> 0:00:56.2
+week,
+
+0:00:56.2 --> 0:01:00.7
+which is, do attributable failures reduce Lightning Network
+
+0:01:00.7 --> 0:01:01.4
+Privacy?
+
+0:01:01.8 --> 0:01:08.0
+Carla, you posted to Delving a post titled, actually, about
+
+0:01:08.0 --> 0:01:11.5
+being nerd sniped after a Lightning spec meeting.
+
+0:01:11.5 --> 0:01:14.6
+It sounds like you dove into some of the interplay between
+
+0:01:14.6 --> 0:01:18.3
+attributing these failures to privacy.
+
+0:01:18.3 --> 0:01:21.0
+So the interplay between these two things.
+
+0:01:21.4 --> 0:01:24.0
+Maybe before we jump into the privacy implications,
+
+0:01:24.6 --> 0:01:29.5
+can you or one of our other esteemed guests explain what
+
+0:01:29.5 --> 0:01:32.1
+are attributable failures in Lightning
+
+0:01:32.1 --> 0:01:34.1
+and why would we want them to begin with?
+
+0:01:34.1 --> 0:01:37.4
+And then we can understand why they're there and then what
+
+0:01:37.4 --> 0:01:39.5
+the implications are from a privacy perspective.
+
+0:01:39.5 --> 0:01:43.1
+Sure. I think I'll swing that to Joost because he's the
+
+0:01:43.1 --> 0:01:44.0
+author of the PR.
+
+0:01:44.0 --> 0:01:47.2
+Okay. I can comment on that.
+
+0:01:47.2 --> 0:01:51.6
+So attributable failures, the word already says it.
+
+0:01:51.6 --> 0:01:54.8
+Currently in Lightning, there are non-attributable failures
+
+0:01:54.8 --> 0:01:55.0
+.
+
+0:01:55.0 --> 0:01:59.6
+So if you have a multi-hop path, it is possible for a node
+
+0:01:59.6 --> 0:02:02.7
+to return basically garbage data to its predecessor.
+
+0:02:02.7 --> 0:02:06.1
+And they do all their transformation, encryption, et cetera
+
+0:02:06.1 --> 0:02:07.0
+, et cetera.
+
+0:02:07.0 --> 0:02:09.8
+But when it ends up at the sender, the sender is just not
+
+0:02:09.8 --> 0:02:11.3
+able to make anything of it.
+
+0:02:11.4 --> 0:02:14.2
+So they know that the HSC failed because it was released,
+
+0:02:14.2 --> 0:02:16.8
+but they don't know where the failure happened.
+
+0:02:17.6 --> 0:02:20.8
+And the problem of that is that they also cannot apply a
+
+0:02:20.8 --> 0:02:23.8
+specific penalty to the node where it failed.
+
+0:02:23.9 --> 0:02:26.5
+So there's multiple ways to deal with that.
+
+0:02:26.5 --> 0:02:28.7
+Some nodes, they just penalize the whole path.
+
+0:02:28.7 --> 0:02:31.5
+But if you do that, you quickly run out of nodes.
+
+0:02:33.2 --> 0:02:34.5
+Yeah, that is the problem.
+
+0:02:35.0 --> 0:02:36.2
+Has it existed forever?
+
+0:02:36.4 --> 0:02:40.2
+It's not widely exploited, but could be in a way.
+
+0:02:40.5 --> 0:02:42.8
+Routing nodes could, for example, use this to hide
+
+0:02:42.8 --> 0:02:46.0
+themselves if they have no liquidity and then just return
+
+0:02:46.0 --> 0:02:49.0
+random data and then hope the penalty will be less than
+
+0:02:49.0 --> 0:02:52.6
+when they would have honestly reported what the problem was
+
+0:02:52.6 --> 0:02:52.9
+.
+
+0:02:53.8 --> 0:02:55.5
+So that is attributable failures.
+
+0:02:56.2 --> 0:02:59.1
+It adds something to the messages being passed back so that
+
+0:02:59.1 --> 0:03:03.1
+even if one of those nodes returns random data, the other
+
+0:03:03.1 --> 0:03:08.8
+ones put HMAX, so sort of like signatures on them, to allow
+
+0:03:08.8 --> 0:03:09.7
+the sender to identify
+
+0:03:09.7 --> 0:03:10.7
+why the corruption happened.
+
+0:03:10.7 --> 0:03:15.1
+And then when we were getting those nodes to do something
+
+0:03:15.1 --> 0:03:18.6
+more sophisticated with the failure message anyway, the
+
+0:03:18.6 --> 0:03:23.2
+idea came up to then let them also add a bit of data into
+
+0:03:23.2 --> 0:03:24.9
+it while they're added anyway.
+
+0:03:24.9 --> 0:03:28.3
+So that's the nodes on the path.
+
+0:03:28.3 --> 0:03:32.0
+So nodes on the path are going to report each each is going
+
+0:03:32.0 --> 0:03:34.0
+to report how long they held the
+
+0:03:34.0 --> 0:03:34.5
+HLC.
+
+0:03:34.5 --> 0:03:39.0
+And this can help the sender to identify the fast nodes and
+
+0:03:39.0 --> 0:03:42.2
+possibly prefer those in future pathfinding.
+
+0:03:42.2 --> 0:03:46.2
+So it's two features bundled together just because they
+
+0:03:46.2 --> 0:03:48.0
+affect the same area.
+
+0:03:48.0 --> 0:03:52.6
+So when reporting the time that they held the HLC, is that
+
+0:03:52.6 --> 0:03:57.0
+something that is verifiable or is that just a gentleman's
+
+0:03:57.0 --> 0:03:57.4
+agreement?
+
+0:03:57.8 --> 0:04:00.7
+It is verifiable to the point that the sender can take
+
+0:04:00.7 --> 0:04:02.5
+their own measurements.
+
+0:04:02.8 --> 0:04:05.8
+So they know for sure how long the HLC was in flight.
+
+0:04:06.3 --> 0:04:09.0
+And then all these nodes, they report how long they held it
+
+0:04:09.0 --> 0:04:09.2
+.
+
+0:04:09.2 --> 0:04:11.2
+So there is an upper bound to that.
+
+0:04:12.0 --> 0:04:15.8
+And it is in each of these nodes interest that the sender
+
+0:04:15.8 --> 0:04:18.2
+applies the penalty properly.
+
+0:04:18.2 --> 0:04:21.2
+So they apply either to the incoming or the outcoder side
+
+0:04:21.2 --> 0:04:24.5
+and it's in their interest that it is as realistic as
+
+0:04:24.5 --> 0:04:24.8
+possible.
+
+0:04:25.0 --> 0:04:27.1
+Because if they would report different times, they can
+
+0:04:27.1 --> 0:04:28.4
+report whatever they want.
+
+0:04:28.4 --> 0:04:30.0
+Obviously it's a voluntary thing.
+
+0:04:30.4 --> 0:04:34.1
+It could be that one, a channel is penalized, which they
+
+0:04:34.1 --> 0:04:37.8
+don't want because that is not the slow channel.
+
+0:04:37.9 --> 0:04:39.8
+The fast channels could be penalized.
+
+0:04:40.1 --> 0:04:42.5
+So the idea is that there are some game theory around it
+
+0:04:42.5 --> 0:04:45.5
+that makes all these nodes reports the actual hold time.
+
+0:04:45.9 --> 0:04:46.7
+Okay, great.
+
+0:04:46.7 --> 0:04:50.1
+Now we have a little bit of background of why these things
+
+0:04:50.1 --> 0:04:53.8
+are being worked on, why there's value in attributing these
+
+0:04:53.8 --> 0:04:55.6
+failures or delays as well.
+
+0:04:56.8 --> 0:04:57.7
+What's the downside?
+
+0:04:59.1 --> 0:05:00.9
+I'm going to hand over to someone else.
+
+0:05:01.5 --> 0:05:02.8
+Yeah, I didn't pick that up.
+
+0:05:02.8 --> 0:05:05.9
+So the reason the Selving post came about is that we kind
+
+0:05:05.9 --> 0:05:09.0
+of got all the way to the end of the cycle with attrib
+
+0:05:09.0 --> 0:05:10.1
+utable failures.
+
+0:05:10.1 --> 0:05:11.4
+They're implemented in Eclare.
+
+0:05:11.5 --> 0:05:13.0
+They're implemented in LDK.
+
+0:05:13.2 --> 0:05:14.2
+They've achieved Interop.
+
+0:05:14.6 --> 0:05:16.1
+The spec PR is pretty close.
+
+0:05:16.7 --> 0:05:20.3
+And when we discussed merging it, this concern about how
+
+0:05:20.3 --> 0:05:24.2
+these reported hold times would affect privacy on Lightning
+
+0:05:24.2 --> 0:05:26.2
+came up in the spec meeting.
+
+0:05:26.2 --> 0:05:30.0
+And the question was, should we report exact hold times or
+
+0:05:30.0 --> 0:05:33.6
+should we change the way that we encode these hold times so
+
+0:05:33.6 --> 0:05:37.4
+that we can sort of protect some minimal amounts of latency
+
+0:05:37.4 --> 0:05:38.6
+on the network?
+
+0:05:39.2 --> 0:05:39.4
+Right.
+
+0:05:39.4 --> 0:05:42.3
+So instead of saying, I held this for three milliseconds, I
+
+0:05:42.3 --> 0:05:44.0
+held this for five milliseconds.
+
+0:05:44.0 --> 0:05:48.3
+You'd say I held it for 100, 200 or 300 milliseconds.
+
+0:05:48.3 --> 0:05:48.8
+Right.
+
+0:05:48.8 --> 0:05:51.8
+So change that encoding to be buckets of time rather than
+
+0:05:51.8 --> 0:05:53.3
+an exact period of time.
+
+0:05:54.3 --> 0:05:57.1
+And the reason given was that we need to have some degree
+
+0:05:57.1 --> 0:05:59.8
+of forwarding delay in the network.
+
+0:05:59.8 --> 0:06:03.6
+So when you receive an HTLC, you don't just send it on
+
+0:06:03.6 --> 0:06:04.8
+immediately.
+
+0:06:04.8 --> 0:06:07.4
+You actually hold it for a small period of time to help
+
+0:06:07.4 --> 0:06:09.4
+protect the privacy of the network.
+
+0:06:09.4 --> 0:06:12.0
+And I was really interested in this because I'd kind of
+
+0:06:12.0 --> 0:06:13.1
+never heard of it.
+
+0:06:13.1 --> 0:06:16.6
+And we threw out this hundred millisecond value, which was
+
+0:06:16.6 --> 0:06:19.7
+a very upsetting thing to me because I don't like randomly
+
+0:06:19.7 --> 0:06:20.6
+hand wave numbers.
+
+0:06:20.6 --> 0:06:23.3
+So I kind of fell down this hole of reading a bunch of
+
+0:06:23.3 --> 0:06:26.7
+papers and really trying to come to understand the
+
+0:06:26.7 --> 0:06:27.9
+different types of privacy.
+
+0:06:27.9 --> 0:06:28.9
+I wasted a week.
+
+0:06:28.9 --> 0:06:31.2
+Well, debatably wasted, but I spent a week on it.
+
+0:06:31.2 --> 0:06:33.6
+Now I seem to be consuming everyone else's time with it.
+
+0:06:33.7 --> 0:06:35.3
+So it's a very efficient nerd snipe.
+
+0:06:36.6 --> 0:06:40.6
+But the idea is that attackers can try to watch payments
+
+0:06:40.6 --> 0:06:45.7
+flowing through the network, either as a lightning node who
+
+0:06:45.7 --> 0:06:49.8
+'s making a forward or as a higher level network attacker.
+
+0:06:50.1 --> 0:06:53.4
+Right. Someone who's actually responsible for transferring
+
+0:06:53.4 --> 0:06:55.6
+the messages of the Internet layer that the lightning
+
+0:06:55.6 --> 0:06:57.0
+network exists on top of.
+
+0:06:57.0 --> 0:07:00.6
+And there's various types of attacks, which we can get into
+
+0:07:00.6 --> 0:07:04.4
+in more detail, where the timing of payments plays a role.
+
+0:07:04.7 --> 0:07:07.7
+And the concern is that, well, if we just trivially report
+
+0:07:07.7 --> 0:07:11.0
+everyone's latency, it makes some of these attacks easier
+
+0:07:11.0 --> 0:07:11.7
+to do.
+
+0:07:12.3 --> 0:07:15.7
+Carla, you outlined the two types of attacks that we
+
+0:07:15.7 --> 0:07:18.3
+highlighted in the newsletter.
+
+0:07:18.6 --> 0:07:23.0
+One was an attacker operating one or more forwarding nodes
+
+0:07:23.0 --> 0:07:27.6
+and maybe a more sophisticated high-level attacker that's
+
+0:07:27.6 --> 0:07:32.5
+using the IP network level observing some of these attacks.
+
+0:07:32.6 --> 0:07:33.0
+Is that right?
+
+0:07:34.0 --> 0:07:34.6
+Yeah, that's right.
+
+0:07:34.7 --> 0:07:37.1
+I think I'll throw it to Elias to talk about the idea of an
+
+0:07:37.1 --> 0:07:40.0
+on-path attacker because this is where he wrote his paper.
+
+0:07:40.5 --> 0:07:42.1
+And it's really nicely explained there.
+
+0:07:42.1 --> 0:07:44.8
+So he can walk through on-path and then I'll chat a bit
+
+0:07:44.8 --> 0:07:46.4
+about off-path after that.
+
+0:07:47.4 --> 0:07:47.6
+Cool.
+
+0:07:48.4 --> 0:07:50.8
+Yeah, so the idea of an on-path attacker is pretty simple.
+
+0:07:51.3 --> 0:07:55.5
+And it, by the way, doesn't have, has to be a forwarding
+
+0:07:55.5 --> 0:07:56.3
+node.
+
+0:07:56.4 --> 0:08:01.0
+It could be actually the sender because in a post-Bolt 12
+
+0:08:01.0 --> 0:08:04.6
+world with blinded paths, we actually have something to
+
+0:08:04.6 --> 0:08:07.2
+protect there because the sender doesn't always know the
+
+0:08:07.2 --> 0:08:07.8
+receiver.
+
+0:08:08.7 --> 0:08:11.2
+That wasn't the case when we wrote that paper back then.
+
+0:08:11.2 --> 0:08:14.7
+So we, basically, the attacker model was a forwarding node
+
+0:08:14.7 --> 0:08:17.2
+on the path that is chosen by the sender.
+
+0:08:17.9 --> 0:08:21.9
+And the idea is there that the, as a first step, basically,
+
+0:08:21.9 --> 0:08:26.4
+the adversary would create a timing model of the network
+
+0:08:26.4 --> 0:08:30.8
+and basically would measure out in some way how the hops
+
+0:08:30.8 --> 0:08:33.4
+are interconnected,
+
+0:08:33.6 --> 0:08:35.9
+how long it would take to route over a certain route.
+
+0:08:36.0 --> 0:08:39.8
+And you can create arbitrary large data sets by probing or
+
+0:08:39.8 --> 0:08:43.8
+there comes the first aspect of attributable failures.
+
+0:08:43.8 --> 0:08:48.3
+In the current proposal, we get a potential adversary might
+
+0:08:48.3 --> 0:08:52.8
+get these timing measurements for free by these reports.
+
+0:08:52.9 --> 0:08:54.2
+That is one part of it.
+
+0:08:55.2 --> 0:08:59.2
+And then based on this timing model, they could then, when
+
+0:08:59.2 --> 0:09:04.2
+a payment is forwarded over them, take a measurement of the
+
+0:09:04.2 --> 0:09:10.0
+time from actually sending the update at HTLC message.
+
+0:09:10.0 --> 0:09:14.3
+So the HTLC forward out and then receiving a fail or a
+
+0:09:14.3 --> 0:09:17.4
+fulfill message for that message.
+
+0:09:18.0 --> 0:09:21.4
+And by doing that, they could learn, basically, how many
+
+0:09:21.4 --> 0:09:25.1
+hops or according to the model, basically, how far they are
+
+0:09:25.1 --> 0:09:29.3
+away from the receiver or according to their probabilistic
+
+0:09:29.3 --> 0:09:29.9
+model,
+
+0:09:30.0 --> 0:09:32.6
+what is the likeliest, basically, would do a maximum
+
+0:09:32.6 --> 0:09:36.2
+likelihood estimation, what is the likeliest endpoint of
+
+0:09:36.2 --> 0:09:38.6
+that payment that was just forwarded.
+
+0:09:38.6 --> 0:09:42.8
+So that is the idea of that attack, essentially.
+
+0:09:44.4 --> 0:09:48.4
+And we could show that under certain circumstances, that
+
+0:09:48.4 --> 0:09:50.5
+actually works rather nicely.
+
+0:09:50.5 --> 0:09:55.7
+And then propose that forwarding delay would be one vector
+
+0:09:55.7 --> 0:10:01.1
+of mitigation that we could take to mitigate that attack.
+
+0:10:02.6 --> 0:10:06.0
+And just to add a little bit on what we spoke about in this
+
+0:10:06.0 --> 0:10:06.7
+post,
+
+0:10:07.0 --> 0:10:10.3
+I thought it was interesting that we're using a forwarding
+
+0:10:10.3 --> 0:10:15.0
+delay here because really the person who is most incentiv
+
+0:10:15.0 --> 0:10:17.4
+ized to look after their privacy is the receiver.
+
+0:10:17.7 --> 0:10:21.0
+But here you're kind of relying on forwarding nodes to do
+
+0:10:21.0 --> 0:10:22.1
+that for you.
+
+0:10:22.3 --> 0:10:22.5
+Right.
+
+0:10:22.6 --> 0:10:26.2
+And not only are you relying on forwarding nodes, you also,
+
+0:10:26.2 --> 0:10:30.2
+as a receiver, don't really know how many hops the sender
+
+0:10:30.2 --> 0:10:31.7
+took to reach you.
+
+0:10:31.7 --> 0:10:32.0
+Right.
+
+0:10:32.0 --> 0:10:33.0
+That is by design.
+
+0:10:33.7 --> 0:10:36.5
+And this kind of delay only works.
+
+0:10:36.6 --> 0:10:37.6
+I hope I explained this well.
+
+0:10:37.7 --> 0:10:40.7
+But like if you add on sufficient latency that when that
+
+0:10:40.7 --> 0:10:44.1
+attacker goes and looks at their latency model, they think,
+
+0:10:44.1 --> 0:10:47.0
+oh, this person could be two hops away or they could be
+
+0:10:47.0 --> 0:10:47.6
+three.
+
+0:10:47.6 --> 0:10:48.1
+Right.
+
+0:10:48.1 --> 0:10:50.4
+It creates an anomaly, she said, by adding this like
+
+0:10:50.4 --> 0:10:51.5
+latency ambiguity.
+
+0:10:52.5 --> 0:10:54.9
+And if the sender happens to be one or two hops away from
+
+0:10:54.9 --> 0:10:59.1
+you, say it's the sender, one node and then you, you're not
+
+0:10:59.1 --> 0:11:02.3
+actually able to add enough delay.
+
+0:11:02.4 --> 0:11:02.9
+Right.
+
+0:11:02.9 --> 0:11:05.2
+Because maybe each of these forwarding hops is adding a
+
+0:11:05.2 --> 0:11:05.9
+little bit.
+
+0:11:06.0 --> 0:11:08.3
+But when it reaches you on a shorter path, it doesn't
+
+0:11:08.3 --> 0:11:11.0
+really add up to something that creates that ambiguity for
+
+0:11:11.0 --> 0:11:11.9
+the attacker.
+
+0:11:12.5 --> 0:11:12.7
+Right.
+
+0:11:14.0 --> 0:11:16.8
+So one of the things that's come out of this, I think we
+
+0:11:16.8 --> 0:11:19.9
+spoke about this yesterday in our latest spec meeting, is
+
+0:11:19.9 --> 0:11:23.6
+the idea of shifting this delay to the recipient who is
+
+0:11:23.6 --> 0:11:27.6
+much more incentivized to actually hold on to the HGLC.
+
+0:11:27.8 --> 0:11:30.8
+Even though it means there's like the tiny possibility that
+
+0:11:30.8 --> 0:11:33.4
+they might have to deal with an on-chain event or their
+
+0:11:33.4 --> 0:11:34.7
+peer going offline.
+
+0:11:35.0 --> 0:11:38.0
+It seems much more reasonable for that person who cares
+
+0:11:38.0 --> 0:11:41.0
+about their privacy to be the one to hold on to it.
+
+0:11:42.1 --> 0:11:44.6
+And Elias has just opened up a draft pull request to the
+
+0:11:44.6 --> 0:11:48.6
+spec with some recommendations so that we can think better
+
+0:11:48.6 --> 0:11:52.0
+about that on-path case and have better privacy for
+
+0:11:52.0 --> 0:11:54.9
+receivers who choose to add that delay.
+
+0:11:55.5 --> 0:11:55.7
+Yeah.
+
+0:11:55.7 --> 0:11:56.5
+I don't know if it's a good answer.
+
+0:11:56.5 --> 0:11:56.5
+Yeah.
+
+0:11:56.5 --> 0:12:01.8
+So the idea of that, basically of that PR is that the
+
+0:12:01.8 --> 0:12:06.9
+receiver could take basically the large part of that delay
+
+0:12:06.9 --> 0:12:10.5
+and could also make better estimations how much delay there
+
+0:12:10.5 --> 0:12:11.3
+needs to be.
+
+0:12:11.4 --> 0:12:15.1
+Because it's added once basically, or the largest part once
+
+0:12:15.1 --> 0:12:15.4
+.
+
+0:12:17.2 --> 0:12:19.5
+And then still we probably need some forwarding delay, some
+
+0:12:19.5 --> 0:12:23.4
+randomized delay there for the other attack model that we
+
+0:12:23.4 --> 0:12:24.3
+get later.
+
+0:12:24.5 --> 0:12:27.8
+But also generally it's still good to introduce some noise
+
+0:12:27.8 --> 0:12:29.7
+into the network in general.
+
+0:12:30.6 --> 0:12:34.4
+And by the way, it's not only good for privacy reasons, but
+
+0:12:34.4 --> 0:12:38.3
+basically any Lightning node does badging of HDLCs and some
+
+0:12:38.3 --> 0:12:42.0
+kind of batch delay anyways for IO efficiency reasons,
+
+0:12:42.0 --> 0:12:43.3
+basically.
+
+0:12:45.8 --> 0:12:46.3
+Yeah.
+
+0:12:46.3 --> 0:12:51.1
+So the idea of that is basically if we add the most part of
+
+0:12:51.1 --> 0:12:56.2
+that delay on the receiver end, we can reduce the number or
+
+0:12:56.2 --> 0:13:01.2
+the forwarding delay that needs to happen in the network a
+
+0:13:01.2 --> 0:13:02.0
+bit.
+
+0:13:02.2 --> 0:13:05.2
+But we still want to keep the incentive there to actually
+
+0:13:05.2 --> 0:13:08.4
+add some forwarding delay because at least for the other
+
+0:13:08.4 --> 0:13:09.8
+attack model, we need that.
+
+0:13:10.0 --> 0:13:12.1
+And also for the on-path attack in some cases.
+
+0:13:13.2 --> 0:13:17.2
+And that is maybe how the second part where this relates
+
+0:13:17.2 --> 0:13:21.5
+back to attributable failures because the discussion was
+
+0:13:21.5 --> 0:13:26.9
+mostly around, do we want to incentivize basically dropping
+
+0:13:26.9 --> 0:13:29.2
+any forwarding delay?
+
+0:13:29.5 --> 0:13:33.8
+Or should basically that attribution when it reports back
+
+0:13:33.8 --> 0:13:38.5
+forwarding delays, should there be basically a threshold or
+
+0:13:38.5 --> 0:13:42.2
+some kind of bucketing so that you would only report
+
+0:13:42.2 --> 0:13:46.9
+forwarding delays over a certain threshold to essentially
+
+0:13:46.9 --> 0:13:50.7
+allow forwarding nodes to still apply some forwarding delay
+
+0:13:50.7 --> 0:13:54.4
+without being or fearing to be penalized for it?
+
+0:13:54.6 --> 0:13:57.5
+That is basically the discussion that arose.
+
+0:13:58.3 --> 0:14:01.1
+It's amazing how complicated something that's seemingly
+
+0:14:01.1 --> 0:14:02.2
+straightforward.
+
+0:14:02.6 --> 0:14:04.0
+Do it as fast as possible.
+
+0:14:04.2 --> 0:14:06.0
+Lightning are fast payments.
+
+0:14:06.8 --> 0:14:09.1
+But yes, there's always trade-offs.
+
+0:14:09.1 --> 0:14:12.4
+I guess the trade-off here a bit for the end users.
+
+0:14:13.0 --> 0:14:17.8
+Is it going to be even noticeable, these additionally
+
+0:14:17.8 --> 0:14:19.9
+reported delays?
+
+0:14:20.5 --> 0:14:25.3
+Or do you think it's from a UX perspective not noticeable?
+
+0:14:26.7 --> 0:14:29.2
+It depends on how much we're adding.
+
+0:14:30.6 --> 0:14:33.9
+First, we talked about, I think, 100 milliseconds.
+
+0:14:33.9 --> 0:14:36.2
+But yesterday it was more like 400 milliseconds.
+
+0:14:36.2 --> 0:14:41.4
+And if it's per hop, then yeah, it might be noticeable.
+
+0:14:41.6 --> 0:14:45.2
+And for me, it is also important to keep in mind that the
+
+0:14:45.2 --> 0:14:47.3
+future might be different.
+
+0:14:47.3 --> 0:14:51.0
+Maybe some use case emerges where people just want to have
+
+0:14:51.0 --> 0:14:54.1
+a 50 millisecond payment for some reason.
+
+0:14:54.1 --> 0:14:54.6
+Yeah.
+
+0:14:54.6 --> 0:14:55.1
+Yeah.
+
+0:14:55.1 --> 0:15:00.1
+I feel strongly about not adding constraints to the
+
+0:15:00.1 --> 0:15:04.9
+protocol to make that impossible to measure.
+
+0:15:06.5 --> 0:15:06.9
+Yeah.
+
+0:15:07.1 --> 0:15:09.2
+I think that is what we're talking about a lot.
+
+0:15:09.2 --> 0:15:11.5
+Like, does it actually matter to have this thresholding?
+
+0:15:12.0 --> 0:15:13.0
+Will people notice?
+
+0:15:13.3 --> 0:15:14.8
+What does it mean for the future?
+
+0:15:15.7 --> 0:15:18.1
+I can give a few numbers that we threw around in the spec
+
+0:15:18.1 --> 0:15:19.3
+meeting yesterday.
+
+0:15:19.3 --> 0:15:24.2
+So a very badly researched number that represents the
+
+0:15:24.2 --> 0:15:28.7
+amount of delay you can have before the human eye actually
+
+0:15:28.7 --> 0:15:31.8
+notices that something is a delay is around 100
+
+0:15:31.8 --> 0:15:35.3
+milliseconds, which is a pretty small number.
+
+0:15:36.5 --> 0:15:39.7
+And yesterday, someone threw out that tack to pay takes
+
+0:15:39.7 --> 0:15:41.5
+just under a second right now.
+
+0:15:42.5 --> 0:15:44.8
+I think it or when it originally rolled out rather, but I
+
+0:15:44.8 --> 0:15:46.8
+haven't looked that number up.
+
+0:15:46.8 --> 0:15:47.9
+So take it as you will.
+
+0:15:49.5 --> 0:15:53.7
+But in Lightning, we need three round trips to add and
+
+0:15:53.7 --> 0:15:56.7
+remove an HTLC, right?
+
+0:15:56.7 --> 0:15:58.8
+So to do the whole update, add and send a commitment
+
+0:15:58.8 --> 0:16:01.1
+signature and then do the same on the way back and revoke
+
+0:16:01.1 --> 0:16:02.0
+everything.
+
+0:16:02.0 --> 0:16:03.7
+We need three round trips, right?
+
+0:16:03.8 --> 0:16:05.5
+Three networking round trips.
+
+0:16:06.5 --> 0:16:09.7
+And these are kind of hand-waved numbers, but I think it's
+
+0:16:09.7 --> 0:16:12.7
+reasonable to say that a very good latency is 15
+
+0:16:12.7 --> 0:16:13.9
+milliseconds.
+
+0:16:14.4 --> 0:16:17.8
+Like, you're co-located in a data center in the same place.
+
+0:16:18.6 --> 0:16:22.8
+A reasonable middling latency is maybe like 50 to 100.
+
+0:16:23.2 --> 0:16:26.0
+And then if you're running on Tor, you're looking at like
+
+0:16:26.0 --> 0:16:28.4
+300 to 600 milliseconds.
+
+0:16:29.4 --> 0:16:31.4
+And that's like per round trip, right?
+
+0:16:31.4 --> 0:16:35.1
+So this really, like this is something I realized looking
+
+0:16:35.1 --> 0:16:39.7
+at this, that like this 100 millisecond number isn't real
+
+0:16:39.7 --> 0:16:41.3
+for us, really.
+
+0:16:42.7 --> 0:16:45.4
+So three round trips, even at the fastest, fastest latency,
+
+0:16:45.4 --> 0:16:47.0
+that's like 45 milliseconds.
+
+0:16:48.1 --> 0:16:49.7
+That's for a single hop, right?
+
+0:16:49.8 --> 0:16:51.9
+So the minute you have a two hop payment, which hopefully,
+
+0:16:51.9 --> 0:16:54.0
+you know, most payments in Lightning aren't just a single
+
+0:16:54.0 --> 0:16:54.4
+hop.
+
+0:16:54.5 --> 0:16:55.6
+There's not much point to that.
+
+0:16:56.3 --> 0:16:58.3
+You're already starting to hit that 100 milliseconds.
+
+0:16:59.7 --> 0:17:02.3
+But it's really, and then if you have regular nodes that
+
+0:17:02.3 --> 0:17:06.0
+are not in the same physical location, right?
+
+0:17:06.0 --> 0:17:09.1
+Think about 50 milliseconds round trip.
+
+0:17:09.1 --> 0:17:10.6
+That's 150 per hop.
+
+0:17:10.6 --> 0:17:14.0
+So even me sending to Mike, if my node's in Europe and
+
+0:17:14.0 --> 0:17:16.6
+yours is in the US, like we're done.
+
+0:17:16.8 --> 0:17:18.5
+It's over 100 milliseconds, right?
+
+0:17:19.8 --> 0:17:22.5
+It's not very clear to me what that number should be, which
+
+0:17:22.5 --> 0:17:25.4
+makes this kind of difficult, right?
+
+0:17:25.5 --> 0:17:27.6
+Like what, you know, we can't really say what is latency
+
+0:17:27.6 --> 0:17:28.9
+that people will care about.
+
+0:17:29.3 --> 0:17:31.1
+Is it just as fast as possible?
+
+0:17:31.4 --> 0:17:34.1
+Or is it like, you know, this isn't the Visa network and we
+
+0:17:34.1 --> 0:17:36.1
+need to pick a more reasonable value.
+
+0:17:38.4 --> 0:17:41.4
+But I think this whole discussion, it's just very difficult
+
+0:17:41.4 --> 0:17:44.7
+to, it's very difficult to design protocols for people that
+
+0:17:44.7 --> 0:17:46.2
+you don't really get feedback from.
+
+0:17:46.8 --> 0:17:49.5
+And you can't, you know, as it turns out, I'm sure the
+
+0:17:49.5 --> 0:17:52.8
+Bitcoin developers are pretty familiar with that.
+
+0:17:52.8 --> 0:17:56.1
+But, you know, we kind of have this back and forth of like,
+
+0:17:56.1 --> 0:17:59.0
+oh, we need to have privacy loves a crowd and we need to
+
+0:17:59.0 --> 0:18:00.4
+design for privacy.
+
+0:18:00.6 --> 0:18:04.0
+But, oh, what if one user wants really fast payments?
+
+0:18:04.1 --> 0:18:05.7
+The answer is we don't really know, right?
+
+0:18:06.1 --> 0:18:09.6
+So how do we design the best in between, which is conscious
+
+0:18:09.6 --> 0:18:12.7
+of privacy, but also doesn't restrict use cases?
+
+0:18:12.9 --> 0:18:15.5
+And I think Yoast's comment that he doesn't want to
+
+0:18:15.5 --> 0:18:17.5
+restrict the protocol, right?
+
+0:18:17.7 --> 0:18:21.2
+That is that if we go with this block encoding of say 100,
+
+0:18:21.2 --> 0:18:25.4
+200, 300 batches, which probably isn't the number we'll use
+
+0:18:25.4 --> 0:18:25.8
+.
+
+0:18:25.9 --> 0:18:29.9
+But to roll this out on the network, we would deploy this.
+
+0:18:30.1 --> 0:18:32.4
+People would have to upgrade their nodes to really use this
+
+0:18:32.4 --> 0:18:33.4
+feature properly.
+
+0:18:33.6 --> 0:18:35.6
+Every single node in your route has to be, well, not
+
+0:18:35.6 --> 0:18:38.0
+everyone, but you want your full route to upgrade.
+
+0:18:38.2 --> 0:18:41.0
+And it's really not trivial to change once we've deployed
+
+0:18:41.0 --> 0:18:41.9
+it, I think.
+
+0:18:42.0 --> 0:18:43.5
+We'd have to add a feature bit.
+
+0:18:43.6 --> 0:18:45.1
+We'd have to change the TLB.
+
+0:18:45.4 --> 0:18:48.1
+We'd again have to go through this spec review writing
+
+0:18:48.1 --> 0:18:48.9
+process.
+
+0:18:49.3 --> 0:18:50.2
+Everyone has to upgrade.
+
+0:18:50.5 --> 0:18:52.8
+Like, this is the thing that would take like realistically
+
+0:18:52.8 --> 0:18:53.7
+two years to happen.
+
+0:18:54.2 --> 0:18:57.1
+So we do want to try and get it right now.
+
+0:18:57.4 --> 0:18:59.9
+But what right means is difficult to say.
+
+0:19:00.9 --> 0:19:04.5
+So on what you just said about having no feedback from
+
+0:19:04.5 --> 0:19:08.8
+users, the issue with privacy is, of course, always that
+
+0:19:08.8 --> 0:19:13.6
+privacy and security are users don't care too much about
+
+0:19:13.6 --> 0:19:18.3
+them or even see them as a hindrance in their UX because it
+
+0:19:18.3 --> 0:19:22.2
+slows things down or I don't know, they have to enter
+
+0:19:22.2 --> 0:19:23.9
+passwords and everything is annoying.
+
+0:19:24.3 --> 0:19:27.7
+Until they're gone and they have severe consequences.
+
+0:19:28.0 --> 0:19:31.2
+And privacy in particular is this hard thing because you
+
+0:19:31.2 --> 0:19:34.2
+can't really measure it until you basically see the
+
+0:19:34.2 --> 0:19:37.7
+consequences of the anonymization attacks a few years down
+
+0:19:37.7 --> 0:19:38.5
+the line.
+
+0:19:39.0 --> 0:19:41.8
+I mean, there are well-known examples by this where before
+
+0:19:41.8 --> 0:19:44.4
+they happened, you wouldn't have thought.
+
+0:19:44.7 --> 0:19:48.2
+And then the whole Snowden 5i Israel elevation thing comes
+
+0:19:48.2 --> 0:19:51.6
+around and you're like, wow, this is not tinfoil head
+
+0:19:51.6 --> 0:19:52.4
+material.
+
+0:19:52.6 --> 0:19:53.6
+This actually happened.
+
+0:19:53.6 --> 0:19:56.3
+And so, yeah.
+
+0:19:56.9 --> 0:19:59.9
+So, and this is basically, this kind of example happens
+
+0:19:59.9 --> 0:20:01.5
+over and over again.
+
+0:20:01.6 --> 0:20:04.6
+That is why it's always hard basically to argue also for
+
+0:20:04.6 --> 0:20:08.1
+privacy preserving technologies because it's basically,
+
+0:20:08.1 --> 0:20:11.5
+essentially, it's hard to estimate how much protection you
+
+0:20:11.5 --> 0:20:15.5
+need until you actually know that you failed at some point.
+
+0:20:15.9 --> 0:20:21.0
+I have a question about, we talked about the end users and
+
+0:20:21.0 --> 0:20:24.6
+it's hard to get feedback from them.
+
+0:20:24.6 --> 0:20:30.1
+One constituency here are also the routing nodes.
+
+0:20:30.3 --> 0:20:34.4
+And I'm curious, I don't run a routing node.
+
+0:20:34.7 --> 0:20:39.0
+So do those folks, does the topology of the network change
+
+0:20:39.0 --> 0:20:43.5
+with this sort of introduction of additional latency?
+
+0:20:43.5 --> 0:20:46.5
+Or is that a non-factor for those kind of people?
+
+0:20:46.5 --> 0:20:51.5
+I think Elias has made the very good point earlier that for
+
+0:20:51.5 --> 0:20:57.1
+some nodes, you will already want this type of batching.
+
+0:20:57.6 --> 0:20:59.8
+Because if you, you know, every time you add an HTLC, you
+
+0:20:59.8 --> 0:21:01.6
+have to write to disk and lightning.
+
+0:21:01.8 --> 0:21:03.7
+So you remember your latest state and all your signatures
+
+0:21:03.7 --> 0:21:04.8
+and everything like that.
+
+0:21:05.0 --> 0:21:08.2
+So if you're a node that has HTLCs flying through you, you
+
+0:21:08.2 --> 0:21:10.9
+'re probably going to have batching anyway.
+
+0:21:11.8 --> 0:21:14.4
+Right now, I think LND has 50 milliseconds.
+
+0:21:14.8 --> 0:21:18.1
+So if an HTLC arrives, it starts a timer of 50 milliseconds
+
+0:21:18.1 --> 0:21:18.3
+.
+
+0:21:18.6 --> 0:21:20.7
+If a few more arrive in that time, they'll all be sent out
+
+0:21:20.7 --> 0:21:22.4
+together once the batch is through.
+
+0:21:22.6 --> 0:21:25.0
+But if nothing arrives in time, it's just a single one that
+
+0:21:25.0 --> 0:21:26.0
+goes out, right?
+
+0:21:26.0 --> 0:21:30.4
+So for very small delays, people do have some incentive
+
+0:21:30.4 --> 0:21:34.0
+because they want to batch anyway, right?
+
+0:21:34.0 --> 0:21:36.2
+You don't want every single payment just writing to disk
+
+0:21:36.2 --> 0:21:37.7
+and wearing out your hard drive.
+
+0:21:38.9 --> 0:21:41.6
+But for larger values, it's less clear, right?
+
+0:21:41.6 --> 0:21:45.8
+This is also another concern that if we create this market
+
+0:21:45.8 --> 0:21:48.5
+for sort of lightning fast routing,
+
+0:21:48.5 --> 0:21:51.1
+is everyone just going to go and patch their lightning node
+
+0:21:51.1 --> 0:21:54.5
+and turn off any sort of privacy preserving delay, right?
+
+0:21:54.5 --> 0:21:57.3
+Because it is something that sort of we're saying, hey, you
+
+0:21:57.3 --> 0:21:58.5
+should be doing this.
+
+0:21:58.6 --> 0:22:03.2
+But even leaving pathfinding totally out of it, if you're
+
+0:22:03.2 --> 0:22:05.6
+an ultra-competitive lightning routing node,
+
+0:22:06.0 --> 0:22:08.6
+maybe you just want to turn this batching off so that stuff
+
+0:22:08.6 --> 0:22:10.4
+clears as fast as humanly possible
+
+0:22:10.4 --> 0:22:12.3
+and you can have the best return on your capital.
+
+0:22:12.7 --> 0:22:15.0
+I don't think we're necessarily there in terms of volume
+
+0:22:15.0 --> 0:22:15.7
+right now.
+
+0:22:16.2 --> 0:22:20.5
+But it is a difficult thing of like, this is a public good,
+
+0:22:20.5 --> 0:22:21.3
+right?
+
+0:22:21.4 --> 0:22:22.6
+Privacy is a public good.
+
+0:22:22.9 --> 0:22:25.9
+And forwarding nodes would need to not turn off that public
+
+0:22:25.9 --> 0:22:27.9
+good for these things to work.
+
+0:22:28.3 --> 0:22:28.4
+Yeah.
+
+0:22:28.5 --> 0:22:31.9
+And so the discussion around that, especially given that
+
+0:22:31.9 --> 0:22:34.7
+the default on L&D is a fixed 50 milliseconds,
+
+0:22:35.4 --> 0:22:38.2
+it could be argued that this is not too far off.
+
+0:22:38.2 --> 0:22:42.0
+So if they were to make that randomized and maybe 50 to 100
+
+0:22:42.0 --> 0:22:43.6
+or something like that,
+
+0:22:43.8 --> 0:22:47.3
+that could be good enough if we also add receiver side
+
+0:22:47.3 --> 0:22:50.0
+delays, which LDK already does.
+
+0:22:51.6 --> 0:22:55.5
+So the discussion is not so much do we want to tremendously
+
+0:22:55.5 --> 0:22:59.7
+slow down lightning more than it already is, basically.
+
+0:22:59.9 --> 0:23:03.2
+It's more about adding a bit more randomness and then the
+
+0:23:03.2 --> 0:23:06.1
+discussion about attributable failures is,
+
+0:23:06.4 --> 0:23:09.5
+do we want to create that incentive to push that number
+
+0:23:09.5 --> 0:23:10.4
+down over time?
+
+0:23:10.4 --> 0:23:14.0
+Or is that kind of dangerous because we want to encourage
+
+0:23:14.0 --> 0:23:18.1
+maintaining this forwarding delay, basically.
+
+0:23:18.7 --> 0:23:19.0
+Yeah.
+
+0:23:19.0 --> 0:23:21.8
+I think something I wanted to say about all of this is also
+
+0:23:21.8 --> 0:23:24.2
+that what we're trying to do
+
+0:23:24.2 --> 0:23:28.1
+or what is being proposed is to push something onto users
+
+0:23:28.1 --> 0:23:31.3
+through code or through the protocol that they may not want
+
+0:23:31.3 --> 0:23:31.5
+.
+
+0:23:31.8 --> 0:23:35.7
+So trying to come up with an encoding that doesn't allow
+
+0:23:35.7 --> 0:23:38.4
+you to encode very like low values.
+
+0:23:39.1 --> 0:23:42.5
+And I have severe doubts whether that will actually succeed
+
+0:23:42.5 --> 0:23:43.5
+in the long run,
+
+0:23:43.8 --> 0:23:46.0
+because it doesn't resemble to me like the whole op return
+
+0:23:46.0 --> 0:23:47.3
+thing and the filtering.
+
+0:23:47.9 --> 0:23:52.0
+Like if you, if you can't don't say it, I do want to say it
+
+0:23:52.0 --> 0:23:52.4
+.
+
+0:23:52.4 --> 0:23:52.7
+Yeah.
+
+0:23:52.7 --> 0:23:53.9
+I think it's very similar.
+
+0:23:53.9 --> 0:23:58.2
+Like it's like Zev trying to accomplish something through
+
+0:23:58.2 --> 0:24:01.1
+that, but there's also work arounds and like,
+
+0:24:01.1 --> 0:24:02.7
+is this a winning strategy in the end?
+
+0:24:02.7 --> 0:24:06.4
+And in particular in lightning, I think if you have a way
+
+0:24:06.4 --> 0:24:11.4
+to maybe in a way, like invite adversaries almost,
+
+0:24:11.4 --> 0:24:13.3
+like let's say we would do this, we would be totally
+
+0:24:13.3 --> 0:24:14.6
+transparent about latency.
+
+0:24:14.9 --> 0:24:17.6
+It becomes easier for people to build that latency map.
+
+0:24:18.1 --> 0:24:20.0
+Um, and then we might have a problem.
+
+0:24:20.0 --> 0:24:22.5
+And if there's a problem there in terms of privacy, we
+
+0:24:22.5 --> 0:24:23.8
+might try to solve it.
+
+0:24:23.8 --> 0:24:26.7
+Whereas if we now just put some tape on it, just do a bit
+
+0:24:26.7 --> 0:24:29.7
+of rounding on the whole times and move on with the next,
+
+0:24:29.7 --> 0:24:31.4
+like more exciting lightning topic.
+
+0:24:31.9 --> 0:24:34.8
+Uh, maybe it's also a missed opportunity to fix this in the
+
+0:24:34.8 --> 0:24:35.8
+early stages.
+
+0:24:35.9 --> 0:24:39.1
+And we run into it again at a later stage and might regret
+
+0:24:39.1 --> 0:24:42.6
+that we haven't been so inviting from the very start.
+
+0:24:42.8 --> 0:24:45.0
+And I see the analogy with photo invoices.
+
+0:24:45.0 --> 0:24:48.7
+They were also a topic of debates when we were working on
+
+0:24:48.7 --> 0:24:49.3
+that.
+
+0:24:49.3 --> 0:24:51.5
+People didn't really want total invoice because it was bad
+
+0:24:51.5 --> 0:24:54.8
+for the network, but in the end it could have been done.
+
+0:24:55.3 --> 0:24:56.0
+Always.
+
+0:24:56.0 --> 0:24:59.1
+And probably would have been built in by users themselves
+
+0:24:59.1 --> 0:25:01.2
+because it enables cool use cases.
+
+0:25:01.5 --> 0:25:04.1
+So also there, I thought it's much better to just be open
+
+0:25:04.1 --> 0:25:04.7
+about it.
+
+0:25:04.7 --> 0:25:06.4
+Just add it, let them do whatever.
+
+0:25:06.4 --> 0:25:10.9
+And if it's a problem, then fix it in a more robust way.
+
+0:25:11.2 --> 0:25:12.9
+And I'll spend three years working on that.
+
+0:25:13.2 --> 0:25:15.2
+Fixing it in a more robust way.
+
+0:25:15.2 --> 0:25:15.2
+Yeah.
+
+0:25:15.2 --> 0:25:20.1
+I think here, um, actually, I think, do they call this is,
+
+0:25:20.1 --> 0:25:22.2
+is there's a word for it for this?
+
+0:25:22.2 --> 0:25:26.1
+Like in biology where, uh, continuous stress makes stuff
+
+0:25:26.1 --> 0:25:27.1
+stronger.
+
+0:25:27.2 --> 0:25:30.4
+Um, I think we're not in the, in the stage where we should
+
+0:25:30.4 --> 0:25:33.0
+avoid stress because now it's still fairly small.
+
+0:25:33.1 --> 0:25:36.8
+And this looks like a great opportunity to find a better
+
+0:25:36.8 --> 0:25:39.3
+way to combine very low latency with privacy.
+
+0:25:39.3 --> 0:25:42.2
+And I don't know what the solution looks like, but to me,
+
+0:25:42.2 --> 0:25:44.0
+this type of filtering is not it.
+
+0:25:44.4 --> 0:25:47.3
+It definitely stood out to me sort of reading through all
+
+0:25:47.3 --> 0:25:51.8
+of this that, um, we actually do need to know more about
+
+0:25:51.8 --> 0:25:53.1
+the off path case.
+
+0:25:53.1 --> 0:25:53.4
+Right.
+
+0:25:53.4 --> 0:25:57.0
+Um, but the off path case is a lot more like nebulous and
+
+0:25:57.0 --> 0:25:58.7
+less understood to me.
+
+0:25:58.7 --> 0:26:01.9
+So I think I can back it up a bit and talk about how that
+
+0:26:01.9 --> 0:26:04.9
+works because we haven't really covered it.
+
+0:26:04.9 --> 0:26:08.3
+Um, but the off car, the off path case is a lot more like
+
+0:26:08.3 --> 0:26:11.0
+nebulous and less understood to me.
+
+0:26:11.0 --> 0:26:13.1
+So I think I can back it up a bit and talk about how that
+
+0:26:13.1 --> 0:26:15.0
+works because we haven't really covered it.
+
+0:26:15.0 --> 0:26:16.6
+And then, then maybe go into it a bit.
+
+0:26:17.0 --> 0:26:20.6
+Um, but the idea of the off path case is you have someone
+
+0:26:20.6 --> 0:26:23.6
+who can see the messages that you send over the internet,
+
+0:26:23.6 --> 0:26:24.0
+right?
+
+0:26:24.0 --> 0:26:26.9
+Typically this would be a malicious autonomous system.
+
+0:26:26.9 --> 0:26:28.9
+Who's part of the infrastructure of the internet.
+
+0:26:29.1 --> 0:26:32.6
+Um, and I think the paper I read, you know, something like
+
+0:26:32.6 --> 0:26:36.7
+70% of the lightning network is in the top five autonomous
+
+0:26:36.7 --> 0:26:37.1
+systems.
+
+0:26:37.1 --> 0:26:40.1
+So we're relatively centralized on the internet layer.
+
+0:26:40.1 --> 0:26:43.2
+I think Bitcoin has looked at this as well in the past, but
+
+0:26:43.2 --> 0:26:46.2
+you know, as much as we call ourselves protocol developers,
+
+0:26:46.2 --> 0:26:48.1
+we actually exist on top of another protocol.
+
+0:26:48.1 --> 0:26:51.0
+Um, so if we have this surveilling entity, that's sort of
+
+0:26:51.0 --> 0:26:52.9
+on that layer on the internet layer,
+
+0:26:52.9 --> 0:26:57.2
+what they do instead of forwarding HTLCs is that they look
+
+0:26:57.2 --> 0:27:00.6
+at the messages that lightning nodes are sending each other
+
+0:27:00.6 --> 0:27:00.7
+.
+
+0:27:00.7 --> 0:27:04.1
+And right now those are very identifiable one because we
+
+0:27:04.1 --> 0:27:05.8
+don't pad our messages.
+
+0:27:05.8 --> 0:27:08.9
+So the commitment dance of a few messages going back and
+
+0:27:08.9 --> 0:27:12.3
+forth, you see 1,400 bytes going this way.
+
+0:27:12.3 --> 0:27:14.3
+Then you see 900 odd going that way.
+
+0:27:14.3 --> 0:27:17.5
+And it's an incredibly identifiable dance, right?
+
+0:27:17.5 --> 0:27:21.3
+And you're sort of this top layer, um, network adversary
+
+0:27:21.3 --> 0:27:23.8
+who sees me and Murch do that dance.
+
+0:27:23.8 --> 0:27:26.0
+And then I turn around and I do it with Elias and Elias
+
+0:27:26.0 --> 0:27:27.7
+turns around and does it with Mike.
+
+0:27:27.7 --> 0:27:30.5
+And it's very clear to this person that this HTLC has moved
+
+0:27:30.5 --> 0:27:31.8
+through the network.
+
+0:27:31.8 --> 0:27:32.4
+Right.
+
+0:27:32.4 --> 0:27:35.9
+And even if we, you know, I'm not totally sure about this,
+
+0:27:35.9 --> 0:27:39.1
+but even when we do add padding, so say all of our messages
+
+0:27:39.1 --> 0:27:40.2
+are the same size.
+
+0:27:40.2 --> 0:27:42.6
+There's still this really distinct direction that these
+
+0:27:42.6 --> 0:27:43.5
+messages flow in.
+
+0:27:43.5 --> 0:27:46.9
+So it's really challenging that to hide this from a very
+
+0:27:46.9 --> 0:27:49.0
+high level network adversary.
+
+0:27:49.0 --> 0:27:51.5
+The one way that you could do that is through something
+
+0:27:51.5 --> 0:27:54.4
+like called constant bitrate, which is essentially, we're
+
+0:27:54.4 --> 0:27:57.1
+always sending messages to each other and half of them are
+
+0:27:57.1 --> 0:27:59.7
+fake all the time, but that's incredibly bandwidth
+
+0:27:59.7 --> 0:28:00.3
+expensive.
+
+0:28:00.3 --> 0:28:00.7
+Right.
+
+0:28:00.7 --> 0:28:03.8
+So that's probably not something lightning would do.
+
+0:28:03.8 --> 0:28:07.4
+I would think, but TLDR, it's very difficult to hide those,
+
+0:28:07.4 --> 0:28:10.0
+those messages from that kind of adversary.
+
+0:28:10.0 --> 0:28:13.5
+And in the attack that I looked at very specifically, what
+
+0:28:13.5 --> 0:28:16.8
+these adversaries would do, it's actually really cool, is
+
+0:28:16.8 --> 0:28:21.3
+you find these chains of, of HTLCs and you're one, you're
+
+0:28:21.3 --> 0:28:21.7
+one AS.
+
+0:28:21.7 --> 0:28:24.2
+So you're not seeing the whole payment, but you are seeing
+
+0:28:24.2 --> 0:28:26.8
+all of these chains of messages sort of ticking through the
+
+0:28:26.8 --> 0:28:27.5
+network.
+
+0:28:27.5 --> 0:28:28.0
+Right.
+
+0:28:28.0 --> 0:28:32.1
+And you use those to establish sort of a start and end
+
+0:28:32.1 --> 0:28:34.0
+point of your route.
+
+0:28:34.0 --> 0:28:38.4
+And you do some clever efficiency steps to wipe out nodes
+
+0:28:38.4 --> 0:28:41.7
+that couldn't possibly have sent this payment.
+
+0:28:41.7 --> 0:28:42.7
+Right.
+
+0:28:42.7 --> 0:28:45.2
+So like if the minimum value or sendable is bigger than
+
+0:28:45.2 --> 0:28:47.9
+someone else's channel, you know, they couldn't possibly
+
+0:28:47.9 --> 0:28:48.7
+have used that channel.
+
+0:28:48.7 --> 0:28:52.4
+And then you take your individual path that you've observed
+
+0:28:52.4 --> 0:28:55.7
+on the network and you run path finding between every
+
+0:28:55.7 --> 0:28:58.4
+single node on every single other side.
+
+0:28:58.4 --> 0:28:58.9
+Right.
+
+0:28:58.9 --> 0:29:01.8
+So you do tons and tons of using the exact path finding
+
+0:29:01.8 --> 0:29:04.4
+that L&D would have used, for example.
+
+0:29:04.4 --> 0:29:07.5
+So you do a path finding between here and here and the path
+
+0:29:07.5 --> 0:29:10.6
+doesn't go over the route that you observed, you throw
+
+0:29:10.6 --> 0:29:12.1
+those people away.
+
+0:29:12.1 --> 0:29:12.1
+Right.
+
+0:29:12.1 --> 0:29:15.7
+And because our path finding is very deterministic, you're
+
+0:29:15.7 --> 0:29:19.1
+able to identify a sender and receiver almost through their
+
+0:29:19.1 --> 0:29:22.1
+path finding rather than through this incomplete path.
+
+0:29:22.1 --> 0:29:25.5
+And this paper does note that if we had a bit more chaos in
+
+0:29:25.5 --> 0:29:28.8
+our path finding, so if between two nodes we'd return
+
+0:29:28.8 --> 0:29:32.1
+different paths every time, this reduction of that anonym
+
+0:29:32.1 --> 0:29:33.8
+ity set would be much more difficult.
+
+0:29:33.8 --> 0:29:36.6
+Because they say, I think the medium size of those anonym
+
+0:29:36.6 --> 0:29:38.8
+ity set was around 10,000.
+
+0:29:38.8 --> 0:29:41.4
+So they really have to do a lot of work whittling that down
+
+0:29:41.4 --> 0:29:43.8
+from 10,000 to a smaller number.
+
+0:29:43.8 --> 0:29:43.8
+Right.
+
+0:29:43.8 --> 0:29:47.3
+And this is the one network level attack that we know of.
+
+0:29:47.3 --> 0:29:50.1
+I think what was pointed out yesterday is that even though
+
+0:29:50.1 --> 0:29:53.5
+this is, you know, because my feeling was like, oh, well,
+
+0:29:53.5 --> 0:29:57.2
+this attack very specifically depends on path finding.
+
+0:29:57.2 --> 0:29:59.7
+So if we were to make some much more privacy where it
+
+0:29:59.7 --> 0:30:03.0
+changes to our path finding, maybe it wouldn't matter that
+
+0:30:03.0 --> 0:30:04.9
+people can create these chains so much.
+
+0:30:04.9 --> 0:30:08.0
+But I've kind of come around to the opinion raised
+
+0:30:08.0 --> 0:30:11.6
+yesterday that just because this one paper has this one
+
+0:30:11.6 --> 0:30:15.2
+technique of taking these partial paths and doing a de-an
+
+0:30:15.2 --> 0:30:18.2
+onymization step, it doesn't mean that there aren't others.
+
+0:30:18.6 --> 0:30:21.4
+Right. It just means that that paper hasn't been written
+
+0:30:21.4 --> 0:30:24.2
+and we need a bit more research into these types of attacks
+
+0:30:24.2 --> 0:30:25.5
+to understand them.
+
+0:30:27.1 --> 0:30:29.7
+So it seems to me that if people are able to make these
+
+0:30:29.7 --> 0:30:32.9
+chains, they probably can do some funny privacy things, but
+
+0:30:32.9 --> 0:30:35.3
+we have no idea what those are right now.
+
+0:30:36.6 --> 0:30:39.5
+And where the timing feeds back into this, I think, is that
+
+0:30:39.5 --> 0:30:43.8
+when you have that high level network adversary, if you
+
+0:30:43.8 --> 0:30:50.0
+have batching, more than one HTLC will be moving at a time.
+
+0:30:50.3 --> 0:30:51.3
+Ideally, right.
+
+0:30:51.3 --> 0:30:51.3
+Ideally, right.
+
+0:30:51.3 --> 0:30:54.3
+It's like, okay, you send this and you wait 50 milliseconds
+
+0:30:54.3 --> 0:30:57.2
+and in that time, another one arrives and then they split
+
+0:30:57.2 --> 0:30:58.5
+out at the same time.
+
+0:30:58.5 --> 0:31:01.2
+And so you're much less capable of seeing this sort of ding
+
+0:31:01.2 --> 0:31:04.1
+, ding, ding, ding, ding through the network without forward
+
+0:31:04.1 --> 0:31:07.0
+ing delays because it's so instant that, you know, you can
+
+0:31:07.0 --> 0:31:08.3
+just trivially see it.
+
+0:31:09.5 --> 0:31:12.6
+What I think is really difficult here is that the batching
+
+0:31:12.6 --> 0:31:17.1
+delay that you need depends on the traffic that you have.
+
+0:31:17.4 --> 0:31:20.6
+Right. If you have tons of HTLCs arriving all the time,
+
+0:31:20.6 --> 0:31:22.5
+then it doesn't matter.
+
+0:31:22.6 --> 0:31:23.8
+It matters much less.
+
+0:31:23.9 --> 0:31:25.8
+Right. Because you kind of are covered by all this traffic
+
+0:31:25.8 --> 0:31:26.6
+going everywhere.
+
+0:31:26.9 --> 0:31:30.0
+But if you route HTLCs once a day, if you route one payment
+
+0:31:30.0 --> 0:31:32.8
+a day, there is no delay that will help you.
+
+0:31:32.8 --> 0:31:35.4
+Right. Because it's just a single packet without cover
+
+0:31:35.4 --> 0:31:37.6
+traffic or something made up to protect you.
+
+0:31:37.6 --> 0:31:43.4
+Yeah, I think you mentioned something similar before with
+
+0:31:43.4 --> 0:31:48.2
+decoy traffic, but what if there were a modicum of decoy
+
+0:31:48.2 --> 0:31:49.4
+traffic?
+
+0:31:49.4 --> 0:31:53.8
+Every time you receive an HTLC, you send out packages to
+
+0:31:53.8 --> 0:31:55.4
+two other peers.
+
+0:31:55.4 --> 0:31:59.3
+So it's at least one or three, giving it sort of an
+
+0:31:59.3 --> 0:32:01.2
+exponential growth.
+
+0:32:02.8 --> 0:32:07.3
+And if you get a decoy package, people throw out one or two
+
+0:32:07.3 --> 0:32:09.5
+decoy packages to others.
+
+0:32:10.2 --> 0:32:14.9
+Is that bandwidth prohibitive or have you considered that?
+
+0:32:15.3 --> 0:32:18.4
+I don't know. Honestly, like right before this, I was
+
+0:32:18.4 --> 0:32:21.5
+trying to remember what was wrong with Dandelion on the
+
+0:32:21.5 --> 0:32:22.5
+Bitcoin layer.
+
+0:32:22.6 --> 0:32:24.7
+Because I'm like, can we have like Dandelion? Maybe that
+
+0:32:24.7 --> 0:32:25.3
+would work.
+
+0:32:25.4 --> 0:32:28.2
+And it's kind of just like spreads out and provides a bit
+
+0:32:28.2 --> 0:32:30.6
+more cover without too much bandwidth use.
+
+0:32:30.7 --> 0:32:33.2
+But I haven't thought about it more than the five minutes
+
+0:32:33.2 --> 0:32:34.2
+before this call.
+
+0:32:34.5 --> 0:32:38.7
+Yeah. So Dandelion, the problem was that you behave
+
+0:32:38.7 --> 0:32:43.5
+differently whether you have heard the transaction in your
+
+0:32:43.5 --> 0:32:47.2
+regular mempool or if you've heard it over Dandelion.
+
+0:32:47.4 --> 0:32:50.7
+And it would basically mean that you need to keep track of
+
+0:32:50.7 --> 0:32:54.3
+all of the transactions that you've heard about via Dandel
+
+0:32:54.3 --> 0:32:55.6
+ion for each peer,
+
+0:32:55.8 --> 0:33:00.0
+which would mean that you basically multiplied your mempool
+
+0:33:00.0 --> 0:33:03.7
+size because you need to have a private mempool for every
+
+0:33:03.7 --> 0:33:07.8
+peer that you have in addition of your regular mempool.
+
+0:33:08.0 --> 0:33:10.7
+And it opened up a dust surface.
+
+0:33:10.7 --> 0:33:13.8
+But here we wouldn't have that problem because we actually
+
+0:33:13.8 --> 0:33:15.8
+are routing only on a single path.
+
+0:33:16.5 --> 0:33:20.5
+So we would only need to retain the information in that one
+
+0:33:20.5 --> 0:33:21.8
+direction.
+
+0:33:22.8 --> 0:33:25.3
+Yeah. I think the first step for mitigating this is
+
+0:33:25.3 --> 0:33:28.4
+actually message padding, which we definitely should do.
+
+0:33:28.9 --> 0:33:30.4
+Hopefully also soon.
+
+0:33:31.8 --> 0:33:33.7
+I think there will be some research going on how much
+
+0:33:33.7 --> 0:33:37.0
+message padding or what the best approach to message
+
+0:33:37.0 --> 0:33:38.0
+padding is.
+
+0:33:38.1 --> 0:33:41.1
+So do we need to pad all messages to the same length?
+
+0:33:41.3 --> 0:33:43.8
+Do we, is random padding enough basically?
+
+0:33:44.1 --> 0:33:47.1
+And also exploring how much traffic overhead will there be
+
+0:33:47.1 --> 0:33:50.2
+just from message, introducing message padding.
+
+0:33:50.3 --> 0:33:51.7
+That's the first thing.
+
+0:33:51.7 --> 0:33:55.8
+So that an adversary that can only see the message packet
+
+0:33:55.8 --> 0:34:00.1
+sizes can't infer the message in the encrypted packets.
+
+0:34:02.5 --> 0:34:07.7
+And then the next step after that will be indeed to explore
+
+0:34:07.7 --> 0:34:12.8
+if, yeah, some kind of cover traffic basically will be
+
+0:34:12.8 --> 0:34:14.3
+reasonable.
+
+0:34:14.3 --> 0:34:18.5
+I mean, if we already do batching, for example, in L&D, it
+
+0:34:18.5 --> 0:34:21.6
+would make sense to even talk about that.
+
+0:34:21.8 --> 0:34:26.7
+I mean, that's not, these basic concepts have been studied
+
+0:34:26.7 --> 0:34:31.2
+very, very well in the whole mix net literature with
+
+0:34:31.2 --> 0:34:35.6
+different Poisson mixing and time mixing approaches like
+
+0:34:35.6 --> 0:34:37.3
+loopics and so on.
+
+0:34:37.3 --> 0:34:41.5
+So that I think there could be a lot of lessons that we
+
+0:34:41.5 --> 0:34:45.6
+could learn and just take from that basically.
+
+0:34:45.6 --> 0:34:50.3
+But yeah, I think the first step will actually be message
+
+0:34:50.3 --> 0:34:54.6
+padding and then see if that will already be how much
+
+0:34:54.6 --> 0:34:58.7
+traffic increase that will already introduce.
+
+0:34:59.2 --> 0:35:02.6
+Do you think that with message padding, we're in a better
+
+0:35:02.6 --> 0:35:05.9
+place in terms of the direction of those messages?
+
+0:35:06.6 --> 0:35:08.9
+Because I thought that that also, one of the papers hinted
+
+0:35:08.9 --> 0:35:11.3
+at the fact that even that might be enough.
+
+0:35:11.8 --> 0:35:13.9
+Yeah, I mean, yes.
+
+0:35:14.1 --> 0:35:15.7
+So this will be an issue.
+
+0:35:15.8 --> 0:35:20.3
+I think we're like, if you can't really discern which types
+
+0:35:20.3 --> 0:35:24.8
+of packets you're seeing as an adversary and they look all
+
+0:35:24.8 --> 0:35:29.1
+the same to you, it will be quite a bit harder for sure
+
+0:35:29.1 --> 0:35:31.5
+just to classify them.
+
+0:35:31.9 --> 0:35:34.9
+But yes, you could still see, I mean, what the adversary
+
+0:35:34.9 --> 0:35:37.3
+sees is always a three tuple, right?
+
+0:35:37.3 --> 0:35:42.4
+A sender receiver and basically payload length or encrypted
+
+0:35:42.4 --> 0:35:44.7
+packet data basically.
+
+0:35:45.5 --> 0:35:50.5
+So if you see then bursts of messages going one way or just
+
+0:35:50.5 --> 0:35:55.3
+a specific exchange of commitment, sign, provoke and act
+
+0:35:55.3 --> 0:35:56.9
+could leak some information.
+
+0:35:57.2 --> 0:36:01.2
+But then again, a single HTLC handshake might not be the
+
+0:36:01.2 --> 0:36:05.1
+only thing going on even over a single connection at any
+
+0:36:05.1 --> 0:36:06.3
+given time.
+
+0:36:06.4 --> 0:36:09.6
+So just having some additional noise in there, some pings
+
+0:36:09.6 --> 0:36:13.0
+going on, some gossip being propagated, whatever could be
+
+0:36:13.0 --> 0:36:16.5
+enough to really throw off, hopefully, some of these heur
+
+0:36:16.5 --> 0:36:17.2
+istics.
+
+0:36:17.2 --> 0:36:20.4
+But we really don't know how much mitigation we have.
+
+0:36:20.4 --> 0:36:24.0
+And if we would, for example, add some additional pings,
+
+0:36:24.0 --> 0:36:27.6
+that might be already enough once we have message padded to
+
+0:36:27.6 --> 0:36:28.6
+at least go.
+
+0:36:29.0 --> 0:36:31.0
+I don't want, I shouldn't say enough.
+
+0:36:31.6 --> 0:36:34.3
+Might go a long way because we don't know what adversary we
+
+0:36:34.3 --> 0:36:36.3
+'re talking about basically.
+
+0:36:37.2 --> 0:36:40.3
+And imagine it also, once you have, you know, padded
+
+0:36:40.3 --> 0:36:44.9
+messages, it makes covered traffic way easier, right?
+
+0:36:44.9 --> 0:36:47.2
+Because just like a few things could throw off detecting
+
+0:36:47.2 --> 0:36:47.9
+that dance.
+
+0:36:48.8 --> 0:36:49.1
+Yeah.
+
+0:36:49.3 --> 0:36:52.9
+Or put it differently, if you don't have padded messages,
+
+0:36:52.9 --> 0:36:56.6
+there is no reason to even start adding cover traffic.
+
+0:36:57.6 --> 0:36:58.1
+Right.
+
+0:36:58.5 --> 0:36:58.7
+Yeah.
+
+0:36:59.5 --> 0:36:59.7
+Yeah.
+
+0:37:01.8 --> 0:37:04.9
+Any other follow-up questions or discussion for the group?
+
+0:37:05.8 --> 0:37:10.2
+I have, there's one related PR from later in the newsletter
+
+0:37:10.2 --> 0:37:14.0
+, but it's just tangentially related.
+
+0:37:14.9 --> 0:37:19.6
+It's Eclair 3065, which adds support for attributable
+
+0:37:19.6 --> 0:37:24.2
+failures, which we just spoke about in the news item here.
+
+0:37:25.2 --> 0:37:28.3
+It's disabled by default because the spec isn't finalized,
+
+0:37:28.3 --> 0:37:32.1
+but cross compatibility with LDK has been successfully
+
+0:37:32.1 --> 0:37:32.8
+tested.
+
+0:37:32.8 --> 0:37:36.4
+I don't think anyone is directly involved with that, but I
+
+0:37:36.4 --> 0:37:39.7
+guess maybe to distinguish the attributable failures is
+
+0:37:39.7 --> 0:37:42.3
+something that is being implemented.
+
+0:37:42.7 --> 0:37:45.2
+And the question here is like the privacy implications and
+
+0:37:45.2 --> 0:37:47.7
+whether there's delays introduced, right?
+
+0:37:47.8 --> 0:37:49.9
+Which is more of a question mark still.
+
+0:37:50.9 --> 0:37:54.6
+Well, right now the failures PR has these hold times
+
+0:37:54.6 --> 0:37:57.4
+expressed in milliseconds, right?
+
+0:37:57.5 --> 0:37:58.5
+So they're, they're coupled.
+
+0:37:59.7 --> 0:38:02.9
+So the question now is, would we go back and change the
+
+0:38:02.9 --> 0:38:06.3
+spec and then change both of the implementations and redo
+
+0:38:06.3 --> 0:38:09.5
+interrupt to have this, this different encoding on the
+
+0:38:09.5 --> 0:38:10.3
+whole time.
+
+0:38:11.3 --> 0:38:13.9
+And it's disabled by default because specification isn't
+
+0:38:13.9 --> 0:38:14.9
+finalized.
+
+0:38:15.0 --> 0:38:18.4
+Interestingly, like sometimes what we do when we're doing
+
+0:38:18.4 --> 0:38:21.8
+interrupt and we're still wanting to merge things is we add
+
+0:38:21.8 --> 0:38:23.3
+a hundred to values.
+
+0:38:23.3 --> 0:38:26.5
+Like, so we have message numbers and TLV numbers and when
+
+0:38:26.5 --> 0:38:29.6
+we're working on stuff and the spec is in process, we'll
+
+0:38:29.6 --> 0:38:32.8
+say, okay, instead of this being TLV number one, it's TLV
+
+0:38:32.8 --> 0:38:34.1
+number 101.
+
+0:38:34.3 --> 0:38:36.9
+And that gives us a bit of flexibility of like, okay, once
+
+0:38:36.9 --> 0:38:39.7
+we actually hit the button on the spec, we can then just
+
+0:38:39.7 --> 0:38:42.4
+switch to a new TLV type and just throw away whatever maybe
+
+0:38:42.4 --> 0:38:45.2
+needed to change without needing to do a big migration or
+
+0:38:45.2 --> 0:38:46.4
+something like that.
+
+0:38:46.4 --> 0:38:48.8
+But I believe that isn't the case here.
+
+0:38:50.4 --> 0:38:54.0
+So it is just using the regular number and has been merged,
+
+0:38:54.0 --> 0:38:56.5
+but it is off by default.
+
+0:38:56.8 --> 0:38:59.2
+So hopefully no one runs into, but that would be an
+
+0:38:59.2 --> 0:39:01.7
+implementation detail for a CLAR, right?
+
+0:39:01.8 --> 0:39:04.1
+That if there is a big change and they need to handle it,
+
+0:39:04.1 --> 0:39:06.0
+they need to do some sort of migration.
+
+0:39:07.2 --> 0:39:08.7
+But, you know, given that this isn't really widely
+
+0:39:08.7 --> 0:39:11.6
+supported work, I wouldn't see it being much of an issue
+
+0:39:11.6 --> 0:39:12.4
+right now.
+
+0:39:12.9 --> 0:39:15.9
+But it is interesting that they already did the work there.
+
+0:39:15.9 --> 0:39:18.9
+They merged LDK, merged LNDPR is in progress, and there's
+
+0:39:18.9 --> 0:39:20.5
+also something open for CLT.
+
+0:39:21.0 --> 0:39:24.6
+So, yeah, there seems to be pretty much, I would say a lot
+
+0:39:24.6 --> 0:39:26.8
+of support for the feature.
+
+0:39:26.8 --> 0:39:30.6
+It's just a discussion about what to do with the expression
+
+0:39:30.6 --> 0:39:32.0
+of the whole times.
+
+0:39:32.2 --> 0:39:34.9
+That's, yeah, something to decide on.
+
+0:39:36.5 --> 0:39:39.8
+Yeah, they merged optimistically with TLV type 1, but of
+
+0:39:39.8 --> 0:39:42.8
+course, like if this is not what we want, they can just
+
+0:39:42.8 --> 0:39:44.8
+switch to 3 and then it's fine again.
+
+0:39:45.2 --> 0:39:47.8
+I do remember now where the 100 times, the 100 milliseconds
+
+0:39:47.8 --> 0:39:48.7
+come from, right?
+
+0:39:48.9 --> 0:39:50.4
+This is because it's experimental, isn't it?
+
+0:39:50.9 --> 0:39:52.6
+No, I thought it was me.
+
+0:39:53.1 --> 0:39:53.6
+We've...
+
+0:39:53.6 --> 0:39:54.0
+Okay.
+
+0:39:54.6 --> 0:39:57.5
+No, no, it was the old human eye, but yeah.
+
+0:39:58.5 --> 0:39:59.8
+Everything plus 100 now.
+
+0:40:00.4 --> 0:40:00.5
+Yeah.
+
+0:40:00.6 --> 0:40:00.8
+Yeah.
+
+0:40:00.8 --> 0:40:03.7
+Well, excellent.
+
+0:40:04.3 --> 0:40:07.7
+We will be reporting on any further discussions on this, I
+
+0:40:07.7 --> 0:40:11.3
+'m sure, in the newsletter and maybe have you folks back to
+
+0:40:11.3 --> 0:40:12.2
+discuss further.
+
+0:40:12.3 --> 0:40:14.4
+But it was great having all three of you on.
+
+0:40:14.6 --> 0:40:17.2
+I thought it was a great discussion, even if Merch and I
+
+0:40:17.2 --> 0:40:18.8
+aren't lightning experts.
+
+0:40:19.5 --> 0:40:20.6
+It was great to listen.
+
+0:40:20.8 --> 0:40:22.2
+So, thank you all for your time.
+
+0:40:22.3 --> 0:40:24.4
+You guys are welcome to hang on or for you to drop a few
+
+0:40:24.4 --> 0:40:25.4
+other things to do.
+
+0:40:26.1 --> 0:40:26.2
+Thank you.
+
+0:40:26.3 --> 0:40:26.9
+I'm going to drop.
+
+0:40:27.0 --> 0:40:27.7
+Nice to see you guys.
+
+0:40:27.8 --> 0:40:28.1
+Thank you.
+
+0:40:28.2 --> 0:40:28.9
+Thanks for the invitation.
+
+0:40:29.5 --> 0:40:29.6
+Cheers.
+
+0:40:29.6 --> 0:40:30.0
+Cheers, y'all.
+
+0:40:30.0 --> 0:40:34.7
+Moving on to our monthly segment on Bitcoin Stack Exchange
+
+0:40:34.7 --> 0:40:35.8
+questions.
+
+0:40:36.1 --> 0:40:39.1
+We have a handful, a lot of these peer-to-peer this month.
+
+0:40:39.5 --> 0:40:43.5
+First one, which transactions get into block reconstruction
+
+0:40:43.5 --> 0:40:45.0
+extra transaction?
+
+0:40:45.7 --> 0:40:49.9
+Which is the flag, I believe, for the size of what I've
+
+0:40:49.9 --> 0:40:54.6
+heard to refer to as the extra pool data structure.
+
+0:40:56.0 --> 0:41:00.7
+And Gloria answered this one, sort of outlining that that
+
+0:41:00.7 --> 0:41:05.0
+structure caches both rejected and replaced transactions
+
+0:41:05.0 --> 0:41:06.8
+that the local node has seen.
+
+0:41:07.2 --> 0:41:14.8
+And she also listed the criteria for exclusion and eviction
+
+0:41:14.8 --> 0:41:18.6
+from that data structure.
+
+0:41:18.6 --> 0:41:21.4
+And it's a first-in, first-out data structure.
+
+0:41:21.8 --> 0:41:25.5
+Merch, have you played around with the extra pool?
+
+0:41:26.1 --> 0:41:28.9
+I have not played around with the extra pool, but I was
+
+0:41:28.9 --> 0:41:31.7
+just looking a little bit at the code around there.
+
+0:41:31.7 --> 0:41:35.7
+And then I actually had to ask back because I wanted to
+
+0:41:35.7 --> 0:41:39.8
+know what the size limit is for transactions that we do
+
+0:41:39.8 --> 0:41:42.1
+allow in the extra cache.
+
+0:41:42.8 --> 0:41:46.8
+And it turns out that that is 100,000 bytes, which is
+
+0:41:46.8 --> 0:41:50.6
+actually smaller than the standard transaction weight.
+
+0:41:51.7 --> 0:41:55.1
+And it also doesn't apply to replace transactions.
+
+0:41:55.1 --> 0:41:58.6
+So it's a little odd in several ways.
+
+0:41:58.9 --> 0:42:03.8
+But so, for example, big transactions just aren't kept in
+
+0:42:03.8 --> 0:42:05.1
+this cache.
+
+0:42:05.5 --> 0:42:06.6
+It's also only 100.
+
+0:42:08.1 --> 0:42:12.2
+There were some ideas of people with stricter mempool
+
+0:42:12.2 --> 0:42:16.0
+policies maybe using the extra cache to retain the
+
+0:42:16.0 --> 0:42:17.5
+transactions.
+
+0:42:17.5 --> 0:42:22.5
+Because when you get a block, you would be able to get...
+
+0:42:22.5 --> 0:42:27.0
+It does check in the recent rejects whether transactions
+
+0:42:27.0 --> 0:42:31.5
+are in there before asking for getting them again from
+
+0:42:31.5 --> 0:42:32.1
+peers.
+
+0:42:33.2 --> 0:42:36.6
+Well, it's starting to look like you'll at least have to
+
+0:42:36.6 --> 0:42:39.8
+touch several different spots in the code in order to
+
+0:42:39.8 --> 0:42:41.0
+implement that.
+
+0:42:42.0 --> 0:42:43.3
+And, yeah.
+
+0:42:44.5 --> 0:42:47.1
+Yeah, I think that's probably why it bubbled up.
+
+0:42:47.1 --> 0:42:52.0
+I believe some of the pro-filter people were saying that
+
+0:42:52.0 --> 0:42:56.6
+propagation wasn't delayed because the transactions were
+
+0:42:56.6 --> 0:42:57.9
+held but not relayed,
+
+0:42:58.0 --> 0:43:01.8
+which is, I guess, exactly what this data structure achie
+
+0:43:01.8 --> 0:43:02.4
+ves.
+
+0:43:03.2 --> 0:43:07.7
+I guess the question is, based on size and the limit and
+
+0:43:07.7 --> 0:43:09.9
+the eviction criteria,
+
+0:43:10.2 --> 0:43:14.2
+like how useful in a day-to-day operation something of a
+
+0:43:14.2 --> 0:43:17.4
+cache of that size would actually be.
+
+0:43:17.9 --> 0:43:22.0
+I mean, it also stores invalid transactions.
+
+0:43:22.3 --> 0:43:25.7
+So someone sending you invalid stuff will also churn this
+
+0:43:25.7 --> 0:43:26.5
+filter.
+
+0:43:27.7 --> 0:43:28.7
+So...
+
+0:43:28.7 --> 0:43:29.4
+Churnability.
+
+0:43:29.4 --> 0:43:33.5
+Since we apparently have reached a point where node
+
+0:43:33.5 --> 0:43:38.4
+operators are running their nodes in a more antagonistic
+
+0:43:38.4 --> 0:43:39.9
+manner than ever before.
+
+0:43:40.4 --> 0:43:43.8
+We recently heard that one node implementation is trying to
+
+0:43:43.8 --> 0:43:46.3
+eclipse another flavor of Bitcoin nodes.
+
+0:43:48.3 --> 0:43:53.0
+I think if people are starting to rely on this for better
+
+0:43:53.0 --> 0:43:55.5
+block processing,
+
+0:43:56.4 --> 0:44:00.7
+we might also see someone churn the extra pool.
+
+0:44:01.8 --> 0:44:04.4
+I'm not trying to give people ideas here.
+
+0:44:04.5 --> 0:44:05.4
+Please don't do this.
+
+0:44:06.1 --> 0:44:06.5
+But...
+
+0:44:06.5 --> 0:44:10.4
+So that part stuck out to me, the invalid.
+
+0:44:10.8 --> 0:44:13.7
+So it would make sense that I would cache something like a
+
+0:44:13.7 --> 0:44:15.4
+replacement transaction,
+
+0:44:15.5 --> 0:44:17.4
+because based on the time of when a miner might see
+
+0:44:17.4 --> 0:44:18.0
+something,
+
+0:44:18.0 --> 0:44:20.0
+they might include some version of the replaced transaction
+
+0:44:20.0 --> 0:44:20.1
+.
+
+0:44:20.1 --> 0:44:23.0
+And I have the one that they happen to see, even if I saw a
+
+0:44:23.0 --> 0:44:24.4
+more recent one, let's say.
+
+0:44:24.5 --> 0:44:25.2
+That makes sense.
+
+0:44:25.7 --> 0:44:30.1
+And the restrictiveness on policy also makes sense for the
+
+0:44:30.1 --> 0:44:32.8
+reasons we sort of outlined.
+
+0:44:33.8 --> 0:44:36.2
+Why would we keep an in...
+
+0:44:36.2 --> 0:44:36.9
+Like what...
+
+0:44:36.9 --> 0:44:37.1
+Is that just...
+
+0:44:37.7 --> 0:44:39.1
+Is there an intention behind that or...
+
+0:44:39.7 --> 0:44:42.9
+I'm wondering whether it's only invalid transactions that,
+
+0:44:42.9 --> 0:44:48.1
+for example, had missing inputs or something like that.
+
+0:44:48.6 --> 0:44:49.7
+So either...
+
+0:44:51.1 --> 0:44:54.5
+Because the input was already spent in another transaction
+
+0:44:54.5 --> 0:44:55.7
+that we have,
+
+0:44:55.8 --> 0:44:58.6
+so a double spend would be invalid if it's not a valid
+
+0:44:58.6 --> 0:44:59.6
+replacement.
+
+0:45:01.9 --> 0:45:06.7
+But other than that, yeah, invalid, like actual...
+
+0:45:06.7 --> 0:45:10.6
+Always invalid transactions that could never be valid.
+
+0:45:11.2 --> 0:45:11.9
+Just...
+
+0:45:11.9 --> 0:45:15.3
+It's strange that they would land in this pool.
+
+0:45:15.9 --> 0:45:18.9
+So I think I don't understand this spot in the code base
+
+0:45:18.9 --> 0:45:21.6
+well enough to explain that better.
+
+0:45:22.0 --> 0:45:23.6
+But, yeah.
+
+0:45:24.3 --> 0:45:27.4
+One of our listeners, after...
+
+0:45:27.4 --> 0:45:31.6
+After, I think it was you and Shores did the episode that
+
+0:45:31.6 --> 0:45:34.4
+included the opportune news item,
+
+0:45:35.0 --> 0:45:37.2
+one of our listeners pointed out that...
+
+0:45:37.2 --> 0:45:43.4
+I think Shores had said that a Nott's node would drop a
+
+0:45:43.4 --> 0:45:46.0
+transaction on the floor.
+
+0:45:46.3 --> 0:45:49.0
+And I guess correctly pointed out, depending on the size of
+
+0:45:49.0 --> 0:45:50.0
+the transaction,
+
+0:45:50.5 --> 0:45:52.8
+that potentially it's not dropped directly on the floor.
+
+0:45:52.8 --> 0:45:55.6
+Or maybe it's just pushed to the edge of a counter until
+
+0:45:55.6 --> 0:45:57.5
+another few transactions come in,
+
+0:45:57.6 --> 0:45:59.2
+and then it falls on the floor.
+
+0:45:59.4 --> 0:45:59.6
+Right.
+
+0:45:59.9 --> 0:46:00.0
+Yeah.
+
+0:46:00.2 --> 0:46:04.2
+So I think I heard some people make the argument,
+
+0:46:04.4 --> 0:46:07.6
+oh, we could just increase the size of the extra pool and
+
+0:46:07.6 --> 0:46:09.8
+then keep a lot more of these transactions.
+
+0:46:10.1 --> 0:46:12.0
+That way we don't propagate them.
+
+0:46:12.1 --> 0:46:15.0
+We have them when the block comes in, and that would sort
+
+0:46:15.0 --> 0:46:17.0
+of achieve exactly what they want.
+
+0:46:17.6 --> 0:46:21.4
+But I would just point out that it was not designed for
+
+0:46:21.4 --> 0:46:22.2
+that.
+
+0:46:22.2 --> 0:46:25.0
+So if you want to do that, you might want to design an
+
+0:46:25.0 --> 0:46:27.2
+actual data structure that does this.
+
+0:46:27.8 --> 0:46:28.6
+Or you...
+
+0:46:28.6 --> 0:46:32.4
+I think I might just turn off the relay on the transactions
+
+0:46:32.4 --> 0:46:33.4
+you don't want to relay
+
+0:46:33.4 --> 0:46:35.0
+and keep them in my own mempool.
+
+0:46:35.7 --> 0:46:39.2
+But I guess if you don't want the transaction in your mem
+
+0:46:39.2 --> 0:46:39.8
+pool,
+
+0:46:40.0 --> 0:46:41.9
+that will not solve your problem.
+
+0:46:43.6 --> 0:46:45.5
+Next question from the Stack Exchange.
+
+0:46:46.0 --> 0:46:46.5
+Related.
+
+0:46:47.2 --> 0:46:51.2
+Why would anyone use Operaturn over inscriptions aside from
+
+0:46:51.2 --> 0:46:51.8
+fees?
+
+0:46:52.4 --> 0:46:52.6
+Okay.
+
+0:46:52.7 --> 0:46:53.7
+So you can...
+
+0:46:53.7 --> 0:46:56.5
+You can stuff data in the witness, which has the witness
+
+0:46:56.5 --> 0:46:57.2
+discount,
+
+0:46:57.5 --> 0:47:00.2
+or you can stuff it in an Operaturn, which does not have
+
+0:47:00.2 --> 0:47:01.2
+the discount.
+
+0:47:02.6 --> 0:47:06.4
+And so Shores is sort of taking the fee part of this off
+
+0:47:06.4 --> 0:47:07.4
+the table.
+
+0:47:07.6 --> 0:47:11.9
+And he explains that in addition to sometimes being cheaper
+
+0:47:11.9 --> 0:47:12.2
+,
+
+0:47:12.8 --> 0:47:16.0
+Operaturn outputs can also be used for protocols that need
+
+0:47:16.0 --> 0:47:18.8
+data available before a transaction is spent.
+
+0:47:19.1 --> 0:47:22.0
+Whereas if you put things in the witness data, that's
+
+0:47:22.0 --> 0:47:25.5
+revealed during the spending of the transaction.
+
+0:47:26.4 --> 0:47:28.2
+I don't know about...
+
+0:47:28.2 --> 0:47:28.7
+Yeah, go ahead.
+
+0:47:29.2 --> 0:47:32.5
+Also, it depends on what exactly is in the witness data.
+
+0:47:32.9 --> 0:47:36.6
+You could, of course, make a transaction that is equivalent
+
+0:47:36.6 --> 0:47:36.6
+,
+
+0:47:36.8 --> 0:47:39.8
+but has a different witness structure that also satisfies
+
+0:47:39.8 --> 0:47:40.6
+the input.
+
+0:47:41.1 --> 0:47:44.5
+So you might not be able to rely on witness data before the
+
+0:47:44.5 --> 0:47:46.4
+transaction is confirmed.
+
+0:47:46.8 --> 0:47:48.8
+This is not true for inscriptions, of course,
+
+0:47:48.9 --> 0:47:52.7
+where the output requires the input to be spent with a
+
+0:47:52.7 --> 0:47:56.7
+script path that includes the inscription, I think.
+
+0:47:58.8 --> 0:48:02.1
+I guess it could maybe also be spent with a key path spent.
+
+0:48:02.1 --> 0:48:03.5
+Yeah, right.
+
+0:48:03.7 --> 0:48:08.3
+So witness data is malleable until confirmed,
+
+0:48:08.5 --> 0:48:12.1
+whereas Operaturn data is assigned by the signatures and
+
+0:48:12.1 --> 0:48:14.0
+therefore not malleable.
+
+0:48:15.8 --> 0:48:17.8
+Assuming the transaction goes through,
+
+0:48:18.3 --> 0:48:21.3
+which, of course, would be another way how witness data
+
+0:48:21.3 --> 0:48:23.9
+doesn't become available permanently.
+
+0:48:25.3 --> 0:48:29.2
+Why is my Bitcoin node not receiving incoming connections?
+
+0:48:30.7 --> 0:48:32.3
+Another peer-to-peer question.
+
+0:48:32.9 --> 0:48:35.9
+Lightlike points out that a new node on the network can
+
+0:48:35.9 --> 0:48:37.2
+take some time
+
+0:48:37.2 --> 0:48:39.4
+to have its address widely advertised in the peer-to-peer
+
+0:48:39.4 --> 0:48:40.0
+network.
+
+0:48:40.2 --> 0:48:42.5
+I believe he said that was on the order of potentially
+
+0:48:42.5 --> 0:48:43.0
+hours.
+
+0:48:43.8 --> 0:48:47.0
+And that also nodes will not advertise their address on the
+
+0:48:47.0 --> 0:48:48.6
+peer-to-peer network
+
+0:48:48.6 --> 0:48:51.3
+until initial block download has completed.
+
+0:48:51.8 --> 0:48:52.9
+So if you fire up a node,
+
+0:48:53.3 --> 0:48:56.7
+I guess you have to wait till IBD is done until your
+
+0:48:56.7 --> 0:48:59.5
+address is socialized on the network.
+
+0:48:59.5 --> 0:48:59.9
+Is that right?
+
+0:49:00.3 --> 0:49:02.0
+But isn't that, Merch, why would we want that?
+
+0:49:02.1 --> 0:49:05.4
+Because don't, isn't that the time where I really, really
+
+0:49:05.4 --> 0:49:06.8
+want a lot of connections?
+
+0:49:07.8 --> 0:49:12.8
+I mean, we only download stuff from outbound peers.
+
+0:49:13.3 --> 0:49:19.7
+So I think either way, most people will not make outbound
+
+0:49:19.7 --> 0:49:23.1
+connections to nodes that are not at the chain tip
+
+0:49:23.1 --> 0:49:25.0
+because they want recent data.
+
+0:49:25.5 --> 0:49:29.1
+So we're just at that point not very useful to other peers.
+
+0:49:29.6 --> 0:49:33.9
+So advertising ourselves would just not really serve a
+
+0:49:33.9 --> 0:49:34.9
+purpose.
+
+0:49:36.1 --> 0:49:40.8
+So our nodes only advertise their services once they caught
+
+0:49:40.8 --> 0:49:42.6
+up to the chain tip.
+
+0:49:42.6 --> 0:49:46.9
+How do I configure my node to filter out transactions
+
+0:49:46.9 --> 0:49:49.6
+larger than 400 bytes?
+
+0:49:50.1 --> 0:49:53.2
+And Antoine Poincel pointed out that there's no
+
+0:49:53.2 --> 0:49:57.6
+configuration option or command line option in Bitcoin Core
+
+0:49:57.6 --> 0:50:02.1
+to customize the maximum standard transaction size.
+
+0:50:02.1 --> 0:50:06.2
+So obviously you could do that in the code yourself and
+
+0:50:06.2 --> 0:50:07.4
+build that.
+
+0:50:07.7 --> 0:50:10.6
+But he then went on to outline that if you did want to
+
+0:50:10.6 --> 0:50:13.0
+customize that in the source code,
+
+0:50:13.4 --> 0:50:17.7
+there's potential downsides for both larger and smaller
+
+0:50:17.7 --> 0:50:19.8
+maximum value settings.
+
+0:50:21.2 --> 0:50:26.7
+I mean, you're just trying to make your node worse, I guess
+
+0:50:26.7 --> 0:50:27.1
+.
+
+0:50:27.3 --> 0:50:30.5
+I really don't understand why you would want to do this.
+
+0:50:31.4 --> 0:50:38.2
+And yeah, I guess it might be interesting to talk more to
+
+0:50:38.2 --> 0:50:39.5
+this person
+
+0:50:39.5 --> 0:50:43.2
+because I think there's a misunderstanding about the goal
+
+0:50:43.2 --> 0:50:45.1
+rather than the approach.
+
+0:50:47.2 --> 0:50:51.2
+So the main issue here is, of course, transactions under
+
+0:50:51.2 --> 0:50:55.6
+400 bytes are probably a small subset
+
+0:50:55.6 --> 0:50:57.3
+of what we have in our mountain pool.
+
+0:50:57.9 --> 0:51:02.1
+If you have a few inputs, you get easily over 400 bytes.
+
+0:51:02.5 --> 0:51:06.9
+I think probably two inputs, three inputs can get you there
+
+0:51:06.9 --> 0:51:07.2
+.
+
+0:51:08.8 --> 0:51:13.7
+So I think they mentioned somewhere that they want to see
+
+0:51:13.7 --> 0:51:17.1
+lightning transactions but nothing else.
+
+0:51:17.9 --> 0:51:20.7
+And I'm not sure whether lightning transactions would
+
+0:51:20.7 --> 0:51:23.1
+always be under 400 bytes.
+
+0:51:23.4 --> 0:51:26.2
+Commitment transactions are a little more complicated.
+
+0:51:26.4 --> 0:51:29.5
+There's two of two multisig going on there and so forth.
+
+0:51:29.5 --> 0:51:34.5
+Even though the V size might be under 400 bytes with the
+
+0:51:34.5 --> 0:51:37.5
+signatures and the witness stack,
+
+0:51:38.1 --> 0:51:39.5
+you could probably...
+
+0:51:40.2 --> 0:51:40.9
+Anyway.
+
+0:51:46.2 --> 0:51:48.6
+There's a reason why this is not a config option.
+
+0:51:48.7 --> 0:51:51.6
+I don't think it's a good idea to play around with it
+
+0:51:51.6 --> 0:51:54.9
+unless you thoroughly studied what you're trying to achieve
+
+0:51:54.9 --> 0:51:54.9
+.
+
+0:51:54.9 --> 0:51:58.3
+And if your concern really is that you need to keep your
+
+0:51:58.3 --> 0:51:59.2
+mempool small,
+
+0:51:59.2 --> 0:52:03.2
+but you're reliant on seeing lightning transactions,
+
+0:52:03.2 --> 0:52:07.3
+I think it would be more useful to just use a slightly more
+
+0:52:07.3 --> 0:52:08.8
+powerful computer.
+
+0:52:09.8 --> 0:52:13.4
+I think I missed the lightning focus of that person.
+
+0:52:13.6 --> 0:52:15.0
+So that's an interesting angle.
+
+0:52:15.2 --> 0:52:18.8
+That was in the comments under Antoine's answer.
+
+0:52:19.3 --> 0:52:19.6
+I see.
+
+0:52:21.1 --> 0:52:25.3
+What does not publicly routable node in Bitcoin peer-to-pe
+
+0:52:25.3 --> 0:52:26.4
+er mean?
+
+0:52:27.0 --> 0:52:29.4
+And this was answered by Peter Wulla and Vasil,
+
+0:52:29.4 --> 0:52:33.1
+who provided examples of peer-to-peer connections such as
+
+0:52:33.1 --> 0:52:35.6
+Tor that cannot be routed on the global internet
+
+0:52:35.6 --> 0:52:41.0
+and that appear in Bitcoin Core's net info output under an
+
+0:52:41.0 --> 0:52:45.1
+NPR or not publicly routable bucket when viewing your
+
+0:52:45.1 --> 0:52:45.7
+connections.
+
+0:52:46.9 --> 0:52:49.4
+Why would a node ever relay a transaction?
+
+0:52:49.8 --> 0:52:52.4
+So we're not talking about relaying transactions of 400
+
+0:52:52.4 --> 0:52:52.9
+bytes.
+
+0:52:53.1 --> 0:52:55.8
+Just why would my node relay any transactions?
+
+0:52:56.6 --> 0:52:59.6
+Peter Wulla answered this one and he listed a few benefits
+
+0:52:59.6 --> 0:53:03.5
+of relaying transactions for a individual node operator.
+
+0:53:04.2 --> 0:53:07.6
+One is privacy when relaying your own transactions from
+
+0:53:07.6 --> 0:53:08.7
+your own node.
+
+0:53:09.2 --> 0:53:11.7
+So if you saw a node that didn't relay any transactions and
+
+0:53:11.7 --> 0:53:13.6
+then all of a sudden one came out,
+
+0:53:13.7 --> 0:53:16.8
+you could maybe infer that that was that node's transaction
+
+0:53:16.8 --> 0:53:17.1
+.
+
+0:53:17.8 --> 0:53:21.0
+So there's a privacy implication there.
+
+0:53:21.6 --> 0:53:25.4
+Faster block propagation if the user is using that node and
+
+0:53:25.4 --> 0:53:26.4
+is mining.
+
+0:53:26.6 --> 0:53:31.1
+And finally, improved network decentralization with minimal
+
+0:53:31.1 --> 0:53:35.0
+incremental costs beyond those of just relaying blocks.
+
+0:53:35.1 --> 0:53:38.9
+I think the implication there is that with compact blocks,
+
+0:53:38.9 --> 0:53:41.8
+you're already collecting all these transactions.
+
+0:53:41.8 --> 0:53:46.4
+And if you're just doing blocks only and not relating in
+
+0:53:46.4 --> 0:53:47.8
+the transactions,
+
+0:53:48.0 --> 0:53:51.6
+that it's actually a minimal amount of incremental usage,
+
+0:53:51.6 --> 0:53:53.1
+according to Peter.
+
+0:53:54.1 --> 0:53:54.8
+Go ahead.
+
+0:53:54.8 --> 0:53:54.8
+Go ahead.
+
+0:53:55.5 --> 0:53:55.8
+Right.
+
+0:53:56.2 --> 0:53:59.2
+So the first is also a problem if you're running in blocks
+
+0:53:59.2 --> 0:54:00.1
+only mode.
+
+0:54:00.2 --> 0:54:03.3
+You're basically identifying if you send a transaction out,
+
+0:54:03.3 --> 0:54:06.2
+it's the only transaction ever that comes out of your node.
+
+0:54:06.5 --> 0:54:09.3
+And that indicates clearly, yeah, probably you're the
+
+0:54:09.3 --> 0:54:10.7
+originator of that one.
+
+0:54:11.4 --> 0:54:16.8
+And I think the other one could be sort of a little bit of
+
+0:54:16.8 --> 0:54:20.1
+a tragedy of the commons.
+
+0:54:20.3 --> 0:54:24.2
+If you're so keen on saving a few bytes of bandwidth that
+
+0:54:24.2 --> 0:54:28.4
+you're not forwarding transactions, you might be able to
+
+0:54:28.4 --> 0:54:30.0
+get away with that.
+
+0:54:30.1 --> 0:54:33.1
+If everyone does it, we just won't have transactions
+
+0:54:33.1 --> 0:54:35.7
+propagate through the network anymore.
+
+0:54:36.0 --> 0:54:37.7
+Then miners don't get transactions.
+
+0:54:37.9 --> 0:54:39.2
+Then it doesn't work for anyone.
+
+0:54:40.3 --> 0:54:45.7
+And so, yeah, it's sort of, I guess you don't get paid for
+
+0:54:45.7 --> 0:54:50.3
+it, but it's understood to be part of what you're trying to
+
+0:54:50.3 --> 0:54:53.6
+do is get the best transactions to the miners in order to
+
+0:54:53.6 --> 0:54:57.3
+make sure that the network works when you want to use it.
+
+0:54:57.3 --> 0:55:01.3
+Last question from the Stack Exchange is actually a 2016
+
+0:55:01.3 --> 0:55:05.5
+question, which is, is selfish mining still an option with
+
+0:55:05.5 --> 0:55:07.5
+compact blocks and fiber?
+
+0:55:08.4 --> 0:55:11.4
+And Antoine Poinceau followed up to that old question and
+
+0:55:11.4 --> 0:55:13.3
+he noted it, and I'll quote him,
+
+0:55:13.7 --> 0:55:17.1
+yes, selfish mining is still a possible optimization, even
+
+0:55:17.1 --> 0:55:19.5
+with improved block propagation.
+
+0:55:19.9 --> 0:55:23.0
+It's not correct to conclude that selfish mining is now
+
+0:55:23.0 --> 0:55:25.6
+only a theoretical attack, unquote.
+
+0:55:26.3 --> 0:55:29.7
+And I think there's some interesting information in that
+
+0:55:29.7 --> 0:55:33.6
+quote, but he also pointed to a mining simulation that he
+
+0:55:33.6 --> 0:55:37.2
+created that sort of can articulate some of this.
+
+0:55:37.3 --> 0:55:39.1
+I thought that that was worth mentioning.
+
+0:55:40.5 --> 0:55:44.8
+Yeah, I think the interesting point is if there are ever
+
+0:55:44.8 --> 0:55:50.9
+two competing chain tips on the network, of course, most
+
+0:55:50.9 --> 0:55:56.0
+miners will build on the one that they saw first or, well,
+
+0:55:56.0 --> 0:55:56.6
+their own.
+
+0:55:56.6 --> 0:56:01.1
+And usually if they found one, they tried to build on their
+
+0:56:01.1 --> 0:56:05.6
+own mining pools reward in order to make sure that it makes
+
+0:56:05.6 --> 0:56:08.1
+its way into the longest chain.
+
+0:56:09.7 --> 0:56:15.0
+But the funny thing about this is if you have, I think it
+
+0:56:15.0 --> 0:56:21.1
+was 33% of the hash rate, even if you always lose races.
+
+0:56:21.5 --> 0:56:25.1
+So when there's two chain tips, you always lose.
+
+0:56:25.1 --> 0:56:34.1
+I think at 33%, just building on your own blocks always
+
+0:56:34.1 --> 0:56:40.3
+generates more revenue than not doing so.
+
+0:56:40.9 --> 0:56:45.6
+So yeah, any mining pool over 33% or any mining pool congl
+
+0:56:45.6 --> 0:56:50.5
+omerate that works on the same block templates over 33%
+
+0:56:50.5 --> 0:56:53.4
+should be eyed with suspicion.
+
+0:56:54.3 --> 0:56:58.0
+Yeah, I think that's referencing the 2013 paper that was
+
+0:56:58.0 --> 0:56:59.8
+linked to Antoine's answer.
+
+0:57:00.1 --> 0:57:02.2
+So if you're curious more about what Murch was talking
+
+0:57:02.2 --> 0:57:03.9
+about there, refer back to that.
+
+0:57:04.1 --> 0:57:09.2
+There's also been a few papers that follow up on this and
+
+0:57:09.2 --> 0:57:14.5
+that look more at how the exact border shifts if you assume
+
+0:57:14.5 --> 0:57:20.0
+that they win some of the races or have other advantages.
+
+0:57:20.0 --> 0:57:23.5
+And it's even slightly lower than 33%, I think.
+
+0:57:24.0 --> 0:57:25.5
+Leases and release candidates.
+
+0:57:25.5 --> 0:57:28.9
+Core Lightning 25.05, release candidate 1.
+
+0:57:29.5 --> 0:57:32.6
+This is a Core Lightning release candidate that Dave Hard
+
+0:57:32.6 --> 0:57:37.1
+ing covered last week in podcast 355 with Alex Myers, who's
+
+0:57:37.1 --> 0:57:39.6
+actually a Core Lightning engineer.
+
+0:57:40.0 --> 0:57:43.8
+And they also went through several of the Core Lightning PR
+
+0:57:43.8 --> 0:57:47.5
+s that went into the release of this release in the notable
+
+0:57:47.5 --> 0:57:49.4
+code segment last week.
+
+0:57:49.5 --> 0:57:51.8
+So lots of Core Lightning stuff.
+
+0:57:52.2 --> 0:57:54.4
+Refer back to last week's podcast, I think, unless Marisha
+
+0:57:54.4 --> 0:57:55.4
+had anything to add.
+
+0:57:56.4 --> 0:58:00.9
+LDK 0.1.3 and LDK 0.1.4.
+
+0:58:01.2 --> 0:58:05.2
+We mentioned something in the newsletter about this, but it
+
+0:58:05.2 --> 0:58:09.0
+appears that the timing of the tagging was off here.
+
+0:58:09.1 --> 0:58:11.8
+So I guess we're covering both of these releases today.
+
+0:58:12.5 --> 0:58:17.9
+0.1.3 included a couple of bug fixes and a security item.
+
+0:58:17.9 --> 0:58:22.3
+The one bug fix was around both 12, where multiple invoices
+
+0:58:22.3 --> 0:58:26.6
+received messages were being generated when a sender sends
+
+0:58:26.6 --> 0:58:30.3
+a redundant messages to improve success rates.
+
+0:58:30.6 --> 0:58:33.6
+But now only one is generated for each matching and pending
+
+0:58:33.6 --> 0:58:34.9
+outbound payment.
+
+0:58:35.7 --> 0:58:39.9
+The second bug was a bug fix around LDK's router that fixed
+
+0:58:39.9 --> 0:58:44.1
+some spurious multipath payment failures.
+
+0:58:44.5 --> 0:58:48.1
+And then the security item for 0.1.3 was that it fixed a
+
+0:58:48.1 --> 0:58:51.8
+denial of service vulnerability, which caused potential
+
+0:58:51.8 --> 0:58:55.4
+crashing of an LDK node if an attacker had access to a
+
+0:58:55.4 --> 0:58:57.2
+valid Bolt 12 offer.
+
+0:58:58.0 --> 0:59:00.1
+So those are all security or bug fixes as far as I'm
+
+0:59:00.1 --> 0:59:03.5
+concerned, but they've sort of bucketed them into two bug
+
+0:59:03.5 --> 0:59:05.6
+fixes and one security item.
+
+0:59:06.3 --> 0:59:11.4
+Similarly, for the 0.1.4 release for LDK, there were two
+
+0:59:11.4 --> 0:59:15.7
+fixes around LDK's synchronous persistence feature.
+
+0:59:16.1 --> 0:59:20.0
+The first fix was a fix for a deserialization issue.
+
+0:59:20.4 --> 0:59:23.2
+You're welcome to look into the release notes for the
+
+0:59:23.2 --> 0:59:26.5
+details of that, but it seemed quite complicated.
+
+0:59:26.8 --> 0:59:28.9
+I thought I would just leave it at that.
+
+0:59:28.9 --> 0:59:32.0
+And then the second one was a fix for also around
+
+0:59:32.0 --> 0:59:36.1
+synchronous persistence, and it was resulting in channels
+
+0:59:36.1 --> 0:59:39.9
+potentially hanging in some situations when receiving
+
+0:59:39.9 --> 0:59:41.6
+multipart payments.
+
+0:59:41.6 --> 0:59:46.4
+And then the security item related to 0.1.4 was a fix for a
+
+0:59:46.4 --> 0:59:51.2
+potential but far-fetched case of fund theft vulnerability.
+
+0:59:52.0 --> 0:59:54.6
+And I'll read from the release notes here.
+
+0:59:54.8 --> 1:00:24.7
+So a lot of questions.
+
+1:00:24.8 --> 1:00:27.6
+Bug fixes in LDK over these two versions.
+
+1:00:28.4 --> 1:00:29.2
+Anything to add merch?
+
+1:00:30.7 --> 1:00:32.5
+Notable code and documentation changes.
+
+1:00:32.6 --> 1:00:36.5
+Bitcoin Core 31622 is a change to Bitcoin Core's handling
+
+1:00:36.5 --> 1:00:39.4
+of partially signed Bitcoin transactions.
+
+1:00:40.0 --> 1:00:43.0
+Previous to this PR, Bitcoin Core wouldn't add in the SIG
+
+1:00:43.0 --> 1:00:47.2
+hash field to partially signed Bitcoin transactions at all.
+
+1:00:47.9 --> 1:00:52.3
+After this PR, Bitcoin Core will now add a SIG hash field
+
+1:00:52.3 --> 1:00:56.9
+to a PSPT when signing with any SIG hash other than default
+
+1:00:56.9 --> 1:00:58.3
+or SIG hash all.
+
+1:00:59.2 --> 1:01:02.9
+That's actually required for folks using music too, because
+
+1:01:02.9 --> 1:01:07.3
+all the signers need to sign using the same SIG hash type.
+
+1:01:07.3 --> 1:01:11.1
+And in addition to that change, there's also a change in
+
+1:01:11.1 --> 1:01:14.6
+this PR to make sure that the same SIG hash type is used
+
+1:01:14.6 --> 1:01:17.0
+for signing as was in the PSPT.
+
+1:01:17.1 --> 1:01:20.5
+A check that was done in some places in the code previously
+
+1:01:20.5 --> 1:01:22.4
+, but not in all situations.
+
+1:01:22.4 --> 1:01:26.6
+And what was called out here was descriptor process PSPT R
+
+1:01:26.6 --> 1:01:29.7
+PC, not previously doing that check.
+
+1:01:31.4 --> 1:01:34.2
+Merch, I have a question for you on the BIP side of things.
+
+1:01:34.4 --> 1:01:36.1
+This is maybe a little bit in the weeds.
+
+1:01:36.7 --> 1:01:42.0
+But PSPT v2 has a PSPT global TX modifiable, which is a BIT
+
+1:01:42.0 --> 1:01:43.1
+field.
+
+1:01:43.3 --> 1:01:47.8
+Is that what the SIG hash is in PSPT or is there a separate
+
+1:01:47.8 --> 1:01:49.2
+field for it?
+
+1:01:49.8 --> 1:01:50.2
+No.
+
+1:01:50.4 --> 1:01:55.4
+So the SIG hash is basically the transaction commitment as
+
+1:01:55.4 --> 1:02:00.4
+a derivative of all the inputs and outputs and amounts and
+
+1:02:00.4 --> 1:02:03.4
+so forth that compose the transaction.
+
+1:02:03.4 --> 1:02:08.5
+It is de facto the message that you're signing in the crypt
+
+1:02:08.5 --> 1:02:14.7
+ographic signature triple, which is message, signature and
+
+1:02:14.7 --> 1:02:16.2
+public key.
+
+1:02:16.7 --> 1:02:21.1
+So what we call here the SIG hash is declaring how you
+
+1:02:21.1 --> 1:02:26.8
+compose the message that you're signing, which parts of the
+
+1:02:26.8 --> 1:02:29.6
+transaction you used to compose it.
+
+1:02:30.7 --> 1:02:36.2
+And yeah, so this is the whether the transaction is still
+
+1:02:36.2 --> 1:02:39.9
+modifiable is a previous step.
+
+1:02:40.0 --> 1:02:42.9
+As soon as people start signing it, it's usually not mod
+
+1:02:42.9 --> 1:02:46.3
+ifiable anymore, or at least everybody has to sign again.
+
+1:02:47.7 --> 1:02:48.5
+Thanks, Merch.
+
+1:02:49.5 --> 1:02:53.8
+The Eclair PR we had discussed earlier in the newsletter.
+
+1:02:54.0 --> 1:02:57.0
+So refer back to that if you're listening here looking for
+
+1:02:57.0 --> 1:03:00.2
+an Eclair PR, but that they added attributable failures.
+
+1:03:00.2 --> 1:03:02.9
+As specified in Bolt 1044.
+
+1:03:04.3 --> 1:03:09.5
+LDK 3796 titled very descriptively, do not dip into the
+
+1:03:09.5 --> 1:03:12.9
+funder's reserve to cover the two anchors.
+
+1:03:13.4 --> 1:03:15.0
+So that pretty much sums it up.
+
+1:03:15.1 --> 1:03:19.4
+But before this PR, LDK would allow the funder to dip into
+
+1:03:19.4 --> 1:03:24.6
+its channel reserve to pay for the two 330 Satoshi anchors.
+
+1:03:24.6 --> 1:03:29.3
+But now LDK reserves at least 1,000 Satoshis so that the
+
+1:03:29.3 --> 1:03:33.7
+two 330 anchors won't overdraw on that reserve.
+
+1:03:35.2 --> 1:03:39.7
+We have three BIPs PRs to round off the newsletter.
+
+1:03:40.0 --> 1:03:43.1
+BIP 1760, which merges BIP 53.
+
+1:03:43.7 --> 1:03:45.4
+Merch, what is BIP 53?
+
+1:03:45.4 --> 1:03:51.5
+So BIP 53 proposes to disallow 64-byte transactions.
+
+1:03:52.1 --> 1:03:54.9
+And people that have been following along the consensus
+
+1:03:54.9 --> 1:03:58.4
+cleanup discussion will notice that this is also an item
+
+1:03:58.4 --> 1:04:00.7
+that's in the consensus cleanup BIP.
+
+1:04:01.1 --> 1:04:06.5
+This BIP was proposed before the consensus cleanup BIP and
+
+1:04:06.5 --> 1:04:12.2
+got also finished to a sufficient degree and is now merged.
+
+1:04:12.4 --> 1:04:15.0
+I think that they have some overlap.
+
+1:04:17.0 --> 1:04:19.5
+And it's not entirely clear to me which one of the two or
+
+1:04:19.5 --> 1:04:24.7
+if both of them would activate or whether they're 100%
+
+1:04:24.7 --> 1:04:26.1
+compatible.
+
+1:04:27.1 --> 1:04:32.0
+But this is basically taking a slice out of the consensus
+
+1:04:32.0 --> 1:04:37.5
+cleanup and proposing in another way to disallow the 64-by
+
+1:04:37.5 --> 1:04:41.8
+te transactions, which of course are related to the Merkle
+
+1:04:41.8 --> 1:04:42.3
+tree.
+
+1:04:43.7 --> 1:04:45.8
+Well, under-definedness.
+
+1:04:46.6 --> 1:04:50.6
+The vulnerability of Merkle trees to fake transactions.
+
+1:04:51.9 --> 1:04:56.0
+It would seem to me if there's a few different changes in a
+
+1:04:56.0 --> 1:04:59.3
+soft fork that if maybe one or more were highly
+
+1:04:59.3 --> 1:05:03.1
+controversial, that that would be a good reason to maybe
+
+1:05:03.1 --> 1:05:06.3
+split off other pieces of that soft fork into smaller
+
+1:05:06.3 --> 1:05:08.1
+pieces to get activated.
+
+1:05:08.3 --> 1:05:11.6
+But it doesn't seem to me in this case that the consensus
+
+1:05:11.6 --> 1:05:15.4
+cleanup, any of the components of that are controversial to
+
+1:05:15.4 --> 1:05:16.5
+that degree.
+
+1:05:16.6 --> 1:05:17.8
+Would you agree with that?
+
+1:05:18.4 --> 1:05:23.3
+Yeah, I think there was a little bit of duplicated work
+
+1:05:23.3 --> 1:05:28.0
+here and it may have come out of some miscommunication
+
+1:05:28.0 --> 1:05:33.1
+where someone wanted to help and was told by third parties
+
+1:05:33.1 --> 1:05:36.8
+that they could do something to help.
+
+1:05:37.0 --> 1:05:40.9
+And then that actually duplicated other work that was being
+
+1:05:40.9 --> 1:05:41.5
+done.
+
+1:05:41.5 --> 1:05:46.2
+And it may have also helped get the consensus cleanup out a
+
+1:05:46.2 --> 1:05:47.7
+little quicker.
+
+1:05:48.0 --> 1:05:50.8
+So definitely more people talked about it.
+
+1:05:50.9 --> 1:05:55.2
+I don't think it's a total loss, but at this point, it's a
+
+1:05:55.2 --> 1:06:02.4
+little unclear to me what's going to happen here next.
+
+1:06:02.4 --> 1:06:06.6
+But presumably they'll be wrapped into one and deployed
+
+1:06:06.6 --> 1:06:10.5
+eventually if we ever manage to deploy the consensus
+
+1:06:10.5 --> 1:06:12.0
+cleanup stuff.
+
+1:06:13.7 --> 1:06:17.3
+Bips 1850 reverts an earlier update to BIP 48, which
+
+1:06:17.3 --> 1:06:21.6
+reserved the script type value 3 for taproot, which I
+
+1:06:21.6 --> 1:06:25.1
+believe it's been just a couple weeks ago in newsletter 353
+
+1:06:25.1 --> 1:06:26.6
+where we discussed that.
+
+1:06:27.5 --> 1:06:28.5
+What went wrong here, Merch?
+
+1:06:28.5 --> 1:06:29.1
+What went wrong here, Merch?
+
+1:06:29.1 --> 1:06:30.1
+Or did something go wrong?
+
+1:06:31.1 --> 1:06:37.3
+So BIP 48 describes a way of constructing multi-sig outputs
+
+1:06:37.3 --> 1:06:37.3
+.
+
+1:06:38.3 --> 1:06:40.4
+And it was defined for pay-to-script hash and pay-to-w
+
+1:06:40.4 --> 1:06:42.4
+itness script hash, I think.
+
+1:06:42.6 --> 1:06:46.7
+And it uses an object multi-sig construction.
+
+1:06:47.4 --> 1:06:53.0
+And what I learned later was that it was more descriptive
+
+1:06:53.0 --> 1:06:55.5
+than prescriptive.
+
+1:06:55.7 --> 1:06:59.1
+It was something that was already widely used that finally
+
+1:06:59.1 --> 1:07:02.4
+someone took and wrote up into a BIP in order to document
+
+1:07:02.4 --> 1:07:02.9
+it.
+
+1:07:02.9 --> 1:07:07.9
+And so a couple weeks ago, someone said, let's also add pay
+
+1:07:07.9 --> 1:07:13.5
+-to-taproot to BIP 48, which had a passage that said, hey,
+
+1:07:13.5 --> 1:07:17.1
+if you want to add more output types, just amend this BIP
+
+1:07:17.1 --> 1:07:18.2
+and add them.
+
+1:07:19.1 --> 1:07:22.3
+And that got reviewed and merged.
+
+1:07:23.2 --> 1:07:26.2
+But then I also reviewed it again a little later and
+
+1:07:26.2 --> 1:07:31.1
+realized that, well, A, that doesn't work because pay-to-t
+
+1:07:31.1 --> 1:07:33.6
+aproot does not have object.
+
+1:07:33.6 --> 1:07:34.2
+Sorry.
+
+1:07:34.7 --> 1:07:38.2
+Tabscript does not have object multi-sig.
+
+1:07:38.7 --> 1:07:42.8
+Object multi-sig would not be stable for the batched
+
+1:07:42.8 --> 1:07:46.2
+signature validation.
+
+1:07:46.8 --> 1:07:50.1
+And therefore, it uses object-sig add instead.
+
+1:07:50.9 --> 1:07:56.3
+And so I found that for pay-to-taproot, BIP 48 style
+
+1:07:56.3 --> 1:08:02.5
+outputs didn't make sense and were underspecified.
+
+1:08:02.6 --> 1:08:06.4
+So I suggested that we actually roll back the addition of
+
+1:08:06.4 --> 1:08:09.6
+pay-to-taproot and move BIP 48 to final.
+
+1:08:11.2 --> 1:08:13.4
+Because presumably there's not going to be another output
+
+1:08:13.4 --> 1:08:16.4
+type that would be compatible with BIP 48.
+
+1:08:16.8 --> 1:08:21.6
+And given that it was already just describing a widely
+
+1:08:21.6 --> 1:08:26.2
+deployed industry, well, standard, I guess.
+
+1:08:27.8 --> 1:08:32.6
+Adding to it later now would make all these implementers of
+
+1:08:32.6 --> 1:08:37.4
+BIP 48 incompatible with the existing standard.
+
+1:08:37.6 --> 1:08:40.3
+So really, I think it's at a point where if we added
+
+1:08:40.3 --> 1:08:43.2
+another one, we should write a new BIP for it.
+
+1:08:43.3 --> 1:08:48.1
+So when people declare they're compatible with BIP 48, it's
+
+1:08:48.1 --> 1:08:52.3
+clear and it's not another new question to the old one or
+
+1:08:52.3 --> 1:08:54.3
+the new and amended one.
+
+1:08:54.8 --> 1:08:59.6
+So anyway, we cleaned that up and returned it to the prior
+
+1:08:59.6 --> 1:09:02.8
+version and moved the BIP to final.
+
+1:09:05.5 --> 1:09:11.7
+Last PR this week, BIP 1793, which merges BIP 443, which
+
+1:09:11.7 --> 1:09:14.5
+specifies OP check contract verify.
+
+1:09:15.5 --> 1:09:19.5
+Yeah, I mean, we've had Salvatore on quite a few times here
+
+1:09:19.5 --> 1:09:21.5
+to talk about OPCCV.
+
+1:09:22.5 --> 1:09:27.3
+The BIP has made so much progress that we felt that we
+
+1:09:27.3 --> 1:09:30.7
+should merge it in draft status.
+
+1:09:31.1 --> 1:09:39.0
+There's still a couple open to do's about what exactly the
+
+1:09:39.0 --> 1:09:44.5
+SIG OP costs would be of the CCV OP code
+
+1:09:44.5 --> 1:09:49.2
+and some other minor details, minor in the sense that the
+
+1:09:49.2 --> 1:09:54.0
+work is in the research and deciding and the writing of it
+
+1:09:54.0 --> 1:09:56.6
+is probably pretty small.
+
+1:09:57.4 --> 1:10:00.8
+Anyway, I would encourage people that are interested in co
+
+1:10:00.8 --> 1:10:05.1
+venants and or vaults that they take a good look at this
+
+1:10:05.1 --> 1:10:08.8
+and provide feedback so that Salvatore can keep moving
+
+1:10:08.8 --> 1:10:13.1
+forward this BIP if they're interested in that happening.
+
+1:10:14.5 --> 1:10:19.2
+We have talked with Salvatore a few times, even early on in
+
+1:10:19.2 --> 1:10:23.0
+MAT, when this was sort of in its MAT phases.
+
+1:10:24.4 --> 1:10:28.1
+Now check contract verify CCV.
+
+1:10:28.6 --> 1:10:32.2
+I think the most comprehensive to date version of the
+
+1:10:32.2 --> 1:10:37.9
+discussion would be in newsletter, mostly podcast 348,
+
+1:10:37.9 --> 1:10:41.2
+where we had Salvatore on and that was for the changing
+
+1:10:41.2 --> 1:10:42.7
+consensus segment.
+
+1:10:42.8 --> 1:10:46.2
+So we had a bunch of consensus script people on going back
+
+1:10:46.2 --> 1:10:50.4
+and forth about a variety of topics, including one on CCV.
+
+1:10:50.6 --> 1:10:52.9
+So check back to that if you want to learn more about what
+
+1:10:52.9 --> 1:10:54.0
+Salvatore is up to.
+
+1:10:54.4 --> 1:10:56.9
+It seems like a lot of folks that I've spoken with are
+
+1:10:56.9 --> 1:10:58.7
+excited about this proposal,
+
+1:10:58.7 --> 1:11:02.5
+even if it's more immature than some of the other covenants
+
+1:11:02.5 --> 1:11:05.2
+related script software proposals.
+
+1:11:05.2 --> 1:11:08.8
+So if you're curious, check back to that episode and check
+
+1:11:08.8 --> 1:11:10.1
+out the BIP as well.
+
+1:11:11.1 --> 1:11:17.1
+I might say that I think it's one of the covenant proposals
+
+1:11:17.1 --> 1:11:20.7
+that's worked out pretty far, actually.
+
+1:11:21.0 --> 1:11:25.4
+And it's also one that has been worked on for years and
+
+1:11:25.4 --> 1:11:28.6
+developed further and further.
+
+1:11:28.8 --> 1:11:35.0
+So, well, there's a lot of covenant proposals floating
+
+1:11:35.0 --> 1:11:38.3
+around and some of them may be less mature,
+
+1:11:38.4 --> 1:11:42.3
+but I think I would categorize this one as actually closer
+
+1:11:42.3 --> 1:11:45.1
+to deployable than some other ones.
+
+1:11:45.4 --> 1:11:46.6
+I think that's fair.
+
+1:11:46.8 --> 1:11:48.5
+Thanks for chiming in on that.
+
+1:11:49.3 --> 1:11:52.9
+Well, we want to thank our special guest, Elias, Joost, and
+
+1:11:52.9 --> 1:11:55.8
+Carla for joining us this week to talk about Lightning
+
+1:11:55.8 --> 1:11:56.2
+stuff.
+
+1:11:56.3 --> 1:11:57.0
+That was great.
+
+1:11:57.6 --> 1:11:59.8
+And thank you, Merge, for co-hosting and for everyone else
+
+1:11:59.8 --> 1:12:00.8
+for listening.
+
+1:12:01.1 --> 1:12:01.3
+Cheers.
+
+1:12:02.1 --> 1:12:03.0
+Thanks for your time.

@@ -1,0 +1,3380 @@
+0:00:00.0 --> 0:00:03.7
+Welcome everyone to Bitcoin Optech newsletter number 267
+
+0:00:03.7 --> 0:00:05.5
+recap on Twitter Spaces.
+
+0:00:06.1 --> 0:00:09.8
+It's Thursday, September 7th, and we'll be talking about a
+
+0:00:09.8 --> 0:00:12.0
+proposed specification for
+
+0:00:12.0 --> 0:00:16.0
+Bitcoin transaction compression, privacy enhanced co-s
+
+0:00:16.0 --> 0:00:18.8
+igning in the Frost scriptless threshold
+
+0:00:18.8 --> 0:00:22.8
+signature scheme, and more with our special guests today,
+
+0:00:22.8 --> 0:00:24.8
+Tom Breyer and Nick Farrow.
+
+0:00:25.2 --> 0:00:28.6
+I'm Mike Schmidt. I'm a contributor at Optech and executive
+
+0:00:28.6 --> 0:00:30.5
+director at Brink, where we fund
+
+0:00:30.5 --> 0:00:34.6
+Bitcoin open source developers. Murch? Hi, I'm Murch. I
+
+0:00:34.6 --> 0:00:37.0
+work at Chaincode Labs on Bitcoin
+
+0:00:37.0 --> 0:00:42.6
+things, and I'm currently at TabConf. Tom? Yeah, I am a
+
+0:00:42.6 --> 0:00:46.9
+Bitcoin core, basically an apprentice
+
+0:00:46.9 --> 0:00:49.7
+developer, and I've been working on this Bitcoin
+
+0:00:49.7 --> 0:00:53.3
+transaction compression scheme. Nick?
+
+0:00:54.3 --> 0:00:58.1
+Hey, I'm Nick. I just got back from Baltic Honey Badger,
+
+0:00:58.1 --> 0:01:00.5
+which is a lot of fun, and I'm working on
+
+0:01:00.5 --> 0:01:04.1
+next-generation multisig with FrostSnap using, yeah, using
+
+0:01:04.1 --> 0:01:05.4
+Frost cryptography.
+
+0:01:05.7 --> 0:01:09.1
+Well, thank you both for joining us. For those following
+
+0:01:09.1 --> 0:01:11.4
+along, this is newsletter 267,
+
+0:01:11.4 --> 0:01:14.3
+and we're just going to go in order here. The first news
+
+0:01:14.3 --> 0:01:16.9
+item this week is Bitcoin transaction
+
+0:01:16.9 --> 0:01:21.9
+compression. Tom, you've collaborated with Andrew Polstra
+
+0:01:21.9 --> 0:01:25.2
+on a scheme for compressing Bitcoin transactions
+
+0:01:25.2 --> 0:01:29.3
+into smaller sizes. Just to clarify, this isn't a proposal
+
+0:01:29.3 --> 0:01:32.2
+for passing compressed transactions around
+
+0:01:32.2 --> 0:01:36.3
+on the Bitcoin peer-to-peer network, right? Maybe you can
+
+0:01:36.3 --> 0:01:39.2
+get into the motivation of this proposal and
+
+0:01:39.2 --> 0:01:41.7
+maybe some of its intended uses, and we can go from there.
+
+0:01:41.7 --> 0:01:45.2
+Yeah, so it is not currently supposed to be used for peer-
+
+0:01:45.2 --> 0:01:49.1
+to-peer communication, mostly because it relies
+
+0:01:49.1 --> 0:01:53.2
+on the blockchain data to do a percentage of its
+
+0:01:53.2 --> 0:01:56.1
+compression. That said, there is still room for
+
+0:01:56.1 --> 0:01:59.2
+compression for the peer-to-peer transactions, but not
+
+0:01:59.2 --> 0:02:01.8
+nearly as much as the schema that we've devised.
+
+0:02:03.2 --> 0:02:07.3
+The intended uses for it right now are mostly like stegan
+
+0:02:07.3 --> 0:02:11.4
+ography uses. So I had originally planned on
+
+0:02:11.4 --> 0:02:15.5
+building a steganography application, and then I realized
+
+0:02:15.5 --> 0:02:18.4
+that, or we realized that we would like to
+
+0:02:18.4 --> 0:02:22.0
+have a smaller transaction compression or serialization
+
+0:02:22.0 --> 0:02:25.7
+because that would significantly increase the security
+
+0:02:25.7 --> 0:02:28.9
+of steganography applications. A couple of other side
+
+0:02:28.9 --> 0:02:32.4
+effect uses, though, are other low-bandwidth
+
+0:02:32.4 --> 0:02:36.5
+channels like satellite broadcasting or radio broadcasting
+
+0:02:36.5 --> 0:02:37.4
+and the like.
+
+0:02:38.3 --> 0:02:43.3
+Tom, maybe elaborate a bit on why a smaller transaction
+
+0:02:43.3 --> 0:02:47.8
+size would be more secure for a Bitcoin transaction
+
+0:02:47.8 --> 0:02:50.3
+in a steganography context.
+
+0:02:51.1 --> 0:02:55.2
+Yeah, so the steganography schema we're working with is one
+
+0:02:55.2 --> 0:02:59.5
+that requires you to encrypt the data that you're
+
+0:02:59.5 --> 0:03:01.6
+trying to pass along. So in this case, a Bitcoin
+
+0:03:01.6 --> 0:03:05.5
+transaction. And then once we encrypt it, we have to,
+
+0:03:05.6 --> 0:03:08.3
+we run a bit of an algorithm to make it look random. And
+
+0:03:08.3 --> 0:03:11.3
+then we try and insert that random looking data
+
+0:03:11.3 --> 0:03:16.2
+into random parts of an image. Traditionally, steganography
+
+0:03:16.2 --> 0:03:18.8
+is you have some sort of key that
+
+0:03:18.8 --> 0:03:20.8
+describes where you put the data in the image that
+
+0:03:20.8 --> 0:03:25.8
+describes where you put the data in the image. But it's not
+
+0:03:25.8 --> 0:03:26.4
+put in the image in any way that's supposed to be secret,
+
+0:03:26.4 --> 0:03:30.5
+so to speak. In this schema, we're basically taking the
+
+0:03:30.5 --> 0:03:33.0
+random parts of the image and just replacing it with the
+
+0:03:33.0 --> 0:03:36.7
+random looking data we have and essentially broadcasting
+
+0:03:36.7 --> 0:03:39.7
+where the data is going to be. But even if you have access
+
+0:03:39.7 --> 0:03:42.8
+to the key, you can't find the data unless you can decrypt
+
+0:03:42.8 --> 0:03:47.1
+it. And so the main application for the compression side of
+
+0:03:47.1 --> 0:03:48.8
+things is that when we try to encrypt it, we're going to be
+
+0:03:48.8 --> 0:03:48.8
+able to decrypt it. And so the main application for the
+
+0:03:48.8 --> 0:03:48.8
+compression side of things is that when we try to encrypt
+
+0:03:48.8 --> 0:03:48.8
+it, we're going to be able to decrypt it.
+
+0:03:48.8 --> 0:03:51.8
+The less data that we have to encrypt, the less data we
+
+0:03:51.8 --> 0:03:55.1
+have to encode, the less chances there are for us to screw
+
+0:03:55.1 --> 0:03:58.4
+up and change something that isn't perfectly random, and
+
+0:03:58.4 --> 0:04:01.7
+then would let people know that there is something encoded
+
+0:04:01.7 --> 0:04:02.9
+in the image.
+
+0:04:04.6 --> 0:04:07.0
+Tom, is there a name for this project that you're doing the
+
+0:04:07.0 --> 0:04:08.9
+steganography work for?
+
+0:04:09.4 --> 0:04:13.0
+Not really. Not any fancy name. It's basically just stegan
+
+0:04:13.0 --> 0:04:16.0
+ography for sending Bitcoin transactions.
+
+0:04:18.1 --> 0:04:21.8
+We can get into a couple of the big wins you have in terms
+
+0:04:21.8 --> 0:04:25.2
+of size savings and the techniques you use.
+
+0:04:25.2 --> 0:04:29.0
+But first, I wanted to maybe give the audience an idea of
+
+0:04:29.0 --> 0:04:32.6
+what sort of size savings can users of this compressed
+
+0:04:32.6 --> 0:04:37.0
+transaction scheme expect for common types of transactions?
+
+0:04:37.7 --> 0:04:40.2
+So it really depends on the type of transaction.
+
+0:04:40.8 --> 0:04:43.3
+And I'm still making changes to the schema in order to get
+
+0:04:43.3 --> 0:04:46.2
+exact data based on the historical transactions in the
+
+0:04:46.2 --> 0:04:47.2
+blockchain.
+
+0:04:47.3 --> 0:04:51.8
+But with me just randomly creating transactions with a
+
+0:04:51.8 --> 0:04:56.7
+bunch of random data and then compressing them, I get about
+
+0:04:56.7 --> 0:04:58.8
+35% compression.
+
+0:04:59.3 --> 0:05:08.1
+And that does not include a subset of transactions that are
+
+0:05:08.1 --> 0:05:16.7
+going to be widely used in the steganography project.
+
+0:05:16.7 --> 0:05:21.7
+Along with the write-up of the approach, you also have a
+
+0:05:21.7 --> 0:05:25.6
+draft implementation for Bitcoin Core.
+
+0:05:25.9 --> 0:05:30.1
+And it looks like in that draft implementation, the main
+
+0:05:30.1 --> 0:05:34.3
+way of interacting with compressed transactions is via a
+
+0:05:34.3 --> 0:05:39.1
+new compressed raw transaction RPC that takes a transaction
+
+0:05:39.1 --> 0:05:42.8
+in hex format as an input and returns a compressed version
+
+0:05:42.8 --> 0:05:45.2
+of that transaction using your scheme.
+
+0:05:45.6 --> 0:05:48.4
+And it returns that also in hex format. Is that right?
+
+0:05:48.6 --> 0:05:49.2
+Yep. Yep. Yep.
+
+0:05:51.2 --> 0:05:54.5
+Maybe we could jump into a couple of the technicals here.
+
+0:05:54.7 --> 0:05:59.3
+You mentioned in some of your write-up that quote,
+
+0:05:59.8 --> 0:06:04.3
+the bulk of our size savings come from replacing the prev
+
+0:06:04.3 --> 0:06:08.1
+out of each input by a block height and index.
+
+0:06:08.4 --> 0:06:11.2
+Maybe you want to just elaborate briefly on that?
+
+0:06:11.6 --> 0:06:15.2
+Yeah. So what we're doing here is the TXID for the
+
+0:06:15.2 --> 0:06:20.2
+specified input is 32 bytes and the VOUT is 4 bytes.
+
+0:06:20.4 --> 0:06:24.7
+And so by taking the TXID is indexed in the blockchain and
+
+0:06:24.7 --> 0:06:29.1
+assuming both the compressor and the decompressor have
+
+0:06:29.1 --> 0:06:31.6
+access to a full blockchain,
+
+0:06:32.1 --> 0:06:35.5
+we can encode just the block height and then the index of
+
+0:06:35.5 --> 0:06:38.4
+the block that the TXID is contained.
+
+0:06:39.4 --> 0:06:43.1
+And then I can get a few more bits of savings by going in
+
+0:06:43.1 --> 0:06:47.3
+and indexing through the VOUTS as well as the transactions
+
+0:06:47.3 --> 0:06:48.6
+themselves.
+
+0:06:49.0 --> 0:06:51.8
+But that saves me roughly seven bytes or so from just a
+
+0:06:51.8 --> 0:06:53.3
+traditional bar end.
+
+0:06:54.2 --> 0:06:57.6
+And we mentioned this in the write-up, but if you're using
+
+0:06:57.6 --> 0:06:58.8
+block height,
+
+0:06:59.1 --> 0:07:01.3
+it sounds like the recommendation is to only use that for a
+
+0:07:01.3 --> 0:07:04.1
+transaction that has at least 100 confirmations.
+
+0:07:04.8 --> 0:07:05.2
+Is that right?
+
+0:07:05.5 --> 0:07:05.8
+Right.
+
+0:07:05.9 --> 0:07:06.8
+To a reorg concern?
+
+0:07:07.1 --> 0:07:07.7
+Right. Yep.
+
+0:07:08.1 --> 0:07:11.8
+Are there – there's a couple other pieces we noted about
+
+0:07:11.8 --> 0:07:13.0
+the proposal.
+
+0:07:13.8 --> 0:07:16.0
+We just talked about one of them there.
+
+0:07:16.2 --> 0:07:18.8
+Do you want to highlight any of the other two that we put
+
+0:07:18.8 --> 0:07:19.9
+in the newsletter
+
+0:07:19.9 --> 0:07:22.6
+or any other of the discussion that happened around other
+
+0:07:22.6 --> 0:07:23.9
+potential approaches?
+
+0:07:24.7 --> 0:07:27.9
+Yeah. So I got a lot of feedback on the TXID and VOUT
+
+0:07:27.9 --> 0:07:29.1
+compression.
+
+0:07:30.1 --> 0:07:35.0
+And one of the proposals was that we might encode, like,
+
+0:07:35.0 --> 0:07:40.9
+the block height of the input that is the furthest back.
+
+0:07:41.1 --> 0:07:44.0
+So if you have an input from block 100,000 and a block from
+
+0:07:44.0 --> 0:07:47.9
+200,000, we'll just encode the number 100,000.
+
+0:07:48.4 --> 0:07:53.0
+And then the index for the second input will be 100,000
+
+0:07:53.0 --> 0:07:55.6
+plus whatever its actual index is.
+
+0:07:56.2 --> 0:07:58.5
+And it's a little more complicated than that in order to
+
+0:07:58.5 --> 0:07:59.5
+save a couple of bits.
+
+0:08:00.4 --> 0:08:02.2
+But that was one of the high-level things.
+
+0:08:02.2 --> 0:08:06.7
+The main spot that we get compression from is the TXID
+
+0:08:06.7 --> 0:08:07.9
+encoding.
+
+0:08:08.5 --> 0:08:12.6
+Although for legacy inputs, such as pretty much anything
+
+0:08:12.6 --> 0:08:14.0
+except taproot,
+
+0:08:14.4 --> 0:08:18.7
+I can basically replicate the taproot compression that was
+
+0:08:18.7 --> 0:08:21.3
+introduced for taproot sign-ins
+
+0:08:21.3 --> 0:08:25.4
+by basically doing the same thing, public key recovery as
+
+0:08:25.4 --> 0:08:27.7
+well as the compressed transaction
+
+0:08:27.7 --> 0:08:31.2
+or compressed signature schema that is already in existence
+
+0:08:31.2 --> 0:08:31.4
+.
+
+0:08:31.9 --> 0:08:33.2
+Nick, I see you have a question.
+
+0:08:33.9 --> 0:08:38.1
+Yeah. I was just wanting to understand this reorg risk a
+
+0:08:38.1 --> 0:08:39.7
+little bit more.
+
+0:08:39.8 --> 0:08:42.7
+So you say if there's an input to the transaction that is
+
+0:08:42.7 --> 0:08:44.9
+less than 100 confirmations,
+
+0:08:45.6 --> 0:08:48.8
+you just encrypt the entire TXID.
+
+0:08:49.2 --> 0:08:50.2
+Like, what is the risk here?
+
+0:08:50.3 --> 0:08:54.3
+If I want to encrypt a transaction to someone and one of
+
+0:08:54.3 --> 0:08:57.9
+the inputs gets reorg'd
+
+0:08:57.9 --> 0:09:00.3
+and it no longer exists, like, what's the actual risk there
+
+0:09:00.3 --> 0:09:00.5
+?
+
+0:09:00.9 --> 0:09:02.8
+Wouldn't it just be, like, gibberish to the person who dec
+
+0:09:02.8 --> 0:09:03.5
+rypts it?
+
+0:09:04.1 --> 0:09:04.8
+Pretty much, yep.
+
+0:09:04.9 --> 0:09:07.9
+If you have a reorg and you've got the block height and
+
+0:09:07.9 --> 0:09:09.6
+block index of the TXID
+
+0:09:09.6 --> 0:09:12.7
+that you're trying to get, the reorg is going to put it at
+
+0:09:12.7 --> 0:09:14.0
+pretty much anywhere
+
+0:09:14.0 --> 0:09:15.8
+within those 100 blocks, I believe.
+
+0:09:15.8 --> 0:09:19.9
+And that's going to, yeah, that would cause problems.
+
+0:09:20.3 --> 0:09:25.5
+But are the problems, like, is there any financial risk or
+
+0:09:25.5 --> 0:09:27.1
+is it just that the scheme is, like,
+
+0:09:27.1 --> 0:09:29.3
+not really going to make sense anymore, that the person who
+
+0:09:29.3 --> 0:09:30.3
+decodes this transaction
+
+0:09:30.3 --> 0:09:33.1
+is going to get something that is useless to them?
+
+0:09:33.6 --> 0:09:34.0
+Yeah, yeah.
+
+0:09:34.0 --> 0:09:36.6
+There's no financial risk because the transaction, worst
+
+0:09:36.6 --> 0:09:38.6
+case scenario, just doesn't get broadcast.
+
+0:09:39.9 --> 0:09:43.6
+So, the steganography scheme would be, like, you create
+
+0:09:43.6 --> 0:09:46.1
+this transaction, you put it in the image,
+
+0:09:46.1 --> 0:09:47.3
+and you send the image to somebody.
+
+0:09:47.8 --> 0:09:50.6
+And then if they can't get the transaction out, then you
+
+0:09:50.6 --> 0:09:52.4
+just couldn't send your money that time,
+
+0:09:52.4 --> 0:09:53.2
+and you just retry.
+
+0:09:56.0 --> 0:09:56.8
+Cool, thanks.
+
+0:09:58.1 --> 0:10:02.4
+Tom, we alluded to it briefly in this discussion, but maybe
+
+0:10:02.4 --> 0:10:07.0
+talk about the downsides of this proposal in terms of, like
+
+0:10:07.0 --> 0:10:08.9
+, CPU memory, etc.
+
+0:10:08.9 --> 0:10:13.1
+Yeah, so for most transactions that you're going to
+
+0:10:13.1 --> 0:10:16.5
+compress, you're going to be using Taproot, hopefully, in
+
+0:10:16.5 --> 0:10:17.0
+the future.
+
+0:10:17.8 --> 0:10:19.8
+And so that means the main savings you're going to get is
+
+0:10:19.8 --> 0:10:21.4
+from the compressed TXID.
+
+0:10:22.2 --> 0:10:25.1
+And so when I have to go through the TXID is that I have to
+
+0:10:25.1 --> 0:10:26.7
+index to the block height,
+
+0:10:27.0 --> 0:10:29.2
+and then inside the block I have to go through all the
+
+0:10:29.2 --> 0:10:32.6
+transactions and all the Vouts up to the index of the Vout
+
+0:10:32.6 --> 0:10:34.4
+that I'm looking for.
+
+0:10:35.0 --> 0:10:39.8
+And so that isn't entirely, how would I say it, intensive
+
+0:10:39.8 --> 0:10:42.7
+as far as CPU or memory usage,
+
+0:10:43.0 --> 0:10:46.8
+but it does require something, some usage.
+
+0:10:48.2 --> 0:10:51.6
+For the legacy inputs, though, if you are using those, you
+
+0:10:51.6 --> 0:10:53.6
+are going to have a bit more CPU usage
+
+0:10:53.6 --> 0:10:56.9
+because you have to recover the public key and then decomp
+
+0:10:56.9 --> 0:10:58.1
+ress the signature.
+
+0:11:00.3 --> 0:11:02.1
+Oh, and there's one other thing.
+
+0:11:02.1 --> 0:11:06.2
+If you have a lock time, instead of encoding the entire
+
+0:11:06.2 --> 0:11:07.9
+four-byte lock time,
+
+0:11:08.7 --> 0:11:12.7
+we'll just encode the two least significant bytes and then
+
+0:11:12.7 --> 0:11:14.8
+grind through the lock time,
+
+0:11:15.0 --> 0:11:19.1
+meaning that we try lock time plus one, plus two, plus
+
+0:11:19.1 --> 0:11:19.8
+three.
+
+0:11:20.1 --> 0:11:22.6
+And every time we do that, we have to regrind the signature
+
+0:11:22.6 --> 0:11:23.7
+to see if it works.
+
+0:11:24.2 --> 0:11:26.7
+And that can get pretty CPU intensive as well,
+
+0:11:27.1 --> 0:11:29.7
+although I don't suppose many transactions for stegan
+
+0:11:29.7 --> 0:11:32.1
+ography are going to require a lock time.
+
+0:11:33.4 --> 0:11:35.8
+You mentioned in your write-up somewhere, quote,
+
+0:11:36.3 --> 0:11:39.2
+that means high bandwidth connections will likely continue
+
+0:11:39.2 --> 0:11:41.6
+to use the regular transaction format
+
+0:11:41.6 --> 0:11:44.9
+and only low bandwidth transmission will use compressed
+
+0:11:44.9 --> 0:11:46.0
+transactions.
+
+0:11:46.5 --> 0:11:50.8
+So I guess that's a natural consequence of some of the
+
+0:11:50.8 --> 0:11:54.7
+intense CPU potential that you mentioned here.
+
+0:11:55.4 --> 0:11:58.8
+Right. So for historical transactions, like I was talking
+
+0:11:58.8 --> 0:11:59.2
+about,
+
+0:11:59.3 --> 0:12:01.6
+or like you were talking about the peer-to-peer compression
+
+0:12:01.6 --> 0:12:01.8
+,
+
+0:12:03.5 --> 0:12:09.1
+regrinding the public key recovery is not a very efficient
+
+0:12:09.1 --> 0:12:09.6
+way
+
+0:12:09.6 --> 0:12:12.8
+if you have to do that for every transaction at every block
+
+0:12:12.8 --> 0:12:13.0
+.
+
+0:12:13.6 --> 0:12:17.0
+If it's a one-off use case, you can get away with quite a
+
+0:12:17.0 --> 0:12:17.9
+bit of this stuff
+
+0:12:17.9 --> 0:12:21.5
+and you can use this compression schema for regular
+
+0:12:21.5 --> 0:12:22.8
+transactions.
+
+0:12:24.4 --> 0:12:29.5
+The only downside is it's an extra step and it saves you
+
+0:12:29.5 --> 0:12:32.5
+like 30% on your size.
+
+0:12:32.6 --> 0:12:37.3
+And if you have a high bandwidth channel, it's probably not
+
+0:12:37.3 --> 0:12:39.9
+worth the extra bit of complication.
+
+0:12:40.8 --> 0:12:43.0
+Is there any other feedback on the proposal or
+
+0:12:43.0 --> 0:12:44.2
+implementation
+
+0:12:44.2 --> 0:12:46.3
+that you think would be notable for the audience?
+
+0:12:47.0 --> 0:12:50.7
+Yeah. So for the ideal transaction that we would like to
+
+0:12:50.7 --> 0:12:52.5
+see sent through the compression,
+
+0:12:52.8 --> 0:12:54.3
+it's pretty simple.
+
+0:12:54.6 --> 0:12:57.6
+The scheme is just less than four inputs and less than four
+
+0:12:57.6 --> 0:12:58.1
+outputs.
+
+0:12:58.6 --> 0:13:03.0
+And then don't have a unique hash type, unique output
+
+0:13:03.0 --> 0:13:05.6
+script, a unique signing script.
+
+0:13:06.0 --> 0:13:07.4
+Pretty much keep it pretty generic.
+
+0:13:08.0 --> 0:13:11.7
+And we can get you up to 60 to 65 or more.
+
+0:13:11.8 --> 0:13:13.2
+I'm not sure on that yet.
+
+0:13:14.2 --> 0:13:15.3
+So for the same thing, we can get you up to 60% of
+
+0:13:15.3 --> 0:13:15.4
+compression,
+
+0:13:15.4 --> 0:13:18.8
+even for regular transactions that you'd like to send.
+
+0:13:20.0 --> 0:13:22.3
+Merck, for Nick, any other comments or questions before we
+
+0:13:22.3 --> 0:13:23.4
+move on to the newsletter?
+
+0:13:24.6 --> 0:13:25.8
+That sounds really cool.
+
+0:13:26.0 --> 0:13:29.3
+I was just wondering, so you said that it would be, of
+
+0:13:29.3 --> 0:13:31.8
+course, for low bandwidth.
+
+0:13:32.7 --> 0:13:33.9
+What would that be?
+
+0:13:34.1 --> 0:13:36.3
+So satellite, yes, I see that.
+
+0:13:36.4 --> 0:13:41.6
+Is this for transferring transactions via SMS in areas that
+
+0:13:41.6 --> 0:13:47.2
+don't have internet connections or putting, well, yeah.
+
+0:13:48.3 --> 0:13:51.5
+So as long as they have the ability to, as long as they
+
+0:13:51.5 --> 0:13:53.0
+have a full blockchain,
+
+0:13:53.3 --> 0:13:55.9
+they can get away with the compression schema and get
+
+0:13:55.9 --> 0:13:58.0
+significant compression out of it.
+
+0:13:58.6 --> 0:14:02.3
+If you don't have access to a blockchain or the ability to
+
+0:14:02.3 --> 0:14:04.8
+grind through the signature,
+
+0:14:05.3 --> 0:14:09.2
+which requires the Bitcoin core SECP256K1 library,
+
+0:14:09.6 --> 0:14:13.3
+you're not going to be able to use the compression schema.
+
+0:14:14.0 --> 0:14:17.4
+But yeah, there are places where if you have both of those,
+
+0:14:17.4 --> 0:14:19.5
+but you just can't transmit it over the internet,
+
+0:14:20.0 --> 0:14:24.0
+places that have capital control or places that want to tax
+
+0:14:24.0 --> 0:14:26.1
+remittances or something,
+
+0:14:26.3 --> 0:14:29.1
+and you want to just securely send off a transaction,
+
+0:14:29.8 --> 0:14:32.0
+then this schema is perfect.
+
+0:14:32.9 --> 0:14:35.8
+Tom, thanks for joining us and explaining your proposal.
+
+0:14:36.0 --> 0:14:38.1
+You're welcome to stay on, but if you have to drop, we
+
+0:14:38.1 --> 0:14:38.7
+understand.
+
+0:14:39.6 --> 0:14:40.6
+Thanks for joining us.
+
+0:14:41.3 --> 0:14:42.0
+Thank you for having me.
+
+0:14:43.9 --> 0:14:48.0
+Next item from the newsletter is privacy-enhanced cosigning
+
+0:14:48.0 --> 0:14:48.3
+.
+
+0:14:49.5 --> 0:14:53.6
+And we have the author of this mailing list post, Nick,
+
+0:14:53.6 --> 0:14:54.9
+here to talk about this.
+
+0:14:54.9 --> 0:14:58.2
+Nick, you posted on the Bitcoin Dev mailing list about how
+
+0:14:58.2 --> 0:15:01.9
+Frost can improve the privacy of users that use
+
+0:15:01.9 --> 0:15:04.3
+collaborative custody services,
+
+0:15:04.9 --> 0:15:08.9
+which in the write-up we referred to as cosigning services.
+
+0:15:09.5 --> 0:15:12.2
+Maybe to frame the discussion a bit,
+
+0:15:12.5 --> 0:15:16.7
+can you provide a description of a cosigning slash
+
+0:15:16.7 --> 0:15:18.9
+collaborative custody service
+
+0:15:18.9 --> 0:15:23.3
+and how privacy is bad currently for users using such a
+
+0:15:23.3 --> 0:15:24.3
+service?
+
+0:15:24.9 --> 0:15:25.5
+Yeah, sure.
+
+0:15:25.5 --> 0:15:29.2
+So I'll try to be careful not to name any specific services
+
+0:15:29.2 --> 0:15:29.5
+.
+
+0:15:30.0 --> 0:15:33.2
+But so the cosigning services as they're used today in
+
+0:15:33.2 --> 0:15:33.9
+Bitcoin,
+
+0:15:34.4 --> 0:15:36.7
+the idea is that you have a multi-sig,
+
+0:15:37.1 --> 0:15:40.1
+so maybe you have a two out of three multi-sig,
+
+0:15:40.5 --> 0:15:42.1
+and you keep two keys,
+
+0:15:42.2 --> 0:15:45.6
+and you give the third key to a third party.
+
+0:15:46.3 --> 0:15:49.7
+And what this means is that in your day-to-day Bitcoin
+
+0:15:49.7 --> 0:15:50.5
+operations,
+
+0:15:51.2 --> 0:15:52.4
+whenever you want to spend Bitcoin,
+
+0:15:52.4 --> 0:15:55.5
+Bitcoin you can sign on your two keys that you have.
+
+0:15:56.3 --> 0:15:58.9
+But if you were to ever lose one of those two keys,
+
+0:15:59.4 --> 0:16:02.8
+you could reach out to this third party cosigner
+
+0:16:02.8 --> 0:16:05.3
+and ask them to help you sign.
+
+0:16:05.5 --> 0:16:06.8
+So you produce one signature,
+
+0:16:07.2 --> 0:16:08.8
+and they produce the other signature,
+
+0:16:09.2 --> 0:16:10.8
+and then you're able to spend your funds,
+
+0:16:10.9 --> 0:16:12.1
+even though you've lost one key.
+
+0:16:12.8 --> 0:16:18.7
+So it's commonly most used as sort of a backup service that
+
+0:16:18.7 --> 0:16:20.8
+you can give a third party a key,
+
+0:16:21.0 --> 0:16:22.1
+and if you lose one,
+
+0:16:22.5 --> 0:16:24.7
+you can get the help with signing things.
+
+0:16:25.5 --> 0:16:27.5
+And maybe one thing to add is,
+
+0:16:28.0 --> 0:16:29.8
+so commonly at the moment,
+
+0:16:29.9 --> 0:16:31.9
+this is done through script multi-sig.
+
+0:16:32.6 --> 0:16:35.8
+And so script multi-sig,
+
+0:16:36.0 --> 0:16:38.0
+the way I like to think of it is,
+
+0:16:38.6 --> 0:16:44.2
+you have sort of like N smaller locks comprising a bigger
+
+0:16:44.2 --> 0:16:44.6
+lock
+
+0:16:44.6 --> 0:16:48.7
+that you need to unlock some threshold of these smaller
+
+0:16:48.7 --> 0:16:49.3
+locks,
+
+0:16:49.7 --> 0:16:51.8
+say three out of five or two out of three,
+
+0:16:52.2 --> 0:16:53.3
+in order to spend the Bitcoin.
+
+0:16:54.1 --> 0:16:59.1
+And because there are these sort of N public keys in the
+
+0:16:59.1 --> 0:17:00.4
+Bitcoin script
+
+0:17:00.4 --> 0:17:02.7
+that you have to publish on chain,
+
+0:17:02.8 --> 0:17:05.1
+this is a lot of flow-on effects for privacy.
+
+0:17:06.4 --> 0:17:09.2
+And so one of the things we're working on is Frost,
+
+0:17:09.4 --> 0:17:14.2
+and Frost is a cryptographic signing scheme
+
+0:17:14.2 --> 0:17:18.5
+that allows you to do a multi-sig through mathematics,
+
+0:17:18.9 --> 0:17:20.8
+as opposed to Bitcoin script.
+
+0:17:21.0 --> 0:17:24.9
+So the threshold nature comes from something called
+
+0:17:24.9 --> 0:17:26.3
+interpolation,
+
+0:17:26.5 --> 0:17:30.2
+as opposed to like codified conditions in Bitcoin script.
+
+0:17:31.0 --> 0:17:34.9
+And the really cool thing about Frost is that you have a
+
+0:17:34.9 --> 0:17:35.9
+single public key
+
+0:17:35.9 --> 0:17:37.7
+to represent the multi-sig,
+
+0:17:38.3 --> 0:17:43.7
+and you can have the private key to this single public key
+
+0:17:43.7 --> 0:17:47.1
+is sort of shared amongst multiple people or multiple
+
+0:17:47.1 --> 0:17:47.5
+devices.
+
+0:17:48.2 --> 0:17:52.7
+And so with Frost, this is still a very open and new area
+
+0:17:52.7 --> 0:17:53.6
+of research,
+
+0:17:53.8 --> 0:17:57.2
+but we believe it to be possible that you can create a
+
+0:17:57.2 --> 0:17:57.9
+Frost key
+
+0:17:57.9 --> 0:18:03.3
+and you can give a third party a secret share to this Frost
+
+0:18:03.3 --> 0:18:04.1
+key.
+
+0:18:05.1 --> 0:18:09.7
+And you may be able to do this in a way that they do not
+
+0:18:09.7 --> 0:18:10.3
+learn
+
+0:18:10.3 --> 0:18:12.2
+the public key of the Frost key.
+
+0:18:13.3 --> 0:18:15.9
+So maybe I'll backtrack a little bit here.
+
+0:18:16.0 --> 0:18:19.9
+The problem with script multi-sig co-signers at the moment
+
+0:18:19.9 --> 0:18:25.4
+is that you give them XPubs and public keys to your wallet.
+
+0:18:26.1 --> 0:18:28.5
+And using these XPubs,
+
+0:18:28.8 --> 0:18:32.9
+they can easily see all your behavior and activity on chain
+
+0:18:32.9 --> 0:18:33.1
+.
+
+0:18:33.5 --> 0:18:36.0
+So even if you don't need their help to sign anything,
+
+0:18:36.7 --> 0:18:39.4
+they can very easily monitor the Bitcoin blockchain
+
+0:18:39.4 --> 0:18:41.6
+and see what transactions you're making,
+
+0:18:42.0 --> 0:18:42.8
+who you're paying,
+
+0:18:43.4 --> 0:18:44.7
+what your balances are,
+
+0:18:44.8 --> 0:18:45.7
+and things like this.
+
+0:18:46.3 --> 0:18:47.1
+But with Frost,
+
+0:18:47.2 --> 0:18:49.9
+we believe it to be possible that you can give a third
+
+0:18:49.9 --> 0:18:50.3
+party
+
+0:18:50.3 --> 0:18:51.8
+a secret share
+
+0:18:51.8 --> 0:18:57.3
+and they do not actually have to know the public key
+
+0:18:57.3 --> 0:19:00.5
+or your wallet and your transactions and your balances.
+
+0:19:02.5 --> 0:19:03.1
+And yeah,
+
+0:19:03.2 --> 0:19:04.3
+so that's the general idea.
+
+0:19:05.0 --> 0:19:07.8
+And I think you may have touched on this,
+
+0:19:07.9 --> 0:19:11.4
+but I wanted to make sure that this was brought up as a
+
+0:19:11.4 --> 0:19:13.8
+privacy risk as well,
+
+0:19:13.8 --> 0:19:16.3
+as if you're using these co-signing or collaborative
+
+0:19:16.3 --> 0:19:17.5
+custody services,
+
+0:19:18.0 --> 0:19:19.2
+they could also,
+
+0:19:19.7 --> 0:19:20.2
+I guess,
+
+0:19:20.3 --> 0:19:21.9
+depending on what they're signing for,
+
+0:19:22.0 --> 0:19:24.1
+because they can kind of see the details of what they're
+
+0:19:24.1 --> 0:19:24.5
+signing for,
+
+0:19:24.6 --> 0:19:29.3
+they could decide that based on past on-chain behavior,
+
+0:19:29.6 --> 0:19:36.5
+like a coin join or the enforcement of blacklists for UTXOs
+
+0:19:36.5 --> 0:19:38.0
+or addresses,
+
+0:19:38.4 --> 0:19:40.6
+they could also just refuse to sign them, right?
+
+0:19:40.8 --> 0:19:41.8
+Right, exactly.
+
+0:19:42.4 --> 0:19:42.6
+So yeah,
+
+0:19:42.6 --> 0:19:44.9
+this is sort of a second concern,
+
+0:19:44.9 --> 0:19:49.6
+is that in the event that you do need help from the co-s
+
+0:19:49.6 --> 0:19:49.9
+igner
+
+0:19:49.9 --> 0:19:52.2
+to sign a Bitcoin transaction,
+
+0:19:52.5 --> 0:19:53.0
+like, you know,
+
+0:19:53.0 --> 0:19:54.8
+you've lost one of your keys and you reach out to them,
+
+0:19:54.8 --> 0:19:55.1
+you say,
+
+0:19:55.5 --> 0:19:55.6
+hey,
+
+0:19:55.6 --> 0:19:57.2
+can you please help me sign this transaction?
+
+0:19:58.2 --> 0:20:01.3
+In the existing co-signer services,
+
+0:20:01.3 --> 0:20:04.2
+you need to present this transaction to them so that they
+
+0:20:04.2 --> 0:20:04.8
+can sign it.
+
+0:20:05.4 --> 0:20:05.7
+And yeah,
+
+0:20:05.7 --> 0:20:06.2
+as you say,
+
+0:20:06.3 --> 0:20:09.7
+this sort of presents this possible challenge that,
+
+0:20:09.8 --> 0:20:11.2
+you know,
+
+0:20:11.2 --> 0:20:15.1
+the state or the company itself could enforce rules such as
+
+0:20:15.1 --> 0:20:15.3
+,
+
+0:20:15.3 --> 0:20:15.5
+you know,
+
+0:20:15.7 --> 0:20:18.9
+or we're no longer going to sign any transactions that have
+
+0:20:18.9 --> 0:20:20.9
+been involved in coin joins,
+
+0:20:21.2 --> 0:20:25.0
+or we're not going to sign any transactions that aren't KYC
+
+0:20:25.0 --> 0:20:26.2
+, UTXOs,
+
+0:20:26.6 --> 0:20:27.7
+or anything like this.
+
+0:20:28.8 --> 0:20:31.0
+So this is an additional concern.
+
+0:20:31.0 --> 0:20:35.2
+And we think with Frost and something called blind
+
+0:20:35.2 --> 0:20:36.4
+signatures,
+
+0:20:37.2 --> 0:20:39.7
+it may be possible that you can,
+
+0:20:40.3 --> 0:20:43.4
+in the event you do need to reach out to this co-signer to
+
+0:20:43.4 --> 0:20:45.2
+sign your transaction,
+
+0:20:45.9 --> 0:20:50.2
+you can disguise or hide the message,
+
+0:20:50.4 --> 0:20:52.3
+the transaction you're asking them to sign.
+
+0:20:52.8 --> 0:20:58.7
+They sign it and then you receive this blinded signature
+
+0:20:58.7 --> 0:21:03.7
+back and you can unblind it and you have a valid signature
+
+0:21:03.7 --> 0:21:06.5
+on this transaction,
+
+0:21:06.7 --> 0:21:09.6
+but they never learned what they actually signed.
+
+0:21:10.5 --> 0:21:12.0
+And so this could be quite powerful if,
+
+0:21:12.0 --> 0:21:12.1
+yeah,
+
+0:21:12.2 --> 0:21:16.2
+if your co-signer service was being,
+
+0:21:16.2 --> 0:21:16.4
+you know,
+
+0:21:16.4 --> 0:21:18.5
+subject to heavy regulation or,
+
+0:21:18.5 --> 0:21:21.5
+or enforcement of,
+
+0:21:21.5 --> 0:21:23.1
+of on chain,
+
+0:21:23.4 --> 0:21:24.2
+you know,
+
+0:21:24.4 --> 0:21:26.6
+chain analysis and things like this.
+
+0:21:27.1 --> 0:21:32.1
+So currently co-signing services can see all my activity,
+
+0:21:32.3 --> 0:21:35.3
+regardless of their participation in co-signing.
+
+0:21:35.5 --> 0:21:38.5
+And they can also then see what they're signing and there's
+
+0:21:38.5 --> 0:21:42.3
+privacy and potentially censorship that falls out of that.
+
+0:21:42.3 --> 0:21:43.5
+Your proposal,
+
+0:21:43.8 --> 0:21:45.4
+I guess,
+
+0:21:45.5 --> 0:21:47.2
+solves both of those problems.
+
+0:21:48.2 --> 0:21:49.4
+The first one,
+
+0:21:49.6 --> 0:21:49.8
+they don't,
+
+0:21:49.9 --> 0:21:52.1
+they don't see your transaction history.
+
+0:21:52.8 --> 0:21:53.9
+And the second one,
+
+0:21:54.1 --> 0:21:56.8
+they don't see exactly what they're signing.
+
+0:21:57.0 --> 0:22:00.0
+So they don't know what the transaction is either.
+
+0:22:00.6 --> 0:22:04.2
+And this is all achieved using some of this new frost
+
+0:22:04.2 --> 0:22:07.4
+signature threshold technology.
+
+0:22:07.4 --> 0:22:08.6
+In addition to,
+
+0:22:08.7 --> 0:22:12.3
+I guess some additional blinding techniques that you've
+
+0:22:12.3 --> 0:22:14.1
+talked about in the proposal.
+
+0:22:15.0 --> 0:22:15.1
+Yeah,
+
+0:22:15.2 --> 0:22:15.5
+exactly.
+
+0:22:15.7 --> 0:22:19.1
+I would like to state that I don't know if I was the first
+
+0:22:19.1 --> 0:22:21.0
+person to come up with this idea.
+
+0:22:21.2 --> 0:22:24.3
+I think maybe Steve Myers and Lloyd Fournier might've put
+
+0:22:24.3 --> 0:22:26.8
+it up in the air at some stage and I've just sort of been
+
+0:22:26.8 --> 0:22:27.7
+the one to write it down.
+
+0:22:29.0 --> 0:22:29.3
+And yes,
+
+0:22:29.4 --> 0:22:30.4
+exactly like you say.
+
+0:22:30.6 --> 0:22:30.8
+So,
+
+0:22:30.8 --> 0:22:31.9
+so with frost,
+
+0:22:32.3 --> 0:22:35.5
+this allows you to give a third party,
+
+0:22:35.5 --> 0:22:39.7
+a secret share to the multi-signature without them learning
+
+0:22:39.7 --> 0:22:40.4
+of your,
+
+0:22:40.4 --> 0:22:42.7
+your wallets and your balances and your transactions.
+
+0:22:43.1 --> 0:22:46.5
+And then with blind Schnorr signatures or some modification
+
+0:22:46.5 --> 0:22:50.1
+of blind Schnorr signatures that makes them compatible with
+
+0:22:50.1 --> 0:22:50.8
+frost.
+
+0:22:51.1 --> 0:22:54.5
+This allows you to ask this co-signing service to sign
+
+0:22:54.5 --> 0:22:58.4
+something without them learning of actually the transaction
+
+0:22:58.4 --> 0:22:59.7
+they're signing.
+
+0:23:00.4 --> 0:23:01.5
+And I guess in theory,
+
+0:23:01.6 --> 0:23:05.0
+you could ask them to sign something and,
+
+0:23:05.0 --> 0:23:05.7
+you know,
+
+0:23:05.7 --> 0:23:06.6
+see if they sign it,
+
+0:23:06.6 --> 0:23:09.6
+but you don't even need to necessarily broadcast what they
+
+0:23:09.6 --> 0:23:13.0
+sign is like a way to see if they would sign it or to maybe
+
+0:23:13.0 --> 0:23:16.0
+obfuscate any information they have on you about when you
+
+0:23:16.0 --> 0:23:18.8
+ask for signatures and timing attacks or something like
+
+0:23:18.8 --> 0:23:19.2
+that.
+
+0:23:19.5 --> 0:23:20.1
+Very true.
+
+0:23:20.2 --> 0:23:20.4
+That's,
+
+0:23:20.4 --> 0:23:21.5
+that's a really cool idea actually.
+
+0:23:22.0 --> 0:23:24.6
+And actually there's one other thing I haven't thought so
+
+0:23:24.6 --> 0:23:28.6
+much about that maybe like these co-signing services as
+
+0:23:28.6 --> 0:23:30.2
+they exist today.
+
+0:23:30.2 --> 0:23:30.9
+Like if you,
+
+0:23:31.1 --> 0:23:33.6
+if you say you lose a key and you ask,
+
+0:23:34.0 --> 0:23:34.0
+Hey,
+
+0:23:34.1 --> 0:23:35.7
+can you please help me sign this transaction?
+
+0:23:35.7 --> 0:23:37.4
+And maybe this transaction is like,
+
+0:23:37.4 --> 0:23:37.8
+you know,
+
+0:23:37.8 --> 0:23:38.9
+millions of dollars of Bitcoin.
+
+0:23:39.1 --> 0:23:41.9
+Maybe they could sort of blackmail you and say,
+
+0:23:41.9 --> 0:23:42.1
+Oh,
+
+0:23:42.1 --> 0:23:43.9
+we're not going to sign this unless you,
+
+0:23:44.0 --> 0:23:44.4
+you know,
+
+0:23:44.5 --> 0:23:47.9
+you add a 10 Bitcoin output to us.
+
+0:23:48.1 --> 0:23:48.4
+Um,
+
+0:23:48.4 --> 0:23:51.3
+they can sort of hold you hostage in a situation like this
+
+0:23:51.3 --> 0:23:53.8
+because they know that you've lost a key and,
+
+0:23:54.4 --> 0:23:54.7
+uh,
+
+0:23:55.2 --> 0:23:55.6
+and,
+
+0:23:55.7 --> 0:23:56.3
+and they can,
+
+0:23:56.4 --> 0:23:56.5
+yeah,
+
+0:23:56.5 --> 0:23:56.8
+they can,
+
+0:23:56.9 --> 0:23:58.3
+so they've got a sort of advantage on you.
+
+0:23:58.4 --> 0:23:58.9
+But if it's,
+
+0:23:58.9 --> 0:23:59.6
+if it's blind,
+
+0:23:59.6 --> 0:24:00.6
+then,
+
+0:24:00.6 --> 0:24:01.1
+you know,
+
+0:24:01.1 --> 0:24:03.8
+they would not be able to know what the transaction is,
+
+0:24:03.8 --> 0:24:05.2
+or maybe like you say,
+
+0:24:05.2 --> 0:24:06.9
+you might not even actually need to make,
+
+0:24:06.9 --> 0:24:07.3
+uh,
+
+0:24:07.3 --> 0:24:08.9
+this transaction at this point in time,
+
+0:24:08.9 --> 0:24:09.9
+you might just be doing it,
+
+0:24:09.9 --> 0:24:10.5
+uh,
+
+0:24:10.5 --> 0:24:11.0
+like you say,
+
+0:24:11.0 --> 0:24:11.5
+to sort of,
+
+0:24:11.5 --> 0:24:12.0
+uh,
+
+0:24:12.0 --> 0:24:13.4
+check that the service is running or,
+
+0:24:13.5 --> 0:24:13.8
+or,
+
+0:24:13.8 --> 0:24:14.2
+um,
+
+0:24:14.2 --> 0:24:17.1
+to sort of hide the fact that in the future,
+
+0:24:17.1 --> 0:24:18.6
+maybe when you do use this service,
+
+0:24:18.6 --> 0:24:20.9
+they won't be able to tell that,
+
+0:24:20.9 --> 0:24:21.4
+you know,
+
+0:24:21.4 --> 0:24:22.4
+which time,
+
+0:24:22.4 --> 0:24:24.8
+which signature request you actually used,
+
+0:24:24.8 --> 0:24:25.3
+uh,
+
+0:24:25.3 --> 0:24:26.0
+down the track.
+
+0:24:26.9 --> 0:24:27.3
+Nick,
+
+0:24:27.4 --> 0:24:28.0
+it sounds,
+
+0:24:28.0 --> 0:24:28.6
+um,
+
+0:24:29.1 --> 0:24:30.0
+too good to be true.
+
+0:24:30.1 --> 0:24:30.9
+It sounds magical.
+
+0:24:31.8 --> 0:24:32.2
+Um,
+
+0:24:32.2 --> 0:24:36.5
+maybe you can get into some of the known potential issues
+
+0:24:36.5 --> 0:24:36.8
+or,
+
+0:24:36.8 --> 0:24:38.0
+or downsides of this.
+
+0:24:38.0 --> 0:24:38.6
+And then,
+
+0:24:38.6 --> 0:24:39.2
+um,
+
+0:24:39.2 --> 0:24:41.8
+maybe also some of the things that maybe we don't know yet
+
+0:24:41.8 --> 0:24:42.9
+that people need to
+
+0:24:42.9 --> 0:24:43.5
+opine on.
+
+0:24:43.6 --> 0:24:46.4
+I know you mentioned that with the blind snore signature
+
+0:24:46.4 --> 0:24:46.9
+scheme,
+
+0:24:46.9 --> 0:24:50.4
+there's potential attack vectors with multiple concurrent
+
+0:24:50.4 --> 0:24:51.4
+signing requests.
+
+0:24:52.0 --> 0:24:53.8
+And I see Merch has his hand up.
+
+0:24:53.9 --> 0:24:55.4
+Maybe Merch wants to jump in here.
+
+0:24:56.0 --> 0:24:56.2
+Yeah.
+
+0:24:56.3 --> 0:24:57.3
+I just want to,
+
+0:24:58.1 --> 0:24:59.6
+maybe you go first,
+
+0:24:59.7 --> 0:24:59.8
+Nick.
+
+0:25:00.2 --> 0:25:00.5
+Uh,
+
+0:25:00.5 --> 0:25:00.6
+yeah,
+
+0:25:00.6 --> 0:25:01.0
+I was just,
+
+0:25:01.1 --> 0:25:01.9
+I was just going to say,
+
+0:25:02.0 --> 0:25:02.3
+um,
+
+0:25:02.3 --> 0:25:02.5
+so yeah,
+
+0:25:02.5 --> 0:25:03.7
+this is all very,
+
+0:25:03.7 --> 0:25:04.3
+uh,
+
+0:25:04.6 --> 0:25:07.6
+sort of rough cryptography schemes and I'm not a trained
+
+0:25:07.6 --> 0:25:08.8
+cryptographer.
+
+0:25:08.8 --> 0:25:10.3
+So I do need people,
+
+0:25:10.3 --> 0:25:11.2
+uh,
+
+0:25:11.2 --> 0:25:12.3
+to look at this who are,
+
+0:25:12.3 --> 0:25:12.5
+you know,
+
+0:25:12.5 --> 0:25:14.4
+sort of more knowledgeable about the stuff than I am.
+
+0:25:14.8 --> 0:25:15.5
+And yes,
+
+0:25:15.8 --> 0:25:17.0
+blind snore signatures,
+
+0:25:17.7 --> 0:25:18.0
+uh,
+
+0:25:18.4 --> 0:25:22.7
+they do have this sort of problem that if you have many
+
+0:25:22.7 --> 0:25:23.5
+signing,
+
+0:25:23.7 --> 0:25:25.1
+requests in parallel,
+
+0:25:25.1 --> 0:25:26.2
+uh,
+
+0:25:26.2 --> 0:25:27.8
+it can be possible to,
+
+0:25:28.0 --> 0:25:30.4
+so if you have like five or maybe,
+
+0:25:30.4 --> 0:25:32.9
+maybe 50 signature requests happening in parallel,
+
+0:25:32.9 --> 0:25:33.9
+uh,
+
+0:25:33.9 --> 0:25:37.3
+it could be possible for the blind signing server to create
+
+0:25:37.3 --> 0:25:37.5
+,
+
+0:25:37.5 --> 0:25:38.1
+uh,
+
+0:25:38.1 --> 0:25:39.3
+a 51st signature.
+
+0:25:39.3 --> 0:25:41.4
+So one more signature than you requested,
+
+0:25:41.4 --> 0:25:42.1
+uh,
+
+0:25:42.1 --> 0:25:43.7
+which sort of allows for a forgery.
+
+0:25:43.7 --> 0:25:44.3
+Um,
+
+0:25:44.3 --> 0:25:46.8
+and there is a trick that you can use to,
+
+0:25:46.8 --> 0:25:47.4
+to,
+
+0:25:47.4 --> 0:25:48.1
+uh,
+
+0:25:48.4 --> 0:25:49.5
+prevent this from happening.
+
+0:25:50.1 --> 0:25:50.7
+Um,
+
+0:25:50.9 --> 0:25:51.4
+and,
+
+0:25:51.6 --> 0:25:55.3
+and one approach that I was thinking of is just to disallow
+
+0:25:55.3 --> 0:25:57.0
+parallel signing
+
+0:25:57.0 --> 0:25:57.5
+requests.
+
+0:25:57.5 --> 0:26:00.4
+So for each input on a Bitcoin transaction that you need
+
+0:26:00.4 --> 0:26:01.3
+signed from this
+
+0:26:01.3 --> 0:26:02.3
+co-signing service,
+
+0:26:02.3 --> 0:26:04.7
+you could enforce that,
+
+0:26:04.7 --> 0:26:05.5
+uh,
+
+0:26:05.5 --> 0:26:05.5
+uh,
+
+0:26:05.5 --> 0:26:05.9
+uh,
+
+0:26:05.9 --> 0:26:07.7
+they only happen one at a time and you,
+
+0:26:07.8 --> 0:26:08.4
+and you don't,
+
+0:26:08.4 --> 0:26:09.0
+uh,
+
+0:26:09.0 --> 0:26:11.1
+respond to old requests and,
+
+0:26:11.2 --> 0:26:12.2
+or with old,
+
+0:26:12.2 --> 0:26:12.7
+uh,
+
+0:26:13.1 --> 0:26:14.9
+blinded nonsense and things like this.
+
+0:26:14.9 --> 0:26:15.4
+Uh,
+
+0:26:15.4 --> 0:26:15.7
+but yeah,
+
+0:26:15.8 --> 0:26:16.3
+much.
+
+0:26:16.7 --> 0:26:17.2
+Yeah.
+
+0:26:17.2 --> 0:26:17.9
+You have a question.
+
+0:26:18.1 --> 0:26:18.7
+Yeah.
+
+0:26:18.7 --> 0:26:19.6
+More of a comment.
+
+0:26:19.7 --> 0:26:20.0
+Um,
+
+0:26:20.0 --> 0:26:23.2
+you mentioned early on that your scheme that you're
+
+0:26:23.2 --> 0:26:24.5
+thinking of involves
+
+0:26:24.5 --> 0:26:28.0
+the user having two keys and generally signing,
+
+0:26:28.0 --> 0:26:28.9
+uh,
+
+0:26:29.0 --> 0:26:32.4
+their own transactions by themselves and then only falling
+
+0:26:32.4 --> 0:26:33.1
+back to the
+
+0:26:33.1 --> 0:26:35.1
+third key as a backup.
+
+0:26:35.3 --> 0:26:39.8
+And I wanted to point out that I think most two or three,
+
+0:26:39.8 --> 0:26:40.7
+uh,
+
+0:26:40.7 --> 0:26:44.7
+multi-sick signatures or in transactions these days are,
+
+0:26:44.8 --> 0:26:45.8
+uh,
+
+0:26:46.0 --> 0:26:48.9
+rather the other way around where the,
+
+0:26:49.1 --> 0:26:55.0
+scheme is often that the user has one or two keys and they
+
+0:26:55.0 --> 0:26:55.5
+usually
+
+0:26:55.5 --> 0:26:58.8
+co-sign with an active service provider.
+
+0:26:58.8 --> 0:27:02.3
+So that the two keys would be from the user and from the
+
+0:27:02.3 --> 0:27:02.9
+service
+
+0:27:02.9 --> 0:27:06.4
+provider and the service provider would run checks on the
+
+0:27:06.4 --> 0:27:07.4
+transactions to,
+
+0:27:07.4 --> 0:27:08.2
+uh,
+
+0:27:08.2 --> 0:27:10.2
+make sure that the user authenticated,
+
+0:27:10.2 --> 0:27:10.7
+uh,
+
+0:27:10.7 --> 0:27:14.5
+that not too much money is flowing out at the same time,
+
+0:27:14.5 --> 0:27:15.4
+um,
+
+0:27:15.4 --> 0:27:15.9
+like to,
+
+0:27:16.0 --> 0:27:17.7
+to protect against breaches.
+
+0:27:18.0 --> 0:27:21.4
+And the user would fall back to the third key themselves,
+
+0:27:21.4 --> 0:27:22.4
+uh,
+
+0:27:22.4 --> 0:27:26.4
+either when they get censored or when,
+
+0:27:26.4 --> 0:27:27.4
+um,
+
+0:27:27.6 --> 0:27:31.0
+they want to make a large payment and want to authenticate
+
+0:27:31.0 --> 0:27:32.0
+with both of their
+
+0:27:32.0 --> 0:27:32.4
+keys.
+
+0:27:32.6 --> 0:27:33.2
+Uh,
+
+0:27:33.2 --> 0:27:34.5
+so I was wondering how your,
+
+0:27:34.6 --> 0:27:37.0
+your approach is compatible with that sort of business
+
+0:27:37.0 --> 0:27:37.4
+setup.
+
+0:27:37.9 --> 0:27:38.4
+Yeah,
+
+0:27:38.4 --> 0:27:38.9
+that's a,
+
+0:27:38.9 --> 0:27:39.9
+that's a really good point.
+
+0:27:40.1 --> 0:27:40.6
+Um,
+
+0:27:41.0 --> 0:27:41.4
+so yeah,
+
+0:27:41.4 --> 0:27:41.6
+there,
+
+0:27:41.6 --> 0:27:44.7
+there's this other aspect of collaborative custody or co-s
+
+0:27:44.7 --> 0:27:45.6
+igning that,
+
+0:27:45.6 --> 0:27:46.6
+uh,
+
+0:27:46.6 --> 0:27:50.5
+you're using them to enact a spending policy,
+
+0:27:50.5 --> 0:27:51.6
+um,
+
+0:27:51.6 --> 0:27:52.8
+on your Bitcoin transactions.
+
+0:27:52.8 --> 0:27:53.6
+So like you say,
+
+0:27:53.6 --> 0:27:56.5
+you might have some like a spending limit per day and
+
+0:27:56.5 --> 0:27:58.6
+exactly with,
+
+0:27:58.7 --> 0:27:59.3
+with a blind,
+
+0:27:59.3 --> 0:27:59.9
+uh,
+
+0:27:59.9 --> 0:28:01.5
+co-signing service like this.
+
+0:28:01.5 --> 0:28:02.0
+Um,
+
+0:28:02.0 --> 0:28:02.4
+um,
+
+0:28:02.9 --> 0:28:05.4
+I haven't thought of any way that you would possibly be
+
+0:28:05.4 --> 0:28:06.8
+able to enact policies
+
+0:28:06.8 --> 0:28:07.3
+like this.
+
+0:28:07.8 --> 0:28:08.0
+Um,
+
+0:28:08.0 --> 0:28:09.0
+so from my perspective,
+
+0:28:09.0 --> 0:28:11.0
+it was much more from the,
+
+0:28:11.0 --> 0:28:12.3
+the backup and,
+
+0:28:12.4 --> 0:28:12.6
+uh,
+
+0:28:13.0 --> 0:28:13.3
+uh,
+
+0:28:13.3 --> 0:28:16.5
+sort of emergency scenario that you can distribute some
+
+0:28:16.5 --> 0:28:17.7
+keys to people and,
+
+0:28:17.7 --> 0:28:18.2
+uh,
+
+0:28:18.2 --> 0:28:19.3
+you only really need them.
+
+0:28:19.3 --> 0:28:19.4
+Um,
+
+0:28:19.6 --> 0:28:21.5
+you only really ask them to sign if you have to.
+
+0:28:22.0 --> 0:28:22.2
+Um,
+
+0:28:22.5 --> 0:28:23.3
+and I think,
+
+0:28:23.6 --> 0:28:24.4
+I'm not sure,
+
+0:28:24.4 --> 0:28:26.6
+but I think one of the co-sign,
+
+0:28:26.7 --> 0:28:27.1
+the major,
+
+0:28:27.1 --> 0:28:29.1
+major co-signing services used today,
+
+0:28:29.1 --> 0:28:30.5
+uh,
+
+0:28:30.9 --> 0:28:31.4
+is,
+
+0:28:31.5 --> 0:28:33.0
+is sort of like focused like as,
+
+0:28:33.0 --> 0:28:34.3
+as this sort of backup service.
+
+0:28:34.3 --> 0:28:36.8
+And I think one of the other one is more like,
+
+0:28:36.9 --> 0:28:37.0
+yeah,
+
+0:28:37.0 --> 0:28:37.2
+this,
+
+0:28:37.2 --> 0:28:38.0
+uh,
+
+0:28:38.0 --> 0:28:39.2
+frequent co-signing,
+
+0:28:39.2 --> 0:28:40.3
+um,
+
+0:28:40.5 --> 0:28:40.9
+and,
+
+0:28:41.0 --> 0:28:41.5
+and,
+
+0:28:41.5 --> 0:28:41.7
+uh,
+
+0:28:41.7 --> 0:28:42.7
+use it more of like a,
+
+0:28:42.7 --> 0:28:42.8
+yeah,
+
+0:28:42.8 --> 0:28:43.8
+a policy setup.
+
+0:28:44.0 --> 0:28:44.4
+Uh,
+
+0:28:44.4 --> 0:28:44.6
+yeah,
+
+0:28:44.6 --> 0:28:45.6
+really good question.
+
+0:28:45.8 --> 0:28:46.0
+So yeah,
+
+0:28:46.0 --> 0:28:46.2
+I don't,
+
+0:28:46.2 --> 0:28:47.3
+I don't think it's quite compatible.
+
+0:28:47.6 --> 0:28:47.9
+Um,
+
+0:28:48.1 --> 0:28:49.1
+that you can't,
+
+0:28:49.2 --> 0:28:50.4
+you can't really enact policies.
+
+0:28:50.6 --> 0:28:53.3
+You can enact things like user authentication or,
+
+0:28:53.3 --> 0:28:54.1
+um,
+
+0:28:54.5 --> 0:28:56.8
+things outside of the Bitcoin transaction.
+
+0:28:57.4 --> 0:28:57.7
+Uh,
+
+0:28:57.7 --> 0:29:01.0
+maybe like one idea I had was that maybe you could,
+
+0:29:01.0 --> 0:29:01.8
+uh,
+
+0:29:01.8 --> 0:29:03.0
+have to have some,
+
+0:29:03.3 --> 0:29:07.2
+some number of the multi-sig parties to,
+
+0:29:07.2 --> 0:29:07.8
+to,
+
+0:29:07.9 --> 0:29:08.2
+you know,
+
+0:29:08.3 --> 0:29:09.0
+authenticate.
+
+0:29:09.6 --> 0:29:10.1
+Uh,
+
+0:29:10.2 --> 0:29:12.6
+and then only then would the,
+
+0:29:12.6 --> 0:29:15.2
+the co-signing service agree to sign something,
+
+0:29:15.4 --> 0:29:15.9
+uh,
+
+0:29:15.9 --> 0:29:16.4
+things like this.
+
+0:29:16.5 --> 0:29:16.7
+But yeah,
+
+0:29:16.7 --> 0:29:17.8
+you can't sort of enforce,
+
+0:29:17.9 --> 0:29:18.1
+you know,
+
+0:29:18.2 --> 0:29:18.4
+oh,
+
+0:29:18.7 --> 0:29:19.0
+uh,
+
+0:29:19.0 --> 0:29:22.0
+this transaction has to spend less than one Bitcoin or,
+
+0:29:22.1 --> 0:29:23.1
+or things like this.
+
+0:29:23.3 --> 0:29:24.9
+I was just thinking about it.
+
+0:29:24.9 --> 0:29:27.5
+Maybe you could have a range proof that allows for
+
+0:29:27.5 --> 0:29:28.7
+something like that.
+
+0:29:29.2 --> 0:29:29.6
+Um,
+
+0:29:29.7 --> 0:29:32.9
+like you prove that the outputs are within a certain range,
+
+0:29:32.9 --> 0:29:33.7
+uh,
+
+0:29:33.7 --> 0:29:36.0
+but that would get hairy if for example,
+
+0:29:36.0 --> 0:29:37.8
+more goes back to the change.
+
+0:29:38.0 --> 0:29:38.9
+But anyway,
+
+0:29:39.2 --> 0:29:40.2
+thank you for,
+
+0:29:40.2 --> 0:29:41.3
+for elaborating your,
+
+0:29:41.5 --> 0:29:42.6
+your scheme and your thoughts.
+
+0:29:42.8 --> 0:29:42.9
+No,
+
+0:29:42.9 --> 0:29:43.2
+thanks.
+
+0:29:43.2 --> 0:29:44.7
+It's a really important question.
+
+0:29:45.1 --> 0:29:45.5
+Um,
+
+0:29:45.5 --> 0:29:45.9
+because yeah,
+
+0:29:45.9 --> 0:29:46.0
+um,
+
+0:29:46.0 --> 0:29:46.0
+because yeah,
+
+0:29:46.0 --> 0:29:47.1
+from my perspective,
+
+0:29:47.1 --> 0:29:47.6
+like I,
+
+0:29:47.7 --> 0:29:47.9
+and I've,
+
+0:29:47.9 --> 0:29:50.4
+I've learned this more and more is that a lot of people use
+
+0:29:50.4 --> 0:29:51.2
+these co-signing
+
+0:29:51.2 --> 0:29:52.6
+services as like,
+
+0:29:52.6 --> 0:29:53.6
+uh,
+
+0:29:53.6 --> 0:29:55.0
+sort of a helping hand with,
+
+0:29:55.0 --> 0:29:55.6
+with Bitcoin.
+
+0:29:55.7 --> 0:29:55.9
+You know,
+
+0:29:55.9 --> 0:29:56.0
+they,
+
+0:29:56.4 --> 0:29:57.0
+they can,
+
+0:29:57.3 --> 0:29:57.7
+um,
+
+0:29:58.0 --> 0:30:02.1
+they have hold sort of backup things for you and they can,
+
+0:30:02.1 --> 0:30:02.4
+you know,
+
+0:30:02.4 --> 0:30:02.6
+yeah,
+
+0:30:02.6 --> 0:30:05.2
+check that you're not spending too much or sending money to
+
+0:30:05.2 --> 0:30:05.5
+a,
+
+0:30:05.5 --> 0:30:06.7
+to a scam or,
+
+0:30:06.7 --> 0:30:07.8
+or things like this.
+
+0:30:08.0 --> 0:30:08.4
+Uh,
+
+0:30:08.4 --> 0:30:11.2
+and these things are sort of completely separate to,
+
+0:30:11.3 --> 0:30:12.5
+to a private,
+
+0:30:12.5 --> 0:30:13.2
+uh,
+
+0:30:13.3 --> 0:30:14.4
+co-signing service.
+
+0:30:14.9 --> 0:30:15.3
+Yeah.
+
+0:30:15.3 --> 0:30:15.5
+Yeah.
+
+0:30:15.6 --> 0:30:15.9
+I think.
+
+0:30:16.6 --> 0:30:17.0
+Sorry,
+
+0:30:17.2 --> 0:30:17.5
+Mike.
+
+0:30:18.2 --> 0:30:18.7
+Yeah.
+
+0:30:18.7 --> 0:30:21.8
+I was just going to say without passing any value judgments
+
+0:30:21.8 --> 0:30:22.0
+,
+
+0:30:22.0 --> 0:30:24.8
+I think it might add a bit of clarity to provide a couple
+
+0:30:24.8 --> 0:30:25.7
+examples.
+
+0:30:25.9 --> 0:30:27.8
+At least they come to my mind,
+
+0:30:27.9 --> 0:30:28.7
+like something like,
+
+0:30:28.7 --> 0:30:29.6
+um,
+
+0:30:29.6 --> 0:30:30.5
+green wallet.
+
+0:30:30.7 --> 0:30:34.1
+I believe everything needs to be,
+
+0:30:34.1 --> 0:30:34.6
+uh,
+
+0:30:34.6 --> 0:30:35.9
+co-signed by the,
+
+0:30:35.9 --> 0:30:36.6
+the second,
+
+0:30:36.6 --> 0:30:38.2
+uh,
+
+0:30:38.2 --> 0:30:39.2
+external key.
+
+0:30:39.2 --> 0:30:40.5
+So your day-to-day is like,
+
+0:30:40.6 --> 0:30:42.9
+is being signed by a third party service.
+
+0:30:42.9 --> 0:30:45.3
+I believe that it maybe does SMS authentication or
+
+0:30:45.3 --> 0:30:46.5
+something like that.
+
+0:30:46.8 --> 0:30:47.2
+Um,
+
+0:30:47.3 --> 0:30:47.4
+and,
+
+0:30:47.5 --> 0:30:50.5
+and the default is to use the third party service for
+
+0:30:50.5 --> 0:30:51.2
+normal transacting.
+
+0:30:52.2 --> 0:30:55.2
+That may be the case also with something like BitGo,
+
+0:30:55.6 --> 0:30:57.7
+whereas you have the other end of collaborative custody,
+
+0:30:57.7 --> 0:30:58.9
+which is more,
+
+0:30:58.9 --> 0:30:59.7
+um,
+
+0:30:59.7 --> 0:31:03.1
+I think what Nick was getting to with this use case of
+
+0:31:03.1 --> 0:31:04.2
+something like
+
+0:31:04.2 --> 0:31:06.2
+CASA or unchained,
+
+0:31:06.2 --> 0:31:10.3
+where the assumption is that that key is not going to be
+
+0:31:10.3 --> 0:31:11.4
+used unless there's
+
+0:31:11.4 --> 0:31:13.4
+some sort of an emergency or,
+
+0:31:13.4 --> 0:31:14.9
+or loss of information,
+
+0:31:14.9 --> 0:31:15.4
+which,
+
+0:31:16.1 --> 0:31:16.5
+um,
+
+0:31:16.5 --> 0:31:18.2
+while at a technical level,
+
+0:31:18.2 --> 0:31:19.6
+some of these things are similar,
+
+0:31:19.6 --> 0:31:20.2
+or like the,
+
+0:31:20.2 --> 0:31:20.9
+the use cases,
+
+0:31:20.9 --> 0:31:24.3
+one relies heavily on that additional signer,
+
+0:31:24.9 --> 0:31:25.7
+third party signer,
+
+0:31:25.7 --> 0:31:29.1
+and one relies on the third party signer as sort of a fall
+
+0:31:29.1 --> 0:31:30.0
+back case.
+
+0:31:30.2 --> 0:31:30.6
+Yeah.
+
+0:31:30.6 --> 0:31:31.0
+Well said.
+
+0:31:31.8 --> 0:31:33.6
+I know we didn't want to name names and I don't like naming
+
+0:31:33.6 --> 0:31:34.1
+names,
+
+0:31:34.2 --> 0:31:35.2
+but I think that's,
+
+0:31:35.2 --> 0:31:35.9
+that's,
+
+0:31:35.9 --> 0:31:36.1
+yeah,
+
+0:31:36.2 --> 0:31:36.7
+it makes sense.
+
+0:31:36.9 --> 0:31:37.9
+Um,
+
+0:31:37.9 --> 0:31:43.5
+so we know in the newsletter that the ideas received some
+
+0:31:43.5 --> 0:31:45.6
+discussion on the,
+
+0:31:45.6 --> 0:31:48.2
+the mailing list and other locations,
+
+0:31:48.2 --> 0:31:49.2
+Nick,
+
+0:31:49.2 --> 0:31:49.6
+maybe,
+
+0:31:49.6 --> 0:31:50.1
+uh,
+
+0:31:50.1 --> 0:31:53.7
+as a call to action to listeners and readers of the
+
+0:31:53.7 --> 0:31:55.5
+newsletter and podcast,
+
+0:31:56.1 --> 0:31:58.8
+who would you be looking forward to provide what sort of
+
+0:31:58.8 --> 0:31:59.9
+feedback ideally?
+
+0:32:00.8 --> 0:32:01.2
+Oh,
+
+0:32:01.3 --> 0:32:02.4
+that's a tough question.
+
+0:32:02.7 --> 0:32:03.8
+That's a very tough question.
+
+0:32:03.9 --> 0:32:04.1
+I,
+
+0:32:04.2 --> 0:32:04.5
+uh,
+
+0:32:04.5 --> 0:32:06.3
+yeah,
+
+0:32:06.4 --> 0:32:06.6
+I'm not,
+
+0:32:06.6 --> 0:32:07.4
+I'm not sure actually.
+
+0:32:07.7 --> 0:32:08.2
+Um,
+
+0:32:08.6 --> 0:32:09.0
+it's,
+
+0:32:09.0 --> 0:32:12.1
+it's definitely needs a more rigorous academic look.
+
+0:32:12.1 --> 0:32:12.6
+I'm there.
+
+0:32:12.7 --> 0:32:12.9
+I can,
+
+0:32:13.0 --> 0:32:14.0
+I know of a lot of papers,
+
+0:32:14.0 --> 0:32:14.5
+uh,
+
+0:32:14.6 --> 0:32:16.9
+that are on this blind and schnorr signature schemes and,
+
+0:32:17.0 --> 0:32:18.2
+and the security of them,
+
+0:32:18.2 --> 0:32:18.7
+but I don't,
+
+0:32:18.7 --> 0:32:21.1
+I can't call it quite the call the authors off the top of
+
+0:32:21.1 --> 0:32:21.7
+my head.
+
+0:32:22.2 --> 0:32:22.6
+Um,
+
+0:32:23.2 --> 0:32:23.5
+yeah,
+
+0:32:23.6 --> 0:32:25.0
+it definitely needs,
+
+0:32:25.0 --> 0:32:25.4
+uh,
+
+0:32:25.4 --> 0:32:27.8
+quite a thorough look because it is quite a sort of a
+
+0:32:27.8 --> 0:32:28.8
+sensitive area of
+
+0:32:28.8 --> 0:32:29.3
+cryptography,
+
+0:32:29.3 --> 0:32:30.4
+um,
+
+0:32:30.4 --> 0:32:30.7
+that,
+
+0:32:30.8 --> 0:32:33.4
+that has had sort of flaws found in the past,
+
+0:32:33.4 --> 0:32:33.7
+but,
+
+0:32:34.3 --> 0:32:34.6
+uh,
+
+0:32:34.7 --> 0:32:35.1
+you know,
+
+0:32:35.1 --> 0:32:35.3
+I,
+
+0:32:35.4 --> 0:32:37.8
+I would really like for someone to say,
+
+0:32:38.0 --> 0:32:38.7
+uh,
+
+0:32:38.7 --> 0:32:38.9
+oh,
+
+0:32:38.9 --> 0:32:39.8
+this doesn't work,
+
+0:32:39.8 --> 0:32:42.1
+but maybe here's how it could work or,
+
+0:32:42.1 --> 0:32:44.3
+or it doesn't work and it's going to be impossible to make
+
+0:32:44.3 --> 0:32:44.7
+it work.
+
+0:32:44.8 --> 0:32:45.4
+And here's why,
+
+0:32:45.5 --> 0:32:46.2
+um,
+
+0:32:46.2 --> 0:32:47.5
+or maybe for a long shot is,
+
+0:32:47.6 --> 0:32:47.8
+you know,
+
+0:32:47.8 --> 0:32:48.8
+it works as is,
+
+0:32:48.9 --> 0:32:49.1
+but,
+
+0:32:49.1 --> 0:32:49.9
+uh,
+
+0:32:49.9 --> 0:32:50.1
+yeah,
+
+0:32:50.1 --> 0:32:51.5
+it just definitely needs some,
+
+0:32:51.6 --> 0:32:52.9
+some eyes to look at it and,
+
+0:32:53.0 --> 0:32:53.2
+uh,
+
+0:32:53.2 --> 0:32:53.5
+some,
+
+0:32:53.8 --> 0:32:54.7
+some really close,
+
+0:32:54.7 --> 0:32:55.7
+uh,
+
+0:32:55.7 --> 0:32:58.3
+sort of attention to the security aspect of it.
+
+0:32:59.1 --> 0:32:59.6
+Nick,
+
+0:32:59.6 --> 0:33:00.9
+before we move on in the newsletter,
+
+0:33:00.9 --> 0:33:03.6
+I wanted to talk a little bit about frost snap.
+
+0:33:03.6 --> 0:33:06.0
+I believe you're involved with the effort.
+
+0:33:06.4 --> 0:33:06.6
+Um,
+
+0:33:06.6 --> 0:33:10.5
+we covered the announcement of frost snap in the newsletter
+
+0:33:10.5 --> 0:33:14.3
+a couple of weeks ago in newsletter number 265.
+
+0:33:15.0 --> 0:33:16.0
+I don't think we had anyone from your team.
+
+0:33:16.0 --> 0:33:17.3
+I don't think we had anyone from your team on,
+
+0:33:17.3 --> 0:33:21.1
+so maybe you can take a minute and tell folks what that
+
+0:33:21.1 --> 0:33:24.3
+team is working on as I think it's also relevant to this
+
+0:33:24.3 --> 0:33:24.9
+news item.
+
+0:33:25.8 --> 0:33:25.9
+Yeah,
+
+0:33:26.0 --> 0:33:26.3
+exactly.
+
+0:33:26.5 --> 0:33:26.7
+Yeah.
+
+0:33:26.8 --> 0:33:31.4
+So at FrostSnap, we are building hardware and software to
+
+0:33:31.4 --> 0:33:35.1
+sort of a next generation of Bitcoin self-custody.
+
+0:33:35.9 --> 0:33:39.0
+And we're building it with sort of multi-signature at the
+
+0:33:39.0 --> 0:33:40.9
+core of the experience.
+
+0:33:41.9 --> 0:33:46.1
+So at these devices, you can look at our website, FrostSnap
+
+0:33:46.1 --> 0:33:47.1
+.com.
+
+0:33:47.7 --> 0:33:50.2
+Our hardware wallets, they plug into each other in like a
+
+0:33:50.2 --> 0:33:51.6
+seamless daisy chain.
+
+0:33:51.6 --> 0:33:55.0
+And we think we can make the multi-signature experience
+
+0:33:55.0 --> 0:33:58.5
+with Frost really, really accessible to the everyday person
+
+0:33:58.5 --> 0:33:58.8
+.
+
+0:33:59.5 --> 0:34:01.8
+I'm sure many listeners here at the moment have looked at
+
+0:34:01.8 --> 0:34:03.3
+multi-sig themselves.
+
+0:34:03.6 --> 0:34:07.1
+And if you're like me trying it with, you know, these
+
+0:34:07.1 --> 0:34:11.4
+software wallets and hardware wallets that we have today,
+
+0:34:11.4 --> 0:34:13.1
+it's like pretty scary.
+
+0:34:13.6 --> 0:34:17.8
+And then, you know, down the track, you learn, oh, you can
+
+0:34:17.8 --> 0:34:21.8
+'t lose track of any of the extended public keys because you
+
+0:34:21.8 --> 0:34:25.8
+need these to recreate the redeem scripts, to spend your
+
+0:34:25.8 --> 0:34:27.9
+Bitcoin from a script multi-sig.
+
+0:34:28.7 --> 0:34:32.8
+We believe the experience with Frost can be much, much
+
+0:34:32.8 --> 0:34:33.5
+nicer.
+
+0:34:33.7 --> 0:34:37.4
+And it comes with a whole bunch of benefits like privacy.
+
+0:34:37.9 --> 0:34:39.0
+You save on fees.
+
+0:34:39.9 --> 0:34:43.3
+There's another open area of research where we think you
+
+0:34:43.3 --> 0:34:46.9
+can add or remove signers to a multi-sig after you've
+
+0:34:46.9 --> 0:34:48.5
+created the key.
+
+0:34:48.5 --> 0:34:51.6
+And you don't have to sweep the funds like you do with
+
+0:34:51.6 --> 0:34:53.4
+script multi-sig today.
+
+0:34:54.5 --> 0:34:55.7
+So there's a whole bunch of things.
+
+0:34:55.9 --> 0:34:58.3
+It's a very exciting area of research for us.
+
+0:34:58.4 --> 0:35:01.8
+And we look forward to getting our hardware and software
+
+0:35:01.8 --> 0:35:03.3
+out to you guys soon.
+
+0:35:03.8 --> 0:35:06.4
+Nick, is that a for-profit startup that you guys are
+
+0:35:06.4 --> 0:35:07.7
+putting together?
+
+0:35:07.9 --> 0:35:10.6
+Or is that sort of a loose affiliation of individuals
+
+0:35:10.6 --> 0:35:12.6
+contributing to just resources?
+
+0:35:12.7 --> 0:35:13.6
+It will be for-profit.
+
+0:35:13.9 --> 0:35:14.6
+It will be for-profit.
+
+0:35:14.8 --> 0:35:15.1
+Yes.
+
+0:35:15.7 --> 0:35:16.1
+Okay.
+
+0:35:16.6 --> 0:35:17.8
+Thanks for elaborating on that.
+
+0:35:17.8 --> 0:35:19.8
+We covered it without you a few weeks ago.
+
+0:35:19.9 --> 0:35:24.3
+And I thought it was an interesting effort and very cutting
+
+0:35:24.3 --> 0:35:26.5
+edge in the Bitcoin world.
+
+0:35:26.7 --> 0:35:28.1
+So thanks for explaining that.
+
+0:35:28.7 --> 0:35:30.4
+I think we can move on in the newsletter.
+
+0:35:31.6 --> 0:35:33.5
+Nick, you're welcome to hang on.
+
+0:35:33.6 --> 0:35:34.1
+Thanks very much.
+
+0:35:34.2 --> 0:35:35.8
+And find out any of these items or you can drop.
+
+0:35:35.9 --> 0:35:36.9
+Thanks for joining us though.
+
+0:35:37.4 --> 0:35:37.9
+Thank you.
+
+0:35:38.0 --> 0:35:38.4
+Thanks, Tammy.
+
+0:35:38.7 --> 0:35:39.6
+Really enjoyed it.
+
+0:35:39.6 --> 0:35:39.9
+Thanks.
+
+0:35:40.3 --> 0:35:42.7
+Next section of the newsletter covers two releases.
+
+0:35:43.3 --> 0:35:46.8
+The first one is to the LibSecP repository.
+
+0:35:47.3 --> 0:35:51.3
+It is the 0.4.0 release.
+
+0:35:51.9 --> 0:35:53.8
+And there's a couple things that I think are worth
+
+0:35:53.8 --> 0:35:55.1
+highlighting here.
+
+0:35:55.1 --> 0:35:59.3
+First is that this release adds a new module to LibSecP
+
+0:35:59.3 --> 0:36:02.3
+called LSwift, which implements
+
+0:36:02.3 --> 0:36:03.3
+Alligator Swift.
+
+0:36:04.3 --> 0:36:07.0
+And that's in LibSecP.
+
+0:36:07.4 --> 0:36:11.8
+This will be used for encoding public keys and X-only Diff
+
+0:36:11.8 --> 0:36:14.6
+ie-Hellman key exchange for them.
+
+0:36:15.5 --> 0:36:20.8
+And Alligator Swift allows representing LibSecP 256K1 pub
+
+0:36:20.8 --> 0:36:24.4
+keys as 64-byte arrays, which cannot
+
+0:36:24.4 --> 0:36:28.0
+be distinguished from uniformly random data.
+
+0:36:29.0 --> 0:36:33.9
+And this technology is part of what BIP324 is using as part
+
+0:36:33.9 --> 0:36:36.4
+of the peer-to-peer encrypted
+
+0:36:36.4 --> 0:36:40.6
+transport protocol project that's currently in progress in
+
+0:36:40.6 --> 0:36:41.8
+Bitcoin Core.
+
+0:36:43.7 --> 0:36:45.8
+There's another piece to this release.
+
+0:36:45.8 --> 0:36:48.3
+And this is something that we've touched on in the
+
+0:36:48.3 --> 0:36:50.3
+newsletter in our Optech podcast chats
+
+0:36:50.3 --> 0:36:50.9
+previously.
+
+0:36:51.6 --> 0:36:56.0
+Quote, we now also test the library with unreleased
+
+0:36:56.0 --> 0:36:58.8
+development snapshots of GCC.
+
+0:36:59.0 --> 0:36:59.8
+And CLANG.
+
+0:37:00.4 --> 0:37:03.9
+This gives us an early chance to catch miscompilations and
+
+0:37:03.9 --> 0:37:06.5
+constant time issues introduced by the
+
+0:37:06.5 --> 0:37:07.0
+compiler.
+
+0:37:07.4 --> 0:37:11.8
+As such, those that led to previous two release issues.
+
+0:37:11.8 --> 0:37:15.9
+This isn't around some of the constant time issues we
+
+0:37:15.9 --> 0:37:18.5
+talked about previously that could
+
+0:37:18.5 --> 0:37:21.3
+lead to potential side channel attacks.
+
+0:37:21.8 --> 0:37:24.5
+So those are the two big pieces I saw of this release.
+
+0:37:26.3 --> 0:37:32.8
+Next release is LND 0.17.0 beta RC2.
+
+0:37:33.2 --> 0:37:36.5
+And in the release notes, quote, this marks the first
+
+0:37:36.5 --> 0:37:40.0
+release that includes the new Mucig2-based
+
+0:37:40.0 --> 0:37:41.7
+taproot channel type.
+
+0:37:42.4 --> 0:37:46.4
+As a new protocol feature hasn't been finalized, users must
+
+0:37:46.4 --> 0:37:48.8
+enable taproot channels with a flag.
+
+0:37:48.8 --> 0:37:53.4
+So with this release of LND, you can use these simple tap
+
+0:37:53.4 --> 0:37:55.4
+root channel types.
+
+0:37:56.4 --> 0:37:59.9
+Part of the reason we highlight release candidates in the
+
+0:37:59.9 --> 0:38:02.8
+newsletter and we discuss them here is to
+
+0:38:02.8 --> 0:38:05.7
+encourage users of the software to test the release
+
+0:38:05.7 --> 0:38:07.8
+candidate and provide feedback.
+
+0:38:08.6 --> 0:38:11.5
+But as a reminder, it is a release candidate and there
+
+0:38:11.5 --> 0:38:12.9
+could be issues.
+
+0:38:13.4 --> 0:38:17.5
+So perhaps not best to upgrade a mainnet production node
+
+0:38:17.5 --> 0:38:20.9
+with a large number of channels or a large
+
+0:38:20.9 --> 0:38:22.1
+amount of Bitcoin on it.
+
+0:38:22.7 --> 0:38:25.3
+I say this as I saw some Twitter chatter about someone
+
+0:38:25.3 --> 0:38:28.0
+upgrading to this release candidate and
+
+0:38:28.0 --> 0:38:31.4
+having a bunch of unwanted forced closed channels as a
+
+0:38:31.4 --> 0:38:31.9
+result.
+
+0:38:32.7 --> 0:38:35.8
+So please test and provide feedback on these, especially if
+
+0:38:35.8 --> 0:38:37.8
+it's an implementation that you're
+
+0:38:37.8 --> 0:38:38.1
+using.
+
+0:38:38.2 --> 0:38:42.8
+But please use caution as these are for purposes of testing
+
+0:38:42.8 --> 0:38:43.2
+.
+
+0:38:44.3 --> 0:38:50.5
+Bitcoin core 28354 changes the default value of the accept
+
+0:38:50.5 --> 0:38:53.9
+non-standard transaction to zero on
+
+0:38:53.9 --> 0:38:54.5
+testnet.
+
+0:38:54.5 --> 0:38:59.4
+So non-standard transactions are now disabled by default on
+
+0:38:59.4 --> 0:39:02.7
+testnet for relay and mempool acceptance.
+
+0:39:03.4 --> 0:39:07.5
+It essentially changes that configuration option to false
+
+0:39:07.5 --> 0:39:09.8
+for the testnet network.
+
+0:39:10.8 --> 0:39:18.9
+And in Bitcoin core 0.19.0.1, a similar change was made for
+
+0:39:18.9 --> 0:39:22.8
+the reg test to default to also
+
+0:39:22.8 --> 0:39:25.8
+not accepting non-standard transactions.
+
+0:39:26.0 --> 0:39:28.6
+And so now this is being applied to the testnet.
+
+0:39:29.2 --> 0:39:29.9
+Merch?
+
+0:39:30.4 --> 0:39:33.9
+And just to clarify on that, this happens now.
+
+0:39:34.4 --> 0:39:37.1
+This will, of course, be part of the next release that's
+
+0:39:37.1 --> 0:39:39.0
+hopefully coming out in November.
+
+0:39:39.5 --> 0:39:43.6
+An interesting issue was referenced in this pull request.
+
+0:39:44.3 --> 0:39:49.3
+The issue was from October 2022 from a rootstock sidechain
+
+0:39:49.3 --> 0:39:52.3
+developer who noted that the multi-sig
+
+0:39:52.3 --> 0:39:56.8
+script that held the funds for the rootstock sidechain peg,
+
+0:39:56.8 --> 0:40:00.0
+quote, this script worked on testnet
+
+0:40:00.0 --> 0:40:03.4
+because it lacks the standard checks performed in mainnet.
+
+0:40:03.4 --> 0:40:07.1
+So that particular standardness rule was related to the SIG
+
+0:40:07.1 --> 0:40:10.3
+OPS count, the number of signature check operations.
+
+0:40:11.1 --> 0:40:14.4
+But it sounds like there's at least one case of folks
+
+0:40:14.4 --> 0:40:20.4
+getting bit by using testnet, which did not by default have
+
+0:40:20.4 --> 0:40:22.3
+non-standard transactions.
+
+0:40:23.2 --> 0:40:26.2
+So maybe that's part of the motivation here.
+
+0:40:28.8 --> 0:40:35.0
+And our next and last PR for this week is LDK 2468.
+
+0:40:36.9 --> 0:40:40.6
+This is part of LDK's implementation of Bolt 12, which is
+
+0:40:40.6 --> 0:40:42.4
+the offers Bolt.
+
+0:40:43.2 --> 0:40:47.3
+And in Bolt 12, part of the process is that you send an
+
+0:40:47.3 --> 0:40:51.5
+invoice request to someone that you want to pay, and they
+
+0:40:51.5 --> 0:40:54.0
+respond with an invoice that you can then pay.
+
+0:40:54.8 --> 0:40:59.1
+This pull request to LDK allows users of LDK to provide a,
+
+0:40:59.1 --> 0:41:03.1
+quote, payment ID, which is supposed to be unique.
+
+0:41:03.4 --> 0:41:06.6
+And that's encrypted and sent in the invoice request that
+
+0:41:06.6 --> 0:41:09.2
+you send to the person that you want to pay.
+
+0:41:09.7 --> 0:41:12.6
+And then when the subsequent invoice comes back from that
+
+0:41:12.6 --> 0:41:17.5
+invoice request, LDK then checks that for that payment ID
+
+0:41:17.5 --> 0:41:21.0
+in one and makes sure that it recognizes that payment ID.
+
+0:41:21.5 --> 0:41:24.5
+And two, it makes sure that LDK has not already paid
+
+0:41:24.5 --> 0:41:27.5
+another invoice for that same payment ID.
+
+0:41:28.1 --> 0:41:32.7
+And we also link to a tracking issue for LDK's work towards
+
+0:41:32.7 --> 0:41:35.3
+implementing Bolt 12.
+
+0:41:35.9 --> 0:41:38.1
+I'm a sucker for tracking issues, so I always try to put
+
+0:41:38.1 --> 0:41:40.9
+those in in any of the write-ups I do because I think it's
+
+0:41:40.9 --> 0:41:43.8
+good for people to see the bigger picture context of where
+
+0:41:43.8 --> 0:41:48.2
+some of these PRs fit in to the broader discussions that we
+
+0:41:48.2 --> 0:41:50.6
+'ve had about Bolt more generally.
+
+0:41:50.8 --> 0:41:53.3
+So check out that tracking issue if you're curious of LDK's
+
+0:41:53.3 --> 0:41:54.8
+work towards Bolt 12.
+
+0:41:57.9 --> 0:42:01.0
+Murch, anything you'd like to comment on before we wrap up?
+
+0:42:01.7 --> 0:42:05.7
+I'm just staring at this tracking issue right now, and it
+
+0:42:05.7 --> 0:42:08.6
+has 20 of 45 tasks done.
+
+0:42:09.4 --> 0:42:13.5
+I am just always marveling at how big and long these sort
+
+0:42:13.5 --> 0:42:16.4
+of projects are in development.
+
+0:42:16.4 --> 0:42:21.8
+An effort as implementing Bolt 12 is 45 times someone
+
+0:42:21.8 --> 0:42:26.5
+working on something between weeks and months and then
+
+0:42:26.5 --> 0:42:31.9
+others reviewing that and reiterating on it and so forth.
+
+0:42:32.6 --> 0:42:33.4
+So, yeah.
+
+0:42:33.6 --> 0:42:37.0
+Just thinking about how long it's been taking me to get one
+
+0:42:37.0 --> 0:42:41.0
+of my recent projects in Bitcoin Core, doing that 45 times
+
+0:42:41.0 --> 0:42:42.9
+sounds like a lot of work.
+
+0:42:43.9 --> 0:42:45.7
+Well, thank you all for joining us.
+
+0:42:45.8 --> 0:42:48.8
+Thanks to our special guests, Nick and Tom, for explaining
+
+0:42:48.8 --> 0:42:50.7
+the work that they've been doing.
+
+0:42:50.9 --> 0:42:53.9
+And thanks always to my co-host, Murch, and for you all for
+
+0:42:53.9 --> 0:42:56.9
+taking your time to learn about Bitcoin technology.
+
+0:42:57.5 --> 0:42:57.9
+Cheers.
+
+0:42:57.9 --> 0:42:58.0
+Cheers.

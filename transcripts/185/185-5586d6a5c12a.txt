@@ -1,0 +1,3464 @@
+0:00:00.0 --> 0:00:03.6
+Welcome everyone to Bitcoin Optech newsletter number 377
+
+0:00:03.6 --> 0:00:04.2
+recap.
+
+0:00:05.2 --> 0:00:08.4
+This week we're going to be covering an idea to use the Cl
+
+0:00:08.4 --> 0:00:12.2
+uster Mempool project to detect block template fee rate
+
+0:00:12.2 --> 0:00:13.0
+increases.
+
+0:00:13.7 --> 0:00:17.1
+We also have a news item that covers simulation results
+
+0:00:17.1 --> 0:00:20.7
+from channel jamming mitigation testing.
+
+0:00:21.1 --> 0:00:24.2
+And we have our monthly segment on changes to services and
+
+0:00:24.2 --> 0:00:28.2
+client software and our weekly segment on releases and
+
+0:00:28.2 --> 0:00:30.0
+notable code changes.
+
+0:00:30.5 --> 0:00:34.7
+This week, Gustavo and I are co-hosting and we're joined by
+
+0:00:34.7 --> 0:00:36.6
+two special guests.
+
+0:00:37.3 --> 0:00:39.0
+Abubakar, you want to introduce yourself?
+
+0:00:39.2 --> 0:00:43.6
+Sure, Mike. Hi, I'm Abubakar Sadiq. I am a Bitcoin co-cont
+
+0:00:43.6 --> 0:00:44.5
+ributor.
+
+0:00:44.6 --> 0:00:45.3
+And Carla.
+
+0:00:45.5 --> 0:00:49.2
+Sure. Hi, I'm Carla. I work at Chaincode Labs focused on
+
+0:00:49.2 --> 0:00:53.1
+Lightning Network protocol things implementing in LDK and
+
+0:00:53.1 --> 0:00:57.0
+particularly on mitigating channel jamming attacks.
+
+0:00:57.0 --> 0:00:59.6
+Awesome. Thank you both for joining us this week.
+
+0:01:00.0 --> 0:01:02.1
+If you're following along with the newsletter, we're going
+
+0:01:02.1 --> 0:01:03.9
+to go in order starting with the news section.
+
+0:01:04.4 --> 0:01:08.4
+The first news item is titled Detecting Block Template Fee
+
+0:01:08.4 --> 0:01:11.7
+Rate Increases Using Cluster Mempool.
+
+0:01:12.2 --> 0:01:15.7
+Abubakar, you recently posted to Delving Bitcoin about
+
+0:01:15.7 --> 0:01:19.2
+tracking mempool updates using Cluster Mempool
+
+0:01:19.2 --> 0:01:24.5
+so that nodes can quickly rebuild block templates only when
+
+0:01:24.5 --> 0:01:28.7
+fee rate improvement exceeds some threshold.
+
+0:01:29.6 --> 0:01:34.0
+Maybe to give us some background, you can explain how does
+
+0:01:34.0 --> 0:01:38.8
+block template building and fee rate increases work now and
+
+0:01:38.8 --> 0:01:40.1
+what's wrong with that?
+
+0:01:40.2 --> 0:01:42.4
+And then we can get into your proposed approach.
+
+0:01:42.4 --> 0:01:42.8
+Sure.
+
+0:01:42.8 --> 0:01:47.2
+So currently when miners want to determine whether there is
+
+0:01:47.2 --> 0:01:51.1
+enough fee increase in the block template they are mining,
+
+0:01:52.0 --> 0:01:55.5
+they repeatedly pull get block template RPC.
+
+0:01:56.2 --> 0:02:01.4
+they maintain delta that they obviously want the fee
+
+0:02:01.4 --> 0:02:06.9
+increase in the new block template they are building to
+
+0:02:06.9 --> 0:02:12.2
+pass before they submit to the miners that are working on
+
+0:02:12.2 --> 0:02:13.6
+the block template.
+
+0:02:13.6 --> 0:02:15.6
+So that is inefficient.
+
+0:02:15.6 --> 0:02:22.2
+And Bitcoin Core V30 has recently introduced a new mining
+
+0:02:22.2 --> 0:02:27.6
+interface that allows miners to instead subscribe to block
+
+0:02:27.6 --> 0:02:30.5
+templates fee increase.
+
+0:02:30.5 --> 0:02:33.6
+Basically, or when the chain tip changes.
+
+0:02:34.5 --> 0:02:39.9
+It's called webnext and build a block template they can
+
+0:02:39.9 --> 0:02:44.5
+just call the webnext and whenever there is enough fee rate
+
+0:02:44.5 --> 0:02:46.5
+increase that surpass the delta,
+
+0:02:47.5 --> 0:02:49.8
+we return the block template to the miner.
+
+0:02:50.9 --> 0:02:54.8
+Internally, how webnext works is also similar to the
+
+0:02:54.8 --> 0:02:58.3
+approach that miners are currently using,
+
+0:02:58.3 --> 0:03:03.8
+which is basically rebuilding a block template every second
+
+0:03:03.8 --> 0:03:03.8
+.
+
+0:03:04.4 --> 0:03:07.8
+So when the webnext is introduced, we had lots of
+
+0:03:07.8 --> 0:03:11.5
+discussion with other contributors on how to improve on
+
+0:03:11.5 --> 0:03:14.1
+that because it's inefficient.
+
+0:03:14.2 --> 0:03:18.5
+It's whenever we generate a block template, it's expensive
+
+0:03:18.5 --> 0:03:25.5
+and it locks some critical new taxes like CS main and mem
+
+0:03:25.5 --> 0:03:26.6
+ple CS,
+
+0:03:26.6 --> 0:03:30.4
+which delays transaction processing for the nodes and
+
+0:03:30.4 --> 0:03:32.0
+shared into peers.
+
+0:03:32.5 --> 0:03:38.0
+So that's how the idea came about and discussion in passing
+
+0:03:38.0 --> 0:03:42.2
+with the main authors of cluster memple.
+
+0:03:42.2 --> 0:03:42.2
+Yeah.
+
+0:03:42.2 --> 0:03:42.9
+Okay.
+
+0:03:42.9 --> 0:03:51.9
+So I can understand why the polling would be inefficient.
+
+0:03:51.9 --> 0:04:01.6
+So I can't really subscribe to these sorts of updates.
+
+0:04:01.6 --> 0:04:10.3
+So I can understand why the cluster memple is an important
+
+0:04:10.3 --> 0:04:11.3
+tool.
+
+0:04:11.3 --> 0:04:12.9
+And then you've now spoken with the cluster memple folks
+
+0:04:12.9 --> 0:04:14.3
+and you have a different approach.
+
+0:04:14.3 --> 0:04:15.0
+Yes.
+
+0:04:15.0 --> 0:04:15.0
+Yes.
+
+0:04:15.0 --> 0:04:19.2
+A cluster memple is going to introduce a total ordering of
+
+0:04:19.2 --> 0:04:20.0
+the memple.
+
+0:04:20.0 --> 0:04:23.3
+And whenever we want to build a block template, we just
+
+0:04:23.3 --> 0:04:24.0
+select from the order.
+
+0:04:24.0 --> 0:04:29.7
+And until the, you feel the desire to wait.
+
+0:04:29.7 --> 0:04:33.7
+The main idea is to basically track memple updates.
+
+0:04:33.7 --> 0:04:37.4
+memple updates in the background.
+
+0:04:37.4 --> 0:04:42.7
+I recently posted on Bitcoin core issues about a block
+
+0:04:42.7 --> 0:04:46.4
+template manager, which is going to handle that.
+
+0:04:46.4 --> 0:04:51.7
+We maintain a scheduler thread that basically executes all
+
+0:04:51.7 --> 0:04:53.1
+notifications.
+
+0:04:53.1 --> 0:04:56.0
+Like when transaction is added, when transaction is removed
+
+0:04:56.0 --> 0:04:56.1
+.
+
+0:04:56.1 --> 0:05:01.4
+So post cluster memple, we have my plan to add a new
+
+0:05:01.4 --> 0:05:05.8
+notification that whenever we update the memple,
+
+0:05:05.8 --> 0:05:09.0
+we are going to have like the previous ordering and the new
+
+0:05:09.0 --> 0:05:09.8
+ordering.
+
+0:05:09.8 --> 0:05:15.1
+And the block template manager can just subscribe to that
+
+0:05:15.1 --> 0:05:15.8
+notification.
+
+0:05:15.8 --> 0:05:21.1
+And if the memple update affects the previously built block
+
+0:05:21.1 --> 0:05:25.1
+templates, it will just copy the
+
+0:05:25.1 --> 0:05:29.8
+fee rates of the transactions that we updated.
+
+0:05:29.8 --> 0:05:33.5
+And whenever you want to determine whether there is enough
+
+0:05:33.5 --> 0:05:37.6
+increase, you can just calculate the delta by
+
+0:05:37.6 --> 0:05:41.5
+subtracting what is removed from the block template and
+
+0:05:41.5 --> 0:05:44.6
+adding what is added till you reach the desired
+
+0:05:44.6 --> 0:05:45.6
+weight.
+
+0:05:45.6 --> 0:05:50.9
+Calculate the cumulative fees of the newly built block
+
+0:05:50.9 --> 0:05:54.6
+template and compare it with the threshold
+
+0:05:54.6 --> 0:05:56.1
+that the deminer wants.
+
+0:05:56.1 --> 0:05:59.3
+If it's enough, then you regenerate block template.
+
+0:05:59.3 --> 0:06:03.3
+And you can do it even more efficiently, but without
+
+0:06:03.3 --> 0:06:04.8
+building a block template.
+
+0:06:04.8 --> 0:06:10.1
+If the update is small, like a couple of transactions, you
+
+0:06:10.1 --> 0:06:14.6
+can just naively add them to the weight and see whether it
+
+0:06:14.6 --> 0:06:15.3
+'s enough.
+
+0:06:15.3 --> 0:06:16.5
+If it is not enough.
+
+0:06:16.5 --> 0:06:20.1
+If it is not enough, you don't have to look through and
+
+0:06:20.1 --> 0:06:23.0
+select between the newly added and the previously
+
+0:06:23.0 --> 0:06:24.0
+built block template.
+
+0:06:24.0 --> 0:06:32.8
+So the post is all about discussing the block template
+
+0:06:32.8 --> 0:06:36.7
+manager is PR to call it's not yet in.
+
+0:06:36.7 --> 0:06:41.4
+So it's all this is currently a work in progress.
+
+0:06:41.4 --> 0:06:46.1
+I'm looking for feedback from other contributors.
+
+0:06:46.1 --> 0:06:47.3
+If you said it, I missed it.
+
+0:06:47.3 --> 0:06:50.8
+What is the, is there quantifiable improvements?
+
+0:06:50.8 --> 0:06:54.7
+I mean, I think, I think it, it makes sense the way you've
+
+0:06:54.7 --> 0:06:56.8
+described it, but I'm wondering if there's numbers
+
+0:06:56.8 --> 0:06:57.8
+behind this.
+
+0:06:57.8 --> 0:06:57.8
+Yeah.
+
+0:06:57.8 --> 0:07:00.6
+So each miner has their own threshold.
+
+0:07:00.6 --> 0:07:04.3
+So whenever they trust, they subscribe to it next, they
+
+0:07:04.3 --> 0:07:06.3
+will provide the threshold they want.
+
+0:07:06.3 --> 0:07:08.3
+In terms of like performance though?
+
+0:07:08.3 --> 0:07:08.8
+Yeah.
+
+0:07:08.8 --> 0:07:10.8
+The performance is obvious.
+
+0:07:10.8 --> 0:07:13.8
+We are not looking CS man.
+
+0:07:13.8 --> 0:07:16.3
+Everything is running in the background in the scheduler
+
+0:07:16.3 --> 0:07:16.8
+threat.
+
+0:07:16.8 --> 0:07:18.6
+So it's non-blocking.
+
+0:07:18.6 --> 0:07:19.8
+It's efficient.
+
+0:07:19.8 --> 0:07:25.5
+So that's the, there is no bottleneck that we previously
+
+0:07:25.5 --> 0:07:30.1
+have, which is a good win for us in resource
+
+0:07:30.1 --> 0:07:31.1
+management.
+
+0:07:31.1 --> 0:07:32.1
+Makes sense.
+
+0:07:32.1 --> 0:07:35.1
+And so I suppose you're looking for feedback.
+
+0:07:35.1 --> 0:07:38.8
+I think you mentioned that a minute ago, feedback on the
+
+0:07:38.8 --> 0:07:39.1
+idea.
+
+0:07:39.1 --> 0:07:44.1
+Abubakar, I'm not sure if you have any, or sorry, Gustavo,
+
+0:07:44.1 --> 0:07:46.1
+I'm not sure if you have any questions for Abubakar.
+
+0:07:46.1 --> 0:07:49.1
+No, I mean, I, my question was similar to yours.
+
+0:07:49.1 --> 0:07:52.3
+I was wondering if there was any quantifiable performance
+
+0:07:52.3 --> 0:07:53.1
+improvements.
+
+0:07:53.1 --> 0:07:56.1
+But I guess it's very relative to, to the threshold that a
+
+0:07:56.1 --> 0:07:57.1
+miner chooses.
+
+0:07:57.1 --> 0:07:59.6
+I think this is pretty cool.
+
+0:07:59.6 --> 0:08:04.9
+I, I was, but yeah, I just, I mean, it, it sounds very
+
+0:08:04.9 --> 0:08:05.6
+clear.
+
+0:08:05.6 --> 0:08:07.6
+Once you explain it, it sounds like a simple idea.
+
+0:08:07.6 --> 0:08:11.2
+But now that I looked at the, the delving post, there is
+
+0:08:11.2 --> 0:08:13.6
+some complex calculations.
+
+0:08:13.6 --> 0:08:15.6
+So I'm just, I'm just excited to see this.
+
+0:08:15.6 --> 0:08:16.6
+Thank you.
+
+0:08:16.6 --> 0:08:21.9
+Abubakar, do you have any indication of when cluster mem
+
+0:08:21.9 --> 0:08:22.6
+pool?
+
+0:08:22.6 --> 0:08:23.6
+Yeah.
+
+0:08:23.6 --> 0:08:23.6
+Yeah.
+
+0:08:23.6 --> 0:08:28.1
+We are hopeful that it's going to be in by Vita21 because
+
+0:08:28.1 --> 0:08:30.6
+the milestone has been added.
+
+0:08:30.6 --> 0:08:34.6
+So I'm reviewing the PR alongside other people that are
+
+0:08:34.6 --> 0:08:36.6
+working on the project.
+
+0:08:36.6 --> 0:08:40.6
+So, most of the work has been already done.
+
+0:08:40.6 --> 0:08:45.7
+I think what is left now is integration between the low
+
+0:08:45.7 --> 0:08:50.9
+level TS graph and the high level mempool interface that
+
+0:08:50.9 --> 0:08:54.6
+other components of the node interact, which, which is TX
+
+0:08:54.6 --> 0:08:54.6
+mempool.
+
+0:08:54.6 --> 0:08:58.6
+So yeah, I'm bullish on that.
+
+0:08:58.6 --> 0:09:02.6
+And hopefully it's going to be in the next release.
+
+0:09:02.6 --> 0:09:03.6
+Excellent.
+
+0:09:03.6 --> 0:09:07.8
+Well, I suppose the call to action here is if listeners are
+
+0:09:07.8 --> 0:09:11.0
+curious about this topic and want to provide feedback, jump
+
+0:09:11.0 --> 0:09:15.8
+over to that delving Bitcoin post and take a look at the
+
+0:09:15.8 --> 0:09:19.0
+details that Abubakar got into beyond what we discussed
+
+0:09:19.0 --> 0:09:19.6
+today.
+
+0:09:19.6 --> 0:09:21.6
+Anything else, Abubakar?
+
+0:09:21.6 --> 0:09:22.6
+Nope.
+
+0:09:22.6 --> 0:09:23.6
+You have said it all.
+
+0:09:23.6 --> 0:09:24.6
+Thank you for having me.
+
+0:09:24.6 --> 0:09:25.6
+All right.
+
+0:09:25.6 --> 0:09:26.6
+Thanks for joining us.
+
+0:09:26.6 --> 0:09:27.6
+We appreciate your time, Abubakar.
+
+0:09:27.6 --> 0:09:28.6
+Cheers.
+
+0:09:28.6 --> 0:09:32.2
+Our second news item from the newsletter this week is
+
+0:09:32.2 --> 0:09:36.8
+titled Channel Jamming Mitigation Simulation Results and Up
+
+0:09:36.8 --> 0:09:37.6
+dates.
+
+0:09:37.6 --> 0:09:41.1
+Carla, you posted to delving about some channel jamming
+
+0:09:41.1 --> 0:09:44.6
+simulation results based on your work along with Clara and
+
+0:09:44.6 --> 0:09:45.6
+also Elnash.
+
+0:09:46.6 --> 0:09:49.9
+The simulation involved a reputation based algorithm to
+
+0:09:49.9 --> 0:09:54.6
+mitigate channel jamming that we've discussed previously.
+
+0:09:54.6 --> 0:09:58.2
+Maybe these types of channel jamming attacks can affect the
+
+0:09:58.2 --> 0:09:59.6
+Lightning Network.
+
+0:09:59.6 --> 0:10:03.5
+Maybe, Carla, quickly you can remind us about what channel
+
+0:10:03.5 --> 0:10:07.3
+jamming attacks are and then we can get into the mitigation
+
+0:10:07.3 --> 0:10:09.6
+and how you did the simulations.
+
+0:10:09.6 --> 0:10:10.6
+Sure.
+
+0:10:10.6 --> 0:10:14.3
+So a channel jamming attack is a denial of service attack
+
+0:10:14.3 --> 0:10:16.6
+against the Lightning Network.
+
+0:10:16.6 --> 0:10:19.6
+This is something that we have long known about.
+
+0:10:19.6 --> 0:10:22.6
+I think, you know, it was posted about in the mailing list
+
+0:10:22.6 --> 0:10:26.1
+for the first time in 2016, but it's remained an open
+
+0:10:26.1 --> 0:10:28.6
+vulnerability in the protocol since then.
+
+0:10:28.6 --> 0:10:32.1
+And you can go about this attack in various ways, but the
+
+0:10:32.1 --> 0:10:35.2
+summary of it is that you're aiming to exhaust the
+
+0:10:35.2 --> 0:10:37.6
+resources in a channel, right?
+
+0:10:37.6 --> 0:10:40.6
+So a channel only has so much Bitcoin in it.
+
+0:10:40.6 --> 0:10:45.9
+So you try and use up that Bitcoin and hold it in in-flight
+
+0:10:45.9 --> 0:10:50.4
+HTLCs because we add a shell sees in one step and we remove
+
+0:10:50.4 --> 0:10:51.6
+them in a second one.
+
+0:10:51.6 --> 0:10:54.7
+So you are able to hold things in this in-between states or
+
+0:10:54.7 --> 0:10:57.6
+you can do the same thing and try to take up the slots
+
+0:10:57.6 --> 0:11:01.6
+available on a channel, which is just the number of HTLCs
+
+0:11:01.6 --> 0:11:05.5
+that we allow you to create outputs for on our commitment
+
+0:11:05.5 --> 0:11:05.6
+transaction.
+
+0:11:05.6 --> 0:11:10.4
+So we have these two scarce resources and we have attackers
+
+0:11:10.4 --> 0:11:13.6
+who can pretty cheaply consume them.
+
+0:11:13.6 --> 0:11:17.2
+So right now in Lightning, we do not charge any fees for
+
+0:11:17.2 --> 0:11:18.6
+failed payments.
+
+0:11:18.6 --> 0:11:22.1
+So I think the easiest way to attack the network would just
+
+0:11:22.1 --> 0:11:24.9
+to be pick a few channels and send an endless stream of
+
+0:11:24.9 --> 0:11:26.6
+failing payments through, right?
+
+0:11:26.6 --> 0:11:29.5
+You're using up all of the slots, all of the liquidity, and
+
+0:11:29.5 --> 0:11:31.9
+you can fail them back to yourself and it costs you
+
+0:11:31.9 --> 0:11:33.6
+absolutely nothing in fees.
+
+0:11:33.6 --> 0:11:35.6
+So that's quite a trivial way to do it.
+
+0:11:35.6 --> 0:11:38.3
+And then the other way you can do it is sort of a more
+
+0:11:38.3 --> 0:11:41.3
+sophisticated way, although I'd still argue it's pretty
+
+0:11:41.3 --> 0:11:44.4
+easy, which is to send a bunch of HTLCs through the network
+
+0:11:44.4 --> 0:11:44.6
+.
+
+0:11:44.6 --> 0:11:48.9
+Hold on to them for about two weeks because we allow HTLCs
+
+0:11:48.9 --> 0:11:53.3
+to have quite long CLTV values so that they can resolve on
+
+0:11:53.3 --> 0:11:56.6
+chain if need be and then release them again paying
+
+0:11:56.6 --> 0:11:57.6
+absolutely no fees.
+
+0:11:57.6 --> 0:11:59.9
+And this is a very difficult problem to get around in
+
+0:11:59.9 --> 0:12:00.6
+Lightning.
+
+0:12:00.6 --> 0:12:03.5
+I think the issue of no fees on failure isn't that
+
+0:12:03.5 --> 0:12:04.6
+complicated.
+
+0:12:04.6 --> 0:12:06.6
+It's just a UX challenge.
+
+0:12:06.6 --> 0:12:09.0
+But there are various properties of Lightning that make
+
+0:12:09.0 --> 0:12:10.6
+this difficult to address, right?
+
+0:12:10.6 --> 0:12:14.3
+It's onion routed, meaning you don't know where payments
+
+0:12:14.3 --> 0:12:15.6
+come from or go to.
+
+0:12:15.6 --> 0:12:20.1
+So it's very difficult to attribute blame without comprom
+
+0:12:20.1 --> 0:12:21.6
+ising privacy.
+
+0:12:21.6 --> 0:12:24.3
+We need to have these CLTV deltas because we have to be
+
+0:12:24.3 --> 0:12:26.6
+able to enforce these contracts on chain.
+
+0:12:26.6 --> 0:12:30.2
+So we have this massive orders of magnitude difference
+
+0:12:30.2 --> 0:12:34.1
+between the good case of a Lightning payment, which fails
+
+0:12:34.1 --> 0:12:37.1
+in like, well, succeeds in less than a second, and the
+
+0:12:37.1 --> 0:12:39.6
+worst case, which can be held for up to two weeks.
+
+0:12:39.6 --> 0:12:42.6
+So accounting for that range is kind of difficult.
+
+0:12:42.6 --> 0:12:45.6
+And then finally, we also have multi-hop payments.
+
+0:12:45.6 --> 0:12:48.5
+So, you know, typically a Lightning payment will take, you
+
+0:12:48.5 --> 0:12:50.9
+know, three or four hops to get from the sender or the
+
+0:12:50.9 --> 0:12:51.6
+receiver.
+
+0:12:51.6 --> 0:12:55.3
+And that's a very nice scalability property because without
+
+0:12:55.3 --> 0:12:58.1
+this, you'd have to open up a Lightning channel to every
+
+0:12:58.1 --> 0:12:59.6
+single person you want to send to.
+
+0:12:59.6 --> 0:13:02.6
+And that's not very scalable on the base layer.
+
+0:13:02.6 --> 0:13:05.5
+But a side effect of this is that an attacker can create
+
+0:13:05.5 --> 0:13:08.6
+these big loops of payments going through the same people
+
+0:13:08.6 --> 0:13:11.8
+trying to use up more resources than they would otherwise
+
+0:13:11.8 --> 0:13:12.6
+be able to.
+
+0:13:12.6 --> 0:13:13.6
+Okay. That makes sense.
+
+0:13:13.6 --> 0:13:16.8
+I would actually point listeners as well for more
+
+0:13:16.8 --> 0:13:17.6
+background.
+
+0:13:17.6 --> 0:13:23.3
+We've had Carla on several times and highlighted her and
+
+0:13:23.3 --> 0:13:25.6
+her team's work over the years.
+
+0:13:25.6 --> 0:13:30.1
+So go to the channel jamming attacks topic on the Bitcoin
+
+0:13:30.1 --> 0:13:35.8
+Optech website and you'll see an overview of what Carla's
+
+0:13:35.8 --> 0:13:40.2
+explained here, as well as some of the progression over
+
+0:13:40.2 --> 0:13:44.6
+time leading to where we are today.
+
+0:13:44.6 --> 0:13:48.5
+Carla, anything you'd fill in between then and now that you
+
+0:13:48.5 --> 0:13:52.0
+think folks would need some background information to
+
+0:13:52.0 --> 0:13:54.6
+understand the simulation you ran?
+
+0:13:54.6 --> 0:13:57.4
+Michelle, I'll talk briefly about the mitigation just
+
+0:13:57.4 --> 0:14:00.3
+because this has been a problem that's been evolving over
+
+0:14:00.3 --> 0:14:00.6
+time.
+
+0:14:00.6 --> 0:14:04.0
+And, you know, our work is by far not the first work that
+
+0:14:04.0 --> 0:14:06.6
+people have looked into solving this.
+
+0:14:06.6 --> 0:14:11.1
+That Optech topic page is stacked with posts and different
+
+0:14:11.1 --> 0:14:13.6
+ideas and things that people have tried to solve this
+
+0:14:13.6 --> 0:14:14.6
+difficult problem.
+
+0:14:14.6 --> 0:14:17.8
+And I think that the insight that our work is based on is
+
+0:14:17.8 --> 0:14:21.2
+from Clara's original paper, which came out a few years,
+
+0:14:21.2 --> 0:14:24.6
+which was looking at characterizing this problem.
+
+0:14:24.6 --> 0:14:29.4
+Right. So in the past, you can take all of this great work
+
+0:14:29.4 --> 0:14:33.0
+that's been done by various people and we can classify it
+
+0:14:33.0 --> 0:14:34.6
+into monetary solutions.
+
+0:14:34.6 --> 0:14:37.7
+So solutions where you try and make the attacker pay and
+
+0:14:37.7 --> 0:14:41.2
+reputation based solutions where you, you know, you sort of
+
+0:14:41.2 --> 0:14:43.7
+look at the way that someone's behaved in the past and
+
+0:14:43.7 --> 0:14:46.2
+based on that behavior, you perhaps grant them access to
+
+0:14:46.2 --> 0:14:47.6
+more or less resources.
+
+0:14:47.6 --> 0:14:49.8
+And none of that is new. This is just sort of a
+
+0:14:49.8 --> 0:14:53.6
+classification of these types of solutions that we've had.
+
+0:14:53.6 --> 0:14:57.6
+But I think the insight from Clara's paper is that while in
+
+0:14:57.6 --> 0:15:01.5
+the past we've looked at one or the other, it's actually
+
+0:15:01.5 --> 0:15:05.0
+most suitable to look at both of these types of solutions
+
+0:15:05.0 --> 0:15:08.6
+together to mitigate this sort of broad problem.
+
+0:15:08.6 --> 0:15:12.6
+Um, because in isolation, neither really fills the gap.
+
+0:15:12.6 --> 0:15:15.3
+So, you know, we've looked at monetary solutions in the
+
+0:15:15.3 --> 0:15:19.2
+past, but where they always seem to fall apart is that it's
+
+0:15:19.2 --> 0:15:23.0
+very easy to attach an unconditional fee on a payment that
+
+0:15:23.0 --> 0:15:23.6
+resolves in a second.
+
+0:15:23.6 --> 0:15:27.2
+You know, you can make it a hundredth of a cent and that
+
+0:15:27.2 --> 0:15:30.1
+seems reasonable enough UX to say, hey, you're going to
+
+0:15:30.1 --> 0:15:32.5
+send this payment, but if it fails, um, you have to pay a
+
+0:15:32.5 --> 0:15:33.6
+hundredth of a cent.
+
+0:15:33.6 --> 0:15:36.7
+But then you have to account for the fact that in the worst
+
+0:15:36.7 --> 0:15:39.6
+case, this payment could be held for two weeks.
+
+0:15:39.6 --> 0:15:43.2
+And if you scale that hundredth of a cent up, that means
+
+0:15:43.2 --> 0:15:46.5
+that you'd end up paying $120 upfront to cover the worst
+
+0:15:46.5 --> 0:15:48.6
+case scenario where this takes two weeks.
+
+0:15:48.6 --> 0:15:51.6
+And that's just like untenable for like net, right?
+
+0:15:51.6 --> 0:15:53.6
+Which is supposed to be tiny, scalable payments.
+
+0:15:53.6 --> 0:15:58.5
+So, uh, monetary solutions are really good at the happy
+
+0:15:58.5 --> 0:16:01.2
+case and the fast case, but they really kind of fall apart
+
+0:16:01.2 --> 0:16:02.6
+at the, the long haul.
+
+0:16:02.6 --> 0:16:04.6
+The long haul, the slow jamming case.
+
+0:16:04.6 --> 0:16:09.9
+And then by contrast, uh, reputation based solutions are
+
+0:16:09.9 --> 0:16:13.5
+really good at looking at that long haul, slow jamming, uh,
+
+0:16:13.5 --> 0:16:14.6
+side of things, right?
+
+0:16:14.6 --> 0:16:17.5
+If someone has held onto a bunch of HTLCs for two weeks, it
+
+0:16:17.5 --> 0:16:20.6
+'s pretty sure that like something not great is going on.
+
+0:16:20.6 --> 0:16:23.7
+But when you write in a reputation algorithm, any sort of
+
+0:16:23.7 --> 0:16:26.6
+reputation rule that you have is going to have some
+
+0:16:26.6 --> 0:16:29.3
+threshold, even if it's moving, even if it's very
+
+0:16:29.3 --> 0:16:32.8
+intelligent, you're going to say, okay, well, you know, if
+
+0:16:32.8 --> 0:16:35.6
+it resolves under a minute, then maybe it's okay.
+
+0:16:35.6 --> 0:16:36.6
+I'm not really sure.
+
+0:16:36.6 --> 0:16:40.0
+And so that type of solution gets very weak for the fast
+
+0:16:40.0 --> 0:16:41.6
+jamming case, right?
+
+0:16:41.6 --> 0:16:43.9
+When these payments just flowing, because you can't really
+
+0:16:43.9 --> 0:16:44.6
+classify them.
+
+0:16:44.6 --> 0:16:48.1
+Any attacker you have would just fall just underneath that
+
+0:16:48.1 --> 0:16:48.6
+rule.
+
+0:16:48.6 --> 0:16:51.3
+And you're more likely to catch honest people than you are
+
+0:16:51.3 --> 0:16:53.6
+to catch, uh, people who are misbehaving.
+
+0:16:53.6 --> 0:16:56.5
+So our solution is what we call a hybrid solution where we
+
+0:16:56.5 --> 0:16:59.6
+say, okay, we're going to have to suck it up and have some
+
+0:16:59.6 --> 0:17:02.6
+unconditional fees, some really, really small fees.
+
+0:17:02.6 --> 0:17:05.5
+And the goal of this is to address that spam case when
+
+0:17:05.5 --> 0:17:08.7
+someone's just sending and sending and sending payments
+
+0:17:08.7 --> 0:17:11.9
+constantly, like a, a tidal wave of payments to fill up the
+
+0:17:11.9 --> 0:17:12.6
+network.
+
+0:17:12.6 --> 0:17:15.6
+If you're doing that and you're paying a 10th of a cent,
+
+0:17:15.6 --> 0:17:18.2
+eventually that will add up over time and that will
+
+0:17:18.2 --> 0:17:20.6
+compensate the nodes that are being spammed like this.
+
+0:17:20.6 --> 0:17:23.6
+So we deploy a monetary solution for the fast jamming end
+
+0:17:23.6 --> 0:17:24.6
+of the spectrum.
+
+0:17:24.6 --> 0:17:27.7
+And then for the slow jamming side of it, where we can't
+
+0:17:27.7 --> 0:17:31.3
+really deal with the fast things, but we can more easily
+
+0:17:31.3 --> 0:17:34.6
+identify, um, long held misbehaviors.
+
+0:17:34.6 --> 0:17:37.6
+We sort of deploy this local only reputation system.
+
+0:17:37.6 --> 0:17:40.0
+And we believe that by deploying both of these things
+
+0:17:40.0 --> 0:17:43.6
+together, we're able to sort of fill the gaps and like
+
+0:17:43.6 --> 0:17:46.4
+comprehensively address this problem that is really only
+
+0:17:46.4 --> 0:17:49.6
+been looked at in one way or the other up until Clara's
+
+0:17:49.6 --> 0:17:49.6
+paper a few years ago.
+
+0:17:49.6 --> 0:17:55.2
+And when you mention reputation is, I think we've seen ec
+
+0:17:55.2 --> 0:17:59.6
+lair PRs recently talking about HTLC endorsement.
+
+0:17:59.6 --> 0:18:03.2
+Is that synonymous or how do I think about HTLC endorsement
+
+0:18:03.2 --> 0:18:04.6
+versus reputation?
+
+0:18:04.6 --> 0:18:05.6
+Is that the same thing?
+
+0:18:05.6 --> 0:18:09.2
+There's a new name for it because, uh, you know, God forbid
+
+0:18:09.2 --> 0:18:10.6
+we do something simple.
+
+0:18:10.6 --> 0:18:13.4
+But when we first started thinking about this, we've been
+
+0:18:13.4 --> 0:18:15.9
+thinking about everything from sort of the incoming
+
+0:18:15.9 --> 0:18:16.6
+direction.
+
+0:18:16.6 --> 0:18:20.1
+So we'd say, okay, here's a peer that I have, they're
+
+0:18:20.1 --> 0:18:21.6
+sending me an HTLC.
+
+0:18:21.6 --> 0:18:23.6
+They have good reputation.
+
+0:18:23.6 --> 0:18:26.6
+And they've sent me this signal saying they endorse it,
+
+0:18:26.6 --> 0:18:28.6
+which means I don't think that this HTLC is going to mess
+
+0:18:28.6 --> 0:18:28.6
+you up.
+
+0:18:28.6 --> 0:18:29.6
+Right.
+
+0:18:29.6 --> 0:18:31.6
+So it was all kind of incoming facing.
+
+0:18:31.6 --> 0:18:35.7
+And then if you've got an endorsed, uh, HTLC from a peer
+
+0:18:35.7 --> 0:18:39.4
+that you think has good reputation, you would allow them
+
+0:18:39.4 --> 0:18:41.8
+full access to your resources because sort of like a friend
+
+0:18:41.8 --> 0:18:43.6
+of a friend, you say this thing is okay.
+
+0:18:43.6 --> 0:18:44.6
+And I think that you're okay.
+
+0:18:44.6 --> 0:18:47.6
+So I'm going to hand it on to you.
+
+0:18:47.6 --> 0:18:50.8
+But what this solution was missing, and this is the changes
+
+0:18:50.8 --> 0:18:53.9
+that we've made in this iteration of the work is that if
+
+0:18:53.9 --> 0:18:57.2
+you're only looking at the incoming side, you're kind of
+
+0:18:57.2 --> 0:19:00.3
+forgetting that in lightning, your downstream peer is the
+
+0:19:00.3 --> 0:19:01.6
+one that can hold onto things.
+
+0:19:01.6 --> 0:19:02.6
+Right.
+
+0:19:02.6 --> 0:19:05.8
+So an HTLC arrives and you forward it on the person down
+
+0:19:05.8 --> 0:19:08.6
+the line is the person that you actually need to be worried
+
+0:19:08.6 --> 0:19:08.6
+about.
+
+0:19:08.6 --> 0:19:11.9
+The person up the line has very little control over how
+
+0:19:11.9 --> 0:19:14.6
+quickly this thing, uh, will resolve.
+
+0:19:14.6 --> 0:19:18.4
+And we ran a event when we had this, this first iteration
+
+0:19:18.4 --> 0:19:20.6
+of it, we asked people to attack it.
+
+0:19:20.6 --> 0:19:23.4
+And, uh, Matt Morehouse, who's an excellent security
+
+0:19:23.4 --> 0:19:26.2
+researcher who works in the lightning network, had this
+
+0:19:26.2 --> 0:19:27.6
+idea of an attack where, Hey, okay.
+
+0:19:27.6 --> 0:19:30.5
+If you're focused on the incoming, I'm going to sit
+
+0:19:30.5 --> 0:19:33.7
+downstream and I'm going to hold onto HTLCs and jam you and
+
+0:19:33.7 --> 0:19:36.6
+your reputation isn't thinking about that.
+
+0:19:36.6 --> 0:19:37.6
+Right.
+
+0:19:37.6 --> 0:19:41.4
+So in this new iteration of the proposal, it's very similar
+
+0:19:41.4 --> 0:19:41.6
+.
+
+0:19:41.6 --> 0:19:42.6
+Is that the sync attack?
+
+0:19:42.6 --> 0:19:43.6
+That's the sync attack.
+
+0:19:43.6 --> 0:19:44.6
+Exactly.
+
+0:19:44.6 --> 0:19:45.6
+Got it.
+
+0:19:45.6 --> 0:19:46.6
+Yeah.
+
+0:19:46.6 --> 0:19:47.6
+So he kind of like syncs these HTLCs.
+
+0:19:47.6 --> 0:19:50.6
+So after that, we were looking at, um, our solution.
+
+0:19:50.6 --> 0:19:53.8
+We realized that because the reputation element is to
+
+0:19:53.8 --> 0:19:58.6
+address slow jamming attacks and the person that, uh, is
+
+0:19:58.6 --> 0:20:00.6
+responsible for slow jamming is downstream.
+
+0:20:00.6 --> 0:20:03.2
+We actually took the entire thing and flipped it on its
+
+0:20:03.2 --> 0:20:03.6
+head.
+
+0:20:03.6 --> 0:20:06.7
+So now rather than thinking about the reputation of the
+
+0:20:06.7 --> 0:20:09.2
+incoming peer, we think about the reputation of the
+
+0:20:09.2 --> 0:20:10.6
+outgoing peer instead.
+
+0:20:10.6 --> 0:20:10.6
+Right.
+
+0:20:10.6 --> 0:20:12.6
+Cause this is the person that can actually mess you up.
+
+0:20:12.6 --> 0:20:15.8
+And so instead of having someone send you something and say
+
+0:20:15.8 --> 0:20:17.6
+, Hey, I think this is okay.
+
+0:20:17.6 --> 0:20:18.6
+This is okay.
+
+0:20:18.6 --> 0:20:21.6
+We now look at our peer and we say, Hey, you know, you have
+
+0:20:21.6 --> 0:20:22.6
+good reputation.
+
+0:20:22.6 --> 0:20:26.2
+I've given you full access to my resources, which I only
+
+0:20:26.2 --> 0:20:29.8
+need to do if my resources are sort of, um, jammed up and
+
+0:20:29.8 --> 0:20:30.6
+scarce.
+
+0:20:30.6 --> 0:20:33.2
+I'm going to send you what I call an accountability signal
+
+0:20:33.2 --> 0:20:34.6
+instead of an endorsement.
+
+0:20:34.6 --> 0:20:37.3
+And it says, Hey, I'm going to hold your reputation
+
+0:20:37.3 --> 0:20:38.6
+accountable for this.
+
+0:20:38.6 --> 0:20:42.1
+So if you do something funny with it, I am going to talk
+
+0:20:42.1 --> 0:20:42.6
+you.
+
+0:20:42.6 --> 0:20:43.6
+So it's sort of a switch in direction.
+
+0:20:43.6 --> 0:20:46.6
+Um, and they're similar concepts.
+
+0:20:46.6 --> 0:20:49.6
+Just take everything you knew and, and flip it backwards
+
+0:20:49.6 --> 0:20:52.9
+and, uh, invert your entire implementation, which is a fun
+
+0:20:52.9 --> 0:20:53.6
+piece of coding to do.
+
+0:20:53.6 --> 0:20:56.6
+Um, is that, so is that conditional?
+
+0:20:56.6 --> 0:21:00.4
+Do you conditionally send those accountability tokens or,
+
+0:21:00.4 --> 0:21:02.6
+or, or it's just, you always, you would always do it.
+
+0:21:02.6 --> 0:21:07.6
+Yeah. So it's just a one or a zero that goes with the HTLC.
+
+0:21:07.6 --> 0:21:08.6
+It's a signal.
+
+0:21:08.6 --> 0:21:12.2
+And what I think is really nice about this is that with the
+
+0:21:12.2 --> 0:21:15.6
+incoming version, we'd sort of always set it to endorsed
+
+0:21:15.6 --> 0:21:17.6
+and then send it all the way along.
+
+0:21:17.6 --> 0:21:20.6
+But which was like the worst case of like, Hey, we're going
+
+0:21:20.6 --> 0:21:22.6
+to use all the resources all the time.
+
+0:21:22.6 --> 0:21:23.6
+Right.
+
+0:21:23.6 --> 0:21:27.0
+But with this accountability, um, change, which I think is
+
+0:21:27.0 --> 0:21:29.6
+really nice is that a sender can set it to zero.
+
+0:21:29.6 --> 0:21:30.6
+Right.
+
+0:21:30.6 --> 0:21:32.6
+Cause they're like, I, you know, I'm forwarding this HTLC.
+
+0:21:32.6 --> 0:21:34.6
+Like it's not using up any of my resources.
+
+0:21:34.6 --> 0:21:35.6
+I'm all good.
+
+0:21:35.6 --> 0:21:39.0
+And then the next person receives the signal with zero and
+
+0:21:39.0 --> 0:21:40.6
+they look at their channel resources.
+
+0:21:40.6 --> 0:21:44.6
+And if it's wide open green skies, nothing's going on.
+
+0:21:44.6 --> 0:21:46.6
+They can forward it on with a zero as well.
+
+0:21:46.6 --> 0:21:47.6
+Right.
+
+0:21:47.6 --> 0:21:48.6
+Because like, Oh, we're just using it.
+
+0:21:48.6 --> 0:21:49.6
+Nothing's congested.
+
+0:21:49.6 --> 0:21:50.6
+Nothing's jammed up.
+
+0:21:50.6 --> 0:21:54.0
+So this in the regular case in the regular operation of the
+
+0:21:54.0 --> 0:21:56.6
+network, we won't even notice this is there.
+
+0:21:56.6 --> 0:21:58.9
+We'll just send it on and be like, Hey, you know, it's not
+
+0:21:58.9 --> 0:21:59.6
+accountable.
+
+0:21:59.6 --> 0:22:00.6
+It's fine.
+
+0:22:00.6 --> 0:22:04.6
+But say I'm actually being targeted by a jamming attack.
+
+0:22:04.6 --> 0:22:07.6
+I'll receive something which is not accountable.
+
+0:22:07.6 --> 0:22:09.6
+And I'll look at my channel.
+
+0:22:09.6 --> 0:22:13.6
+I'll be like, ah, my channel is like really full, but you,
+
+0:22:13.6 --> 0:22:15.6
+my peer have good reputation with me.
+
+0:22:15.6 --> 0:22:18.4
+So I want you to be able to use my last remaining resources
+
+0:22:18.4 --> 0:22:18.6
+.
+
+0:22:18.6 --> 0:22:20.6
+Like you've built this reputation with me over time.
+
+0:22:20.6 --> 0:22:23.9
+So I can say, okay, I'm going to put you in this special
+
+0:22:23.9 --> 0:22:27.3
+bucket of resources for my high reputation peers, but I'm
+
+0:22:27.3 --> 0:22:29.6
+going to forward it on to you and set this accountable
+
+0:22:29.6 --> 0:22:29.6
+signal.
+
+0:22:29.6 --> 0:22:33.2
+So now you know that you've received an HGLC and I have
+
+0:22:33.2 --> 0:22:35.6
+given you this special access.
+
+0:22:35.6 --> 0:22:37.6
+So like tread lightly with it.
+
+0:22:37.6 --> 0:22:38.6
+Don't hold on to it.
+
+0:22:38.6 --> 0:22:41.4
+Don't forward it on to someone who you're not familiar with
+
+0:22:41.4 --> 0:22:44.7
+because they don't have reputation because then they might
+
+0:22:44.7 --> 0:22:46.6
+hold on to it because you don't know them.
+
+0:22:46.6 --> 0:22:49.6
+And then I'm going to dock your reputation.
+
+0:22:49.6 --> 0:22:51.7
+So it's kind of changing the direction, but I like, I
+
+0:22:51.7 --> 0:22:52.6
+really liked that.
+
+0:22:52.6 --> 0:22:55.6
+It's sort of opportunistic upgrade.
+
+0:22:55.6 --> 0:22:58.7
+Normally my dream is obviously our dream is that none of
+
+0:22:58.7 --> 0:23:01.8
+this work ever comes into play, but the signal will almost
+
+0:23:01.8 --> 0:23:02.6
+never be used.
+
+0:23:02.6 --> 0:23:05.0
+And if it does, it's because the network or a channel is
+
+0:23:05.0 --> 0:23:05.6
+under attack.
+
+0:23:05.6 --> 0:23:10.8
+And for nodes that don't support that, that bit, I guess
+
+0:23:10.8 --> 0:23:13.4
+they would just treat it how they would any other HGLC
+
+0:23:13.4 --> 0:23:16.6
+coming through and in best effort kind of thing.
+
+0:23:16.6 --> 0:23:17.6
+Yeah.
+
+0:23:17.6 --> 0:23:18.6
+Yeah.
+
+0:23:18.6 --> 0:23:21.6
+So we're pretty lucky with the way that we design things in
+
+0:23:21.6 --> 0:23:24.6
+Lightning that we have this rule called okay to be odd,
+
+0:23:24.6 --> 0:23:28.7
+meaning that any like message, TLV, any field that has an
+
+0:23:28.7 --> 0:23:30.6
+odd number you can safely ignore.
+
+0:23:30.6 --> 0:23:34.1
+But what I think we would do for this is if this is the
+
+0:23:34.1 --> 0:23:37.8
+solution that we choose to go forward with to mitigate
+
+0:23:37.8 --> 0:23:41.4
+channel jamming is that we would start by deploying a
+
+0:23:41.4 --> 0:23:42.6
+feature bit.
+
+0:23:42.6 --> 0:23:44.9
+So everyone advertises to the network, hey, I know what
+
+0:23:44.9 --> 0:23:45.6
+this thing is.
+
+0:23:45.6 --> 0:23:47.6
+I'm able to relay it.
+
+0:23:47.6 --> 0:23:50.1
+And then we'd wait some time to make sure the full network
+
+0:23:50.1 --> 0:23:51.6
+is upgraded and understands it.
+
+0:23:51.6 --> 0:23:54.6
+And then eventually we would flip it to required.
+
+0:23:54.6 --> 0:23:57.4
+Because you don't want people to not be relaying the signal
+
+0:23:57.4 --> 0:23:57.6
+.
+
+0:23:57.6 --> 0:23:58.6
+It only hurts them.
+
+0:23:58.6 --> 0:24:01.9
+You know, if I pass it on to you as accountable and you
+
+0:24:01.9 --> 0:24:04.6
+ignore it, it's just going to hurt your reputation with me.
+
+0:24:04.6 --> 0:24:07.6
+So you're kind of like an unknowing victim.
+
+0:24:07.6 --> 0:24:09.8
+But if this is what we go with, we want it to be a
+
+0:24:09.8 --> 0:24:11.6
+mandatory feature eventually.
+
+0:24:11.6 --> 0:24:12.6
+Okay.
+
+0:24:12.6 --> 0:24:17.6
+So that basically gave us all of the history here.
+
+0:24:17.6 --> 0:24:21.5
+And now we want to hear about how you did the simulation
+
+0:24:21.5 --> 0:24:23.6
+and what came out of this.
+
+0:24:23.6 --> 0:24:24.6
+Sure.
+
+0:24:24.6 --> 0:24:27.8
+So this is like the short bit, I think, which is nice for
+
+0:24:27.8 --> 0:24:29.6
+once for me that this isn't much news.
+
+0:24:29.6 --> 0:24:32.6
+But we've written a Rust simulator.
+
+0:24:32.6 --> 0:24:36.0
+It's based on LDK and a project that I maintain called Sim
+
+0:24:36.0 --> 0:24:36.6
+iland.
+
+0:24:36.6 --> 0:24:39.4
+So we're able to spin up a lightning network with, you know
+
+0:24:39.4 --> 0:24:42.9
+, made up channels that just maintain channel state and
+
+0:24:42.9 --> 0:24:45.6
+orchestrate attacks against it.
+
+0:24:45.6 --> 0:24:49.6
+And we have rerun the attacks that people like Matt Moe
+
+0:24:49.6 --> 0:24:53.6
+house came up with in that first iteration of this.
+
+0:24:53.6 --> 0:24:56.7
+So we've taken the sync attack, which previously would
+
+0:24:56.7 --> 0:24:59.9
+defeat our mitigation and rerun it and found that now our
+
+0:24:59.9 --> 0:25:03.4
+mitigation is able to very quickly cut off the reputation
+
+0:25:03.4 --> 0:25:05.6
+of someone downstream who's attacking us.
+
+0:25:05.6 --> 0:25:07.8
+And then just to be sure that this all sort of still
+
+0:25:07.8 --> 0:25:10.9
+behaves the way that we think it will, we've also rerun
+
+0:25:10.9 --> 0:25:13.6
+basic, what I call resource attacks.
+
+0:25:13.6 --> 0:25:16.4
+So when someone just tries to saturate the full channel in
+
+0:25:16.4 --> 0:25:18.6
+a really traditional channel jamming way.
+
+0:25:18.6 --> 0:25:22.2
+And with those, we found that like as before, the amount
+
+0:25:22.2 --> 0:25:25.2
+that you have to pay to sort of bootstrap reputation to
+
+0:25:25.2 --> 0:25:28.1
+saturate the channel is many times over what the channel
+
+0:25:28.1 --> 0:25:30.6
+would have otherwise been earning from forward.
+
+0:25:30.6 --> 0:25:33.6
+So that we also consider it to be a success for those
+
+0:25:33.6 --> 0:25:34.6
+mitigation.
+
+0:25:35.6 --> 0:25:40.6
+I see that you link to your repository, Jam LN.
+
+0:25:40.6 --> 0:25:45.9
+That like sets up the simulation that you're outlining here
+
+0:25:45.9 --> 0:25:48.6
+and then it's executed on Sim LN.
+
+0:25:48.6 --> 0:25:49.6
+Do I have that right?
+
+0:25:49.6 --> 0:25:53.2
+There's sort of a few pieces, but essentially, yes, I use
+
+0:25:53.2 --> 0:25:54.6
+Sim LN as a library.
+
+0:25:54.6 --> 0:25:56.6
+I pull it in, I add some custom actions.
+
+0:25:56.6 --> 0:25:59.9
+And then what I really like about the way we've implemented
+
+0:25:59.9 --> 0:26:03.1
+the simulator is that we just have a trait in Rust, right,
+
+0:26:03.1 --> 0:26:04.6
+which is an interface in any other language.
+
+0:26:04.6 --> 0:26:07.4
+And it's saying, hey, here are the actions you can take,
+
+0:26:07.4 --> 0:26:10.1
+write any attack, and then that will be run against our
+
+0:26:10.1 --> 0:26:11.6
+simulation environment.
+
+0:26:11.6 --> 0:26:12.6
+Okay.
+
+0:26:12.6 --> 0:26:13.6
+Cool.
+
+0:26:13.6 --> 0:26:18.0
+Well, I mean, I think listeners are probably curious about
+
+0:26:18.0 --> 0:26:18.6
+that.
+
+0:26:18.6 --> 0:26:22.3
+Even separate from your particular research here, being
+
+0:26:22.3 --> 0:26:25.9
+able to sort of spin up and tinker around with a simulated
+
+0:26:25.9 --> 0:26:29.6
+lightning network is probably interesting for folks.
+
+0:26:29.6 --> 0:26:32.6
+I've sort of monopolized the questions here.
+
+0:26:32.6 --> 0:26:36.1
+I don't know if Gustavo or Abubakar have anything that they
+
+0:26:36.1 --> 0:26:37.6
+'d like to say as well.
+
+0:26:37.6 --> 0:26:41.1
+Well, I'd just like to start by saying that this was the
+
+0:26:41.1 --> 0:26:44.9
+clearest explanation I've ever heard from someone on this
+
+0:26:44.9 --> 0:26:45.6
+topic.
+
+0:26:45.6 --> 0:26:47.6
+So thank you for that.
+
+0:26:47.6 --> 0:26:51.2
+My first question was, is there any difference between the
+
+0:26:51.2 --> 0:26:52.6
+implementations?
+
+0:26:52.6 --> 0:26:55.7
+I know that like Eclair and LDK have taken maybe a step
+
+0:26:55.7 --> 0:26:59.4
+further in implementing the HTLC endorsement or whatever
+
+0:26:59.4 --> 0:27:00.6
+the new name is.
+
+0:27:00.6 --> 0:27:03.6
+But maybe if you know of any difference between the
+
+0:27:03.6 --> 0:27:07.3
+implementations and how they're mitigating this or how your
+
+0:27:07.3 --> 0:27:12.2
+simulation ran through different implementations, or maybe
+
+0:27:12.2 --> 0:27:15.2
+this is not an important question, but if you have any
+
+0:27:15.2 --> 0:27:16.6
+insight on that, I'd appreciate it.
+
+0:27:16.6 --> 0:27:17.6
+Sure.
+
+0:27:17.6 --> 0:27:21.8
+So the state of things at the moment is that the relay of
+
+0:27:21.8 --> 0:27:24.6
+the signal is implemented in LND.
+
+0:27:24.6 --> 0:27:27.3
+So LND will just relay the signal without changing the
+
+0:27:27.3 --> 0:27:28.6
+value or looking at it.
+
+0:27:28.6 --> 0:27:33.0
+And it's implemented in Eclair where they will both relay
+
+0:27:33.0 --> 0:27:34.6
+and set the value.
+
+0:27:34.6 --> 0:27:37.0
+I'm currently working on implementing it in LDK because
+
+0:27:37.0 --> 0:27:39.6
+then we'll have some good sort of support across the board.
+
+0:27:39.6 --> 0:27:44.9
+And in the simulation, we are not yet running with real
+
+0:27:44.9 --> 0:27:45.6
+nodes.
+
+0:27:45.6 --> 0:27:48.5
+So we do have another tool that one of my coworkers works
+
+0:27:48.5 --> 0:27:49.6
+on called Warnet.
+
+0:27:49.6 --> 0:27:52.6
+I'm sure it's come up in Optech before where you're able to
+
+0:27:52.6 --> 0:27:55.5
+deploy this big cluster of nodes and you can actually plug
+
+0:27:55.5 --> 0:27:57.6
+in the lightning implementations.
+
+0:27:57.6 --> 0:28:02.9
+But this simulator, because we want to be able to run large
+
+0:28:02.9 --> 0:28:06.9
+networks without blowing up the chain code credit card too
+
+0:28:06.9 --> 0:28:09.0
+much, which I've been guilty of in the past with some large
+
+0:28:09.0 --> 0:28:09.6
+lightning networks.
+
+0:28:09.6 --> 0:28:13.6
+This is just a virtual lightning networks.
+
+0:28:13.6 --> 0:28:14.6
+So it's really simple.
+
+0:28:14.6 --> 0:28:14.6
+It's really simple.
+
+0:28:14.6 --> 0:28:16.9
+You provide us with a graph which tells us the topology
+
+0:28:16.9 --> 0:28:17.6
+that you want.
+
+0:28:17.6 --> 0:28:21.6
+And then we will just maintain a channel state, right?
+
+0:28:21.6 --> 0:28:23.6
+We just have a little map that says, here's my channel.
+
+0:28:23.6 --> 0:28:24.6
+Here's my policy.
+
+0:28:24.6 --> 0:28:25.6
+Here are my HTLCs.
+
+0:28:25.6 --> 0:28:28.8
+And it implements forwarding without any of the networking
+
+0:28:28.8 --> 0:28:31.9
+messages, any of the sort of clunky pieces of the lightning
+
+0:28:31.9 --> 0:28:32.6
+network.
+
+0:28:32.6 --> 0:28:36.3
+So it's really good, I'd say, for thinking about routing
+
+0:28:36.3 --> 0:28:39.6
+and payment related things like channel jamming.
+
+0:28:39.6 --> 0:28:42.1
+If you wanted to like A/B test a pathfinding algorithm, I
+
+0:28:42.1 --> 0:28:43.6
+think this would be really good.
+
+0:28:43.6 --> 0:28:47.0
+But it's not suitable for something like, say, if you're
+
+0:28:47.0 --> 0:28:49.6
+interested in a network level attacker who sniffs
+
+0:28:49.6 --> 0:28:52.3
+networking messages, because we don't even have networking
+
+0:28:52.3 --> 0:28:52.6
+messages.
+
+0:28:52.6 --> 0:28:54.6
+We just have like this really simple thing.
+
+0:28:54.6 --> 0:28:59.2
+But what I think is great about this is that I haven't run
+
+0:28:59.2 --> 0:29:02.1
+it in a while, but you know, a few months ago, I was like,
+
+0:29:02.1 --> 0:29:03.6
+oh, I'll just run the whole main net graph.
+
+0:29:03.6 --> 0:29:06.1
+And I could run the whole main net graph on my laptop
+
+0:29:06.1 --> 0:29:09.6
+sending payments around with like 300 megs of memory use.
+
+0:29:09.6 --> 0:29:10.6
+So it's very, very lightweight.
+
+0:29:10.6 --> 0:29:12.6
+It's very, very easy to iterate on.
+
+0:29:12.6 --> 0:29:15.4
+And then the next step, you know, I'd say you can like work
+
+0:29:15.4 --> 0:29:16.6
+in this for a while.
+
+0:29:16.6 --> 0:29:20.2
+Then the next step would be, okay, now go spin up your Warn
+
+0:29:20.2 --> 0:29:22.6
+et and run your larger simulation.
+
+0:29:22.6 --> 0:29:23.6
+Yeah, Bubakar?
+
+0:29:23.6 --> 0:29:24.6
+Yeah.
+
+0:29:24.6 --> 0:29:25.6
+I have a question.
+
+0:29:25.6 --> 0:29:27.6
+Thank you for the explanation.
+
+0:29:27.6 --> 0:29:32.8
+Like, how do you actually punish the person who hold on to
+
+0:29:32.8 --> 0:29:33.6
+the HDLC?
+
+0:29:33.6 --> 0:29:38.6
+Like, because you don't know who is it in the route?
+
+0:29:38.6 --> 0:29:39.6
+Sure.
+
+0:29:39.6 --> 0:29:40.6
+Great question.
+
+0:29:40.6 --> 0:29:44.6
+So this is like a key feature of our mitigation.
+
+0:29:44.6 --> 0:29:47.6
+It's strictly, strictly local only, right?
+
+0:29:47.6 --> 0:29:48.6
+Right.
+
+0:29:48.6 --> 0:29:50.6
+You are only concerned with yourself and your peers,
+
+0:29:50.6 --> 0:29:55.1
+because any kind of global state or shared information just
+
+0:29:55.1 --> 0:29:58.2
+opens us up to centralization and censorship and all the
+
+0:29:58.2 --> 0:30:00.6
+things that we don't want in like them.
+
+0:30:00.6 --> 0:30:03.8
+But the way that it works, I guess that you can think about
+
+0:30:03.8 --> 0:30:06.6
+like it applies along a chain, right?
+
+0:30:06.6 --> 0:30:12.7
+So our reputation algorithm very simply is, I take a look
+
+0:30:12.7 --> 0:30:16.9
+at what my outgoing peer has paid me in fees, because that
+
+0:30:16.9 --> 0:30:17.6
+'s not forageable, right?
+
+0:30:17.6 --> 0:30:20.8
+They've given me money for forwards to them over the last
+
+0:30:20.8 --> 0:30:21.6
+six months.
+
+0:30:21.6 --> 0:30:25.3
+And I compare it to what my incoming link, which is the
+
+0:30:25.3 --> 0:30:29.0
+link or the channel that I would lose if they do jam me,
+
+0:30:29.0 --> 0:30:31.6
+has paid me over the last two weeks.
+
+0:30:31.6 --> 0:30:34.8
+And then I apply a costing function for the HDLC itself,
+
+0:30:34.8 --> 0:30:37.9
+assuming that like this will resolve at the worst case,
+
+0:30:37.9 --> 0:30:38.6
+right?
+
+0:30:38.6 --> 0:30:41.8
+So if it's got 50 blocks expiry, I assume it's going to
+
+0:30:41.8 --> 0:30:43.6
+take 50 blocks to expire.
+
+0:30:43.6 --> 0:30:47.8
+And I will consider you to have reputation if your revenue
+
+0:30:47.8 --> 0:30:52.7
+that you've paid me, your reputation, less that HDLC cost,
+
+0:30:52.7 --> 0:30:55.6
+because I'm docking you preemptively to make sure that you
+
+0:30:55.6 --> 0:30:58.6
+don't attack me, is greater than the revenue that I've
+
+0:30:58.6 --> 0:31:00.6
+earned on this incoming channel.
+
+0:31:00.6 --> 0:31:01.6
+Right.
+
+0:31:01.6 --> 0:31:04.8
+That kind of, I know you need that written down to kind of
+
+0:31:04.8 --> 0:31:08.1
+crock it a little bit, but what that means is that I'll
+
+0:31:08.1 --> 0:31:13.0
+only give someone reputation if they have paid me already
+
+0:31:13.0 --> 0:31:15.6
+what I seek to lose if they jam me.
+
+0:31:15.6 --> 0:31:16.6
+Right.
+
+0:31:16.6 --> 0:31:19.8
+So you will only gain this reputation and you have a longer
+
+0:31:19.8 --> 0:31:21.6
+period of time to pay it to me.
+
+0:31:21.6 --> 0:31:25.0
+Um, so, you know, it's not like no one will get reputation,
+
+0:31:25.0 --> 0:31:28.1
+but I will make that decision that like, okay, you as an
+
+0:31:28.1 --> 0:31:30.6
+outgoing peer have been worth it for me.
+
+0:31:30.6 --> 0:31:31.6
+So I'm going to forward it on to you.
+
+0:31:31.6 --> 0:31:35.0
+And then the next node along the chain has the same kind of
+
+0:31:35.0 --> 0:31:35.6
+thing.
+
+0:31:35.6 --> 0:31:38.2
+They say, okay, well, what is this incoming channel worth
+
+0:31:38.2 --> 0:31:38.6
+to me?
+
+0:31:38.6 --> 0:31:41.6
+Is the next outgoing thing worth it to me?
+
+0:31:41.6 --> 0:31:41.6
+Right.
+
+0:31:41.6 --> 0:31:42.6
+And maybe they're not.
+
+0:31:42.6 --> 0:31:44.9
+And that's like, oh, well, then you don't get reputation
+
+0:31:44.9 --> 0:31:47.8
+because I would lose my incoming channel if you actually
+
+0:31:47.8 --> 0:31:48.6
+end up attacking me.
+
+0:31:48.6 --> 0:31:53.9
+So it's like a series of local decisions where everyone
+
+0:31:53.9 --> 0:31:57.5
+makes a financial esque decision about their best interests
+
+0:31:57.5 --> 0:31:57.6
+.
+
+0:31:57.6 --> 0:31:59.6
+And they sort of line up along the route.
+
+0:31:59.6 --> 0:32:01.6
+And then you asked how we dock it.
+
+0:32:01.6 --> 0:32:02.6
+It's quite simple.
+
+0:32:02.6 --> 0:32:05.9
+We take that costing function of the HGLC, which is
+
+0:32:05.9 --> 0:32:10.6
+essentially like, if you jam me, how long, how much could I
+
+0:32:10.6 --> 0:32:11.6
+have earned?
+
+0:32:11.6 --> 0:32:12.6
+Right.
+
+0:32:12.6 --> 0:32:15.1
+What's my opportunity cost of this having been held for
+
+0:32:15.1 --> 0:32:16.6
+five blocks, 10 blocks.
+
+0:32:16.6 --> 0:32:19.8
+And we subtract that from what you've paid us because maybe
+
+0:32:19.8 --> 0:32:22.6
+you were doing a really good job and then you turned around
+
+0:32:22.6 --> 0:32:23.6
+and started being nasty.
+
+0:32:23.6 --> 0:32:25.6
+So we just start subtracting it off.
+
+0:32:25.6 --> 0:32:28.9
+So in that sync attack where, you know, someone sits in the
+
+0:32:28.9 --> 0:32:32.1
+network and they forward payments very nicely and it's all
+
+0:32:32.1 --> 0:32:34.6
+very good and they build up reputation.
+
+0:32:34.6 --> 0:32:36.6
+Then they turn around and try and attack us.
+
+0:32:36.6 --> 0:32:40.0
+We quickly start docking their reputation because they're
+
+0:32:40.0 --> 0:32:41.6
+holding on to these HGLCs.
+
+0:32:41.6 --> 0:32:44.6
+And then they lose all of that quote unquote goodwill.
+
+0:32:44.6 --> 0:32:47.6
+And they're, you know, they're unable to jam us because we
+
+0:32:47.6 --> 0:32:49.6
+sort of docked them down so quickly.
+
+0:32:49.6 --> 0:32:50.6
+Yeah, nice.
+
+0:32:50.6 --> 0:32:53.2
+I'm just seeing a scenario where an attacker can sit in the
+
+0:32:53.2 --> 0:32:58.4
+middle and make some people in the hubs also lose a
+
+0:32:58.4 --> 0:33:03.6
+reputation because it's local decision.
+
+0:33:03.6 --> 0:33:07.6
+So you have to make a very good channel with someone, but
+
+0:33:07.6 --> 0:33:11.6
+because he is connected to the attacker, then you, you don
+
+0:33:11.6 --> 0:33:12.6
+'t, he is not.
+
+0:33:12.6 --> 0:33:16.6
+The good channel is not the person attacking you, but you,
+
+0:33:16.6 --> 0:33:18.6
+that channel is losing a reputation because they are
+
+0:33:18.6 --> 0:33:19.6
+connected to another.
+
+0:33:19.6 --> 0:33:20.6
+Yeah.
+
+0:33:20.6 --> 0:33:21.6
+I mean, I mean, great, great point.
+
+0:33:21.6 --> 0:33:27.4
+So the way that this works is that you only lose reputation
+
+0:33:27.4 --> 0:33:29.6
+on accountable HGLCs.
+
+0:33:29.6 --> 0:33:30.6
+And I think that's really important.
+
+0:33:30.6 --> 0:33:33.6
+So you only lose reputation at all.
+
+0:33:33.6 --> 0:33:37.6
+If I have actually used my protected resources and then you
+
+0:33:37.6 --> 0:33:40.6
+have screwed me, you know, I said, Hey, be careful with
+
+0:33:40.6 --> 0:33:40.6
+this.
+
+0:33:40.6 --> 0:33:42.6
+And then you weren't careful with it.
+
+0:33:42.6 --> 0:33:45.7
+So, um, when we're not under attack, no one is ever losing
+
+0:33:45.7 --> 0:33:46.6
+reputation.
+
+0:33:46.6 --> 0:33:49.6
+They're only able to build it.
+
+0:33:49.6 --> 0:33:53.6
+Um, but in your example where you have say an honest node,
+
+0:33:53.6 --> 0:33:57.6
+Alice, an honest node, Bob, and then a mean node, Mallory,
+
+0:33:57.6 --> 0:33:58.6
+who's messing with Bob.
+
+0:33:58.6 --> 0:33:59.6
+Right.
+
+0:33:59.6 --> 0:34:02.5
+And Alice and Bob have this really good channel and Alice
+
+0:34:02.5 --> 0:34:04.6
+forwards a payment from Alice to Bob.
+
+0:34:04.6 --> 0:34:05.6
+Bob will accept it.
+
+0:34:05.6 --> 0:34:08.9
+And Alice will have reputation because it's, you know, they
+
+0:34:08.9 --> 0:34:12.6
+'ve been a really good channel and say, Bob needs to upgrade
+
+0:34:12.6 --> 0:34:15.6
+that to accountable because Bob's being channel jammed.
+
+0:34:15.6 --> 0:34:19.0
+And when Bob turns around and looks at Mallory, he will
+
+0:34:19.0 --> 0:34:22.5
+only forward that accountable HGLC on if they have built
+
+0:34:22.5 --> 0:34:23.6
+reputation.
+
+0:34:23.6 --> 0:34:26.4
+If that next node doesn't have reputation and an HGLC has
+
+0:34:26.4 --> 0:34:29.6
+been handed to me and I'm like, Hey, be careful with this.
+
+0:34:29.6 --> 0:34:32.6
+This one used up my last slots, my last resources.
+
+0:34:32.6 --> 0:34:34.6
+You actually will need to drop it.
+
+0:34:34.6 --> 0:34:35.6
+Right.
+
+0:34:35.6 --> 0:34:38.0
+And this is something that we don't love about this, that
+
+0:34:38.0 --> 0:34:40.8
+we have to drop some traffic, but we believe it will happen
+
+0:34:40.8 --> 0:34:41.6
+very, very seldomly.
+
+0:34:41.6 --> 0:34:49.1
+But because I'll only forward this payment onto Mallory if
+
+0:34:49.1 --> 0:34:53.6
+she's built reputation with me.
+
+0:34:53.6 --> 0:34:55.2
+And if she's built reputation with me, then she has paid me
+
+0:34:55.2 --> 0:34:56.6
+what I seek to lose in my channel with Alice.
+
+0:34:56.6 --> 0:34:59.7
+So it kind of balances that she can't get it unless she's
+
+0:34:59.7 --> 0:35:00.6
+paid me a lot.
+
+0:35:00.6 --> 0:35:04.2
+And if she's paid me a lot, I don't actually suffer the
+
+0:35:04.2 --> 0:35:07.5
+loss financially because she's had to pay up all this
+
+0:35:07.5 --> 0:35:10.6
+reputation for me to hand her this very precious,
+
+0:35:10.6 --> 0:35:11.6
+accountable HGLC.
+
+0:35:11.6 --> 0:35:15.1
+That could hurt my reputation with my great peer, Alice,
+
+0:35:15.1 --> 0:35:16.6
+who I care for so much.
+
+0:35:16.6 --> 0:35:17.6
+Yep. Yep.
+
+0:35:17.6 --> 0:35:20.9
+So it kind of chains, but you are right that like, there
+
+0:35:20.9 --> 0:35:23.0
+are some scenarios where people can try and mess with
+
+0:35:23.0 --> 0:35:23.6
+reputation.
+
+0:35:23.6 --> 0:35:27.6
+They can build up reputation and then try and sort of sabot
+
+0:35:27.6 --> 0:35:28.6
+age people.
+
+0:35:28.6 --> 0:35:32.6
+But mostly we have found, well, in all of our simulation,
+
+0:35:32.6 --> 0:35:34.7
+we have found that the amount they have to pay will more
+
+0:35:34.7 --> 0:35:36.6
+than compensate you for that bad behavior.
+
+0:35:36.6 --> 0:35:41.0
+Last question. Can peer like gain back reputation or it's
+
+0:35:41.0 --> 0:35:42.6
+just decreasing?
+
+0:35:42.6 --> 0:35:44.6
+Yeah, you can definitely gain back.
+
+0:35:44.6 --> 0:35:50.1
+So we will award you reputation for any unaccountable HGLC
+
+0:35:50.1 --> 0:35:52.6
+that succeeds, right?
+
+0:35:52.6 --> 0:35:56.9
+We'll give you the fees and then any accountable HGLC that
+
+0:35:56.9 --> 0:35:58.6
+succeeds quickly.
+
+0:35:58.6 --> 0:36:03.9
+I think it's the, so yeah, if you just regularly for
+
+0:36:03.9 --> 0:36:05.6
+forwarding payments, you should be racking up.
+
+0:36:05.6 --> 0:36:07.6
+Racking up reputation all the time.
+
+0:36:07.6 --> 0:36:08.6
+Thanks.
+
+0:36:08.6 --> 0:36:10.6
+Great. That was a, that was a good segment.
+
+0:36:10.6 --> 0:36:16.3
+Um, anything else that you'd leave Carla as sort of a call
+
+0:36:16.3 --> 0:36:20.8
+to action for listeners other than reading your whole del
+
+0:36:20.8 --> 0:36:21.6
+ving thread?
+
+0:36:21.6 --> 0:36:23.6
+Like you don't even have to read the delving thread.
+
+0:36:23.6 --> 0:36:26.4
+I know no one likes reading long threads, but I think my
+
+0:36:26.4 --> 0:36:28.9
+call to action is like, if you are someone who likes
+
+0:36:28.9 --> 0:36:32.3
+breaking things or you think, hey, like she said something
+
+0:36:32.3 --> 0:36:33.6
+and I think I can break it.
+
+0:36:33.6 --> 0:36:35.6
+Simulators up on GitHub.
+
+0:36:35.6 --> 0:36:36.6
+It's called Jam LN.
+
+0:36:36.6 --> 0:36:39.4
+It's linked in the post and like, just go try and mess with
+
+0:36:39.4 --> 0:36:39.6
+it.
+
+0:36:39.6 --> 0:36:42.1
+Like it's kind of the fun part of doing security research
+
+0:36:42.1 --> 0:36:44.9
+is that you put something out there and then you think, oh,
+
+0:36:44.9 --> 0:36:46.6
+is anyone going to break it?
+
+0:36:46.6 --> 0:36:49.4
+So really we're looking for folks who are adversarily
+
+0:36:49.4 --> 0:36:52.3
+minded or interested in this type of thing to see if they
+
+0:36:52.3 --> 0:36:53.6
+can break what we've, what we've got here.
+
+0:36:53.6 --> 0:36:58.9
+Great. Well, Abubakar had some prodding questions. Maybe he
+
+0:36:58.9 --> 0:36:59.6
+'s going to spin up something. We'll see.
+
+0:36:59.6 --> 0:37:00.6
+Yeah.
+
+0:37:00.6 --> 0:37:01.6
+It's going to wreck me.
+
+0:37:02.6 --> 0:37:05.3
+All right. Carla and Abubakar, thank you both for joining
+
+0:37:05.3 --> 0:37:06.6
+us. We appreciate your time.
+
+0:37:06.6 --> 0:37:08.6
+Thanks so much, Mike. I'm going to drop off.
+
+0:37:08.6 --> 0:37:09.6
+Cheers.
+
+0:37:09.6 --> 0:37:10.6
+Thank you.
+
+0:37:10.6 --> 0:37:11.6
+Cheers. Bye.
+
+0:37:11.6 --> 0:37:14.1
+We have our monthly segment highlighting changes to
+
+0:37:14.1 --> 0:37:16.6
+services and client software in the ecosystem.
+
+0:37:16.6 --> 0:37:20.6
+We picked out two for this month that we covered this week.
+
+0:37:20.6 --> 0:37:25.9
+First one is Bull Wallet Launching, and that is an open
+
+0:37:25.9 --> 0:37:29.6
+source mobile wallet, B-U-L-L.
+
+0:37:29.6 --> 0:37:30.6
+And it builds on BDK.
+
+0:37:30.6 --> 0:37:35.4
+So the Bitcoin dev kit and it supports a bunch of goodies
+
+0:37:35.4 --> 0:37:39.3
+that we talk about here on Optech, like descriptors,
+
+0:37:39.3 --> 0:37:43.6
+labeling, coin selection, supports the Lightning Network,
+
+0:37:43.6 --> 0:37:45.6
+the Liquid Network.
+
+0:37:45.6 --> 0:37:49.6
+It actually has support for PayJoin already and hardware
+
+0:37:49.6 --> 0:37:53.2
+wallet support and can also have watch-only wallet
+
+0:37:53.2 --> 0:37:54.6
+functionality.
+
+0:37:54.6 --> 0:37:58.0
+And there's a bunch of other features that folks may be
+
+0:37:58.0 --> 0:37:59.6
+interested in as well.
+
+0:37:59.6 --> 0:38:04.6
+Fairly comprehensive launch for a new wallet.
+
+0:38:04.6 --> 0:38:05.6
+So I think that was pretty impressive.
+
+0:38:05.6 --> 0:38:10.9
+And I think folks from what I've seen on social media are
+
+0:38:10.9 --> 0:38:13.6
+supportive of the initiative.
+
+0:38:13.6 --> 0:38:14.6
+Anything you'd add, Gustavo?
+
+0:38:14.6 --> 0:38:15.6
+No, really cool.
+
+0:38:15.6 --> 0:38:21.2
+I think they are taking a good approach with the focus on
+
+0:38:21.2 --> 0:38:24.6
+UX and at the same time privacy.
+
+0:38:24.6 --> 0:38:28.0
+Their next plans are to also add silent payments, ARC
+
+0:38:28.0 --> 0:38:31.8
+integration, which they already started working on and
+
+0:38:31.8 --> 0:38:32.6
+announced.
+
+0:38:32.6 --> 0:38:38.0
+Just to explain how it works, it uses the Liquid Network to
+
+0:38:38.0 --> 0:38:41.6
+abstract the complexity of Lightning.
+
+0:38:41.6 --> 0:38:46.9
+So when you receive a Lightning payment, it will do a swap
+
+0:38:46.9 --> 0:38:50.3
+with bolts to receive on Lightning or to send Lightning
+
+0:38:50.3 --> 0:38:50.6
+payments.
+
+0:38:50.6 --> 0:38:53.6
+And on behind the scenes, it uses Liquid for that.
+
+0:38:53.6 --> 0:38:57.2
+So that's a clever trick that other wallets such as Aqua
+
+0:38:57.2 --> 0:38:58.6
+are doing as well.
+
+0:38:58.6 --> 0:39:02.6
+It simplifies the user experience, but important to be
+
+0:39:02.6 --> 0:39:05.6
+aware of what's happening behind the scenes there.
+
+0:39:05.6 --> 0:39:06.6
+But definitely a great way.
+
+0:39:06.6 --> 0:39:10.4
+Is that optional or can I have a non-liquid Lightning
+
+0:39:10.4 --> 0:39:13.6
+wallet in Bull or is that the way to do it?
+
+0:39:13.6 --> 0:39:16.6
+From what I understand, you cannot.
+
+0:39:16.6 --> 0:39:19.0
+You can have an on-chain wallet and you can do like on-
+
+0:39:19.0 --> 0:39:20.6
+chain stuff with your...
+
+0:39:20.6 --> 0:39:23.7
+You don't have to use Liquid, but if you want to use
+
+0:39:23.7 --> 0:39:27.6
+Lightning, you have to use Liquid because there's no...
+
+0:39:27.6 --> 0:39:29.6
+It's not a Lightning node.
+
+0:39:29.6 --> 0:39:34.4
+There's no channel, like node or channel complexity built
+
+0:39:34.4 --> 0:39:37.0
+in, which provides a better user experience, but it's
+
+0:39:37.0 --> 0:39:38.6
+important to understand.
+
+0:39:38.6 --> 0:39:43.6
+Next piece of software was Sparrow 2.3.0 being released.
+
+0:39:43.6 --> 0:39:48.9
+And that release for Sparrow added support for BIP-353
+
+0:39:48.9 --> 0:39:54.0
+human-readable Bitcoin payment instructions, which is sort
+
+0:39:54.0 --> 0:40:00.0
+of the mic@bitcoinops.org looking email address looking
+
+0:40:00.0 --> 0:40:00.6
+identifier.
+
+0:40:00.6 --> 0:40:04.6
+It can then look up payment related information.
+
+0:40:04.6 --> 0:40:08.0
+So I could, for example, have something like a silent
+
+0:40:08.0 --> 0:40:09.6
+payment address in there.
+
+0:40:09.6 --> 0:40:14.9
+Then people can pay me through that or I can have a BOLD 12
+
+0:40:14.9 --> 0:40:15.6
+, etc.
+
+0:40:15.6 --> 0:40:18.6
+And so that's the BIP-353 piece.
+
+0:40:18.6 --> 0:40:22.0
+And they've also, along with that, added support for
+
+0:40:22.0 --> 0:40:24.6
+sending to silent payment addresses.
+
+0:40:24.6 --> 0:40:29.9
+So if a silent payment address is found through 353 Lookup,
+
+0:40:29.9 --> 0:40:31.6
+you can pay that way as well.
+
+0:40:31.6 --> 0:40:34.6
+So a couple of interesting pieces of Bitcoin tech in there.
+
+0:40:34.6 --> 0:40:36.6
+Gustavo, anything to add? You're good?
+
+0:40:36.6 --> 0:40:40.0
+Okay. Well, I will turn it over to you for the releases and
+
+0:40:40.0 --> 0:40:41.6
+release candidates segment.
+
+0:40:41.6 --> 0:40:46.6
+Yes. So on the releases this week, we have two.
+
+0:40:46.6 --> 0:40:52.6
+The first one, Core Lightning 2509.1, also called the Hot
+
+0:40:52.6 --> 0:40:57.4
+Wallet Guardian release or the Hot Wallet Guardian release
+
+0:40:57.4 --> 0:40:58.6
+number two.
+
+0:40:58.6 --> 0:41:05.6
+And it has a couple of bug fixes related to the Bookkeeper
+
+0:41:05.6 --> 0:41:10.6
+and JSON RPC list chain moves and a few other fixes.
+
+0:41:10.6 --> 0:41:12.6
+You can check the release notes for that.
+
+0:41:12.6 --> 0:41:16.6
+It's mostly a maintenance release. So no big news there.
+
+0:41:17.6 --> 0:41:21.2
+Then we follow with Bitcoin Core 28.3, which is a
+
+0:41:21.2 --> 0:41:24.6
+maintenance release similar to the one we covered last week
+
+0:41:24.6 --> 0:41:31.7
+of 29.2, which are all releases that backport the important
+
+0:41:31.7 --> 0:41:38.8
+pieces of the 30 release, but not the extra features, just
+
+0:41:38.8 --> 0:41:39.6
+the essential parts.
+
+0:41:39.6 --> 0:41:44.9
+So it has the multiple bug fixes. However, it also includes
+
+0:41:44.9 --> 0:41:48.7
+the new defaults for block mint transaction fee,
+
+0:41:48.7 --> 0:41:53.6
+incremental relay fee and minimum relay transaction fee.
+
+0:41:53.6 --> 0:41:57.4
+So all those new defaults to the fee rates that were added
+
+0:41:57.4 --> 0:42:02.3
+in Bitcoin Core version 30 are also backported to Bitcoin
+
+0:42:02.3 --> 0:42:03.6
+Core 28.3.
+
+0:42:03.6 --> 0:42:07.3
+So if you want to know, learn more about the details of
+
+0:42:07.3 --> 0:42:10.6
+these releases, you can check out their release notes.
+
+0:42:10.6 --> 0:42:12.6
+Anything to add here, Mike? Awesome.
+
+0:42:12.6 --> 0:42:16.3
+No, I, well, maybe not directly on that topic, but I did
+
+0:42:16.3 --> 0:42:23.6
+see that there was some posts from Bitcoin Core dot org
+
+0:42:23.6 --> 0:42:26.6
+about the recent vulnerability disclosures.
+
+0:42:26.6 --> 0:42:30.1
+So if folks are curious, check out their blog. I think
+
+0:42:30.1 --> 0:42:33.9
+there's four that are outlined. I think they're all low at
+
+0:42:33.9 --> 0:42:38.0
+this point, but if folks are curious about those, check
+
+0:42:38.0 --> 0:42:38.6
+that out.
+
+0:42:38.6 --> 0:42:42.2
+And I think it does also in each blog post identify the
+
+0:42:42.2 --> 0:42:45.6
+releases that they were backported to as well.
+
+0:42:45.6 --> 0:42:48.6
+Definitely. Thank you for adding that. Very important.
+
+0:42:48.6 --> 0:42:51.7
+Very important. Okay. We move on to the notable code and
+
+0:42:51.7 --> 0:42:53.6
+documentation changes section.
+
+0:42:53.6 --> 0:42:58.6
+So this week we got seven new, seven PRs.
+
+0:42:58.6 --> 0:43:02.6
+We covered the first one Bitcoin Core 33 157.
+
+0:43:02.6 --> 0:43:07.9
+This one optimizes the memory usage in cluster mempool by
+
+0:43:07.9 --> 0:43:14.3
+introducing a new type for single ton clusters and by
+
+0:43:14.3 --> 0:43:16.6
+compacting several transaction graph internals.
+
+0:43:16.6 --> 0:43:21.9
+This PR also adds a function get main memory usage that
+
+0:43:21.9 --> 0:43:24.6
+estimates transactions graph memory usage.
+
+0:43:24.6 --> 0:43:29.9
+So the, here what was done first is just general
+
+0:43:29.9 --> 0:43:35.6
+optimization of the memory usage that cluster mempool uses.
+
+0:43:35.6 --> 0:43:42.7
+But also it was discovered that through the, just the
+
+0:43:42.7 --> 0:43:44.3
+existence of one type abstract called clubs cluster that
+
+0:43:44.3 --> 0:43:49.6
+fit both instances of clusters with multiple transactions
+
+0:43:49.6 --> 0:43:53.6
+and instances with just one transaction clusters where you
+
+0:43:53.6 --> 0:43:57.6
+were losing a lot of memory on the one transaction clusters
+
+0:43:57.6 --> 0:44:01.0
+because you were just using the same type as the other
+
+0:44:01.0 --> 0:44:02.6
+clusters.
+
+0:44:02.6 --> 0:44:06.6
+And it had just a couple of fields that were non-essential.
+
+0:44:06.6 --> 0:44:09.9
+So this PR introduces a new type for one transaction
+
+0:44:09.9 --> 0:44:15.1
+clusters that removes all those non-essential fields so
+
+0:44:15.1 --> 0:44:17.6
+that it can just reduce in memory usage.
+
+0:44:17.6 --> 0:44:19.6
+It can be more efficient.
+
+0:44:19.6 --> 0:44:23.6
+So this is a new type for one transaction.
+
+0:44:23.6 --> 0:44:25.0
+So this is a new type of function that you can use the same
+
+0:44:25.0 --> 0:44:25.6
+type of function.
+
+0:44:25.6 --> 0:44:27.0
+So this is a new type of function that you can use the same
+
+0:44:27.0 --> 0:44:27.6
+type of function.
+
+0:44:27.6 --> 0:44:28.3
+So this is a new type of function that you can use the same
+
+0:44:28.3 --> 0:44:28.6
+type of function.
+
+0:44:28.6 --> 0:44:29.3
+So this is a new type of function that you can use the same
+
+0:44:29.3 --> 0:44:29.6
+type of function.
+
+0:44:29.6 --> 0:44:33.0
+So this is a new type of function that you can use the same
+
+0:44:33.0 --> 0:44:36.6
+type of function that you can use the same type of function
+
+0:44:36.6 --> 0:44:39.6
+that you can use the same type of function.
+
+0:44:39.6 --> 0:44:41.5
+So basically the conclusion is that once he runs the
+
+0:44:41.5 --> 0:44:45.6
+function is that the overall, this overall amounts to 200
+
+0:44:45.6 --> 0:44:51.0
+bytes per cluster, plus 64 bytes per chunk, plus 128 bytes
+
+0:44:51.0 --> 0:44:56.6
+per transaction, but only 224 bytes per single ton cluster.
+
+0:44:56.6 --> 0:45:03.2
+So let's say you were using the previous type, you'd have
+
+0:45:03.2 --> 0:45:09.9
+200 plus 64 plus 128, but creating this new single
+
+0:45:09.9 --> 0:45:13.6
+transaction cluster reduces that to 224.
+
+0:45:13.6 --> 0:45:19.3
+So basically a savings of 150 per single ton cluster, 150
+
+0:45:19.3 --> 0:45:23.6
+bytes of savings and just general savings overall.
+
+0:45:23.6 --> 0:45:25.6
+So anything to add here, Mike?
+
+0:45:25.6 --> 0:45:28.9
+I would just add that there seems to be a lot of activity
+
+0:45:28.9 --> 0:45:30.6
+around cluster mempool.
+
+0:45:30.6 --> 0:45:33.7
+We talked with Abubakar earlier in getting his thoughts on
+
+0:45:33.7 --> 0:45:37.8
+using it for something that isn't directly the mempool
+
+0:45:37.8 --> 0:45:38.6
+itself.
+
+0:45:38.6 --> 0:45:42.0
+And it seems like, yeah, there's a lot of work to get this
+
+0:45:42.0 --> 0:45:44.6
+out potentially for the next version of Bitcoin Core.
+
+0:45:44.6 --> 0:45:45.6
+So exciting to see.
+
+0:45:45.6 --> 0:45:46.6
+Yeah, it seems to be a lot of work to see.
+
+0:45:46.6 --> 0:45:49.2
+Yeah, it seems to finally, at the same time, I've been
+
+0:45:49.2 --> 0:45:53.3
+telling myself that a couple newsletters ago, but it seems
+
+0:45:53.3 --> 0:45:55.6
+to finally be getting to that point.
+
+0:45:55.6 --> 0:46:00.9
+Bitcoin Core 29675 introduces support for receiving and
+
+0:46:00.9 --> 0:46:06.3
+spending taproot outputs controlled by MuseSig2 Aggregate
+
+0:46:06.3 --> 0:46:09.6
+Keys on wallets with imported MuseSig descriptors.
+
+0:46:09.6 --> 0:46:15.7
+So on newsletter 36675, we covered that Bitcoin Core was
+
+0:46:15.7 --> 0:46:21.3
+implementing the parsing of MuseSig2 descriptors, which was
+
+0:46:21.3 --> 0:46:22.6
+required for this.
+
+0:46:22.6 --> 0:46:26.2
+And now on this newsletter, we see that the support for
+
+0:46:26.2 --> 0:46:30.4
+receiving and spending these outputs controlled by MuseSig2
+
+0:46:30.4 --> 0:46:32.6
+Aggregate Keys is now added.
+
+0:46:32.6 --> 0:46:34.6
+So very cool development.
+
+0:46:34.6 --> 0:46:38.3
+This is one of the things I was looking the most forward to
+
+0:46:38.3 --> 0:46:38.6
+.
+
+0:46:38.6 --> 0:46:40.6
+So it's exciting to see.
+
+0:46:40.6 --> 0:46:41.6
+Anything to add here?
+
+0:46:41.6 --> 0:46:45.6
+It always takes longer than you think, right?
+
+0:46:45.6 --> 0:46:48.6
+Yeah, it's easy to focus on.
+
+0:46:48.6 --> 0:46:53.9
+Like this is a simple PR that makes, but you always forget
+
+0:46:53.9 --> 0:46:57.0
+that there's all these groundwork pieces that have to be
+
+0:46:57.0 --> 0:46:57.6
+built first.
+
+0:46:57.6 --> 0:46:58.6
+Exactly.
+
+0:46:58.6 --> 0:47:07.3
+CoinCore 33517 and 33518 both together reduce the CPU
+
+0:47:07.3 --> 0:47:10.6
+consumption of multiprocess logging by adding to the CPU.
+
+0:47:10.6 --> 0:47:14.5
+So we're going to do this again by adding log levels and
+
+0:47:14.5 --> 0:47:19.3
+categories to avoid the serialization of discarded log
+
+0:47:19.3 --> 0:47:21.6
+messages related to inter-process communication.
+
+0:47:21.6 --> 0:47:25.6
+So basically, before these PRs, there was a lot of
+
+0:47:25.6 --> 0:47:29.6
+unnecessary logging related to multiprocess.
+
+0:47:29.6 --> 0:47:35.0
+Particularly, there was a lot of unnecessary serialization
+
+0:47:35.0 --> 0:47:39.6
+of log messages that would eventually get discarded.
+
+0:47:39.6 --> 0:47:45.0
+So it was the node, the Bitcoin Core process and the client
+
+0:47:45.0 --> 0:47:48.6
+that would attach to the IPC interface.
+
+0:47:48.6 --> 0:47:51.6
+We're just consuming a lot of CPU time unnecessarily.
+
+0:47:51.6 --> 0:47:57.1
+So the author found that before this PR, logging accounted
+
+0:47:57.1 --> 0:48:03.1
+for 50% of his Triton V2 client application CPU time and 10
+
+0:48:03.1 --> 0:48:04.6
+% of the Bitcoin node process.
+
+0:48:04.6 --> 0:48:17.6
+But it has now dropped to near 0% after this improvement.
+
+0:48:17.6 --> 0:48:18.6
+So just something you could easily miss.
+
+0:48:18.6 --> 0:48:20.6
+So if you could see a lot of different levels and
+
+0:48:20.6 --> 0:48:22.8
+categories that are present in other type of logins in
+
+0:48:22.8 --> 0:48:26.1
+Bitcoin Core, then you see a considerable improvement in
+
+0:48:26.1 --> 0:48:27.6
+CPU time consumption.
+
+0:48:27.6 --> 0:48:29.6
+Any thoughts here?
+
+0:48:29.6 --> 0:48:30.6
+So it makes sense.
+
+0:48:30.6 --> 0:48:30.6
+It makes sense.
+
+0:48:30.6 --> 0:48:35.0
+I mean, IPC, you know, it's been worked on for like a
+
+0:48:35.0 --> 0:48:38.6
+decade under the multiprocess project.
+
+0:48:38.6 --> 0:48:41.4
+But yeah, of course, when it gets out into the wild, there
+
+0:48:41.4 --> 0:48:44.0
+will be things like this performance improvements and
+
+0:48:44.0 --> 0:48:44.6
+whatnot.
+
+0:48:44.6 --> 0:48:45.6
+Yeah, exactly.
+
+0:48:45.6 --> 0:48:50.9
+So I want to clarify that this was hoped to be added in
+
+0:48:50.9 --> 0:48:56.6
+Bitcoin Core 30, but it failed to get added there.
+
+0:48:56.6 --> 0:48:59.6
+So it will hopefully be on 30.1.
+
+0:48:59.6 --> 0:49:05.9
+We move on with Eclair 2792, which adds a new MPP multipart
+
+0:49:05.9 --> 0:49:11.6
+payments splitting strategy called max expected amount,
+
+0:49:11.6 --> 0:49:17.6
+which not only considers each route's capacity, but it also
+
+0:49:17.6 --> 0:49:22.6
+considers it factors in the success probability of using
+
+0:49:22.6 --> 0:49:24.9
+that route with that amount.
+
+0:49:24.9 --> 0:49:30.9
+So previously, you would have two strategies, one called
+
+0:49:30.9 --> 0:49:36.3
+full capacity and one called randomize, which full capacity
+
+0:49:36.3 --> 0:49:38.9
+would only consider route's capacity.
+
+0:49:38.9 --> 0:49:42.9
+It would see the capacity of each route and push it to each
+
+0:49:42.9 --> 0:49:44.9
+route's capacity limit.
+
+0:49:44.9 --> 0:49:53.6
+And randomize would randomize the splitting to save on
+
+0:49:53.6 --> 0:49:59.6
+space to improve on privacy, but also just for a simpl
+
+0:49:59.6 --> 0:50:01.9
+ification calculation process.
+
+0:50:01.9 --> 0:50:06.9
+The new strategy not only considers the capacity, but also
+
+0:50:06.9 --> 0:50:08.9
+the success probability.
+
+0:50:08.9 --> 0:50:14.2
+A new configuration option is added, MPP dot splicing
+
+0:50:14.2 --> 0:50:16.9
+strategy with these three options.
+
+0:50:16.9 --> 0:50:22.3
+The two, the old configuration related to this is kept,
+
+0:50:22.3 --> 0:50:28.0
+which is called randomized route selection and is a Boolean
+
+0:50:28.0 --> 0:50:31.9
+config, but this new configuration option is added.
+
+0:50:31.9 --> 0:50:36.0
+So now users could technically use both configuration
+
+0:50:36.0 --> 0:50:36.9
+options.
+
+0:50:36.9 --> 0:50:42.2
+This PR also adds the enforcement of HTLC maximum limits on
+
+0:50:42.2 --> 0:50:43.9
+remote channels.
+
+0:50:43.9 --> 0:50:47.9
+You'd think this was already there, but this is probably
+
+0:50:47.9 --> 0:50:52.6
+like a fail safety improvement to make sure that you never
+
+0:50:52.6 --> 0:50:56.7
+allocate more than the HTLC maximum limit on those channels
+
+0:50:56.7 --> 0:50:56.9
+.
+
+0:50:56.9 --> 0:50:57.9
+Anything to add here?
+
+0:50:57.9 --> 0:50:58.9
+Anything to add here?
+
+0:50:58.9 --> 0:50:59.9
+All good.
+
+0:50:59.9 --> 0:51:06.2
+We move on to LDK 4122, which enables the queuing of a spl
+
+0:51:06.2 --> 0:51:11.6
+ice request while the peer is offline starting negotiation
+
+0:51:11.6 --> 0:51:12.9
+upon recognition.
+
+0:51:12.9 --> 0:51:18.5
+So basically, there's no reason for a node not to be able
+
+0:51:18.5 --> 0:51:23.6
+to, like not to queue a splice request while the peer is
+
+0:51:23.6 --> 0:51:25.9
+offline, although it wasn't allowed previously.
+
+0:51:25.9 --> 0:51:29.5
+So now you could, if your peers are offline, you could
+
+0:51:29.5 --> 0:51:31.9
+await a queue with splice request.
+
+0:51:31.9 --> 0:51:34.9
+And then as soon as he comes online, you start the
+
+0:51:34.9 --> 0:51:35.9
+negotiation.
+
+0:51:35.9 --> 0:51:41.9
+There's also for zero conf splices, LDK now sends a splice
+
+0:51:41.9 --> 0:51:45.1
+log message to the peer immediately after transaction
+
+0:51:45.1 --> 0:51:46.9
+signatures are exchanges.
+
+0:51:46.9 --> 0:51:51.0
+And finally, LDK will now also queue a splicing during a
+
+0:51:51.0 --> 0:51:55.6
+concurrent splice and attempt it as soon as the other one
+
+0:51:55.6 --> 0:51:55.9
+locks.
+
+0:51:55.9 --> 0:52:01.4
+So if two peers are, let's say one starts the request of a
+
+0:52:01.4 --> 0:52:07.3
+splice a couple seconds before the other one wants to start
+
+0:52:07.3 --> 0:52:09.9
+another splice request.
+
+0:52:09.9 --> 0:52:16.4
+Previously, the node that failed to be first would simply
+
+0:52:16.4 --> 0:52:20.9
+stash away that request and not queue it.
+
+0:52:20.9 --> 0:52:25.2
+But now he's going to queue it, wait until this first spl
+
+0:52:25.2 --> 0:52:30.8
+ice request from his peer ends to then start the negotiation
+
+0:52:30.8 --> 0:52:32.9
+of the other splice request.
+
+0:52:32.9 --> 0:52:35.9
+Any thoughts here? Cool.
+
+0:52:35.9 --> 0:52:41.5
+We move on with LND 9868, which defines a new type for
+
+0:52:41.5 --> 0:52:44.9
+onion messages and adds two new RPC endpoints.
+
+0:52:44.9 --> 0:52:48.9
+First, send onion message, which sends an onion message to
+
+0:52:48.9 --> 0:52:49.9
+a specific peer.
+
+0:52:49.9 --> 0:52:54.7
+And subscribe onion messages, which subscribes to a stream
+
+0:52:54.7 --> 0:52:56.9
+of incoming onion messages.
+
+0:52:56.9 --> 0:53:02.2
+So these are the first steps required to support both 12
+
+0:53:02.2 --> 0:53:04.9
+offers, which seem to finally be coming to LND.
+
+0:53:04.9 --> 0:53:12.5
+This, it's just the basics, groundworks you need to support
+
+0:53:12.5 --> 0:53:12.9
+.
+
+0:53:12.9 --> 0:53:15.9
+There's not much additional context to that.
+
+0:53:15.9 --> 0:53:17.9
+Any thoughts here?
+
+0:53:17.9 --> 0:53:21.9
+It's good to see LND moving in that direction.
+
+0:53:21.9 --> 0:53:22.9
+Yeah, definitely.
+
+0:53:22.9 --> 0:53:26.9
+Honestly, I didn't think it would happen, but here we are.
+
+0:53:26.9 --> 0:53:28.9
+That's great to see.
+
+0:53:28.9 --> 0:53:33.9
+Also, maybe important to precise that LND also has added
+
+0:53:33.9 --> 0:53:40.9
+support for blinded paths on Bolt 11 invoices.
+
+0:53:40.9 --> 0:53:43.9
+So, but that's different from their Bolt 12 implementation.
+
+0:53:43.9 --> 0:53:52.6
+LND, the final one we have is LND 10273, which fixes an
+
+0:53:52.6 --> 0:53:57.7
+issue where LND would crash when its legacy sweeper called
+
+0:53:57.7 --> 0:54:04.5
+UTXO nursery would attempt to sweep an HTLC that had a log
+
+0:54:04.5 --> 0:54:05.9
+time or height hint of zero.
+
+0:54:05.9 --> 0:54:14.9
+So, why did an HTLC have a log time of zero?
+
+0:54:14.9 --> 0:54:19.4
+This was an early on bug that made that HTLC could have
+
+0:54:19.4 --> 0:54:20.9
+that log time.
+
+0:54:20.9 --> 0:54:23.9
+It's not an intended use case.
+
+0:54:23.9 --> 0:54:29.1
+It's just something that could happen through a bug, which
+
+0:54:29.1 --> 0:54:33.4
+doesn't exist, but you could, someone found out that if it
+
+0:54:33.4 --> 0:54:38.3
+existed still, and that HTLC was created with a log time of
+
+0:54:38.3 --> 0:54:41.9
+zero, then LND would crash when it would try to sweep it.
+
+0:54:41.9 --> 0:54:47.9
+Now, instead, LND will successfully sweep those HTLCs by
+
+0:54:47.9 --> 0:54:52.8
+ignoring that height hint of zero and deriving the height
+
+0:54:52.8 --> 0:54:55.9
+hint from the channel's close height.
+
+0:54:55.9 --> 0:54:59.7
+You know, so LND is just like, this is clearly not intended
+
+0:54:59.7 --> 0:54:59.9
+.
+
+0:54:59.9 --> 0:55:03.9
+So, I'll look for the height hint somewhere else.
+
+0:55:03.9 --> 0:55:04.9
+Any additional thoughts?
+
+0:55:04.9 --> 0:55:05.9
+Makes sense.
+
+0:55:05.9 --> 0:55:06.9
+Yeah, no additional thoughts.
+
+0:55:06.9 --> 0:55:07.9
+That makes sense.
+
+0:55:07.9 --> 0:55:08.9
+Perfect.
+
+0:55:08.9 --> 0:55:10.9
+So, we're done for this week.
+
+0:55:10.9 --> 0:55:11.9
+Great.
+
+0:55:11.9 --> 0:55:12.9
+Awesome.
+
+0:55:12.9 --> 0:55:16.1
+Well, I want to thank Boubacar for joining us and hanging
+
+0:55:16.1 --> 0:55:19.7
+on throughout the newsletter, and also Carla for joining us
+
+0:55:19.7 --> 0:55:19.9
+.
+
+0:55:19.9 --> 0:55:21.9
+She dropped a bit ago.
+
+0:55:21.9 --> 0:55:25.8
+And Gustavo, thanks for, again, co-hosting and for everyone
+
+0:55:25.8 --> 0:55:26.9
+for listening.
+
+0:55:26.9 --> 0:55:27.9
+Cheers.
+
+0:55:27.9 --> 0:55:28.8
+Thank you, Mike.

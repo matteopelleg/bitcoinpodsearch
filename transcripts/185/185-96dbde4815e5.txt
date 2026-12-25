@@ -1,0 +1,3068 @@
+0:00:00.0 --> 0:00:04.2
+Welcome everyone to Bitcoin Optech newsletter number 337
+
+0:00:04.2 --> 0:00:06.4
+recap on Riverside. Today we're going
+
+0:00:06.4 --> 0:00:10.6
+to talk about mining pool payouts with eCash, off-chain DLC
+
+0:00:10.6 --> 0:00:13.4
+s, the LDK 0.1 release, and we have
+
+0:00:13.4 --> 0:00:17.0
+five notable code highlights today. I'm Mike Schmidt,
+
+0:00:17.0 --> 0:00:19.1
+contributor at Optech and executive
+
+0:00:19.1 --> 0:00:23.4
+director at Brink. Merch? Hi, I'm Merch. I work on Bitcoin
+
+0:00:23.4 --> 0:00:26.1
+stuff at localhost. Evan? Hi, I'm
+
+0:00:26.9 --> 0:00:30.0
+PRC online. I go by Evan, though. I'm working on a project
+
+0:00:30.0 --> 0:00:31.9
+called Hash Pools that we're going to
+
+0:00:31.9 --> 0:00:35.3
+talk about today. Yeah, and we're going to jump right into
+
+0:00:35.3 --> 0:00:38.5
+it since the discussion of eCash and
+
+0:00:38.5 --> 0:00:42.0
+Hash Pools is our first news item titled Continued Dis
+
+0:00:42.0 --> 0:00:44.8
+cussion About Rewarding Pool Miners with
+
+0:00:44.8 --> 0:00:49.7
+Tradable eCash Shares, which is a continued discussion
+
+0:00:49.7 --> 0:00:53.7
+since our last coverage of the same delving thread
+
+0:00:53.8 --> 0:00:57.7
+in newsletter 304. So for some background, refer back to
+
+0:00:57.7 --> 0:01:00.8
+that one. In 304, we discussed Ethan
+
+0:01:00.8 --> 0:01:03.9
+Tuttle's delving post where he surmises that a mining pool
+
+0:01:03.9 --> 0:01:07.8
+can, quote, provide auditable, small-scale,
+
+0:01:08.2 --> 0:01:12.4
+private pool rewards in the form of eCash, unquote. We also
+
+0:01:12.4 --> 0:01:14.9
+, in that previous coverage,
+
+0:01:15.0 --> 0:01:18.0
+highlighted a reply from Bluemat where he pointed out that
+
+0:01:18.0 --> 0:01:20.2
+the challenge, as he sees it, is that there's
+
+0:01:20.2 --> 0:01:23.8
+no standardized mining pool payout mechanisms, at least at
+
+0:01:23.8 --> 0:01:26.1
+the large pools that would allow miners
+
+0:01:26.1 --> 0:01:29.4
+to calculate their payout over short periods of time. He
+
+0:01:29.4 --> 0:01:31.6
+also then asked why a mining pool would
+
+0:01:31.6 --> 0:01:34.5
+implement eCash shares when they could just pay out using
+
+0:01:34.5 --> 0:01:36.9
+an eCash Mint or using the Lightning Network.
+
+0:01:37.7 --> 0:01:40.1
+And then there was a little bit more discussion. And then
+
+0:01:40.1 --> 0:01:43.4
+the thread sort of went dead for three months
+
+0:01:43.4 --> 0:01:50.7
+months or so until the NPRC slash Evan, you noticed our
+
+0:01:50.7 --> 0:01:52.6
+coverage of that topic in the UpTech 2024 year in review
+
+0:01:52.6 --> 0:01:52.9
+post.
+
+0:01:53.4 --> 0:01:57.8
+And then you noted, quote, I believe I have solved many,
+
+0:01:57.8 --> 0:02:01.1
+all of the issues raised here and discovered
+
+0:02:01.1 --> 0:02:04.5
+several new insights, unquote. So Evan, thank you for
+
+0:02:04.5 --> 0:02:07.1
+joining us. Maybe you can provide any additional
+
+0:02:07.1 --> 0:02:10.0
+background on the topic that's important to what you've
+
+0:02:10.0 --> 0:02:12.7
+been working on. And then let us know what
+
+0:02:12.7 --> 0:02:14.7
+you found in implementing your hash pool project.
+
+0:02:15.0 --> 0:02:17.1
+Yeah, for sure. Thank you for having me on as well. And
+
+0:02:17.1 --> 0:02:18.7
+thanks for the UpTech year interview.
+
+0:02:18.7 --> 0:02:22.0
+It took me all day to get through that. And then I was
+
+0:02:22.0 --> 0:02:24.5
+surprised that the thing I'm working on was one
+
+0:02:24.5 --> 0:02:30.0
+of the topics. Yeah, so I've been working on this project.
+
+0:02:30.0 --> 0:02:31.2
+I've been thinking about it for years.
+
+0:02:31.2 --> 0:02:35.1
+There was, if you recall, there was several years ago,
+
+0:02:35.1 --> 0:02:37.6
+there was a post on, it came out of the Fetiment
+
+0:02:37.6 --> 0:02:41.7
+group about Fetty pools or Poolie Mint. It had different
+
+0:02:41.7 --> 0:02:45.9
+names. I feel, and I felt since then,
+
+0:02:46.7 --> 0:02:49.2
+since before then even, that there was a lot of potential
+
+0:02:49.2 --> 0:02:51.0
+at the intersection of eCash and mining
+
+0:02:51.0 --> 0:02:53.8
+pools, a lot of unexplored potential. And I've just been
+
+0:02:53.8 --> 0:02:56.6
+sort of like chewing on this idea for a
+
+0:02:56.6 --> 0:03:00.7
+while. And I think the, I think one of the key pieces that
+
+0:03:00.7 --> 0:03:03.4
+was missing at the time of Fetty pools
+
+0:03:03.4 --> 0:03:07.4
+was representing mining shares as eCash tokens. So I was
+
+0:03:07.4 --> 0:03:11.8
+just sort of pursuing like, what, what could we do
+
+0:03:11.8 --> 0:03:14.4
+with eCash that is like novel and new? Anything of
+
+0:03:14.4 --> 0:03:17.7
+intrinsic digital value, I think is a natural place
+
+0:03:17.7 --> 0:03:22.6
+to go to represent as eCash tokens. And then I leaped to
+
+0:03:22.6 --> 0:03:24.7
+mining pools and I thought, what if we represent
+
+0:03:24.7 --> 0:03:27.6
+mining shares? They have intrinsic digital value. It's sort
+
+0:03:27.6 --> 0:03:30.0
+of locked up in the pool account while the
+
+0:03:30.0 --> 0:03:33.3
+pool is doing share calculations. And before they make pay
+
+0:03:33.3 --> 0:03:36.9
+outs, it's a custodial system. And, and I think,
+
+0:03:36.9 --> 0:03:39.1
+I think there's a lot of potential here for, for eCash to
+
+0:03:39.1 --> 0:03:44.4
+help. To Matt Corallo's point, the reason that we
+
+0:03:44.4 --> 0:03:48.7
+don't do quick turnaround payouts is because, well, there's
+
+0:03:48.7 --> 0:03:51.3
+, so I guess we should back the truck up.
+
+0:03:51.3 --> 0:03:55.0
+There's two large payout mechanisms for mining pools. There
+
+0:03:55.0 --> 0:03:57.9
+'s two large popular ways to do this. One is
+
+0:03:57.9 --> 0:04:02.8
+called FPPS or first paper, first paper share. And the way
+
+0:04:02.8 --> 0:04:05.8
+that works is that the mining pool itself
+
+0:04:05.8 --> 0:04:10.6
+assumes all of the payout variance of mining pool rewards.
+
+0:04:10.6 --> 0:04:12.4
+So the payout variance, as you know,
+
+0:04:12.4 --> 0:04:14.8
+mining Bitcoin blocks is a random process. It's a stoch
+
+0:04:14.8 --> 0:04:17.2
+astic process, which means you never know when
+
+0:04:17.2 --> 0:04:19.4
+you're going to hit a block. It's kind of like buying
+
+0:04:19.4 --> 0:04:21.4
+lottery tickets. You never know when you're going to
+
+0:04:21.4 --> 0:04:25.2
+win. So there's something called payout variance. So every
+
+0:04:25.2 --> 0:04:28.8
+miner who mines is going to sometimes get
+
+0:04:28.8 --> 0:04:32.2
+more rewards than expected and sometimes less. And this is
+
+0:04:32.2 --> 0:04:34.4
+variability is kind of difficult to manage
+
+0:04:34.4 --> 0:04:38.0
+as a business. So the kind of the first thing we built as a
+
+0:04:38.0 --> 0:04:41.0
+mining industry, I say, we, I'm new to
+
+0:04:41.0 --> 0:04:45.0
+the mining industry. The first thing we built was FPPS, uh,
+
+0:04:45.0 --> 0:04:47.6
+payout shares. So the mining pool assumes
+
+0:04:47.6 --> 0:04:50.6
+all of that payout risk. They pay out a steady rate per
+
+0:04:50.6 --> 0:04:53.0
+share to miners who mine to that pool.
+
+0:04:53.9 --> 0:04:56.3
+Um, this is a pretty good model. It's like an obvious place
+
+0:04:56.3 --> 0:04:59.4
+to go. Um, but I think the problems
+
+0:04:59.4 --> 0:05:03.7
+are that, uh, in our current mining pool, um, architecture,
+
+0:05:03.7 --> 0:05:06.4
+the mining pool does a lot of
+
+0:05:06.4 --> 0:05:10.3
+things all at the same time. It selects block templates. It
+
+0:05:10.3 --> 0:05:12.4
+, uh, prices hash rate. That's what
+
+0:05:12.4 --> 0:05:15.0
+happens when the mining pool assumes all of the payout risk
+
+0:05:15.0 --> 0:05:17.0
+, the mining pool gets to price hash rate.
+
+0:05:17.6 --> 0:05:20.0
+And I think in particular, this combination of, of building
+
+0:05:20.0 --> 0:05:22.0
+block templates and pricing hash rate is
+
+0:05:22.0 --> 0:05:25.5
+kind of a problem and it's led to where we are today with
+
+0:05:25.5 --> 0:05:28.4
+large centralized mining pools that control,
+
+0:05:29.2 --> 0:05:32.9
+frankly, that have too much control. So may I jump in
+
+0:05:32.9 --> 0:05:36.2
+briefly? So FPPS, I think stands for full
+
+0:05:36.2 --> 0:05:41.1
+paid per share. And, uh, the problem there is of course,
+
+0:05:41.1 --> 0:05:43.0
+you're getting paid for blocks the miner
+
+0:05:43.0 --> 0:05:47.4
+hasn't found yet. Right. So you, uh, as, as you're working
+
+0:05:47.4 --> 0:05:50.4
+towards a black, you keep getting paid per
+
+0:05:50.4 --> 0:05:54.0
+share that you submit to the pool. The pool has some sort
+
+0:05:54.0 --> 0:05:56.7
+of key by which they give you money for each
+
+0:05:56.7 --> 0:06:00.8
+share that you submit. And then, um, eventually they'll
+
+0:06:00.8 --> 0:06:04.6
+find blocks. And with those blocks, they, they can
+
+0:06:04.6 --> 0:06:08.3
+cover the advance they gave you, but they're giving you
+
+0:06:08.3 --> 0:06:11.3
+basically the money before they even earned it.
+
+0:06:11.3 --> 0:06:15.1
+So does this, the problem with that is that it's really
+
+0:06:15.1 --> 0:06:17.7
+only possible for big operations to do this
+
+0:06:17.7 --> 0:06:20.7
+because you have to have a lot of money in the bank in
+
+0:06:20.7 --> 0:06:23.3
+order to pay in advance before you find the next
+
+0:06:23.3 --> 0:06:25.4
+block. Sorry. Exactly.
+
+0:06:25.4 --> 0:06:27.9
+Back to you. And that causes issues down the road because
+
+0:06:27.9 --> 0:06:30.3
+you've got mining pools now that can compete
+
+0:06:30.3 --> 0:06:33.3
+rather than competing on the quality of service they
+
+0:06:33.3 --> 0:06:35.9
+deliver. They compete on how large their capital
+
+0:06:35.9 --> 0:06:38.0
+reserves is or how much money they have in the bank. And
+
+0:06:38.0 --> 0:06:41.3
+this is a centralizing pressure. Um,
+
+0:06:41.3 --> 0:06:45.0
+the other way to do payouts that was popular kind of before
+
+0:06:45.0 --> 0:06:49.6
+FPPS sort of took over, uh, was called PPLNS
+
+0:06:49.6 --> 0:06:53.5
+or paper last in shares. And the idea here is that the
+
+0:06:53.5 --> 0:06:56.3
+mining pool does not assume the payout risk
+
+0:06:56.3 --> 0:06:58.9
+does not assume the variability of payouts. Instead, you
+
+0:06:58.9 --> 0:07:01.9
+push that risk downstream to the miners.
+
+0:07:02.0 --> 0:07:06.1
+The miners only get paid when blocks are found. Um, and the
+
+0:07:06.1 --> 0:07:07.5
+most naive way to do this is called
+
+0:07:07.5 --> 0:07:11.2
+proportional mining. So you just, every time, uh, your pool
+
+0:07:11.2 --> 0:07:13.1
+finds a block, you pay out everyone who
+
+0:07:13.1 --> 0:07:15.6
+mined a share that contributes to that block. And you
+
+0:07:15.6 --> 0:07:18.3
+essentially, you drop your account balance to zero.
+
+0:07:18.8 --> 0:07:22.4
+You start collecting shares again. And for each share, they
+
+0:07:22.4 --> 0:07:24.9
+get one chunk of the next block that the pool
+
+0:07:24.9 --> 0:07:29.3
+finds. The problem with this is that it's too, it's a
+
+0:07:29.3 --> 0:07:33.2
+little bit too variable still because there's
+
+0:07:33.2 --> 0:07:37.4
+something called a pool hopping. So if you think about it,
+
+0:07:37.4 --> 0:07:40.1
+the value of a mining pool reward in this
+
+0:07:40.1 --> 0:07:43.7
+scheme is a simple, uh, division problem. You've got the
+
+0:07:43.7 --> 0:07:45.9
+block reward as the numerator, and you've got
+
+0:07:45.9 --> 0:07:49.3
+the number of shares as the denominator. So the first share
+
+0:07:49.3 --> 0:07:52.7
+that gets mined after the last block is a one in
+
+0:07:52.7 --> 0:07:55.0
+the numerator. So that first share gets the entire
+
+0:07:55.0 --> 0:07:58.0
+denominator. So that share is overvalued compared
+
+0:07:58.0 --> 0:08:01.0
+to the, all the other shares around. The second share again
+
+0:08:01.0 --> 0:08:03.2
+gets 50% of the block reward. The third
+
+0:08:03.2 --> 0:08:06.5
+share gets one third. So these very first shares after a
+
+0:08:06.5 --> 0:08:08.9
+block is found are super, super valuable.
+
+0:08:09.6 --> 0:08:12.6
+And the last, if, if it takes a long time to find a block,
+
+0:08:12.6 --> 0:08:15.5
+say it takes longer than expected, the last
+
+0:08:15.5 --> 0:08:18.3
+shares that roll in before the block gets found are under
+
+0:08:18.3 --> 0:08:20.8
+valued. So they're worth less than the initial
+
+0:08:20.8 --> 0:08:24.5
+shares. So we have this problem called pool hopping where a
+
+0:08:24.5 --> 0:08:25.7
+miner would jump into a pool right after a
+
+0:08:25.7 --> 0:08:29.2
+block is found, mine up those first initial valuable shares
+
+0:08:29.2 --> 0:08:31.5
+, hoping that the pool finds another block
+
+0:08:31.5 --> 0:08:34.9
+quickly. And if the pool doesn't, they jump ship, they go
+
+0:08:34.9 --> 0:08:37.2
+to another mining pool and start mining other
+
+0:08:37.2 --> 0:08:40.6
+more valuable shares. Um, this leads to hash rate thrash.
+
+0:08:40.6 --> 0:08:43.3
+So you've got people piling in and then all
+
+0:08:43.3 --> 0:08:46.0
+leaving at about the same time. So this is bad for
+
+0:08:46.0 --> 0:08:46.9
+proportional mining.
+
+0:08:47.7 --> 0:08:51.2
+Especially if it's already late and everybody leaves, it'll
+
+0:08:51.2 --> 0:08:53.3
+be even later until the block is found.
+
+0:08:53.3 --> 0:08:56.3
+So the essentially they're written off the shares, right?
+
+0:08:56.3 --> 0:08:59.9
+Yeah. It's like a mining pool death spiral that's localized
+
+0:08:59.9 --> 0:09:01.1
+to a single mining pool.
+
+0:09:01.6 --> 0:09:05.6
+It's bad news for mining pool as a business. Um, the way P
+
+0:09:05.6 --> 0:09:07.9
+PLNS handles this is you amortize
+
+0:09:07.9 --> 0:09:11.0
+the value of the shares over a large number of blocks. So
+
+0:09:11.0 --> 0:09:15.6
+essentially you say, and I won't get into
+
+0:09:15.6 --> 0:09:18.2
+the formulas of the calculations here, but you say, I want
+
+0:09:18.2 --> 0:09:20.6
+for every share I mine, I want it to count for
+
+0:09:20.6 --> 0:09:25.5
+about eight blocks. I think ocean ocean is the only people
+
+0:09:25.5 --> 0:09:28.0
+on this pool, the PPLNS pool I'm aware of
+
+0:09:28.0 --> 0:09:31.6
+today at scale. Although demand is coming online. I'm very
+
+0:09:31.6 --> 0:09:34.7
+excited for demand to launch. Uh, ocean,
+
+0:09:34.7 --> 0:09:37.6
+I think splits it across eight blocks. So they calculate
+
+0:09:37.6 --> 0:09:40.8
+based on the current hash rate, how many,
+
+0:09:41.6 --> 0:09:44.8
+how many shares it should take to find eight blocks. Again,
+
+0:09:44.8 --> 0:09:49.6
+this is a random process and they, uh, for each
+
+0:09:49.6 --> 0:09:53.2
+share they calculate for each block that is found, they
+
+0:09:53.2 --> 0:09:55.7
+look at a window of shares that were submitted
+
+0:09:55.7 --> 0:10:00.0
+corresponding to what it would take to find eight blocks.
+
+0:10:00.0 --> 0:10:02.5
+If everything happened like at a normal
+
+0:10:02.5 --> 0:10:05.5
+distribution. I think if I recall correctly tides
+
+0:10:05.5 --> 0:10:10.2
+specifically, which is the, um, the payout scheme
+
+0:10:10.2 --> 0:10:15.1
+that ocean uses looks at account of shares corresponding to
+
+0:10:15.1 --> 0:10:19.5
+what would be expected for the next, uh, eight blocks.
+
+0:10:19.6 --> 0:10:23.7
+And whoever mind any of those count shares in the last
+
+0:10:23.7 --> 0:10:28.0
+period of time gets a payout on this current block.
+
+0:10:28.0 --> 0:10:31.9
+So there's basically the sliding window on the count of
+
+0:10:31.9 --> 0:10:35.3
+shares submitted rather than a time or the last
+
+0:10:35.3 --> 0:10:40.2
+end blocks. And you, you're in potentially for more than
+
+0:10:40.2 --> 0:10:42.6
+eight blocks or less than eight blocks, depending on how
+
+0:10:42.6 --> 0:10:46.4
+quickly they find the next eight blocks. Yeah, that's a
+
+0:10:46.4 --> 0:10:49.4
+very good point. So they literally count each share
+
+0:10:49.4 --> 0:10:53.5
+individually. So every share that lands, it's sort of as
+
+0:10:53.5 --> 0:10:56.4
+continuous of a calculation as you can do.
+
+0:10:57.6 --> 0:10:59.5
+Um, and my proposal sort of chunks that up and we'll get
+
+0:10:59.5 --> 0:11:01.6
+into that a little later, but keep that in mind.
+
+0:11:03.1 --> 0:11:08.0
+Um, so I think the PPL and S a couple of comments, PPL and
+
+0:11:08.0 --> 0:11:11.2
+S is just fundamentally more fair because the mining pool
+
+0:11:11.2 --> 0:11:12.1
+itself isn't
+
+0:11:12.6 --> 0:11:16.1
+getting paid in advance. The pool, the pool doesn't collect
+
+0:11:16.1 --> 0:11:18.3
+any rewards until the miners collect rewards.
+
+0:11:18.3 --> 0:11:21.9
+And the miners collect a reward exactly commensurate with
+
+0:11:21.9 --> 0:11:24.9
+the pool luck, how often the pool finds blocks.
+
+0:11:25.7 --> 0:11:28.0
+So there's none of this hidden calculations. There's the
+
+0:11:28.0 --> 0:11:30.1
+pool doesn't, the pool puts their profit margin
+
+0:11:30.1 --> 0:11:32.9
+out there in public and everyone knows ahead of time how
+
+0:11:32.9 --> 0:11:34.3
+much the pool is making.
+
+0:11:35.4 --> 0:11:39.8
+Um, I think this also allows us to do a lot of, uh, ver
+
+0:11:39.8 --> 0:11:42.0
+ifying after the fact, and we'll get into that a
+
+0:11:42.0 --> 0:11:45.6
+little bit later. Um, but when thinking about how to do e-c
+
+0:11:45.6 --> 0:11:48.4
+ash payouts, how to represent an e-cash,
+
+0:11:48.4 --> 0:11:51.6
+how to represent a mining share as an e-hash token, PPL and
+
+0:11:51.6 --> 0:11:55.5
+S just naturally, it just fits better because,
+
+0:11:57.0 --> 0:12:00.4
+we can essentially allow the e-cash tokens to represent the
+
+0:12:00.4 --> 0:12:02.4
+shares and push all the variability
+
+0:12:02.4 --> 0:12:06.6
+down and keep everyone honest and upfront. Um, I think you
+
+0:12:06.6 --> 0:12:09.2
+can build it with FPPS payouts,
+
+0:12:09.2 --> 0:12:12.3
+but it doesn't make as much economic sense. Uh, and the
+
+0:12:12.3 --> 0:12:15.7
+reason for that, well, okay. So should we,
+
+0:12:15.7 --> 0:12:18.5
+I guess we should explain there, there's sort of another,
+
+0:12:18.5 --> 0:12:20.6
+another insight that I got into in the post,
+
+0:12:20.6 --> 0:12:24.6
+which is, uh, layered mining pools. And that sort of plays
+
+0:12:24.6 --> 0:12:27.9
+into how, I don't know how to explain this
+
+0:12:27.9 --> 0:12:32.0
+from start to finish. Well, maybe, maybe I can jump in and
+
+0:12:32.0 --> 0:12:36.3
+give a high level. So FPPS is very
+
+0:12:36.3 --> 0:12:39.1
+attractive to miners because as soon as they submit
+
+0:12:39.1 --> 0:12:42.3
+something, they get paid. So they don't have to wait.
+
+0:12:42.3 --> 0:12:45.8
+They take less risk. It is potentially very bad for a
+
+0:12:45.8 --> 0:12:48.4
+mining pool because they take all the risks,
+
+0:12:48.4 --> 0:12:52.6
+they pay in advance. Block withholding hurts. Um, so
+
+0:12:52.6 --> 0:12:56.0
+theoretically people could mine towards the pool
+
+0:12:56.0 --> 0:13:00.2
+and not submit when they find a valid block and the miner
+
+0:13:00.2 --> 0:13:03.3
+would, sorry, the mining pool operator
+
+0:13:03.3 --> 0:13:07.0
+would have all the risk of that. So basically what has
+
+0:13:07.0 --> 0:13:10.2
+happened is that there's some extremely big
+
+0:13:10.2 --> 0:13:15.3
+entities in the mining space and pool. And, um, um, they,
+
+0:13:15.3 --> 0:13:18.8
+they have so much money in the bank. They've
+
+0:13:18.8 --> 0:13:23.7
+been essentially dominating the mining markets such that
+
+0:13:23.7 --> 0:13:27.8
+even some other mining pools have been pointing
+
+0:13:27.8 --> 0:13:32.0
+their hash rate at and pool in order to get the FPPS payout
+
+0:13:32.0 --> 0:13:35.3
+, even if they have other payout schemes to
+
+0:13:35.3 --> 0:13:38.6
+their mining pools or just funneling it through basically.
+
+0:13:38.6 --> 0:13:43.0
+And so even when and pool is nominally,
+
+0:13:44.3 --> 0:13:47.6
+I think like a quarter of all hash rate, they build the
+
+0:13:47.6 --> 0:13:52.1
+block template for a much bigger portion of the
+
+0:13:52.1 --> 0:13:55.1
+entire hash rate because so many people are pointing their
+
+0:13:55.1 --> 0:13:57.9
+hash rate, sorry, other mining pools are pointing
+
+0:13:57.9 --> 0:14:00.8
+their hash rate at an end pool. So even if you're mining
+
+0:14:00.8 --> 0:14:03.6
+with another mining pool, potentially you're
+
+0:14:03.6 --> 0:14:07.5
+mining on the end pool hash template, uh, block template.
+
+0:14:07.5 --> 0:14:10.0
+Right. So one of the places I want to get
+
+0:14:10.0 --> 0:14:12.9
+to, and I explained this in the delving post, a few, uh, if
+
+0:14:12.9 --> 0:14:15.5
+listeners, if you've gone and read the delving post,
+
+0:14:16.0 --> 0:14:18.0
+one of the places I want to drive towards is distributing
+
+0:14:18.0 --> 0:14:20.0
+block template production because
+
+0:14:20.0 --> 0:14:22.8
+as Merch described ant pool is their block templates are
+
+0:14:22.8 --> 0:14:26.2
+too widespread. So we need to decentralize that.
+
+0:14:27.3 --> 0:14:30.7
+Um, but I'll get to the layered mining pools in a second. I
+
+0:14:30.7 --> 0:14:32.4
+want to finish explaining, uh, how the
+
+0:14:32.4 --> 0:14:37.3
+e-cash payouts work. I'm going to, um, in order to, so in
+
+0:14:37.3 --> 0:14:42.2
+order to do payouts fairly, um, without the pool, assuming
+
+0:14:42.2 --> 0:14:42.9
+all of the risk,
+
+0:14:42.9 --> 0:14:46.8
+uh, what I've found is that we can just tie into this PPL
+
+0:14:46.8 --> 0:14:50.8
+and S share accounting system and develop
+
+0:14:50.8 --> 0:14:54.4
+tranches of e-cash key sets. And essentially we release a
+
+0:14:54.4 --> 0:14:57.7
+tranche of e-cash tokens for a particular
+
+0:14:57.7 --> 0:15:01.8
+time period. And those tokens all represent all shares min
+
+0:15:01.8 --> 0:15:04.6
+ed in that time period. And then we can
+
+0:15:04.6 --> 0:15:07.8
+have a sliding window of times. And when the pool finds a
+
+0:15:07.8 --> 0:15:10.2
+block within that sliding window, just like
+
+0:15:10.2 --> 0:15:12.8
+with the tides payout mechanism, we're going to dole out
+
+0:15:12.8 --> 0:15:15.2
+the value of those block rewards according to
+
+0:15:15.2 --> 0:15:18.4
+how many of these, uh, e-cash epochs are within the share
+
+0:15:18.4 --> 0:15:22.1
+accounting window. So the way it works is
+
+0:15:22.1 --> 0:15:25.2
+instead of having a, and this is why I call it an account
+
+0:15:25.2 --> 0:15:27.7
+less mining pool, because with e-cash, there
+
+0:15:27.7 --> 0:15:30.7
+are no accounts. You just hold a bag of coins. Those are
+
+0:15:30.7 --> 0:15:34.4
+bearer certificates and the, the, the centralized
+
+0:15:34.4 --> 0:15:37.3
+custodian in this case, a mining pool has no idea which
+
+0:15:37.3 --> 0:15:39.2
+coins belong to you. So
+
+0:15:40.2 --> 0:15:45.2
+instead of horizontally stratifying all shares in terms of
+
+0:15:45.2 --> 0:15:48.2
+who mined them, the mining pool instead
+
+0:15:48.2 --> 0:15:51.4
+can just look at these vertically stratified contracts,
+
+0:15:51.4 --> 0:15:53.3
+essentially that says, here are all
+
+0:15:53.3 --> 0:15:57.1
+the shares we received between 1500 and 1600 UTC on this
+
+0:15:57.1 --> 0:15:59.5
+date. And it can calculate the share value of
+
+0:15:59.5 --> 0:16:03.5
+those shares irrespective of who owns the tokens. And when
+
+0:16:03.5 --> 0:16:07.5
+the maturity window closes and those shares
+
+0:16:07.5 --> 0:16:10.1
+have accrued all of the block rewards, they're going to acc
+
+0:16:10.1 --> 0:16:13.8
+rue the mining pool slash e-cash mint,
+
+0:16:13.8 --> 0:16:17.0
+because I'm there, they're one in the same now can start
+
+0:16:17.0 --> 0:16:20.0
+redeeming those tokens for Bitcoin because the
+
+0:16:20.0 --> 0:16:23.6
+value of the e-hash tokens is locked in Bitcoin and the
+
+0:16:23.6 --> 0:16:27.1
+pool, because the window has expired. If the pool
+
+0:16:27.1 --> 0:16:30.0
+finds any more blocks after this time period, it doesn't
+
+0:16:30.0 --> 0:16:32.7
+count towards those shares because they
+
+0:16:32.7 --> 0:16:35.8
+were mined far enough in the past. Is that clear? Does that
+
+0:16:35.8 --> 0:16:40.2
+make sense? Okay, cool. So this sort of vertical
+
+0:16:40.2 --> 0:16:43.6
+stratification gets us away from a lot of the privacy
+
+0:16:43.6 --> 0:16:48.2
+issues of custodial mining pools. The pool no longer has
+
+0:16:48.2 --> 0:16:50.8
+to KYC you, you can just show up and start mining and
+
+0:16:50.8 --> 0:16:53.8
+retrieve your tokens. The pool doesn't need to know or care
+
+0:16:53.8 --> 0:16:54.4
+who you are.
+
+0:16:54.8 --> 0:16:57.6
+When it does payouts, the pool again doesn't need to know
+
+0:16:57.6 --> 0:17:00.5
+or care who you are. And I think the real magic is that
+
+0:17:00.5 --> 0:17:03.9
+these are e-cash tokens, so they're tradable. So if I mine
+
+0:17:03.9 --> 0:17:07.2
+an e-hash token that doesn't have any value right now,
+
+0:17:07.2 --> 0:17:12.1
+I can go to a second party marketplace or third party
+
+0:17:12.1 --> 0:17:15.6
+marketplace and sell that token based on the speculated
+
+0:17:15.6 --> 0:17:16.4
+value of
+
+0:17:16.4 --> 0:17:20.1
+what kind of rewards the pool should find. And this allows
+
+0:17:20.1 --> 0:17:22.8
+us to simulate FPPS mining.
+
+0:17:22.8 --> 0:17:26.4
+But instead of the pool assuming all of the payout risk and
+
+0:17:26.4 --> 0:17:28.6
+leading to this problem where we have deep
+
+0:17:28.6 --> 0:17:31.6
+capital accounts deciding who wins and loses, instead we
+
+0:17:31.6 --> 0:17:35.2
+can create a third party marketplace of traders who
+
+0:17:36.8 --> 0:17:41.0
+professionally trade this risk and ought to be pretty good
+
+0:17:41.0 --> 0:17:42.6
+at it because we'll introduce competition.
+
+0:17:42.6 --> 0:17:44.8
+Right now there's just not that much competition in the
+
+0:17:44.8 --> 0:17:48.8
+mining pool. That's sort of the major thrust of e-hash as a
+
+0:17:48.8 --> 0:17:49.2
+concept.
+
+0:17:49.2 --> 0:17:56.0
+So basically the payouts would still happen at the time
+
+0:17:56.0 --> 0:17:59.8
+that you mine, but you're getting a future value that you
+
+0:17:59.8 --> 0:18:00.8
+'re unsure of.
+
+0:18:00.8 --> 0:18:05.8
+It's like a placeholder token for depending on how many
+
+0:18:05.8 --> 0:18:09.4
+blocks the mining pool finds, how quickly,
+
+0:18:09.4 --> 0:18:13.9
+will eventually have a fixed denominated value, but up to
+
+0:18:13.9 --> 0:18:17.2
+that point has an uncertain future value.
+
+0:18:17.2 --> 0:18:20.8
+When I was reading this news item, I was considering, oh,
+
+0:18:20.8 --> 0:18:22.1
+why don't you just get like
+
+0:18:22.8 --> 0:18:26.0
+eight tokens the moment that you mine and it's for the next
+
+0:18:26.0 --> 0:18:26.9
+eight blocks.
+
+0:18:27.5 --> 0:18:30.7
+But now I realize if they're counting actually the number
+
+0:18:30.7 --> 0:18:34.2
+of shares submitted, you might not get a share in the next
+
+0:18:34.2 --> 0:18:34.5
+seven,
+
+0:18:35.5 --> 0:18:38.9
+only in the next seven blocks or in the next nine blocks,
+
+0:18:38.9 --> 0:18:41.4
+depending on how quickly they come in.
+
+0:18:42.0 --> 0:18:46.8
+So you can't really give that. And if you instead get a pay
+
+0:18:46.8 --> 0:18:50.0
+out based on when the block is found and they just give you
+
+0:18:50.0 --> 0:18:55.6
+a share of block X, a share of block Y, you instead have to
+
+0:18:55.6 --> 0:18:59.3
+wait again until the block is found in order to get paid
+
+0:18:59.3 --> 0:18:59.4
+out.
+
+0:18:59.4 --> 0:19:03.4
+So now I understand you get these placeholder tokens that
+
+0:19:03.4 --> 0:19:09.7
+accrue value until the eight block hash horizon has been
+
+0:19:09.7 --> 0:19:10.1
+passed.
+
+0:19:10.7 --> 0:19:14.7
+And then, you know, their exact value before that, the
+
+0:19:14.7 --> 0:19:18.2
+value speculative, but that allows you to trade them
+
+0:19:18.2 --> 0:19:21.4
+immediately based on when they were found rather than
+
+0:19:21.4 --> 0:19:22.5
+anything else.
+
+0:19:22.5 --> 0:19:23.8
+Precisely. Yeah.
+
+0:19:23.8 --> 0:19:29.1
+If I'm thinking about this correctly, instead of the pool
+
+0:19:29.1 --> 0:19:35.7
+assuming the luck risk or the individual hashers or miners
+
+0:19:35.7 --> 0:19:37.3
+assuming that risk,
+
+0:19:38.0 --> 0:19:46.3
+you've sort of tokenized the luck and therefore the risk.
+
+0:19:46.3 --> 0:19:52.4
+And then you can now outsource that to parties, traders, wh
+
+0:19:52.4 --> 0:19:56.8
+omever who specialize specifically in pricing
+
+0:19:57.7 --> 0:20:01.2
+that risk such that it's sort of outsourced to a new party.
+
+0:20:01.2 --> 0:20:04.3
+Yeah, they can specialize. You can also just hold your
+
+0:20:04.3 --> 0:20:05.2
+tokens to maturity.
+
+0:20:05.2 --> 0:20:05.5
+Sure.
+
+0:20:05.5 --> 0:20:06.0
+Sure.
+
+0:20:06.0 --> 0:20:07.3
+You can trade it to your neighbor.
+
+0:20:07.3 --> 0:20:10.9
+Isn't that introducing also speculation and shenanigans
+
+0:20:10.9 --> 0:20:11.5
+though?
+
+0:20:11.5 --> 0:20:12.1
+Yeah.
+
+0:20:12.1 --> 0:20:16.3
+I just realized if I had my own mining operation with like
+
+0:20:16.3 --> 0:20:22.0
+say 5% or so, and I buy a few shares of like the last few
+
+0:20:22.0 --> 0:20:25.9
+couple of hours on a small mining pool, they would be
+
+0:20:25.9 --> 0:20:28.6
+pretty undervalued at that time.
+
+0:20:29.2 --> 0:20:32.6
+And then I point my hash rate at that mining pool, find
+
+0:20:32.6 --> 0:20:37.0
+more blocks more quickly and thus get paid out for the
+
+0:20:37.0 --> 0:20:37.6
+previous,
+
+0:20:37.6 --> 0:20:42.6
+previously undervalued shares because I can now make them
+
+0:20:42.6 --> 0:20:47.2
+count towards multiple blocks by finding blocks more
+
+0:20:47.2 --> 0:20:47.9
+quickly in that.
+
+0:20:47.9 --> 0:20:54.4
+That's a lot of the last few hours.
+
+0:20:54.4 --> 0:20:59.4
+I buy up shares from the last few hours and then I mine on
+
+0:20:59.4 --> 0:21:04.4
+ocean for half a day to find a bunch of blocks.
+
+0:21:04.4 --> 0:21:07.1
+Wouldn't that really increase?
+
+0:21:07.1 --> 0:21:09.5
+That's a really interesting point. I haven't thought of
+
+0:21:09.5 --> 0:21:09.8
+that.
+
+0:21:09.8 --> 0:21:14.7
+I think it would work inside of a share window or inside of
+
+0:21:14.7 --> 0:21:16.8
+one of these eCash epochs.
+
+0:21:16.8 --> 0:21:21.0
+Yeah. I mean, I wouldn't steal from anyone in the sense
+
+0:21:21.0 --> 0:21:24.6
+that I actually increased the rate at which the mining pool
+
+0:21:24.6 --> 0:21:25.3
+finds blocks.
+
+0:21:25.3 --> 0:21:28.6
+The payout would be higher. Therefore, there's more value
+
+0:21:28.6 --> 0:21:29.3
+to share.
+
+0:21:29.3 --> 0:21:33.2
+I just buy up the proportion of the block reward
+
+0:21:35.6 --> 0:21:38.9
+on the cheap because people don't expect the blocks to be
+
+0:21:38.9 --> 0:21:40.0
+that valuable.
+
+0:21:40.0 --> 0:21:43.2
+Sorry, the shares in the future blocks to be that valuable.
+
+0:21:43.2 --> 0:21:44.8
+Well, just a couple of comments.
+
+0:21:44.8 --> 0:21:46.4
+You could do some stuff like that.
+
+0:21:47.5 --> 0:21:51.2
+You could. I wouldn't even say that you're doing anything
+
+0:21:51.2 --> 0:21:53.7
+shady or anything underhanded.
+
+0:21:53.7 --> 0:21:56.6
+I think that's just a free market at work. A couple of
+
+0:21:56.6 --> 0:21:59.6
+comments are, number one,
+
+0:22:00.7 --> 0:22:04.8
+those shares might not be for sale. So if I'm just mining,
+
+0:22:04.8 --> 0:22:06.8
+I have an S9. I use it to heat my house
+
+0:22:07.6 --> 0:22:10.2
+just for funsies. I'm probably not going to sell those
+
+0:22:10.2 --> 0:22:12.3
+shares. I'm going to hold them to maturity.
+
+0:22:12.3 --> 0:22:15.4
+So that sort of suppresses the amount of shares that are on
+
+0:22:15.4 --> 0:22:15.8
+the market.
+
+0:22:17.3 --> 0:22:20.8
+And number two, you can play these speculative games. You
+
+0:22:20.8 --> 0:22:23.6
+can buy up. Yeah, you can absolutely do that.
+
+0:22:23.6 --> 0:22:25.6
+And I think, I don't think that's necessarily negative.
+
+0:22:25.6 --> 0:22:28.8
+I mean, on the other hand, that does provide liquidity to
+
+0:22:28.8 --> 0:22:30.5
+the people that want to get out quickly.
+
+0:22:31.8 --> 0:22:35.7
+And the risk is on the person doing the shenanigans. It's
+
+0:22:35.7 --> 0:22:38.9
+just interesting. I hadn't considered that before this
+
+0:22:38.9 --> 0:22:40.0
+conversation.
+
+0:22:40.0 --> 0:22:44.2
+Yeah. If the share producer sells the shares to you at what
+
+0:22:44.2 --> 0:22:47.6
+we know in the future would be a depressed price. I mean,
+
+0:22:47.6 --> 0:22:48.3
+that's good on you.
+
+0:22:48.3 --> 0:22:51.9
+That's just like, maybe these are the professional traders
+
+0:22:51.9 --> 0:22:53.6
+and how they will operate.
+
+0:22:53.6 --> 0:22:56.8
+And it moves hash rate to smaller pools, potentially.
+
+0:22:57.7 --> 0:23:00.2
+Yeah. And that's one of the things I'm most bullish about
+
+0:23:00.2 --> 0:23:02.6
+is I want to move more hash rate to smaller pools and I
+
+0:23:02.6 --> 0:23:06.2
+want a more ergonomic experience for small miners.
+
+0:23:07.8 --> 0:23:10.1
+And that sort of gets into the e-cash payouts.
+
+0:23:10.1 --> 0:23:14.2
+I guess on the other hand, you can do the same thing. You
+
+0:23:14.2 --> 0:23:18.5
+sell your shares on the expected value on a big pool, then
+
+0:23:18.5 --> 0:23:21.9
+you leave the big pool and they're overvalued. You got the
+
+0:23:21.9 --> 0:23:24.5
+overvalued price got out.
+
+0:23:25.2 --> 0:23:28.7
+So I think this actually, if I, I'm probably missing, I've
+
+0:23:28.7 --> 0:23:32.7
+thought about this all about three minutes. I'm probably
+
+0:23:32.7 --> 0:23:33.9
+missing something.
+
+0:23:33.9 --> 0:23:40.0
+But this could significantly create incentives to move hash
+
+0:23:40.0 --> 0:23:42.0
+rate from big pools to small pools.
+
+0:23:42.0 --> 0:23:47.1
+So, or, or really depressed the share value for early sales
+
+0:23:47.1 --> 0:23:49.4
+due to the uncertainty.
+
+0:23:49.4 --> 0:23:53.0
+Sorry. You had some more high level stuff to say about this
+
+0:23:53.0 --> 0:23:53.6
+, I think.
+
+0:23:53.6 --> 0:23:56.0
+No, this is great. I love, I love it when you take into the
+
+0:23:56.0 --> 0:23:58.1
+details and think of stuff I hadn't thought of.
+
+0:23:58.1 --> 0:24:01.1
+So the share window is going to be configurable. So maybe
+
+0:24:01.1 --> 0:24:03.3
+this would be an incentive for the pool operator
+
+0:24:03.9 --> 0:24:07.0
+to maintain a small share window to minimize this
+
+0:24:07.0 --> 0:24:10.6
+opportunity for a hash whale to come in and swing the
+
+0:24:10.6 --> 0:24:11.3
+markets.
+
+0:24:12.0 --> 0:24:14.9
+I don't know. Interesting game theory. I'll have to, well,
+
+0:24:14.9 --> 0:24:16.4
+it's not even built yet.
+
+0:24:16.4 --> 0:24:20.6
+So I'm just trying to get e-hash issuance working right now
+
+0:24:20.6 --> 0:24:21.0
+.
+
+0:24:21.0 --> 0:24:24.2
+I guess once it's live, we'll see what kind of games we can
+
+0:24:24.2 --> 0:24:24.8
+play.
+
+0:24:26.0 --> 0:24:29.2
+But yeah, to more high level, there's sort of, there's
+
+0:24:29.2 --> 0:24:32.4
+three large pieces.
+
+0:24:32.4 --> 0:24:35.7
+There's sort of three ways, sort of three large moving
+
+0:24:35.7 --> 0:24:37.6
+pieces that make this whole process work.
+
+0:24:38.3 --> 0:24:41.8
+There's e-hash issuance. And by the way, e-hash, I'm just
+
+0:24:41.8 --> 0:24:45.2
+using to distinguish e-cash tokens that are backed by
+
+0:24:45.2 --> 0:24:47.2
+mining shares or proof of work.
+
+0:24:47.8 --> 0:24:49.9
+Because you literally produce a block header, you hash it,
+
+0:24:49.9 --> 0:24:51.2
+you look at the zeros at the beginning.
+
+0:24:52.0 --> 0:24:54.7
+And that's how you measure the, that's called the
+
+0:24:54.7 --> 0:24:59.2
+difficulty, or that's the denomination of these tokens.
+
+0:25:00.8 --> 0:25:03.0
+I'm distinguishing it from e-cash, which is backed by some
+
+0:25:03.0 --> 0:25:06.0
+other currency, probably Bitcoin, but it could be stable
+
+0:25:06.0 --> 0:25:07.6
+coins or BFox or whatever.
+
+0:25:09.2 --> 0:25:13.4
+So there's three large moving pieces to making hash pools
+
+0:25:13.4 --> 0:25:14.0
+work.
+
+0:25:14.0 --> 0:25:18.0
+There's issuance, which is receiving mining shares and do
+
+0:25:18.0 --> 0:25:19.9
+ling out e-hash tokens.
+
+0:25:20.1 --> 0:25:23.8
+Then there is redemptions, which is after the maturity
+
+0:25:23.8 --> 0:25:26.3
+window for those tokens expires.
+
+0:25:26.8 --> 0:25:30.7
+You need a way for users to redeem their e-hash tokens and
+
+0:25:30.7 --> 0:25:33.0
+probably get e-cash out.
+
+0:25:33.4 --> 0:25:37.0
+Although you can build any kind of payment mechanism you
+
+0:25:37.0 --> 0:25:37.7
+want.
+
+0:25:37.8 --> 0:25:39.2
+You could do bolt 12 payouts.
+
+0:25:39.6 --> 0:25:40.8
+You could do e-cash payouts.
+
+0:25:41.5 --> 0:25:43.3
+You could do stable coin payouts.
+
+0:25:43.6 --> 0:25:44.6
+Whatever floats your boat.
+
+0:25:45.6 --> 0:25:46.5
+So that's redemption.
+
+0:25:47.7 --> 0:25:49.9
+And then the final piece is verification.
+
+0:25:50.8 --> 0:25:56.2
+So one of the cool things about, so there's this protocol
+
+0:25:56.2 --> 0:25:59.6
+that Kali BTC wrote up maybe a year or two ago.
+
+0:26:00.2 --> 0:26:02.3
+That really has gotten the wheels spinning and is sort of
+
+0:26:02.3 --> 0:26:03.6
+integral to my project.
+
+0:26:04.6 --> 0:26:05.9
+It's called proof of liabilities.
+
+0:26:06.9 --> 0:26:09.6
+And the way it works is you save both on the wallet side
+
+0:26:09.6 --> 0:26:10.9
+and on the mint side.
+
+0:26:10.9 --> 0:26:13.9
+You save all of these little pieces of data that go into
+
+0:26:13.9 --> 0:26:15.5
+making an e-cash token.
+
+0:26:16.8 --> 0:26:20.1
+And after, so an e-cash mint has private keys that it uses
+
+0:26:20.1 --> 0:26:22.2
+to sign these tokens.
+
+0:26:22.4 --> 0:26:24.9
+That's how you verify that the mint actually signed this
+
+0:26:24.9 --> 0:26:26.9
+piece of data that it's never seen before.
+
+0:26:27.7 --> 0:26:29.4
+And that's called a key set.
+
+0:26:29.4 --> 0:26:31.9
+And you need a different key for each denomination.
+
+0:26:31.9 --> 0:26:35.2
+And the denominations go one sat, two sats, four sats,
+
+0:26:35.2 --> 0:26:38.7
+eight sats, powers of two, all the way up to 64 bits.
+
+0:26:39.0 --> 0:26:41.6
+It's like having a $20 bill versus a $100 bill.
+
+0:26:42.3 --> 0:26:43.4
+That's a key set.
+
+0:26:43.9 --> 0:26:47.0
+So periodically the mint is going to rotate the key set so
+
+0:26:47.0 --> 0:26:50.6
+that it no longer will sign new tokens using these old keys
+
+0:26:50.6 --> 0:26:50.9
+.
+
+0:26:51.0 --> 0:26:53.2
+It's going to have new keys to sign these new tokens.
+
+0:26:53.7 --> 0:26:56.7
+And once you do that, you've sort of closed the gates.
+
+0:26:56.9 --> 0:26:59.1
+You're not issuing any more tokens with this key set.
+
+0:26:59.3 --> 0:27:02.1
+So you can wait a certain amount of time for users to
+
+0:27:02.1 --> 0:27:03.9
+redeem all of those tokens.
+
+0:27:04.4 --> 0:27:06.5
+And you can build in, which hasn't been done in the cash
+
+0:27:06.5 --> 0:27:08.4
+ecosystem yet, but it's coming.
+
+0:27:09.0 --> 0:27:10.3
+You can sort of build an expiration.
+
+0:27:11.1 --> 0:27:15.4
+So if I have an e-cash token and the key set has expired, I
+
+0:27:15.4 --> 0:27:19.0
+have a two-week TTL on that, or time to live, before that
+
+0:27:19.0 --> 0:27:20.6
+token becomes worthless.
+
+0:27:20.6 --> 0:27:25.4
+Or at least before the mint is not guaranteed to redeem the
+
+0:27:25.4 --> 0:27:26.1
+token.
+
+0:27:27.0 --> 0:27:31.3
+So you could no longer transfer the token and you could
+
+0:27:31.3 --> 0:27:36.3
+only turn it into e-cash or whatever balance on your mining
+
+0:27:36.3 --> 0:27:37.0
+account?
+
+0:27:37.9 --> 0:27:38.8
+Yes, yes.
+
+0:27:38.9 --> 0:27:41.8
+So e-hash transfers once the maturity window is done and
+
+0:27:41.8 --> 0:27:44.4
+that e-hash stops accruing Bitcoin rewards.
+
+0:27:45.0 --> 0:27:47.3
+I'm planning to turn it off so that you can't trade that to
+
+0:27:47.3 --> 0:27:48.3
+other people.
+
+0:27:48.7 --> 0:27:51.0
+Of course, it's self-hosted software, so if you want to
+
+0:27:51.0 --> 0:27:53.7
+fork it and run your own code, you can do what you want.
+
+0:27:53.7 --> 0:27:54.9
+This is how I'm planning to build it.
+
+0:27:57.0 --> 0:27:59.6
+The cool thing is that if you read Kali's proof of li
+
+0:27:59.6 --> 0:28:03.1
+abilities protocol, we can actually go back and verify every
+
+0:28:03.1 --> 0:28:04.7
+single operation of the mint.
+
+0:28:04.7 --> 0:28:07.4
+You look at all these pieces of data, the blinded signature
+
+0:28:07.4 --> 0:28:10.1
+, the blinded message, the unblinded signature, and the un
+
+0:28:10.1 --> 0:28:14.0
+blinded message, where Kali calls them burn proofs and mint
+
+0:28:14.0 --> 0:28:14.4
+proofs.
+
+0:28:14.9 --> 0:28:18.1
+You can publish all of these proofs and someone can go in,
+
+0:28:18.1 --> 0:28:21.3
+everyone can go in and verify that the mint was operating
+
+0:28:21.3 --> 0:28:24.5
+honestly and did not create any tokens out of thin air or
+
+0:28:24.5 --> 0:28:26.8
+did not inflate the money supply.
+
+0:28:28.1 --> 0:28:32.2
+It's a tricky proposition when you're only using e-cash.
+
+0:28:33.2 --> 0:28:35.7
+My proposal actually, I want to, if you read the proof of
+
+0:28:35.7 --> 0:28:39.4
+liabilities protocol that Kali has written up, there's a
+
+0:28:39.4 --> 0:28:40.2
+few gaps.
+
+0:28:41.4 --> 0:28:44.3
+The mint actually can inflate the money supply without
+
+0:28:44.3 --> 0:28:48.4
+being detected only as far as the number of tokens that do
+
+0:28:48.4 --> 0:28:50.0
+not get redeemed.
+
+0:28:50.1 --> 0:28:55.0
+So if I issue 100 beef bucks worth of tokens, I close out
+
+0:28:55.0 --> 0:28:59.7
+my key set, only 99 of those beef bucks get redeemed before
+
+0:28:59.7 --> 0:29:01.2
+time runs out.
+
+0:29:01.4 --> 0:29:05.2
+I can actually inflate the money supply by one extra beef
+
+0:29:05.2 --> 0:29:09.2
+bucks and no one will be able to detect it because someone
+
+0:29:09.2 --> 0:29:12.4
+didn't redeem that last beef buck token.
+
+0:29:13.6 --> 0:29:16.5
+The cool thing about my proposal is that I actually also
+
+0:29:16.5 --> 0:29:19.7
+want to prove, since we're using proof of work, there
+
+0:29:19.7 --> 0:29:22.8
+actually is a paper trail for every mining share that gets
+
+0:29:22.8 --> 0:29:24.5
+submitted to the mining pool as well.
+
+0:29:25.8 --> 0:29:28.7
+What I would like to do is publish a Merkle proof of all of
+
+0:29:28.7 --> 0:29:33.3
+the mining shares that were submitted and then combine that
+
+0:29:33.3 --> 0:29:37.1
+with the proof of all of the e-cash operations.
+
+0:29:37.6 --> 0:29:39.8
+And they should sum up to the same number.
+
+0:29:40.1 --> 0:29:44.7
+And in this way, we can, without any question of foul play,
+
+0:29:44.7 --> 0:29:49.4
+we can prove that the mint has been operating fairly, that
+
+0:29:49.4 --> 0:29:52.1
+every token that was issued was backed by proof of work.
+
+0:29:52.7 --> 0:29:54.9
+And it literally doesn't make sense for the mining pool to
+
+0:29:54.9 --> 0:29:57.6
+inflate the shares because they would have to actually do
+
+0:29:57.6 --> 0:30:01.4
+the work of mining in order to generate any cash token that
+
+0:30:01.4 --> 0:30:04.0
+doesn't trip up this verification scheme.
+
+0:30:05.2 --> 0:30:09.1
+It's just easier to do the work of mining than it is to try
+
+0:30:09.1 --> 0:30:13.4
+to cheat and inflate the supply, to counterfeit tokens.
+
+0:30:14.0 --> 0:30:14.4
+Question.
+
+0:30:14.6 --> 0:30:20.8
+So I get why you would want to stop being able to issue the
+
+0:30:20.8 --> 0:30:25.3
+old key, the hash token with the old key.
+
+0:30:25.3 --> 0:30:28.6
+So after it has a fixed value, speculating on it doesn't
+
+0:30:28.6 --> 0:30:30.1
+make sense anymore.
+
+0:30:30.1 --> 0:30:33.6
+It doesn't make sense to transfer the e-hash token anymore.
+
+0:30:33.8 --> 0:30:37.2
+So it should be turned into regular bucks.
+
+0:30:37.6 --> 0:30:40.5
+But why do you want to close the redemption?
+
+0:30:41.1 --> 0:30:43.6
+Wouldn't it, once it has fair value, wouldn't it be fine to
+
+0:30:43.6 --> 0:30:46.5
+be redeemed three weeks later or five weeks later?
+
+0:30:46.6 --> 0:30:48.6
+The reason you want to close the redemption window is so
+
+0:30:48.6 --> 0:30:50.0
+that you can publish these proofs.
+
+0:30:50.0 --> 0:30:53.8
+If someone has an outstanding token and you publish, I need
+
+0:30:53.8 --> 0:30:55.3
+to think about this.
+
+0:30:55.4 --> 0:30:56.4
+I think it's bad news.
+
+0:30:56.6 --> 0:30:59.2
+It's bad for their privacy or perhaps their money can be
+
+0:30:59.2 --> 0:30:59.8
+stolen.
+
+0:31:00.1 --> 0:31:02.6
+If you publish this proof before they have redeemed their
+
+0:31:02.6 --> 0:31:03.1
+token.
+
+0:31:04.5 --> 0:31:07.9
+And like you said, the reason we want to stop trading e-h
+
+0:31:07.9 --> 0:31:11.1
+ash tokens after their maturity window is expired is because
+
+0:31:11.1 --> 0:31:12.8
+we essentially now have a stable coin.
+
+0:31:12.9 --> 0:31:14.4
+We have a Bitcoin stable coin.
+
+0:31:14.9 --> 0:31:17.5
+With some arbitrary value, depending on how many blocks the
+
+0:31:17.5 --> 0:31:20.1
+pool found and how many shares it issued in that time
+
+0:31:20.1 --> 0:31:20.8
+window.
+
+0:31:21.2 --> 0:31:23.4
+We're not in the business of running stable coins.
+
+0:31:24.1 --> 0:31:25.9
+You know, you can go to wrap Bitcoin on Ethereum or
+
+0:31:25.9 --> 0:31:26.6
+whatever.
+
+0:31:27.0 --> 0:31:27.4
+Right.
+
+0:31:27.5 --> 0:31:31.3
+So basically, if you don't redeem your token in time, you
+
+0:31:31.3 --> 0:31:33.3
+just don't get your money.
+
+0:31:34.8 --> 0:31:36.3
+It's a donation to the mining pool.
+
+0:31:37.1 --> 0:31:37.3
+Yeah.
+
+0:31:37.5 --> 0:31:37.9
+You're not.
+
+0:31:38.0 --> 0:31:40.6
+Well, actually, it's a donation to everyone else who mined
+
+0:31:40.6 --> 0:31:41.7
+shares in that epoch.
+
+0:31:41.9 --> 0:31:44.8
+You actually can redeem your tokens early.
+
+0:31:46.7 --> 0:31:47.3
+No, no, no.
+
+0:31:47.4 --> 0:31:47.5
+Wait.
+
+0:31:48.4 --> 0:31:50.5
+The value is already fixed for the token.
+
+0:31:50.5 --> 0:31:53.9
+So everybody got paid out and they're not getting more.
+
+0:31:53.9 --> 0:31:54.2
+Oh, you're right.
+
+0:31:54.7 --> 0:31:58.3
+So if you don't redeem it, you just give it to the mining
+
+0:31:58.3 --> 0:31:59.5
+pool, right?
+
+0:32:00.1 --> 0:32:00.4
+Yes.
+
+0:32:00.6 --> 0:32:01.3
+So there's two.
+
+0:32:01.4 --> 0:32:01.6
+Okay.
+
+0:32:01.7 --> 0:32:03.7
+So there's two time windows here.
+
+0:32:04.1 --> 0:32:07.4
+There's the maturity time window during which you hold e-h
+
+0:32:07.4 --> 0:32:10.4
+ash tokens and you can trade them and they accrue value.
+
+0:32:10.8 --> 0:32:14.6
+Then there's the redemption timeout window during which you
+
+0:32:14.6 --> 0:32:18.2
+can't trade e-hash tokens and they do not accrue value
+
+0:32:18.2 --> 0:32:19.1
+anymore.
+
+0:32:19.2 --> 0:32:21.8
+If you don't redeem your e-hash tokens during the
+
+0:32:21.8 --> 0:32:24.8
+redemption window, then the mining pool collects those
+
+0:32:24.8 --> 0:32:25.6
+rewards.
+
+0:32:25.8 --> 0:32:27.9
+It's like leaving money in the bank and never closing your
+
+0:32:27.9 --> 0:32:28.5
+bank account.
+
+0:32:29.1 --> 0:32:29.4
+Okay.
+
+0:32:29.5 --> 0:32:30.1
+Game theory.
+
+0:32:32.3 --> 0:32:36.2
+If the mint stops redeeming or just blocks you from redeem
+
+0:32:36.2 --> 0:32:40.2
+ing or blocks certain IP addresses or so, they'd get your
+
+0:32:40.2 --> 0:32:40.8
+money.
+
+0:32:41.0 --> 0:32:47.1
+So now, based on who they're interacting, they might
+
+0:32:47.1 --> 0:32:52.4
+actually be able to rug only specific subsets of their
+
+0:32:52.4 --> 0:32:53.5
+users.
+
+0:32:53.7 --> 0:32:56.8
+If the mint is able to identify certain users, probably
+
+0:32:56.8 --> 0:33:00.4
+through their network traffic analysis or something, they
+
+0:33:00.4 --> 0:33:03.1
+could discriminate against those users.
+
+0:33:03.3 --> 0:33:04.3
+Maybe geolocation.
+
+0:33:05.4 --> 0:33:07.3
+Maybe my mint doesn't like this jurisdiction for some
+
+0:33:07.3 --> 0:33:07.9
+reason.
+
+0:33:08.8 --> 0:33:10.5
+But just like any business in the real world, if you go to
+
+0:33:10.5 --> 0:33:13.1
+the family dollar and they give them a dollar and they don
+
+0:33:13.1 --> 0:33:15.7
+'t give you the goods that you want to buy, then you don't
+
+0:33:15.7 --> 0:33:17.0
+bring your business there anymore.
+
+0:33:17.4 --> 0:33:19.5
+You go on Better Business Bureau and tell them this is a
+
+0:33:19.5 --> 0:33:21.8
+crappy company and don't do business with them.
+
+0:33:22.2 --> 0:33:22.8
+Fair enough.
+
+0:33:22.9 --> 0:33:23.2
+Fair enough.
+
+0:33:24.2 --> 0:33:24.7
+All right.
+
+0:33:27.1 --> 0:33:30.0
+I think we've dove pretty deeply into this one.
+
+0:33:30.4 --> 0:33:33.5
+Do you have still some points that you wanted to bring up?
+
+0:33:34.2 --> 0:33:34.6
+Yeah.
+
+0:33:34.8 --> 0:33:35.9
+There's one more thing.
+
+0:33:36.5 --> 0:33:39.8
+So this model I've described works for a monolithic mining
+
+0:33:39.8 --> 0:33:40.4
+pool.
+
+0:33:40.4 --> 0:33:45.2
+So I've described a mining pool that works top to bottom.
+
+0:33:46.5 --> 0:33:48.1
+But there is an issue.
+
+0:33:48.3 --> 0:33:51.6
+If you want to spin up a new mining pool, there's sort of
+
+0:33:51.6 --> 0:33:55.2
+this zero to one phase where you're not finding blocks very
+
+0:33:55.2 --> 0:33:56.0
+often.
+
+0:33:56.4 --> 0:33:59.3
+And if you push all of the luck risk down onto your miners,
+
+0:33:59.3 --> 0:34:01.5
+they're not going to get paid very often.
+
+0:34:01.8 --> 0:34:04.7
+And this is a problem for anyone who's mining and expects
+
+0:34:04.7 --> 0:34:06.3
+to claim those profits.
+
+0:34:07.5 --> 0:34:09.4
+So what I've found, and this is one of the other insights
+
+0:34:09.4 --> 0:34:12.8
+that I mentioned that Schmitty discussed at the beginning,
+
+0:34:12.8 --> 0:34:15.7
+you can actually just layer mining pools.
+
+0:34:15.7 --> 0:34:18.8
+And I think this is going to be a really powerful model for
+
+0:34:18.8 --> 0:34:21.5
+distributing block template production.
+
+0:34:22.1 --> 0:34:25.9
+Because I can use a, as long as the pool is a PPLNS pool, I
+
+0:34:25.9 --> 0:34:29.2
+can just create an account with that pool.
+
+0:34:29.5 --> 0:34:31.1
+I can operate my own mining pool.
+
+0:34:31.5 --> 0:34:35.1
+When I receive a share, I send it upstream to the larger P
+
+0:34:35.1 --> 0:34:36.1
+PLNS pool.
+
+0:34:36.5 --> 0:34:40.1
+I can do all my e-cash, e-hash stuff at my layer.
+
+0:34:40.5 --> 0:34:43.7
+And the upstream pool is now just a dumb aggregator.
+
+0:34:43.9 --> 0:34:46.9
+It receives shares and it issues payouts and it doesn't
+
+0:34:46.9 --> 0:34:47.9
+assume risk.
+
+0:34:48.0 --> 0:34:50.9
+It doesn't need to have a capital account to front people
+
+0:34:50.9 --> 0:34:51.6
+the money.
+
+0:34:52.6 --> 0:34:55.3
+We can sort of really separate concerns this way.
+
+0:34:55.4 --> 0:34:59.3
+And I think this is a more fundamentally scalable model
+
+0:34:59.3 --> 0:35:02.7
+because it distributes block template production.
+
+0:35:03.5 --> 0:35:07.6
+So, and this was a big revelation that sort of kick-started
+
+0:35:07.6 --> 0:35:12.1
+me and motivated me to really dive in and build this.
+
+0:35:12.3 --> 0:35:17.2
+So, this assumes that the upper layer offers Stratum v2
+
+0:35:17.2 --> 0:35:20.8
+block template creation by the miners.
+
+0:35:21.6 --> 0:35:26.7
+And then you pay out based on their payout strategy?
+
+0:35:27.0 --> 0:35:30.9
+Or do you have your own PPLNS, but you get the money from
+
+0:35:30.9 --> 0:35:31.9
+upstream?
+
+0:35:32.1 --> 0:35:33.9
+I guess you could do either depending on it.
+
+0:35:34.4 --> 0:35:35.8
+But you could do either.
+
+0:35:35.9 --> 0:35:36.8
+There's a couple of things.
+
+0:35:36.9 --> 0:35:38.7
+So, I mentioned block template production.
+
+0:35:38.9 --> 0:35:40.0
+We don't even have to go there yet.
+
+0:35:41.1 --> 0:35:44.1
+Then sort of the first place I'll go is just mining
+
+0:35:44.1 --> 0:35:45.9
+upstream to a larger pool.
+
+0:35:46.3 --> 0:35:48.0
+What that gives you is more regular payouts.
+
+0:35:48.8 --> 0:35:51.4
+So, on Ocean right now, I think they're finding a block a
+
+0:35:51.4 --> 0:35:52.6
+day or even more.
+
+0:35:52.9 --> 0:35:54.7
+They're finding blocks really regularly.
+
+0:35:57.0 --> 0:36:00.2
+So, I could set up a hash pool that mines to an account on
+
+0:36:00.2 --> 0:36:01.3
+Ocean.
+
+0:36:02.5 --> 0:36:03.9
+Ocean accounts are pseudonymous.
+
+0:36:03.9 --> 0:36:05.9
+So, you just provide a Bitcoin address.
+
+0:36:06.4 --> 0:36:07.7
+So, there's no KYC there.
+
+0:36:08.9 --> 0:36:12.3
+And my miners now would get paid out at a regular cadence
+
+0:36:12.3 --> 0:36:14.9
+based on how often Ocean finds blocks.
+
+0:36:15.3 --> 0:36:16.4
+So, that's a huge benefit.
+
+0:36:16.6 --> 0:36:20.3
+That allows me to launch a hash pool without, you know,
+
+0:36:20.3 --> 0:36:24.3
+collecting giga hashes, exahashes of hashrate.
+
+0:36:25.1 --> 0:36:28.3
+I think where I want to go with this is, yes, I want to
+
+0:36:28.3 --> 0:36:33.7
+start using Datum or using the job declarator protocol of
+
+0:36:33.7 --> 0:36:34.7
+SV2.
+
+0:36:34.7 --> 0:36:38.1
+I don't think it requires SV2 to get there.
+
+0:36:39.9 --> 0:36:44.8
+Because SV2 or SRI already has the capability of down
+
+0:36:44.8 --> 0:36:49.9
+translating into an SV1 protocol stack.
+
+0:36:50.2 --> 0:36:53.2
+So, I can do my e-cache stuff using SV2, using the latest
+
+0:36:53.2 --> 0:36:53.8
+tech.
+
+0:36:54.5 --> 0:36:57.1
+And then if I have to go to stratum v1 to talk upstream to
+
+0:36:57.1 --> 0:36:58.3
+Ocean, I can do that.
+
+0:36:59.9 --> 0:37:02.9
+I don't think it's a huge lift engineering wise.
+
+0:37:03.4 --> 0:37:06.6
+But the other thing that gives me hope is that demand pool
+
+0:37:06.6 --> 0:37:08.0
+is launching soon.
+
+0:37:09.1 --> 0:37:10.8
+And they're going to be a full SV2 stack.
+
+0:37:10.9 --> 0:37:13.0
+So, I won't have to down translate and lose all the
+
+0:37:13.0 --> 0:37:15.8
+security benefits and the efficiency benefits to mine
+
+0:37:15.8 --> 0:37:17.4
+upstream to demand.
+
+0:37:17.5 --> 0:37:19.8
+But like I said, I want to distribute block template
+
+0:37:19.8 --> 0:37:20.5
+production.
+
+0:37:20.6 --> 0:37:22.4
+So, I think we should try everything.
+
+0:37:22.7 --> 0:37:25.4
+We should mine upstream to Ocean, demand anybody else that
+
+0:37:25.4 --> 0:37:26.5
+wants to run PPL&S.
+
+0:37:27.2 --> 0:37:30.2
+And I think it would be a major coup if we could get one of
+
+0:37:30.2 --> 0:37:33.8
+these large mining pools, perhaps the largest American
+
+0:37:33.8 --> 0:37:36.2
+mining pool, to offer PPL&S service.
+
+0:37:37.3 --> 0:37:38.7
+That feels like winning to me.
+
+0:37:38.7 --> 0:37:40.3
+So, I really hope we can get there.
+
+0:37:40.6 --> 0:37:40.8
+Excellent.
+
+0:37:41.3 --> 0:37:42.1
+Excellent discussion.
+
+0:37:42.4 --> 0:37:43.5
+That was a fun one.
+
+0:37:43.7 --> 0:37:46.7
+And I'm glad we had the time today to get so deep.
+
+0:37:46.9 --> 0:37:50.4
+And obviously, thank you, Evan, for joining us.
+
+0:37:51.1 --> 0:37:52.4
+You're welcome to stay on.
+
+0:37:53.9 --> 0:37:56.8
+If you need to drop, you have things to do, we understand.
+
+0:37:57.1 --> 0:38:00.6
+I would encourage folks to check out the discussion thread.
+
+0:38:00.6 --> 0:38:04.2
+And I believe you also had a presentation at one of the
+
+0:38:04.2 --> 0:38:08.4
+conferences that is recorded and is referenced within the
+
+0:38:08.4 --> 0:38:09.2
+thread.
+
+0:38:09.8 --> 0:38:10.9
+Which event was that?
+
+0:38:11.1 --> 0:38:14.9
+Yeah, I presented a talk at BTC++ Berlin, the eCash edition
+
+0:38:14.9 --> 0:38:16.4
+, back in October.
+
+0:38:17.5 --> 0:38:18.9
+I'm most active on Noster.
+
+0:38:20.3 --> 0:38:22.4
+If you find my Noster account, maybe we'll put in the show
+
+0:38:22.4 --> 0:38:23.8
+notes or something.
+
+0:38:24.0 --> 0:38:26.6
+I'll go and note that out right now so it'll be at the top
+
+0:38:26.6 --> 0:38:27.4
+of my feed.
+
+0:38:27.7 --> 0:38:28.0
+All right.
+
+0:38:28.2 --> 0:38:28.9
+Thanks again, Evan.
+
+0:38:29.5 --> 0:38:30.2
+Thanks, guys.
+
+0:38:30.2 --> 0:38:30.6
+I'm going to drop.
+
+0:38:31.3 --> 0:38:31.5
+Cheers.
+
+0:38:31.8 --> 0:38:35.3
+Our second news item was titled Off-Chain DLCs.
+
+0:38:36.3 --> 0:38:39.8
+Developer Conduition posted to the DLC mailing list of
+
+0:38:39.8 --> 0:38:44.7
+posts titled DLC Factories, where he proposes to create a
+
+0:38:44.7 --> 0:38:48.8
+rolling DLC, which can be endlessly renewed if both parties
+
+0:38:48.8 --> 0:38:52.2
+to the DLC can come online to sign new DLC contract
+
+0:38:52.2 --> 0:38:55.1
+execution transactions periodically.
+
+0:38:55.1 --> 0:38:56.1
+As part of my reaching out to be on the podcast.
+
+0:38:56.1 --> 0:38:59.3
+As part of my reaching out to Conduition to have him join
+
+0:38:59.3 --> 0:39:02.4
+us on the podcast this week, he actually pointed out some
+
+0:39:02.4 --> 0:39:05.3
+corrections to our write-up from this past newsletter that
+
+0:39:05.3 --> 0:39:06.5
+we're covering today.
+
+0:39:06.5 --> 0:39:10.7
+So the plan is to issue a correction in this week's forth
+
+0:39:10.7 --> 0:39:13.5
+coming newsletter on this topic.
+
+0:39:13.7 --> 0:39:14.4
+So as we sort of work through that with him and we're going
+
+0:39:14.4 --> 0:39:14.7
+to be able to do that.
+
+0:39:14.7 --> 0:39:17.5
+So as we sort of work through that with him and are working
+
+0:39:17.5 --> 0:39:20.4
+on that forthcoming newsletter, Murch and I thought it
+
+0:39:20.4 --> 0:39:23.1
+would actually be best that we punt on this discussion
+
+0:39:23.1 --> 0:39:25.5
+until those corrections are hashed out.
+
+0:39:25.9 --> 0:39:29.3
+And then we can cover this news item more fully next week
+
+0:39:29.3 --> 0:39:30.0
+instead.
+
+0:39:30.4 --> 0:39:33.0
+So we'll move to the releases and release candidates
+
+0:39:33.0 --> 0:39:33.7
+segment.
+
+0:39:33.7 --> 0:39:38.7
+We have one, LDK version 0.1, a milestone released coden
+
+0:39:38.7 --> 0:39:43.7
+amed, quote, human readable version numbers, unquote.
+
+0:39:44.7 --> 0:39:47.6
+So I think we noted that in a previous podcast that it
+
+0:39:47.6 --> 0:39:50.4
+looked like they had changed the versioning.
+
+0:39:50.4 --> 0:39:53.4
+Some notable features that I saw in this release was the
+
+0:39:53.4 --> 0:39:56.6
+upstreaming of the Lightning liquidity crate into Rust
+
+0:39:56.6 --> 0:40:01.2
+Lightning, support for BIF 353 human readable names, more
+
+0:40:01.2 --> 0:40:05.2
+aggressive on-chain state resolution batches into single
+
+0:40:05.2 --> 0:40:08.7
+transactions, which I think we talked about a couple weeks
+
+0:40:08.7 --> 0:40:09.1
+ago.
+
+0:40:09.7 --> 0:40:13.1
+Under the hood worked to support dual funding in a future
+
+0:40:13.1 --> 0:40:15.9
+release, a couple dozen other API changes.
+
+0:40:16.3 --> 0:40:18.7
+And if you look back at Optech's notable code segments for
+
+0:40:18.7 --> 0:40:21.4
+the last couple months, you'll see coverage of a bunch of
+
+0:40:21.4 --> 0:40:22.4
+those as well.
+
+0:40:23.2 --> 0:40:26.0
+The release also called out, in particular, 12 bug fixes
+
+0:40:26.0 --> 0:40:28.2
+and two performance improvements.
+
+0:40:28.9 --> 0:40:31.3
+And the release notes contained several notices about
+
+0:40:31.3 --> 0:40:33.4
+backward compatibility as well.
+
+0:40:33.6 --> 0:40:35.1
+So review those when upgrading.
+
+0:40:36.0 --> 0:40:39.1
+Yeah, I wanted to pull out one specifically there.
+
+0:40:39.5 --> 0:40:44.4
+If you're still on an old version, the previous version
+
+0:40:44.4 --> 0:40:48.5
+before 0.1 was 0.0.125.
+
+0:40:49.3 --> 0:40:54.2
+But if you're on 0.0.123 or earlier, and you have any
+
+0:40:54.2 --> 0:40:58.9
+pending HDLCs or unclaimed payments, you cannot directly
+
+0:40:58.9 --> 0:41:01.2
+upgrade to 0.1.
+
+0:41:01.3 --> 0:41:06.5
+You must first resolve your HDLCs and unclaimed payments
+
+0:41:06.5 --> 0:41:08.9
+before you can upgrade.
+
+0:41:09.3 --> 0:41:10.3
+I think that one was important.
+
+0:41:10.3 --> 0:41:10.4
+I think that one was important.
+
+0:41:10.4 --> 0:41:14.9
+So do read the release notes and especially the backwards
+
+0:41:14.9 --> 0:41:20.8
+compatibility section if you're on an older version than
+
+0:41:20.8 --> 0:41:22.1
+the latest.
+
+0:41:22.4 --> 0:41:27.9
+Especially look at it if you're on V0.0.123, which is three
+
+0:41:27.9 --> 0:41:29.4
+versions back.
+
+0:41:29.5 --> 0:41:30.5
+Notable code and documentation changes.
+
+0:41:30.5 --> 0:41:31.5
+Notable code and documentation changes.
+
+0:41:31.5 --> 0:41:36.7
+Eclair 2936 is a PR titled, Delay Considering a Channel Cl
+
+0:41:36.7 --> 0:41:39.8
+osed When Seeing an On-Chain Spend.
+
+0:41:40.3 --> 0:41:44.4
+And this PR implements a change that was merged to Bolt 7,
+
+0:41:44.4 --> 0:41:47.7
+which is the Routing Gossip Lightning spec.
+
+0:41:48.3 --> 0:41:51.8
+And that change to the spec was in 2022.
+
+0:41:52.3 --> 0:41:55.9
+And it specified, quote, a delay of 12 blocks is used when
+
+0:41:55.9 --> 0:42:00.2
+forgetting a channel on funding output spent as to permit a
+
+0:42:00.2 --> 0:42:04.7
+new channel announcement to propagate, which indicates this
+
+0:42:04.7 --> 0:42:06.9
+channel was spliced, unquote.
+
+0:42:07.3 --> 0:42:11.4
+So Eclair will now implement that particular recommendation
+
+0:42:11.4 --> 0:42:15.0
+from the spec and will store spent channels in a new spent
+
+0:42:15.0 --> 0:42:17.1
+channels data structure.
+
+0:42:17.3 --> 0:42:21.1
+And that spent channel data structure, if a new spent
+
+0:42:21.1 --> 0:42:25.4
+channel sits in there for 12 blocks, it is determined to
+
+0:42:25.4 --> 0:42:28.7
+not be part of a splice and will be removed.
+
+0:42:28.7 --> 0:42:33.8
+And if that spent channel enters that data structure and it
+
+0:42:33.8 --> 0:42:38.6
+matches the spend of a shared output of a recently spent
+
+0:42:38.6 --> 0:42:42.4
+channel, it will be marked as a splice.
+
+0:42:43.0 --> 0:42:46.0
+So good to see some foundational splicing.
+
+0:42:46.4 --> 0:42:51.5
+RustBitcoin3792 is a PR titled, Add BIP324 Version 2 P2P
+
+0:42:51.5 --> 0:42:53.7
+Network Message Support.
+
+0:42:54.1 --> 0:42:57.9
+BIP324 introduced an encrypted transport protocol.
+
+0:42:58.5 --> 0:43:01.4
+And RustBitcoin has actually had a separate project in
+
+0:43:01.4 --> 0:43:05.6
+their repositories for BIP324 things previously.
+
+0:43:05.9 --> 0:43:09.7
+And this PR brings the encoding and decoding functionality
+
+0:43:09.7 --> 0:43:14.2
+for BIP324 messages into the main RustBitcoin repository.
+
+0:43:14.7 --> 0:43:17.7
+My understanding is there was some weird copying and past
+
+0:43:17.7 --> 0:43:21.2
+ing of RustBitcoin code into that other repository.
+
+0:43:21.8 --> 0:43:25.0
+And so by bringing this back upstream, it sort of simpl
+
+0:43:25.0 --> 0:43:26.1
+ifies a lot.
+
+0:43:26.4 --> 0:43:29.5
+It wasn't totally clear from just a news item to me.
+
+0:43:30.1 --> 0:43:33.6
+RustBitcoin now has BIP324 support.
+
+0:43:33.7 --> 0:43:34.1
+Is that right?
+
+0:43:34.1 --> 0:43:37.1
+Just the encoding and decoding of the messages.
+
+0:43:37.1 --> 0:43:37.6
+Okay.
+
+0:43:37.7 --> 0:43:40.5
+So it will not use it yet at the network layer?
+
+0:43:40.9 --> 0:43:41.2
+No.
+
+0:43:41.7 --> 0:43:41.9
+Okay.
+
+0:43:42.2 --> 0:43:47.1
+BDK1789, which changes the default Bitcoin transaction to
+
+0:43:47.1 --> 0:43:48.4
+version 2.
+
+0:43:49.8 --> 0:43:54.7
+transaction signaling version 2.0 were defined in 2015
+
+0:43:54.7 --> 0:43:59.1
+around enabling op check sequence verify for relative time
+
+0:43:59.1 --> 0:44:02.2
+locks, which you can restrict the age of the output being
+
+0:44:02.2 --> 0:44:02.8
+spent.
+
+0:44:03.4 --> 0:44:06.5
+In our summary, we noted only 15% of the transactions were
+
+0:44:06.5 --> 0:44:08.2
+still using version 1.
+
+0:44:08.2 --> 0:44:12.6
+So version 1 type wallets have a smaller anonymity set and
+
+0:44:12.6 --> 0:44:14.1
+thus worse privacy.
+
+0:44:15.2 --> 0:44:18.8
+BDK already did have version 2 support before this PR, and
+
+0:44:18.8 --> 0:44:22.0
+this PR simply changes the default version to version 2
+
+0:44:22.0 --> 0:44:23.1
+moving forward.
+
+0:44:23.1 --> 0:44:28.2
+This is a little interesting. I saw that I looked at some
+
+0:44:28.2 --> 0:44:33.7
+statistics and it had been down to almost 90% version 2
+
+0:44:33.7 --> 0:44:37.8
+transactions, and recently there was a resurgence of
+
+0:44:37.8 --> 0:44:39.4
+version 1 transactions.
+
+0:44:40.2 --> 0:44:45.5
+So someone that's doing more transactions now is using v1
+
+0:44:45.5 --> 0:44:49.1
+still, and well, I don't know.
+
+0:44:49.1 --> 0:44:52.5
+It's still valid if you're not using check sequence verify.
+
+0:44:52.5 --> 0:44:58.9
+You don't need version 2, but it was down to below 15% now.
+
+0:44:58.9 --> 0:45:02.5
+It's almost 25% again. It's kind of funny to see.
+
+0:45:02.5 --> 0:45:06.3
+There was also an issue that I thought was interesting that
+
+0:45:06.3 --> 0:45:10.3
+partially motivated this PR, and it noted, and I'll quote a
+
+0:45:10.3 --> 0:45:12.7
+portion of the issue, quote,
+
+0:45:12.7 --> 0:45:35.3
+Merch, you agree with that assessment?
+
+0:45:35.3 --> 0:45:39.7
+Yeah, the combination of fingerprints is probably like 15%
+
+0:45:39.7 --> 0:45:43.4
+of all transactions doesn't sound like that small of a
+
+0:45:43.4 --> 0:45:46.7
+number, but then in combination with other fingerprints
+
+0:45:46.7 --> 0:45:50.0
+like pay to taproot or pay to witness public key hash and
+
+0:45:50.0 --> 0:45:50.6
+version 1,
+
+0:45:50.6 --> 0:45:56.3
+or some other combinations would probably make it a pretty
+
+0:45:56.3 --> 0:45:58.7
+useful fingerprint.
+
+0:45:58.7 --> 0:46:03.9
+I also noticed just now I'll have to tell OXB10C that there
+
+0:46:03.9 --> 0:46:06.6
+'s only version 1 and version 2 in this chart for
+
+0:46:06.6 --> 0:46:08.0
+transaction versions.
+
+0:46:08.0 --> 0:46:09.6
+We have version 3 now, yeah?
+
+0:46:09.6 --> 0:46:12.6
+That's right, yeah. Well, I thought we had truck.
+
+0:46:12.6 --> 0:46:16.6
+Yeah, but truck transactions, yes, that is correct.
+
+0:46:16.6 --> 0:46:21.0
+Truck transactions is the construct or abstract term for
+
+0:46:21.0 --> 0:46:25.9
+what we're doing, but the transactions that use the truck
+
+0:46:25.9 --> 0:46:30.1
+rules signal version 3 or use transaction version 3 in
+
+0:46:30.1 --> 0:46:33.6
+order to indicate that they would like to be restricted top
+
+0:46:33.6 --> 0:46:34.6
+ologically.
+
+0:46:34.6 --> 0:46:38.6
+So they should show up as version 3 transactions.
+
+0:46:38.6 --> 0:46:44.7
+BIP 1687 merges the sending silent payments with PSBT's BIP
+
+0:46:44.7 --> 0:46:48.6
+and assigned it the BIP 375 number.
+
+0:46:48.6 --> 0:46:49.6
+Merch.
+
+0:46:49.6 --> 0:46:51.6
+Unpack that one for us.
+
+0:46:51.6 --> 0:46:52.6
+All right.
+
+0:46:52.6 --> 0:46:52.6
+All right.
+
+0:46:52.6 --> 0:46:59.9
+So usually when you do a PSBT, you have multiple
+
+0:46:59.9 --> 0:47:04.8
+independent parties or one party that uses multiple devices
+
+0:47:04.8 --> 0:47:06.6
+like an air gap signer or...
+
+0:47:06.6 --> 0:47:11.5
+Anyway, we're talking about a tool to keep track of an
+
+0:47:11.5 --> 0:47:15.8
+incomplete transactions for the various stages of it being
+
+0:47:15.8 --> 0:47:16.6
+incomplete.
+
+0:47:16.6 --> 0:47:20.8
+One side is probably putting together the framework with
+
+0:47:20.8 --> 0:47:24.6
+like what outputs are being created, what inputs are there.
+
+0:47:24.6 --> 0:47:28.1
+The other side either adds more inputs, more outputs, both
+
+0:47:28.1 --> 0:47:29.6
+or just signatures.
+
+0:47:29.6 --> 0:47:35.7
+And so with silent payments, one of the problems is that
+
+0:47:35.7 --> 0:47:39.1
+when you pay to a silent payment address, you can only
+
+0:47:39.1 --> 0:47:41.6
+determine what the output script,
+
+0:47:41.6 --> 0:47:45.5
+the exact thing you'll write into the transaction will be
+
+0:47:45.5 --> 0:47:47.6
+once you know all of the inputs.
+
+0:47:47.6 --> 0:47:53.7
+So the output script is calculated from the input scripts
+
+0:47:53.7 --> 0:47:54.6
+and...
+
+0:47:54.6 --> 0:47:58.6
+Well, rather actually from the private keys involved in the
+
+0:47:58.6 --> 0:48:02.5
+inputs that are being spent and the public key of the
+
+0:48:02.5 --> 0:48:03.6
+recipient.
+
+0:48:03.6 --> 0:48:07.1
+So you need to know all of the inputs and you need the
+
+0:48:07.1 --> 0:48:10.9
+participation of the signers of all the inputs in order to
+
+0:48:10.9 --> 0:48:11.6
+recalc...
+
+0:48:11.6 --> 0:48:16.5
+Not recalculate, just calculate what the output address
+
+0:48:16.5 --> 0:48:17.6
+exactly should be.
+
+0:48:17.6 --> 0:48:18.6
+Sorry.
+
+0:48:18.6 --> 0:48:21.6
+When I say output address here is we're paying a silent
+
+0:48:21.6 --> 0:48:25.6
+payment address and we need to determine the output script
+
+0:48:25.6 --> 0:48:28.6
+that the recipient will be able to recover the funds from.
+
+0:48:28.6 --> 0:48:35.1
+So you don't know whether the other parties use the correct
+
+0:48:35.1 --> 0:48:43.6
+key to calculate their portion of the PSBT in order to
+
+0:48:43.6 --> 0:48:46.6
+calculate the final output script for the silent payments
+
+0:48:46.6 --> 0:48:46.6
+recipient.
+
+0:48:46.6 --> 0:48:52.6
+And there's two new BIPs now.
+
+0:48:52.6 --> 0:48:54.6
+There's BIP 374 and BIP 375.
+
+0:48:54.6 --> 0:49:01.8
+BIP 375 specifies how to do a multi-party calculation on
+
+0:49:01.8 --> 0:49:08.1
+these incomplete transactions in order to find out or keep
+
+0:49:08.1 --> 0:49:11.5
+track of all the information that you need to create that
+
+0:49:11.5 --> 0:49:13.6
+silent payment recipient output.
+
+0:49:13.6 --> 0:49:19.0
+And BIP 374, which I think we reported on a couple weeks
+
+0:49:19.0 --> 0:49:22.8
+ago, makes it so you can prove that you provided the
+
+0:49:22.8 --> 0:49:29.3
+correct part with a discrete log equality proof, as I said,
+
+0:49:29.3 --> 0:49:31.6
+described in BIP 374.
+
+0:49:31.6 --> 0:49:35.9
+So if you're interested in implementing silent payments
+
+0:49:35.9 --> 0:49:38.6
+with multi-user transactions or...
+
+0:49:38.6 --> 0:49:42.6
+Yeah, these two BIPs are your thing.
+
+0:49:42.6 --> 0:49:47.0
+BIP 374 for a description of the discrete log equality
+
+0:49:47.0 --> 0:49:50.6
+proofs that are used to prove that you correctly
+
+0:49:50.6 --> 0:49:54.4
+participated in a PSBT that creates a silent payment output
+
+0:49:54.4 --> 0:49:56.6
+, which is described in BIP 375.
+
+0:49:56.6 --> 0:50:01.5
+So there's an extension to version two PSBTs, which
+
+0:50:01.5 --> 0:50:06.6
+themselves, I think were BIP 370, I think.
+
+0:50:06.6 --> 0:50:07.6
+Yeah.
+
+0:50:07.6 --> 0:50:08.6
+Anyway.
+
+0:50:08.6 --> 0:50:09.6
+Yeah.
+
+0:50:09.6 --> 0:50:10.6
+Did, did, did I cover all?
+
+0:50:10.6 --> 0:50:11.6
+Did I miss something?
+
+0:50:11.6 --> 0:50:12.6
+Yeah, you got it.
+
+0:50:12.6 --> 0:50:13.6
+That was great.
+
+0:50:13.6 --> 0:50:14.6
+Yeah.
+
+0:50:14.6 --> 0:50:20.7
+Last PR, BIPs 1396, which is an update to BIP 78 pay join
+
+0:50:20.7 --> 0:50:24.9
+specification to address a conflict between that BIP, BIP
+
+0:50:24.9 --> 0:50:25.6
+78, and BIP.
+
+0:50:25.6 --> 0:50:30.6
+And the PSBT, which is BIP 174 spec.
+
+0:50:30.6 --> 0:50:35.6
+Merch, what was the conflict here and how was it resolved?
+
+0:50:35.6 --> 0:50:36.6
+Yeah.
+
+0:50:36.6 --> 0:50:41.5
+So there has been work for almost two years on a updated
+
+0:50:41.5 --> 0:50:44.6
+newer pay join specification.
+
+0:50:44.6 --> 0:50:47.6
+This is the third iteration now, I think.
+
+0:50:47.6 --> 0:50:50.6
+There was pay join in BIP 78.
+
+0:50:50.6 --> 0:50:54.0
+And I think before that was BIP 79 that also tried to do
+
+0:50:54.0 --> 0:50:55.6
+something like that.
+
+0:50:55.6 --> 0:51:03.1
+So in BIP 77, it uses, it has support for a lot more things
+
+0:51:03.1 --> 0:51:03.6
+.
+
+0:51:03.6 --> 0:51:10.3
+And actually, there was a step in BIP 78 that specified
+
+0:51:10.3 --> 0:51:16.4
+that the receiver would delete input data on inputs for
+
+0:51:16.4 --> 0:51:19.3
+transactions, even though the receiver might need them
+
+0:51:19.3 --> 0:51:19.6
+again.
+
+0:51:19.6 --> 0:51:25.7
+And this specifically just is work towards making it more
+
+0:51:25.7 --> 0:51:28.6
+compatible with PSBT flows.
+
+0:51:28.6 --> 0:51:36.3
+I think especially around stuff like silent payments and PS
+
+0:51:36.3 --> 0:51:39.6
+BT v2, I think also for hardware signing.
+
+0:51:39.6 --> 0:51:43.2
+You do need information on the transaction that created an
+
+0:51:43.2 --> 0:51:47.2
+input, for example, to convince hardware devices that they
+
+0:51:47.2 --> 0:51:48.6
+weren't treated.
+
+0:51:48.6 --> 0:51:54.7
+So this change mainly just removes that step where you
+
+0:51:54.7 --> 0:52:00.4
+delete data that later participants in the PSBT scheme will
+
+0:52:00.4 --> 0:52:01.6
+still need.
+
+0:52:01.6 --> 0:52:06.5
+And that had been on hold for a little bit, but finally got
+
+0:52:06.5 --> 0:52:10.2
+reviewed and then immediately implemented in BTC pay server
+
+0:52:10.2 --> 0:52:11.6
+the same day too.
+
+0:52:11.6 --> 0:52:16.6
+So it looks like there was this knot that broke and work on
+
+0:52:16.6 --> 0:52:20.6
+BIP 77 and compatibility to BIP 78.
+
+0:52:20.6 --> 0:52:25.6
+So what is the page on v1 and page on v2.
+
+0:52:25.6 --> 0:52:29.1
+And it looks like that's going to be moving forward in the
+
+0:52:29.1 --> 0:52:30.6
+next couple of months.
+
+0:52:30.6 --> 0:52:33.6
+Well, that wraps up newsletter 337.
+
+0:52:33.6 --> 0:52:37.6
+Evan's dropped, but thank you to Evan for joining us.
+
+0:52:37.6 --> 0:52:39.6
+Murch, thanks for co-hosting as always, and we'll hear
+
+0:52:39.6 --> 0:52:40.6
+everybody next week.
+
+0:52:40.6 --> 0:52:41.6
+Yeah.
+
+0:52:41.6 --> 0:52:42.6
+Hear you soon.

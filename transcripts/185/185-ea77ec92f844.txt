@@ -1,0 +1,3434 @@
+0:00:00.0 --> 0:00:04.3
+Welcome, everyone, to Bitcoin Optech newsletter number 342
+
+0:00:04.3 --> 0:00:05.8
+recap on Riverside.
+
+0:00:06.0 --> 0:00:08.6
+Today we're going to be talking about zero fee commitments
+
+0:00:08.6 --> 0:00:10.7
+for mobile wallets, updates
+
+0:00:10.7 --> 0:00:13.5
+on discussion around a quality of service flagged for
+
+0:00:13.5 --> 0:00:16.0
+Lightning, and we have our monthly changes
+
+0:00:16.0 --> 0:00:18.8
+to client and service software, highlighting eight
+
+0:00:18.8 --> 0:00:21.1
+interesting ecosystem software updates
+
+0:00:21.1 --> 0:00:24.8
+this week, and we have our regular notable code segment.
+
+0:00:24.9 --> 0:00:27.3
+I'm Mike Schmidt, contributor at Optech and executive
+
+0:00:27.3 --> 0:00:28.4
+director at Brink.
+
+0:00:29.0 --> 0:00:32.7
+And this week I'm joined by my co-host Dave Harding.
+
+0:00:33.1 --> 0:00:33.4
+Dave?
+
+0:00:33.8 --> 0:00:36.1
+I'm Dave, I'm co-author of the Optech newsletter and the
+
+0:00:36.1 --> 0:00:38.1
+third edition of Mastering Bitcoin.
+
+0:00:39.5 --> 0:00:40.0
+Bastian?
+
+0:00:40.7 --> 0:00:41.6
+Hi, I'm Bastian.
+
+0:00:41.8 --> 0:00:44.1
+I've been working on the Lightning Network on specification
+
+0:00:44.1 --> 0:00:45.1
+and implementation.
+
+0:00:46.4 --> 0:00:46.7
+Joost?
+
+0:00:47.4 --> 0:00:48.1
+Hi, guys.
+
+0:00:48.4 --> 0:00:49.1
+I'm Joost.
+
+0:00:49.2 --> 0:00:52.4
+I'm a Lightning Developer and currently working at Spiral
+
+0:00:52.4 --> 0:00:53.0
+on LDK.
+
+0:00:53.5 --> 0:00:53.9
+Excellent.
+
+0:00:54.0 --> 0:00:56.4
+Thank you both for joining Dave and I this week.
+
+0:00:56.4 --> 0:01:00.6
+Starting with the news section, allowing mobile wallets to
+
+0:01:00.6 --> 0:01:03.5
+settle channels without extra UTXOs.
+
+0:01:04.1 --> 0:01:07.1
+Bastian, you posted to Delving that you were working on a
+
+0:01:07.1 --> 0:01:09.3
+new channel type for the Bolt spec
+
+0:01:09.3 --> 0:01:12.4
+for zero fee commitments using V3 transactions.
+
+0:01:13.2 --> 0:01:17.4
+And we covered some of that discussion in newsletter 340
+
+0:01:17.4 --> 0:01:21.2
+under the news item trade-offs in LN ephemeral anchor
+
+0:01:21.2 --> 0:01:21.7
+scripts.
+
+0:01:22.0 --> 0:01:25.3
+And we had you on in the 340 recap as well to discuss that.
+
+0:01:25.4 --> 0:01:28.8
+But in this post, you're noting that some of the same
+
+0:01:28.8 --> 0:01:32.7
+commitment format can be tweaked for mobile wallets.
+
+0:01:32.8 --> 0:01:34.1
+Can you talk a little bit about that?
+
+0:01:34.1 --> 0:01:34.6
+Yeah.
+
+0:01:35.7 --> 0:01:38.6
+So one of the main issues that mobile wallets have is that
+
+0:01:38.6 --> 0:01:43.1
+we want to make sure that mobile wallets have smallest
+
+0:01:43.1 --> 0:01:46.3
+trust requirements as possible on their LSP, basically.
+
+0:01:46.8 --> 0:01:50.8
+But usually mobile wallets don't have access to a whole on-
+
+0:01:50.8 --> 0:01:52.0
+chain wallet.
+
+0:01:52.0 --> 0:01:55.5
+They don't keep funds around, on-chain funds around to be
+
+0:01:55.5 --> 0:01:59.1
+able to do CPFP, for example, and that kind of stuff.
+
+0:01:59.5 --> 0:02:02.7
+Because otherwise, it would be much harder to have a very
+
+0:02:02.7 --> 0:02:06.2
+basic flow where you onboard on Lightning by creating a
+
+0:02:06.2 --> 0:02:08.5
+channel and putting all your funds in the channel.
+
+0:02:08.9 --> 0:02:11.8
+But you would also have to keep some funds outside of the
+
+0:02:11.8 --> 0:02:14.7
+channel that you are not allowed to use for payments and
+
+0:02:14.7 --> 0:02:18.2
+are only there for safety, which is really hard to explain
+
+0:02:18.2 --> 0:02:18.9
+to users.
+
+0:02:19.4 --> 0:02:22.0
+And, yeah, really not elegant at all.
+
+0:02:22.3 --> 0:02:25.3
+Ideally, we would want to always be able to use the channel
+
+0:02:25.3 --> 0:02:26.0
+funds.
+
+0:02:26.1 --> 0:02:28.5
+If you have funds in the channel, use that to be able to
+
+0:02:28.5 --> 0:02:31.7
+pay the on-chain fees because those are actually Bitcoins.
+
+0:02:31.7 --> 0:02:34.7
+So ideally, you would just need to use them to be able to
+
+0:02:34.7 --> 0:02:38.0
+potentially get them back if the counterparty is trying to
+
+0:02:38.0 --> 0:02:38.7
+cheat.
+
+0:02:38.9 --> 0:02:43.7
+But we are quite limited by the kind of lack of flexibility
+
+0:02:43.7 --> 0:02:48.5
+in SIG hash, covenant-y things to be able to do that.
+
+0:02:48.9 --> 0:02:51.7
+So there are cases where when you publish your commitment
+
+0:02:51.7 --> 0:02:55.2
+transaction because your counterparty is trying to cheat,
+
+0:02:55.2 --> 0:02:58.6
+it potentially doesn't pay enough fees today with the
+
+0:02:58.6 --> 0:03:00.0
+current schemes.
+
+0:03:00.1 --> 0:03:02.5
+And in the next schemes where we use zero fee commitment
+
+0:03:02.5 --> 0:03:05.3
+transaction, it will definitely not pay enough fees because
+
+0:03:05.3 --> 0:03:06.8
+it won't be paying any fees.
+
+0:03:06.8 --> 0:03:09.1
+And fees are supposed to be paid by doing CPFP.
+
+0:03:09.9 --> 0:03:13.0
+So what I started doing in that post is summarizing the
+
+0:03:13.0 --> 0:03:17.1
+actual cases where a mobile wallet user is at risk, which
+
+0:03:17.1 --> 0:03:19.3
+are different from what happens for a routing node.
+
+0:03:19.4 --> 0:03:22.9
+The exposure for mobile wallet is smaller than for a
+
+0:03:22.9 --> 0:03:26.8
+routing node, which makes it possible to find good ways of
+
+0:03:26.8 --> 0:03:28.2
+mitigating that.
+
+0:03:28.7 --> 0:03:31.7
+And basically, the only way an LSP can steal money from
+
+0:03:31.7 --> 0:03:35.3
+their users is when the user receives an HTLC, reveals the
+
+0:03:35.3 --> 0:03:39.1
+pre-image because they want to accept that payment, and
+
+0:03:39.1 --> 0:03:41.3
+then the LSP goes silent.
+
+0:03:41.4 --> 0:03:44.7
+At that point, the only way for the mobile wallet user to
+
+0:03:44.7 --> 0:03:47.8
+be fully safe would be to broadcast their commitment
+
+0:03:47.8 --> 0:03:51.4
+transaction and then broadcast an HTLC success transaction
+
+0:03:51.4 --> 0:03:54.8
+that claims the funds on-chain and reveals the pre-image
+
+0:03:54.8 --> 0:03:57.4
+which they have already revealed to the LSP.
+
+0:03:58.1 --> 0:03:59.8
+But the issue is that if we're using the zero fee
+
+0:03:59.8 --> 0:04:02.7
+commitment proposal as detailed in the spec, both the
+
+0:04:02.7 --> 0:04:05.7
+commitment transaction doesn't pay any on-chain fees and
+
+0:04:05.7 --> 0:04:08.8
+the HTLC success transaction doesn't pay any on-chain fees
+
+0:04:08.8 --> 0:04:09.9
+at all either.
+
+0:04:09.9 --> 0:04:13.5
+So none of those pay on-chain fees, which means that to get
+
+0:04:13.5 --> 0:04:17.3
+them confirmed, you would need to use another on-chain UTXO
+
+0:04:17.3 --> 0:04:19.2
+to be able to pay the fees.
+
+0:04:19.7 --> 0:04:23.0
+So what I'm suggesting here is that in this small variant,
+
+0:04:23.0 --> 0:04:26.6
+the LSP, when they provide signatures to the user, when
+
+0:04:26.6 --> 0:04:30.6
+they add the HTLC, when they forward the HTLC to the user,
+
+0:04:30.6 --> 0:04:33.8
+they sign the normal version of the HTLC transaction that
+
+0:04:33.8 --> 0:04:37.3
+doesn't pay any fee, but they also sign a variant that pays
+
+0:04:37.3 --> 0:04:39.7
+fees that match the current fee rate.
+
+0:04:39.9 --> 0:04:43.1
+So that's the same for both the HTLC transaction and its
+
+0:04:43.1 --> 0:04:45.2
+parent commitment transaction.
+
+0:04:45.2 --> 0:04:48.2
+So this way, if the mobile wallet user sees that the LSP is
+
+0:04:48.2 --> 0:04:51.0
+trying to cheat because they are not responding to them
+
+0:04:51.0 --> 0:04:54.9
+revealing the pre-image, they can immediately publish this
+
+0:04:54.9 --> 0:04:58.3
+commitment transaction and the HTLC success transaction
+
+0:04:58.3 --> 0:05:00.4
+that is paying some fees.
+
+0:05:00.5 --> 0:05:03.5
+And this package of two transactions will be paying enough
+
+0:05:03.5 --> 0:05:06.3
+fees, should be paying enough fees to actually get the
+
+0:05:06.3 --> 0:05:09.4
+transaction confirmed and protect the user from a cheating
+
+0:05:09.4 --> 0:05:09.9
+LSP.
+
+0:05:09.9 --> 0:05:13.6
+So there are a lot of small caveats that in order to be
+
+0:05:13.6 --> 0:05:17.5
+sure that you are perfectly secure, you need to have a
+
+0:05:17.5 --> 0:05:21.9
+somewhat reliable fee rate estimation to judge the fee rate
+
+0:05:21.9 --> 0:05:25.8
+of transaction that you receive from the LSP.
+
+0:05:26.2 --> 0:05:29.7
+And on the other side, the LSP should not propose a fee
+
+0:05:29.7 --> 0:05:33.5
+that is too high for the user because otherwise, the user
+
+0:05:33.5 --> 0:05:37.7
+can potentially later steal the fee amount by publishing
+
+0:05:37.7 --> 0:05:41.1
+revoked commitment if they got the channel state into a
+
+0:05:41.1 --> 0:05:43.7
+specific state where they can exploit it.
+
+0:05:43.7 --> 0:05:46.7
+So there are small trade-offs here and there.
+
+0:05:46.7 --> 0:05:50.0
+But overall, it's a major improvement compared to what we
+
+0:05:50.0 --> 0:05:53.1
+have today where mobile wallet users are basically just
+
+0:05:53.1 --> 0:05:56.1
+relying on the fee rate that is currently set on their
+
+0:05:56.1 --> 0:05:57.8
+commitment transaction.
+
+0:05:57.8 --> 0:06:00.2
+So there's a lot of money that is usually quite low and
+
+0:06:00.2 --> 0:06:03.1
+wouldn't allow them to get the transaction confirmed today.
+
+0:06:03.4 --> 0:06:07.1
+So there's this additional signature from the LSP so that
+
+0:06:07.1 --> 0:06:11.2
+the mobile user, essentially the LSP is saying, hey, I'm
+
+0:06:11.2 --> 0:06:12.8
+not going to cheat.
+
+0:06:13.1 --> 0:06:16.3
+Well, maybe they have a reputation already, but they're
+
+0:06:16.3 --> 0:06:19.8
+also providing them this additional signature so that fees
+
+0:06:19.8 --> 0:06:23.4
+can be paid in the case that maybe they don't cheat, they
+
+0:06:23.4 --> 0:06:25.4
+just go down or there's some issue with the LSP.
+
+0:06:25.4 --> 0:06:27.7
+So that's the LSP, the mobile user can retrieve those funds
+
+0:06:27.7 --> 0:06:28.0
+.
+
+0:06:29.2 --> 0:06:29.7
+Yes, exactly.
+
+0:06:30.3 --> 0:06:32.8
+And also that's the case where LSP does not steal funds
+
+0:06:32.8 --> 0:06:36.1
+from the user, but just grieves them by not letting them
+
+0:06:36.1 --> 0:06:39.9
+access their funds when they are sending outgoing payments.
+
+0:06:40.4 --> 0:06:41.1
+And this is the same.
+
+0:06:41.2 --> 0:06:45.0
+This can be settled by publishing the HGLC transaction that
+
+0:06:45.0 --> 0:06:46.2
+has some funds.
+
+0:06:46.2 --> 0:06:50.2
+And the only case that is somewhat not ideal and not really
+
+0:06:50.2 --> 0:06:53.8
+covered is when the channel is completely idle.
+
+0:06:54.0 --> 0:06:55.3
+There are no pending payments.
+
+0:06:55.8 --> 0:06:58.7
+At that point, the commitment transaction is not paying any
+
+0:06:58.7 --> 0:07:01.9
+fee and we're not changing anything related to that.
+
+0:07:01.9 --> 0:07:05.5
+So if the LSP just disappears entirely without having the
+
+0:07:05.5 --> 0:07:09.1
+opportunity to publish, to close the channels they have
+
+0:07:09.1 --> 0:07:12.5
+with their users, then the users are left with a channel
+
+0:07:12.5 --> 0:07:15.1
+that they cannot force close on their own.
+
+0:07:15.1 --> 0:07:18.4
+And in that case, they will need to import that channel
+
+0:07:18.4 --> 0:07:21.9
+into an on-chain wallet where they would need to be able to
+
+0:07:21.9 --> 0:07:23.0
+pay the fees.
+
+0:07:23.0 --> 0:07:27.6
+This is doable by having a wallet just do CPFP on that
+
+0:07:27.6 --> 0:07:30.2
+commitment transaction.
+
+0:07:30.5 --> 0:07:33.6
+And since there are no funds at stake at that point, there
+
+0:07:33.6 --> 0:07:36.9
+'s no rush in getting those funds, that transaction
+
+0:07:36.9 --> 0:07:37.9
+confirmed.
+
+0:07:38.7 --> 0:07:41.9
+There's no need to modify the protocol for that.
+
+0:07:42.0 --> 0:07:45.1
+It's not ideal, but hopefully LSP will never disappear like
+
+0:07:45.1 --> 0:07:48.4
+that without having the opportunity to publish at least
+
+0:07:48.4 --> 0:07:50.2
+their commitment transactions.
+
+0:07:50.6 --> 0:07:54.0
+So since this is something that should almost never happen,
+
+0:07:54.0 --> 0:07:57.5
+it's okay if we have a not ideal situation that requires a
+
+0:07:57.5 --> 0:08:01.0
+kind of manual thing to do for the wallet users to recover
+
+0:08:01.0 --> 0:08:02.1
+their funds.
+
+0:08:02.3 --> 0:08:05.3
+As long as the funds are safe and they have a procedure to
+
+0:08:05.3 --> 0:08:07.2
+be able to recover the funds.
+
+0:08:08.3 --> 0:08:11.0
+Dave or Jos, do you have any follow-up questions or
+
+0:08:11.0 --> 0:08:11.7
+comments?
+
+0:08:12.8 --> 0:08:15.9
+Yeah, Bastian, I was wondering, like the zero fees have
+
+0:08:15.9 --> 0:08:19.4
+supposed to get rid of a lot of complexities.
+
+0:08:19.7 --> 0:08:23.0
+Like to what extent is this keeping complexities on board?
+
+0:08:23.1 --> 0:08:26.0
+And it's a lighter problem than what's currently the
+
+0:08:26.0 --> 0:08:27.7
+situation in Lightning.
+
+0:08:28.9 --> 0:08:31.8
+Yeah, it is much lighter because all the things I just
+
+0:08:31.8 --> 0:08:35.4
+described already apply today on top of the existing
+
+0:08:35.4 --> 0:08:37.1
+complexities of update fee.
+
+0:08:37.1 --> 0:08:39.7
+Because usually what happens today is that all mobile
+
+0:08:39.7 --> 0:08:42.4
+wallet users have a commitment transaction that is paying
+
+0:08:42.4 --> 0:08:45.6
+one set per byte, which is potentially not enough.
+
+0:08:45.7 --> 0:08:48.7
+If your LSP wants to exploit it, they will exploit it at a
+
+0:08:48.7 --> 0:08:51.5
+time where a one set per byte fee rate will not get your
+
+0:08:51.5 --> 0:08:53.0
+transaction included.
+
+0:08:53.0 --> 0:08:55.9
+So you already have this issue, but we're just not dealing
+
+0:08:55.9 --> 0:08:56.4
+with it.
+
+0:08:56.4 --> 0:08:59.7
+So we'll start to have to deal with it because when it
+
+0:08:59.7 --> 0:09:03.3
+becomes zero fee instead of one set per byte, it becomes
+
+0:09:03.3 --> 0:09:05.4
+never possible to publish it.
+
+0:09:05.4 --> 0:09:08.9
+But that's actually a complexity that we should already be
+
+0:09:08.9 --> 0:09:10.2
+handling somehow.
+
+0:09:10.3 --> 0:09:12.3
+And we're just kind of ignoring.
+
+0:09:14.0 --> 0:09:15.0
+I see.
+
+0:09:15.0 --> 0:09:15.0
+I see.
+
+0:09:15.0 --> 0:09:17.9
+And do you think there is something to be said for signing
+
+0:09:17.9 --> 0:09:20.7
+a series of transactions with different fee rates?
+
+0:09:20.7 --> 0:09:22.4
+Or is that not going to work?
+
+0:09:23.5 --> 0:09:26.1
+The thing is, I'm not sure it's helpful.
+
+0:09:26.1 --> 0:09:29.6
+The only thing it would do is it would potentially save a
+
+0:09:29.6 --> 0:09:31.4
+bit of fees for the user.
+
+0:09:32.1 --> 0:09:35.2
+Because since the LSP is taking a risk that the user
+
+0:09:35.2 --> 0:09:38.7
+potentially later steals this amount by using a revoke
+
+0:09:38.7 --> 0:09:43.8
+commitment, if a user cheats, they will use the highest fee
+
+0:09:43.8 --> 0:09:45.8
+rate transaction you have ever signed.
+
+0:09:45.8 --> 0:09:49.7
+So why do you need a lower fee rate transaction than only
+
+0:09:49.7 --> 0:09:50.6
+this one?
+
+0:09:51.2 --> 0:09:55.9
+I think you only need the highest one that the LSP will
+
+0:09:55.9 --> 0:10:01.4
+decide to sign, which should be a fee rate that works now.
+
+0:10:02.2 --> 0:10:04.9
+And so the signing multiple would only make sense if you
+
+0:10:04.9 --> 0:10:08.9
+sign lower fee rate transactions, which we could do because
+
+0:10:08.9 --> 0:10:12.6
+the user could start with lower fee rate transactions and
+
+0:10:12.6 --> 0:10:15.7
+then go up until they reach the highest one.
+
+0:10:15.8 --> 0:10:19.0
+But I expect that most users, at least the default behavior
+
+0:10:19.0 --> 0:10:22.2
+on mobile wallets, since you don't have a node, you are
+
+0:10:22.2 --> 0:10:25.3
+just broadcasting transactions and just looking at whether
+
+0:10:25.3 --> 0:10:26.8
+they confirm or not.
+
+0:10:26.9 --> 0:10:28.9
+And users are most of the time offline.
+
+0:10:29.9 --> 0:10:32.4
+Most mobile wallets would just directly publish the highest
+
+0:10:32.4 --> 0:10:35.2
+fee rate one in order to make sure that they have the
+
+0:10:35.2 --> 0:10:39.0
+highest likelihood of getting the transaction confirmed.
+
+0:10:39.6 --> 0:10:42.3
+So maybe we can use multiple, but I don't really see the
+
+0:10:42.3 --> 0:10:43.0
+point.
+
+0:10:43.1 --> 0:10:46.1
+Yeah, but isn't that like the highest, you're talking about
+
+0:10:46.1 --> 0:10:49.0
+the highest and like the appropriate fee rate, but there's
+
+0:10:49.0 --> 0:10:51.5
+like a time in between where mempool can look totally
+
+0:10:51.5 --> 0:10:52.5
+different.
+
+0:10:53.5 --> 0:10:56.2
+So to be fully safe, like, do you, don't you need to pick
+
+0:10:56.2 --> 0:10:59.8
+like a really, really high rate here and in that way, and
+
+0:10:59.8 --> 0:11:03.7
+then it might make more sense to also have lower fee rate
+
+0:11:03.7 --> 0:11:04.2
+ones.
+
+0:11:05.0 --> 0:11:07.5
+But you cannot, you cannot, you cannot take the risk of
+
+0:11:07.5 --> 0:11:10.1
+picking a really high fee rate because that's an amount
+
+0:11:10.1 --> 0:11:12.6
+that the user can potentially steal in the future.
+
+0:11:13.2 --> 0:11:16.4
+And the reason we don't have the, what you're saying about
+
+0:11:16.4 --> 0:11:19.9
+the fact that it can potentially be later is that the only
+
+0:11:19.9 --> 0:11:24.0
+time where funds can be stolen is when, when the user
+
+0:11:24.0 --> 0:11:30.1
+receives the HTLC with a signature and for that transaction
+
+0:11:30.1 --> 0:11:31.0
+with a high fee rate.
+
+0:11:31.0 --> 0:11:35.1
+That's exactly when they will reveal the pre-image.
+
+0:11:35.1 --> 0:11:38.0
+The mobile wallets don't wait before revealing the pre-
+
+0:11:38.0 --> 0:11:38.5
+image.
+
+0:11:38.9 --> 0:11:41.2
+So if there's an issue, it's going to happen now and they
+
+0:11:41.2 --> 0:11:43.8
+'re going to broadcast right now or almost right now.
+
+0:11:43.9 --> 0:11:47.3
+So there's no delay in broadcasting that transaction.
+
+0:11:47.9 --> 0:11:51.0
+So that's why just using the fee rate that applies now
+
+0:11:51.0 --> 0:11:52.0
+makes sense.
+
+0:11:52.1 --> 0:11:55.2
+And it should be hard to exploit it by using a fee rate
+
+0:11:55.2 --> 0:11:58.4
+that seems to apply now, but will not work in five minutes
+
+0:11:58.4 --> 0:12:00.8
+and will not work for the next part of the day.
+
+0:12:00.8 --> 0:12:04.2
+Or at least it should not be easy to predict or manipulate
+
+0:12:04.2 --> 0:12:07.4
+for the LSP that they can do that and do that at scale for
+
+0:12:07.4 --> 0:12:10.3
+many users, enough users for it to be a viable business,
+
+0:12:10.3 --> 0:12:12.1
+basically, or economically viable.
+
+0:12:12.8 --> 0:12:13.5
+I see.
+
+0:12:15.9 --> 0:12:17.5
+Tibass, was there any other feedback in the delving thread
+
+0:12:17.5 --> 0:12:21.2
+that you thought would be notable for the audience?
+
+0:12:22.5 --> 0:12:26.0
+I think we've summarized all the important points.
+
+0:12:26.2 --> 0:12:29.7
+We discussed it during yesterday night's Lightning
+
+0:12:29.7 --> 0:12:31.7
+implementation meeting.
+
+0:12:32.4 --> 0:12:35.3
+And people seem to be on board with that idea.
+
+0:12:35.5 --> 0:12:38.3
+But we were not ready yet to implement it because first we
+
+0:12:38.3 --> 0:12:41.0
+have to implement the official board version.
+
+0:12:41.4 --> 0:12:44.2
+And then we will work on that one for mobile wallets.
+
+0:12:44.2 --> 0:12:46.3
+So there's still some time before this actually gets
+
+0:12:46.3 --> 0:12:47.5
+implemented and shipped.
+
+0:12:47.5 --> 0:12:50.7
+So we have time for people to potentially chime in with
+
+0:12:50.7 --> 0:12:54.2
+more improvements or different way of achieving that.
+
+0:12:54.6 --> 0:12:57.6
+But if nobody chimes in and we still think it's acceptable
+
+0:12:57.6 --> 0:13:01.0
+in, I don't know, maybe six months plus, then that's
+
+0:13:01.0 --> 0:13:03.9
+probably going to be what mobile wallets start implementing
+
+0:13:03.9 --> 0:13:06.4
+with the latest version of commitment formats.
+
+0:13:08.4 --> 0:13:10.6
+I think we can wrap up that news item.
+
+0:13:10.8 --> 0:13:13.6
+We have another Lightning news item this week.
+
+0:13:14.4 --> 0:13:19.0
+Continued discussion about an LN quality of service flag.
+
+0:13:19.6 --> 0:13:25.9
+Yoast, way back in newsletter 239 from February of 2023, we
+
+0:13:25.9 --> 0:13:28.7
+covered your Lightning Dev mailing list post about adding
+
+0:13:28.7 --> 0:13:30.5
+this quality of service flag.
+
+0:13:30.5 --> 0:13:34.7
+And recently you posted to Delving to revisit the idea in a
+
+0:13:34.7 --> 0:13:39.5
+post titled, highly available Lightning channels revisited,
+
+0:13:39.5 --> 0:13:40.8
+route or out?
+
+0:13:41.3 --> 0:13:44.5
+Would you mind recapping the original idea for us?
+
+0:13:45.0 --> 0:13:45.2
+Yeah.
+
+0:13:45.6 --> 0:13:46.1
+Yeah.
+
+0:13:46.1 --> 0:13:50.3
+So the original idea, how it was born is from this vision
+
+0:13:50.3 --> 0:13:54.9
+where a future Lightning network doesn't have any failures
+
+0:13:54.9 --> 0:13:55.9
+anymore.
+
+0:13:56.0 --> 0:13:58.6
+Like where failures are a very rare thing to happen.
+
+0:13:59.6 --> 0:14:02.1
+And if that is the case, so if it is the case that any
+
+0:14:02.1 --> 0:14:05.0
+routing node that you select just works, there's always
+
+0:14:05.0 --> 0:14:08.4
+liquidity, there's always a success, there's no retries.
+
+0:14:08.9 --> 0:14:13.5
+Then it would make it much easier to apply penalties.
+
+0:14:14.1 --> 0:14:16.3
+Because today applying penalties is not an easy thing.
+
+0:14:16.4 --> 0:14:19.2
+Like there's these probabilistic models, all kinds of
+
+0:14:19.2 --> 0:14:20.2
+flavors of that.
+
+0:14:21.2 --> 0:14:24.8
+It's very hard to validate them because it's difficult to
+
+0:14:24.8 --> 0:14:27.4
+do it on a real network using an A-B test.
+
+0:14:27.9 --> 0:14:30.3
+And if you make simulations, there's always the discussion
+
+0:14:30.3 --> 0:14:33.1
+whether the simulation is realistic enough, yes or no.
+
+0:14:33.6 --> 0:14:36.8
+But if all those routing nodes are so perfect, then you can
+
+0:14:36.8 --> 0:14:38.5
+keep it much simpler.
+
+0:14:38.8 --> 0:14:41.7
+Like if there is a failure, you just penalize the nodes in
+
+0:14:41.7 --> 0:14:45.2
+such a way that you will not use that node, let's say, for
+
+0:14:45.2 --> 0:14:47.1
+another month and just move on.
+
+0:14:47.1 --> 0:14:50.6
+You can afford to penalize so heavily because there are so
+
+0:14:50.6 --> 0:14:54.1
+many other nodes that still provide excellent service.
+
+0:14:55.1 --> 0:14:58.1
+So this is the basic idea where this comes from.
+
+0:14:58.4 --> 0:15:01.5
+If this would be the situation on the network today, all
+
+0:15:01.5 --> 0:15:05.0
+this pathfinding code and what LND, for example, calls
+
+0:15:05.0 --> 0:15:08.0
+mission control and LDK is called the scorer.
+
+0:15:08.4 --> 0:15:10.9
+It's keeping track of node scores would be much, much
+
+0:15:10.9 --> 0:15:11.6
+simpler.
+
+0:15:12.9 --> 0:15:16.4
+And the interesting thing here is when senders would
+
+0:15:16.4 --> 0:15:20.1
+actually apply those heavy penalties, this would make an
+
+0:15:20.1 --> 0:15:22.5
+impact on the behavior of routing nodes.
+
+0:15:23.2 --> 0:15:26.3
+Because currently, routing nodes can still permit
+
+0:15:26.3 --> 0:15:30.7
+themselves to fail occasionally because they are not banned
+
+0:15:30.7 --> 0:15:32.1
+for a full month.
+
+0:15:32.6 --> 0:15:34.9
+But if it would be much stricter, those routing nodes might
+
+0:15:34.9 --> 0:15:37.3
+be incentivized to provide a better service.
+
+0:15:37.3 --> 0:15:40.8
+There is this dynamic between senders and routing nodes
+
+0:15:40.8 --> 0:15:44.0
+that together shapes the quality of the network as it is
+
+0:15:44.0 --> 0:15:44.8
+today.
+
+0:15:47.3 --> 0:15:48.9
+What did I want to say about this?
+
+0:15:49.4 --> 0:15:49.5
+Yeah.
+
+0:15:51.1 --> 0:15:51.6
+Yeah.
+
+0:15:52.6 --> 0:15:54.9
+The problem is only you cannot just switch overnight.
+
+0:15:54.9 --> 0:15:59.0
+If tomorrow every sender would just penalize every node for
+
+0:15:59.0 --> 0:16:03.1
+a month that doesn't deliver, then very quickly you run out
+
+0:16:03.1 --> 0:16:06.6
+of nodes and you cannot make any payments anymore.
+
+0:16:07.7 --> 0:16:11.1
+And that is where this flag, this router out flag, high
+
+0:16:11.1 --> 0:16:13.6
+availability flag comes in.
+
+0:16:14.0 --> 0:16:17.5
+It allows routing node operators to signal what the quality
+
+0:16:17.5 --> 0:16:19.5
+of service is that they provide.
+
+0:16:20.2 --> 0:16:24.2
+And then senders can verify whether this level is actually
+
+0:16:24.2 --> 0:16:27.8
+reached and apply a penalty accordingly.
+
+0:16:28.2 --> 0:16:31.2
+So if a node doesn't advertise this flag, it's not making
+
+0:16:31.2 --> 0:16:32.4
+many promises.
+
+0:16:32.5 --> 0:16:33.8
+It's probably also cheaper.
+
+0:16:34.0 --> 0:16:36.9
+So the penalties don't need to be as harsh.
+
+0:16:36.9 --> 0:16:39.8
+Whereas if a node does flag this, they are probably going
+
+0:16:39.8 --> 0:16:43.0
+to attract a lot more traffic because they are advertised
+
+0:16:43.0 --> 0:16:43.9
+to be reliable.
+
+0:16:44.1 --> 0:16:47.2
+But then if they do not deliver, there will be the severe
+
+0:16:47.2 --> 0:16:49.7
+penalty and they will be out for a while.
+
+0:16:51.4 --> 0:16:56.4
+You mentioned in the future, if we have a near 100% routing
+
+0:16:56.4 --> 0:17:01.2
+success rate, you can apply this penalty.
+
+0:17:01.8 --> 0:17:05.7
+And then it sounds like the quality of service flag is a
+
+0:17:05.7 --> 0:17:09.7
+way to flag, hey, I believe that I'm able to route with
+
+0:17:09.7 --> 0:17:11.0
+high success.
+
+0:17:11.8 --> 0:17:14.5
+So punish me accordingly if not.
+
+0:17:14.5 --> 0:17:18.4
+So you get the benefits of people maybe routing through you
+
+0:17:18.4 --> 0:17:22.5
+because you claim that you're able to successfully route to
+
+0:17:22.5 --> 0:17:24.1
+a high percentage.
+
+0:17:24.1 --> 0:17:26.6
+But then you're penalized then if you don't.
+
+0:17:26.7 --> 0:17:27.3
+Do I have that right?
+
+0:17:27.7 --> 0:17:28.5
+That's correct.
+
+0:17:28.8 --> 0:17:29.0
+Yeah.
+
+0:17:29.4 --> 0:17:29.7
+Okay.
+
+0:17:30.3 --> 0:17:32.2
+What's feedback been to the idea?
+
+0:17:33.4 --> 0:17:33.5
+Yeah.
+
+0:17:33.6 --> 0:17:36.8
+Feedback is, as far as I remember, more or less similar to
+
+0:17:36.8 --> 0:17:37.9
+a few years ago.
+
+0:17:38.2 --> 0:17:41.4
+People are worried that this would create two classes of
+
+0:17:41.4 --> 0:17:45.0
+nodes where senders would just take the easy path and only
+
+0:17:45.0 --> 0:17:46.5
+select the high quality nodes.
+
+0:17:47.3 --> 0:17:49.5
+And this would be a centralizing force on the network
+
+0:17:49.5 --> 0:17:52.6
+because it's only the bigger nodes that might be able to
+
+0:17:52.6 --> 0:17:54.8
+provide this level of service.
+
+0:17:56.9 --> 0:18:01.0
+And I think one counterargument to that would be that send
+
+0:18:01.0 --> 0:18:05.1
+ers now also need to obtain additional information about
+
+0:18:05.1 --> 0:18:08.4
+reliability of nodes because they cannot all probe the
+
+0:18:08.4 --> 0:18:11.2
+whole network themselves to find the good nodes.
+
+0:18:11.5 --> 0:18:15.8
+So what could happen is senders downloading lists of nodes
+
+0:18:15.8 --> 0:18:20.0
+that have proven to be reliable and just preferring those
+
+0:18:20.0 --> 0:18:21.7
+while pairfinding.
+
+0:18:22.5 --> 0:18:25.4
+And you could argue that this is a worse solution than
+
+0:18:25.4 --> 0:18:29.6
+nodes advertising the signal and senders just figuring out
+
+0:18:29.6 --> 0:18:32.9
+by themselves which nodes they want to use.
+
+0:18:34.5 --> 0:18:35.0
+Yeah.
+
+0:18:37.3 --> 0:18:41.1
+Bastian, I didn't see you comment on this thread.
+
+0:18:41.2 --> 0:18:43.8
+And I don't know if you've had time to investigate the idea
+
+0:18:43.8 --> 0:18:45.7
+, but do you have initial thoughts?
+
+0:18:46.2 --> 0:18:46.7
+Yeah.
+
+0:18:46.7 --> 0:18:50.5
+I haven't really made my mind entirely about that yet.
+
+0:18:50.9 --> 0:18:55.6
+I see advantages and disadvantages on both sides.
+
+0:18:56.1 --> 0:18:59.2
+The thing is, one of the things I'm thinking is that if we
+
+0:18:59.2 --> 0:19:03.2
+get to a point where nodes are able to have that guarantee,
+
+0:19:03.2 --> 0:19:05.9
+that means we don't really actually need the flag.
+
+0:19:05.9 --> 0:19:09.4
+Because if we have enough nodes that are available enough,
+
+0:19:09.4 --> 0:19:12.5
+you would just discover them on your own and just through
+
+0:19:12.5 --> 0:19:16.2
+retries, payments would already work well enough that you
+
+0:19:16.2 --> 0:19:18.6
+don't really need to signal anything.
+
+0:19:19.8 --> 0:19:25.5
+But it's hard to evaluate how true that is or not.
+
+0:19:26.5 --> 0:19:30.4
+And I'm a bit afraid as well of having more explicitly two
+
+0:19:30.4 --> 0:19:34.4
+types of nodes, like nodes that are professional and the
+
+0:19:34.4 --> 0:19:38.3
+rest of the network that nobody uses and the centralizing
+
+0:19:38.3 --> 0:19:40.0
+force behind that.
+
+0:19:40.1 --> 0:19:41.1
+But it's the same.
+
+0:19:41.2 --> 0:19:44.0
+It's really hard to evaluate how much of an issue it is.
+
+0:19:44.4 --> 0:19:47.1
+So that's why I haven't really made up my mind on that one.
+
+0:19:47.7 --> 0:19:50.5
+It's definitely for the transitional periods.
+
+0:19:50.6 --> 0:19:53.4
+But maybe it would be the case if this flag would exist
+
+0:19:53.4 --> 0:19:56.5
+today, that routing nodes would try to do a better job,
+
+0:19:56.5 --> 0:20:00.3
+improving the overall quality of the network, trying to
+
+0:20:00.3 --> 0:20:05.3
+stick on that HA batch and just see if they can keep up
+
+0:20:05.3 --> 0:20:07.7
+that level of service.
+
+0:20:08.4 --> 0:20:10.9
+But even without the HA, even without this flag, they
+
+0:20:10.9 --> 0:20:14.1
+already have an incentive to do a great job because they
+
+0:20:14.1 --> 0:20:16.7
+are only paid if they attract payments.
+
+0:20:16.7 --> 0:20:20.0
+And they only attract payment if they are reliable enough.
+
+0:20:20.5 --> 0:20:23.6
+So I think there's already some incentive in that direction
+
+0:20:23.6 --> 0:20:23.9
+.
+
+0:20:24.3 --> 0:20:26.0
+Maybe not enough.
+
+0:20:26.1 --> 0:20:27.3
+It's hard to tell.
+
+0:20:27.8 --> 0:20:30.9
+But I think there's already incentive to make the network
+
+0:20:30.9 --> 0:20:33.8
+progress towards a more reliable network.
+
+0:20:34.8 --> 0:20:37.8
+But it's just maybe harder to discover the nodes that are
+
+0:20:37.8 --> 0:20:39.6
+actually unreliable.
+
+0:20:39.7 --> 0:20:43.2
+But that's why I think things like Trampoline help because
+
+0:20:43.2 --> 0:20:46.8
+you are centralizing pathfinding through some nodes, but
+
+0:20:46.8 --> 0:20:50.2
+without revealing too much information to them so that you
+
+0:20:50.2 --> 0:20:51.8
+keep your anonymity.
+
+0:20:52.3 --> 0:20:55.4
+And those nodes have enough information about which
+
+0:20:55.4 --> 0:20:59.2
+channels are actually reliable or not because they are
+
+0:20:59.2 --> 0:21:01.4
+relaying a lot of payments.
+
+0:21:01.6 --> 0:21:04.1
+But that is also a centralizing force in a way.
+
+0:21:04.1 --> 0:21:05.2
+So yeah.
+
+0:21:05.2 --> 0:21:05.3
+Yeah.
+
+0:21:05.5 --> 0:21:05.8
+Yeah.
+
+0:21:05.8 --> 0:21:07.4
+That's another way to go about it.
+
+0:21:07.4 --> 0:21:07.7
+Indeed.
+
+0:21:07.7 --> 0:21:11.5
+I think one thing that might be interesting to mention is
+
+0:21:11.5 --> 0:21:15.1
+this idea of just appending HA to your node alias.
+
+0:21:15.7 --> 0:21:18.9
+So in a way, this could already happen today without any
+
+0:21:18.9 --> 0:21:19.9
+code changes.
+
+0:21:19.9 --> 0:21:23.4
+Node operators could just append something to the alias to
+
+0:21:23.4 --> 0:21:26.8
+signal that they think they are high availability, even
+
+0:21:26.8 --> 0:21:30.3
+without that properly being defined, just what they think
+
+0:21:30.3 --> 0:21:31.6
+is high quality.
+
+0:21:32.1 --> 0:21:35.0
+And if those nodes would start appearing, then it's
+
+0:21:35.0 --> 0:21:38.0
+probably a matter of time before someone patches their
+
+0:21:38.0 --> 0:21:41.2
+sending nodes to prefer those and apply that penalty.
+
+0:21:42.1 --> 0:21:44.6
+I have no idea how to bootstrap this, whether routing nodes
+
+0:21:44.6 --> 0:21:47.2
+would actually be interested in doing it.
+
+0:21:47.2 --> 0:21:50.1
+And I also agree to you, Bastien, that it's very hard to
+
+0:21:50.1 --> 0:21:52.5
+predict what comes from these initiatives.
+
+0:21:52.5 --> 0:21:55.3
+It's such a dynamic, organic system where you're
+
+0:21:55.3 --> 0:21:56.6
+interfering with.
+
+0:21:57.6 --> 0:22:00.6
+But what I do think, also generally speaking about
+
+0:22:00.6 --> 0:22:04.3
+Lightning, not implementing something because it might be
+
+0:22:04.3 --> 0:22:07.9
+bad for some reason, to me, this always feels a little bit
+
+0:22:07.9 --> 0:22:08.8
+difficult.
+
+0:22:08.8 --> 0:22:11.1
+Because on the other hand, I would say, OK, if it's bad,
+
+0:22:11.1 --> 0:22:11.9
+let's just do it.
+
+0:22:12.0 --> 0:22:15.5
+Because then we can see if we are resilient to this thing.
+
+0:22:16.1 --> 0:22:18.3
+In the past, we have, for example, had this discussion
+
+0:22:18.3 --> 0:22:19.9
+about whole invoices as well.
+
+0:22:20.3 --> 0:22:23.5
+Like they would lead to a lot of stuck HGLCs.
+
+0:22:23.7 --> 0:22:27.0
+In the end, it was implemented and now it's sort of dealt
+
+0:22:27.0 --> 0:22:27.6
+with.
+
+0:22:28.5 --> 0:22:30.7
+So especially because it's still early, early, early stages
+
+0:22:30.7 --> 0:22:32.0
+for Lightning still.
+
+0:22:32.6 --> 0:22:35.3
+To just go for these things and just see what happens.
+
+0:22:35.5 --> 0:22:38.6
+See it's more as a playground than something that is so
+
+0:22:38.6 --> 0:22:42.5
+serious that there's risk in implementing certain things.
+
+0:22:42.6 --> 0:22:45.2
+But this is more like a general thought about like, what do
+
+0:22:45.2 --> 0:22:46.8
+you want to work on in Lightning?
+
+0:22:47.0 --> 0:22:50.0
+I'm generally not very sensitive to not trying to not
+
+0:22:50.0 --> 0:22:53.6
+implement something because it may lead to bad behavior.
+
+0:22:53.6 --> 0:22:56.3
+Because that will probably surface at some point in the
+
+0:22:56.3 --> 0:22:57.2
+future anyway.
+
+0:22:57.6 --> 0:23:00.6
+I think it's rather that if when you consider that it's
+
+0:23:00.6 --> 0:23:04.0
+potentially leading to bad behavior, it just gets down your
+
+0:23:04.0 --> 0:23:06.9
+priority list compared to other stuff you have to implement
+
+0:23:06.9 --> 0:23:07.2
+.
+
+0:23:07.4 --> 0:23:10.2
+And that's the main reason why it doesn't get implemented
+
+0:23:10.2 --> 0:23:13.3
+is that it just gets more to the bottom of a priority list.
+
+0:23:13.4 --> 0:23:15.6
+Because if we had enough time to implement all the things
+
+0:23:15.6 --> 0:23:18.4
+we want to implement, I think this wouldn't be a good
+
+0:23:18.4 --> 0:23:21.7
+enough reason to stop to not deploy and not try those stuff
+
+0:23:21.7 --> 0:23:22.0
+.
+
+0:23:22.0 --> 0:23:24.6
+I think it's rather that it just becomes less higher
+
+0:23:24.6 --> 0:23:25.4
+priority.
+
+0:23:26.0 --> 0:23:28.4
+And that's why it just doesn't end up getting implemented.
+
+0:23:30.7 --> 0:23:31.3
+I agree.
+
+0:23:31.9 --> 0:23:36.8
+Joost, I know we have a time limit we're approaching here.
+
+0:23:37.4 --> 0:23:41.3
+But you are actually the author of one of the notable code
+
+0:23:41.3 --> 0:23:44.5
+PRs that we highlighted this week.
+
+0:23:46.0 --> 0:23:49.3
+And I was hoping that you could summarize it for us before
+
+0:23:49.3 --> 0:23:50.4
+you hopped off.
+
+0:23:50.4 --> 0:23:57.0
+It is LDK 3562, which is a PR titled Merge Probabilistic Sc
+
+0:23:57.0 --> 0:24:00.0
+ores from External Source.
+
+0:24:00.6 --> 0:24:01.1
+Yeah.
+
+0:24:01.3 --> 0:24:05.2
+So this is sort of like orthogonal on to the HA thing.
+
+0:24:05.3 --> 0:24:08.1
+Because with HA, you'd say, OK, you do not need external
+
+0:24:08.1 --> 0:24:09.1
+information.
+
+0:24:09.3 --> 0:24:11.7
+You just route through the HA nodes and penalize hard.
+
+0:24:12.6 --> 0:24:15.2
+This is going the other way.
+
+0:24:15.2 --> 0:24:21.9
+It allows a node to keep track of scores itself locally.
+
+0:24:22.2 --> 0:24:25.2
+But then also from a different source, for example, a node
+
+0:24:25.2 --> 0:24:28.7
+elsewhere on the network that does a lot of probing, that
+
+0:24:28.7 --> 0:24:33.0
+wants to share their score data, to import this and merge
+
+0:24:33.0 --> 0:24:37.1
+this with the scores that are already present locally.
+
+0:24:37.4 --> 0:24:42.2
+And the idea would then be to, for example, periodically
+
+0:24:42.2 --> 0:24:44.0
+update the scores.
+
+0:24:44.7 --> 0:24:47.8
+So if this local node or this small node is not very active
+
+0:24:47.8 --> 0:24:51.5
+, it will still keep a relatively up-to-date view on what's
+
+0:24:51.5 --> 0:24:54.2
+going on on the network in terms of liquidity.
+
+0:24:56.0 --> 0:25:00.5
+Is this effort part of a bigger set of PRs or is this just
+
+0:25:00.5 --> 0:25:02.9
+all encapsulated in one?
+
+0:25:04.0 --> 0:25:04.2
+Yeah.
+
+0:25:04.3 --> 0:25:08.2
+So this PR is the change in Rust Lightning to allow for the
+
+0:25:08.2 --> 0:25:09.2
+merging.
+
+0:25:10.1 --> 0:25:12.8
+And then there will be a follow-up PR to expose this
+
+0:25:12.8 --> 0:25:15.2
+functionality in LDK nodes.
+
+0:25:16.0 --> 0:25:19.5
+So LDK nodes is like a wrapper around Rust Lightning that
+
+0:25:19.5 --> 0:25:22.4
+makes it an actual process that you can run.
+
+0:25:23.2 --> 0:25:25.7
+And then within this process, you can configure this update
+
+0:25:25.7 --> 0:25:27.0
+interval and a URL.
+
+0:25:27.8 --> 0:25:31.5
+And then the scores will be downloaded from the URL and
+
+0:25:31.5 --> 0:25:34.5
+passed on to the internal score.
+
+0:25:35.6 --> 0:25:39.1
+Bastion or Dave, any comments or questions for Joost before
+
+0:25:39.1 --> 0:25:40.1
+he has to drop?
+
+0:25:40.9 --> 0:25:41.3
+All right.
+
+0:25:41.8 --> 0:25:43.8
+Joost, thanks for joining us.
+
+0:25:44.0 --> 0:25:46.8
+I'm glad we had both you and Bastion to go back and forth
+
+0:25:46.8 --> 0:25:48.9
+on some of these Lightning items.
+
+0:25:49.2 --> 0:25:50.9
+It's very valuable for our audience, I think.
+
+0:25:51.0 --> 0:25:51.8
+Thanks for joining us.
+
+0:25:52.5 --> 0:25:52.8
+All right.
+
+0:25:52.9 --> 0:25:53.6
+Thanks for having me.
+
+0:25:54.0 --> 0:25:54.4
+Bye, guys.
+
+0:25:55.7 --> 0:25:59.6
+We're going to jump a little bit more out of order here
+
+0:25:59.6 --> 0:26:04.6
+because we are fortunate to have T-Bast here and also three
+
+0:26:04.6 --> 0:26:06.4
+Eclair PRs.
+
+0:26:06.7 --> 0:26:12.7
+Eclair 2967 is a PR titled Implement Option Simple Close.
+
+0:26:12.7 --> 0:26:16.3
+And this actually references the Bolts repository, Bolts
+
+0:26:16.3 --> 0:26:20.2
+1205, which is actually later in the newsletter.
+
+0:26:20.4 --> 0:26:23.4
+But T-Bast, maybe you can explain that now.
+
+0:26:24.1 --> 0:26:26.3
+Option Simple Close, and then it sounds like Eclair is
+
+0:26:26.3 --> 0:26:27.3
+implementing that.
+
+0:26:28.1 --> 0:26:28.3
+Yeah.
+
+0:26:28.5 --> 0:26:31.9
+So this is something we've been working on for a long time
+
+0:26:31.9 --> 0:26:35.7
+because years ago, we already decided that our protocol for
+
+0:26:35.7 --> 0:26:37.8
+mutual closing channels sucked.
+
+0:26:37.9 --> 0:26:42.6
+And it was really bad because initially the way closing a
+
+0:26:42.6 --> 0:26:46.8
+channel worked is that one side says, okay, I want to close
+
+0:26:46.8 --> 0:26:47.4
+that channel.
+
+0:26:47.7 --> 0:26:50.2
+And then offers a fee rate.
+
+0:26:50.8 --> 0:26:53.4
+And then the other side can negotiate that fee rate and you
+
+0:26:53.4 --> 0:26:55.6
+can go back and forth negotiating the fee rate.
+
+0:26:55.7 --> 0:26:59.6
+But since actually everything is automated, it just ends up
+
+0:26:59.6 --> 0:27:02.9
+being each node starts with a fee rate and they just go
+
+0:27:02.9 --> 0:27:07.0
+slightly more towards the fee rate the other guy does, but
+
+0:27:07.0 --> 0:27:09.6
+just by a very small amount.
+
+0:27:09.6 --> 0:27:13.3
+So there was no real negotiation because all this is
+
+0:27:13.3 --> 0:27:15.6
+actually just algorithmic.
+
+0:27:15.8 --> 0:27:19.7
+So it kind of sucked.
+
+0:27:19.7 --> 0:27:21.7
+So it's like, you know, the only one side really chose the
+
+0:27:21.7 --> 0:27:22.3
+fee rate.
+
+0:27:22.3 --> 0:27:26.2
+And the actual node paying the fee rate was the channel
+
+0:27:26.2 --> 0:27:27.1
+opener.
+
+0:27:28.3 --> 0:27:31.7
+So what we wanted to do, and also this protocol would not
+
+0:27:31.7 --> 0:27:35.2
+work for Taproot because for Taproot, once we start using U
+
+0:27:35.2 --> 0:27:38.1
+c2 output, we need to exchange nonces every time we want to
+
+0:27:38.1 --> 0:27:40.9
+sign a transaction that spends the funding output, which
+
+0:27:40.9 --> 0:27:43.7
+applies to closing transactions as well.
+
+0:27:44.1 --> 0:27:46.1
+So we knew we needed to rework that protocol to have
+
+0:27:46.1 --> 0:27:47.6
+something that works for Taproot.
+
+0:27:48.1 --> 0:27:50.8
+And it was a good opportunity to rework it to be fair,
+
+0:27:50.8 --> 0:27:51.7
+basically.
+
+0:27:52.2 --> 0:27:55.8
+So this new protocol is much simpler in a way because both
+
+0:27:55.8 --> 0:27:59.6
+nodes, each node, each participant of a channel says, I
+
+0:27:59.6 --> 0:28:03.2
+want to close that channel and I am ready to pay that much
+
+0:28:03.2 --> 0:28:04.0
+fee.
+
+0:28:04.4 --> 0:28:07.0
+And they will be the one paying that much fee from their
+
+0:28:07.0 --> 0:28:07.7
+balance.
+
+0:28:08.3 --> 0:28:10.5
+And the other guy will just sign that transaction because
+
+0:28:10.5 --> 0:28:12.8
+they say, OK, you want to pay that much fee?
+
+0:28:13.0 --> 0:28:13.3
+Fine.
+
+0:28:13.9 --> 0:28:17.4
+And the other guy says, OK, and me on my side, I'm ready to
+
+0:28:17.4 --> 0:28:18.5
+pay that much fee.
+
+0:28:18.5 --> 0:28:21.3
+So I will get another version of a closing transaction
+
+0:28:21.3 --> 0:28:24.0
+where I am the one paying the fee and I am paying the fees
+
+0:28:24.0 --> 0:28:25.1
+that I decided.
+
+0:28:26.4 --> 0:28:28.6
+There are still games that can be played because you could
+
+0:28:28.6 --> 0:28:31.8
+always wait for the other peer to go first to see how much
+
+0:28:31.8 --> 0:28:33.7
+fees they are ready to pay.
+
+0:28:34.2 --> 0:28:36.7
+And if they are ready to pay enough fees, then you just don
+
+0:28:36.7 --> 0:28:39.8
+'t announce anything and you let them close the channel.
+
+0:28:40.3 --> 0:28:43.0
+But that's something we're never going to fix anyway,
+
+0:28:43.0 --> 0:28:45.7
+because there's always this game of when one side, if one
+
+0:28:45.7 --> 0:28:48.4
+side wants to close the channel and it means they need the
+
+0:28:48.4 --> 0:28:51.2
+fund, they are at a kind of disadvantage here.
+
+0:28:51.2 --> 0:28:52.8
+They will want to pay fees.
+
+0:28:53.3 --> 0:28:56.3
+And I don't think we can fundamentally fix that.
+
+0:28:56.7 --> 0:29:01.1
+So it's just going to be gentleman behavior here.
+
+0:29:01.2 --> 0:29:04.0
+If you see that one of your peers is always playing bad
+
+0:29:04.0 --> 0:29:07.2
+like that, you're just going to blacklist them unless they
+
+0:29:07.2 --> 0:29:09.4
+are generating revenue for them.
+
+0:29:09.8 --> 0:29:12.4
+But if you are closing the channel in the first place, it's
+
+0:29:12.4 --> 0:29:15.0
+most likely that it's a peer you potentially don't want to
+
+0:29:15.0 --> 0:29:16.8
+have a relationship with anymore.
+
+0:29:17.2 --> 0:29:18.3
+So it's probably okay.
+
+0:29:18.7 --> 0:29:21.2
+And this protocol is also much simpler to implement.
+
+0:29:21.6 --> 0:29:25.7
+It removes a lot of weird code compared to the previous one
+
+0:29:25.7 --> 0:29:26.1
+.
+
+0:29:26.2 --> 0:29:28.1
+So it's overall quite an improvement.
+
+0:29:28.5 --> 0:29:31.3
+It took way more time than we thought to get there, mostly
+
+0:29:31.3 --> 0:29:34.4
+because the main thing that would benefit from it was Tap
+
+0:29:34.4 --> 0:29:35.0
+root.
+
+0:29:35.1 --> 0:29:37.7
+And it took a long time for Taproot to be ready.
+
+0:29:38.2 --> 0:29:41.2
+But now we have finalized it and tested quest compatibility
+
+0:29:41.2 --> 0:29:42.9
+between LND and Eclair.
+
+0:29:43.0 --> 0:29:46.8
+So we've been able to merge Fubble PR, merge it into Eclair
+
+0:29:46.8 --> 0:29:47.1
+.
+
+0:29:47.3 --> 0:29:49.6
+And I think LND is close to merging it as well.
+
+0:29:50.1 --> 0:29:52.7
+So I hope everyone will implement it soon.
+
+0:29:53.2 --> 0:29:58.3
+And it also has an interesting aspect for mobile wallets as
+
+0:29:58.3 --> 0:30:02.1
+well, because the fact that before this, it was always the
+
+0:30:02.1 --> 0:30:05.5
+channel opener who was paying the closing fees meant that
+
+0:30:05.5 --> 0:30:08.9
+for mobile wallets, LSPs always had to take into account
+
+0:30:08.9 --> 0:30:12.2
+the fact that when the channel is closed, they will be the
+
+0:30:12.2 --> 0:30:13.3
+one paying the fees.
+
+0:30:13.8 --> 0:30:17.0
+Even if they have almost nothing at stake or they want to
+
+0:30:17.0 --> 0:30:18.7
+keep the channel alive.
+
+0:30:19.1 --> 0:30:22.3
+Whereas here, it's potentially either the mobile wallet
+
+0:30:22.3 --> 0:30:25.8
+user or the LSPs who's going to pay the fees, depending on
+
+0:30:25.8 --> 0:30:29.1
+who actually wants to close more than the other.
+
+0:30:30.1 --> 0:30:34.2
+And it's interesting because in most cases, I think users
+
+0:30:34.2 --> 0:30:37.8
+will just send all their funds out and they won't have
+
+0:30:37.8 --> 0:30:40.2
+anything else in the channel.
+
+0:30:40.5 --> 0:30:43.1
+And this would potentially have been an issue if the users
+
+0:30:43.1 --> 0:30:45.2
+were the ones opening the channels.
+
+0:30:45.4 --> 0:30:47.1
+But now you don't care.
+
+0:30:47.2 --> 0:30:48.2
+Both modes are possible.
+
+0:30:48.4 --> 0:30:51.2
+Users can either be the one opening channels or the LSP can
+
+0:30:51.2 --> 0:30:52.8
+be the one opening channel.
+
+0:30:53.2 --> 0:30:56.0
+And in both cases, there's an option where only one side
+
+0:30:56.0 --> 0:30:59.6
+pays the fees for closing the channel, depending on who has
+
+0:30:59.6 --> 0:31:03.0
+money in it and who actually wants to get those funds back.
+
+0:31:05.2 --> 0:31:08.0
+So we'll see how it works in practice once we actually
+
+0:31:08.0 --> 0:31:10.1
+start using that.
+
+0:31:10.1 --> 0:31:12.7
+And what's interesting is that when you start implementing,
+
+0:31:12.7 --> 0:31:14.4
+you don't have to touch your channel.
+
+0:31:14.5 --> 0:31:16.3
+It's not like updating a channel feature.
+
+0:31:17.2 --> 0:31:20.0
+It's something that only applies at closing, regardless of
+
+0:31:20.0 --> 0:31:23.5
+whether your channel was created before that protocol was
+
+0:31:23.5 --> 0:31:25.0
+implemented or not.
+
+0:31:25.1 --> 0:31:28.6
+So all the nodes who start upgrading their software to have
+
+0:31:28.6 --> 0:31:31.6
+support for this closing mode will be able to close
+
+0:31:31.6 --> 0:31:34.3
+existing channels using this protocol.
+
+0:31:34.6 --> 0:31:36.2
+That's nice that it's seamless then.
+
+0:31:37.3 --> 0:31:40.9
+Is there anything notable about Eclair's implementation
+
+0:31:40.9 --> 0:31:44.5
+here, since we're covering both the Bolt change as well as
+
+0:31:44.5 --> 0:31:46.0
+the Eclair change?
+
+0:31:47.0 --> 0:31:49.4
+Yeah, maybe also one thing that this protocol adds that we
+
+0:31:49.4 --> 0:31:52.8
+didn't have before is that before we would do that fee rate
+
+0:31:52.8 --> 0:31:56.7
+negotiation, but then you would have no opportunity to RBF.
+
+0:31:56.7 --> 0:32:01.1
+The only way to unblock a closing transaction that would be
+
+0:32:01.1 --> 0:32:05.5
+to use CPFP, whereas with this protocol, you can now RBF it
+
+0:32:05.5 --> 0:32:05.8
+.
+
+0:32:06.4 --> 0:32:09.0
+And the Eclair PR supports that.
+
+0:32:09.1 --> 0:32:13.2
+You can immediately RBF the closing transaction whenever
+
+0:32:13.2 --> 0:32:14.1
+you want.
+
+0:32:14.5 --> 0:32:16.3
+But apart from that, it's just really a plain
+
+0:32:16.3 --> 0:32:19.6
+implementation of the spec, and there was almost nothing to
+
+0:32:19.6 --> 0:32:21.8
+add that is really specific to us.
+
+0:32:24.6 --> 0:32:30.7
+Eclair 2979, check peer features before attempting wake up.
+
+0:32:30.9 --> 0:32:36.0
+Okay, so this is basically more of a refactoring to, yeah,
+
+0:32:36.0 --> 0:32:40.3
+this is more of a refactoring because we are, we have a
+
+0:32:40.3 --> 0:32:43.8
+feature where we identify that we are relaying a payment to
+
+0:32:43.8 --> 0:32:45.0
+a Phoenix user.
+
+0:32:45.4 --> 0:32:48.6
+And we are, if they are not connected to us, we are using a
+
+0:32:48.6 --> 0:32:52.2
+mobile notification to try to wake the device and to have
+
+0:32:52.2 --> 0:32:55.8
+it run in the background to be able to respond and receive
+
+0:32:55.8 --> 0:32:59.0
+potentially a payment or settle a payment.
+
+0:32:59.0 --> 0:33:03.0
+And the way we are doing that was basically relying on
+
+0:33:03.0 --> 0:33:07.2
+hacks and looking into our database for the node IDs that
+
+0:33:07.2 --> 0:33:11.8
+register the token for these mobile notifications, which
+
+0:33:11.8 --> 0:33:15.2
+meant we had to do DB access all the time.
+
+0:33:15.2 --> 0:33:19.1
+And it's actually more elegant and more efficient to store
+
+0:33:19.1 --> 0:33:22.9
+the latest for every node that connected to you with whom
+
+0:33:22.9 --> 0:33:25.9
+you have a channel to store the features.
+
+0:33:25.9 --> 0:33:30.5
+So that whenever, even if they are not connected, you have
+
+0:33:30.5 --> 0:33:35.0
+still, what we have a peer object that contains the feature
+
+0:33:35.0 --> 0:33:37.0
+and that is in memory.
+
+0:33:37.2 --> 0:33:39.9
+And you can check the features of that object to see if
+
+0:33:39.9 --> 0:33:42.8
+they support being woken up if they are a wallet.
+
+0:33:42.8 --> 0:33:47.4
+And this is also a better modularity separation of concern
+
+0:33:47.4 --> 0:33:52.1
+where potentially other mobile wallets that are not Phoenix
+
+0:33:52.1 --> 0:33:55.7
+, but support this, support being woken up by various
+
+0:33:55.7 --> 0:33:59.0
+mechanisms that we could define in the future, like
+
+0:33:59.0 --> 0:34:03.0
+different ways of doing notifications for depending on your
+
+0:34:03.0 --> 0:34:06.4
+OS and your platform or something else.
+
+0:34:06.5 --> 0:34:10.2
+So that we would be able to do that, like different ways of
+
+0:34:10.2 --> 0:34:13.5
+doing that, like different ways of doing that.
+
+0:34:13.5 --> 0:34:13.5
+And so we would be able to plug into that so that we are
+
+0:34:13.5 --> 0:34:13.5
+able to wake up different kinds of mobile wallet users.
+
+0:34:13.5 --> 0:34:16.5
+It's mostly a refactoring for us.
+
+0:34:16.5 --> 0:34:20.4
+I know we covered that feature, that wake up feature in the
+
+0:34:20.4 --> 0:34:21.5
+past as well.
+
+0:34:21.5 --> 0:34:25.6
+I don't have the newsletter handy, but if you do a search
+
+0:34:25.6 --> 0:34:29.5
+for Optech Eclair wake up, I think you'll see that.
+
+0:34:29.5 --> 0:34:36.8
+Lastly, Eclair PR, 3002, secondary mechanism to trigger
+
+0:34:36.8 --> 0:34:40.5
+watches for transactions from past blocks.
+
+0:34:40.5 --> 0:34:44.1
+Okay, so this one is interesting because the way Eclair
+
+0:34:44.1 --> 0:34:49.0
+works is slightly different from the way LND, CLN, and
+
+0:34:49.0 --> 0:34:53.5
+maybe LDK, I don't know, work regarding how we watch the
+
+0:34:53.5 --> 0:34:54.5
+blockchain.
+
+0:34:54.5 --> 0:34:59.6
+I know for example that LND, they implemented BTCD, which
+
+0:34:59.6 --> 0:35:04.2
+is an implementation of a Bitcoin protocol in Go and they
+
+0:35:04.2 --> 0:35:07.6
+reuse a lot of libraries from that in LND and they have a
+
+0:35:07.6 --> 0:35:11.9
+whole on-chain wallet in LND that does most of the on-chain
+
+0:35:11.9 --> 0:35:12.5
+stuff.
+
+0:35:12.5 --> 0:35:16.7
+CLN keeps a copy of the blockchain internally in CLN where
+
+0:35:16.7 --> 0:35:21.0
+they synchronize the blocks and they keep a copy and they
+
+0:35:21.0 --> 0:35:24.5
+handle potential small reorgs by themselves.
+
+0:35:24.5 --> 0:35:27.8
+And we will need to do nothing that Bitcoin D was already
+
+0:35:27.8 --> 0:35:28.5
+doing.
+
+0:35:28.5 --> 0:35:32.3
+So we wanted to only rely on things that were exposed by
+
+0:35:32.3 --> 0:35:35.5
+Bitcoin D, RPCs and ZMQ notifications.
+
+0:35:35.5 --> 0:35:38.5
+So we do not store blocks.
+
+0:35:38.5 --> 0:35:41.8
+We do not actively sync blocks when we restart and
+
+0:35:41.8 --> 0:35:44.5
+reconnect to our Bitcoin D instance.
+
+0:35:44.5 --> 0:35:50.2
+We instead, when we start up and connect, we use the
+
+0:35:50.2 --> 0:35:54.3
+existing Bitcoin D APIs to check if our channel outpoints
+
+0:35:54.3 --> 0:35:55.5
+have been spent.
+
+0:35:55.5 --> 0:35:59.4
+And then afterwards, we rely on notification from ZMQ to
+
+0:35:59.4 --> 0:36:02.5
+receive new blocks and new transactions.
+
+0:36:02.5 --> 0:36:06.4
+The issue with that is that there are cases where if you
+
+0:36:06.4 --> 0:36:09.8
+disconnect from Bitcoin D, things happen while you are
+
+0:36:09.8 --> 0:36:11.5
+disconnected and then reconnect.
+
+0:36:11.5 --> 0:36:13.5
+Some of these events will not be replayed.
+
+0:36:13.5 --> 0:36:17.7
+And if one of these events is a channel being spent, you
+
+0:36:17.7 --> 0:36:20.8
+potentially are going to discover it much later, which
+
+0:36:20.8 --> 0:36:22.9
+means you will have to browse through the blockchain to see
+
+0:36:22.9 --> 0:36:25.5
+where the transaction was spent.
+
+0:36:25.5 --> 0:36:29.5
+And the issue with that is that it's quite inefficient.
+
+0:36:29.5 --> 0:36:35.3
+There is no index in Bitcoin D to tell you who spent one of
+
+0:36:35.3 --> 0:36:38.5
+your UTXOs once it's spent.
+
+0:36:38.5 --> 0:36:41.5
+And that's something we have been advocating for for years.
+
+0:36:41.5 --> 0:36:48.1
+But adding a new index was actually, we were never able to
+
+0:36:48.1 --> 0:36:49.5
+get it in Bitcoin D.
+
+0:36:49.5 --> 0:36:52.4
+I think there's still an open PR by Fabrice and our team to
+
+0:36:52.4 --> 0:36:55.5
+add it to Bitcoin D that had some traction initially.
+
+0:36:55.5 --> 0:36:58.3
+But every new index that we add adds more code to the
+
+0:36:58.3 --> 0:37:01.5
+Bitcoin D code base and adds more maintenance issues.
+
+0:37:01.5 --> 0:37:07.2
+So I understand the fact that it's arguably shouldn't be in
+
+0:37:07.2 --> 0:37:08.5
+Bitcoin D.
+
+0:37:08.5 --> 0:37:11.0
+But because of that, that means that when we realize that
+
+0:37:11.0 --> 0:37:12.5
+one of our channel has been spent,
+
+0:37:12.5 --> 0:37:15.4
+the only way we have to find the spending transaction is to
+
+0:37:15.4 --> 0:37:18.5
+go through the blockchain block by block until we find it.
+
+0:37:18.5 --> 0:37:22.1
+And if potentially this was spent 100 blocks ago because we
+
+0:37:22.1 --> 0:37:25.2
+were offline for a while, then we're going to load 100 meg
+
+0:37:25.2 --> 0:37:26.5
+abytes of blocks data,
+
+0:37:26.5 --> 0:37:29.7
+even more than that, from Bitcoin D before we are able to
+
+0:37:29.7 --> 0:37:30.5
+find it.
+
+0:37:30.5 --> 0:37:35.3
+And if we do it naively and this happened for many channels
+
+0:37:35.3 --> 0:37:37.9
+, potentially it's a lot of back and forth and a lot of
+
+0:37:37.9 --> 0:37:39.5
+wasted bandwidth with Bitcoin D.
+
+0:37:39.5 --> 0:37:45.2
+So what we are now doing instead is that we are keeping
+
+0:37:45.2 --> 0:37:51.5
+some kind of rolling queue of the last six blocks in memory
+
+0:37:51.5 --> 0:37:51.5
+.
+
+0:37:51.5 --> 0:37:55.9
+And whenever we see that the block is received, we ask
+
+0:37:55.9 --> 0:37:59.5
+Bitcoin D for that block and we keep maybe not six.
+
+0:37:59.5 --> 0:38:03.3
+I don't remember if I put 10 or six, but we are keeping the
+
+0:38:03.3 --> 0:38:07.5
+last six or 10 blocks we know in memory and regularly
+
+0:38:07.5 --> 0:38:11.1
+getting the last one so that we scan them again to make
+
+0:38:11.1 --> 0:38:13.5
+sure that if we missed events from the MQ,
+
+0:38:13.5 --> 0:38:17.0
+we're going to be able to see transactions that were
+
+0:38:17.0 --> 0:38:20.9
+potentially spending channels from the block data that we
+
+0:38:20.9 --> 0:38:21.5
+receive.
+
+0:38:21.5 --> 0:38:25.9
+And instead of iterating through the blockchain for a long
+
+0:38:25.9 --> 0:38:29.5
+time, we should be able to catch things almost immediately
+
+0:38:29.5 --> 0:38:32.8
+as soon as we have a new block and verify that we are on
+
+0:38:32.8 --> 0:38:35.5
+the right fork by asking Bitcoin D for the last six blocks.
+
+0:38:35.5 --> 0:38:40.8
+So because ZMQ can be flaky or various other edge cases
+
+0:38:40.8 --> 0:38:44.8
+that would cause this potentially need to go back 100 or
+
+0:38:44.8 --> 0:38:47.5
+more blocks depending on when it occurred.
+
+0:38:47.5 --> 0:38:51.9
+But instead now you cache some end blocks and then you can
+
+0:38:51.9 --> 0:38:56.3
+scan through those quickly in case there was something
+
+0:38:56.3 --> 0:38:57.5
+missed in ZMQ.
+
+0:38:57.5 --> 0:39:01.0
+Exactly. And having access to this recent block data is
+
+0:39:01.0 --> 0:39:04.8
+potentially also useful for other things. So we don't know
+
+0:39:04.8 --> 0:39:09.6
+yet if we're going to use it for other things, but we
+
+0:39:09.6 --> 0:39:13.8
+always figured that not having the latest block was
+
+0:39:13.8 --> 0:39:15.5
+potentially an issue.
+
+0:39:15.5 --> 0:39:18.0
+So we could, for example, we could, for example, we could,
+
+0:39:18.0 --> 0:39:20.7
+for example, use it to evaluate whether new announcements
+
+0:39:20.7 --> 0:39:23.5
+that we receive have been confirmed without having to go
+
+0:39:23.5 --> 0:39:26.5
+through an RPC call to Bitcoin D.
+
+0:39:26.5 --> 0:39:29.4
+So there are a lot of ways that this can be useful to get
+
+0:39:29.4 --> 0:39:32.5
+better performance on other parts of the code base.
+
+0:39:32.5 --> 0:39:36.6
+So this was a change that probably makes sense for more
+
+0:39:36.6 --> 0:39:40.5
+than just this initial feature we're using it for.
+
+0:39:40.5 --> 0:39:43.9
+Makes a lot of sense. Thank you for walking us through
+
+0:39:43.9 --> 0:39:45.5
+these PRs. Dave, did you have something?
+
+0:39:45.5 --> 0:39:48.9
+I just wanted to add quickly that over the years, we've
+
+0:39:48.9 --> 0:39:51.9
+been in Optic for like seven years now, we have covered a
+
+0:39:51.9 --> 0:39:54.8
+lot of PRs where people have been working around problems
+
+0:39:54.8 --> 0:39:55.5
+with ZMQ.
+
+0:39:55.5 --> 0:39:59.5
+It's just not a very reliable communication mechanism.
+
+0:39:59.5 --> 0:40:03.5
+Convenient, but maybe not as reliable as everyone thinks.
+
+0:40:03.5 --> 0:40:07.9
+T-Bast, thank you for joining us again this week for both
+
+0:40:07.9 --> 0:40:11.8
+the news items as well as these PRs and thanks for hanging
+
+0:40:11.8 --> 0:40:12.5
+on with us.
+
+0:40:12.5 --> 0:40:14.5
+You're free to drop or you can stick around.
+
+0:40:14.5 --> 0:40:17.5
+Thanks for having me. Bye-bye. See you next time.
+
+0:40:17.5 --> 0:40:18.5
+Cheers.
+
+0:40:18.5 --> 0:40:24.8
+Moving on to our monthly segment on changes to services and
+
+0:40:24.8 --> 0:40:25.5
+client software.
+
+0:40:25.5 --> 0:40:27.5
+We have a handful this month.
+
+0:40:27.5 --> 0:40:31.5
+The first one is Arc Wallet SDK released.
+
+0:40:31.5 --> 0:40:35.6
+This is a TypeScript library for building wallets and the
+
+0:40:35.6 --> 0:40:40.2
+library allows developers to not only build wallets with
+
+0:40:40.2 --> 0:40:45.0
+Bitcoin on chain functionality, but also the ability to
+
+0:40:45.0 --> 0:40:49.4
+specify an Arc server to be able to send and receive Bit
+
+0:40:49.4 --> 0:40:51.5
+coins using the Arc protocol.
+
+0:40:51.5 --> 0:40:56.5
+And this library is put out by the Arc's lab team.
+
+0:40:56.5 --> 0:41:00.5
+Zaprite adds BTC pay server support.
+
+0:41:00.5 --> 0:41:04.3
+Zaprite is a sort of front end payment processing service
+
+0:41:04.3 --> 0:41:08.3
+that allows a merchant to accept Bitcoin, Lightning or Fiat
+
+0:41:08.3 --> 0:41:12.5
+payments in a single interface while supporting a variety
+
+0:41:12.5 --> 0:41:14.5
+of backends like OpenNode, Strike.
+
+0:41:14.5 --> 0:41:19.5
+And with this latest update, BTC pay server.
+
+0:41:19.5 --> 0:41:22.5
+Iris Wallet desktop released.
+
+0:41:22.5 --> 0:41:28.1
+Iris Wallet is a Python based desktop wallet that uses the
+
+0:41:28.1 --> 0:41:32.2
+RLN, which is RGB Lightning Node library, in order to
+
+0:41:32.2 --> 0:41:37.8
+support sending, receiving and issuing assets using the RGB
+
+0:41:37.8 --> 0:41:39.5
+client side validation protocol.
+
+0:41:39.5 --> 0:41:44.5
+Sparrow 2.1.0 has been released.
+
+0:41:44.5 --> 0:41:49.8
+This release, it replaces the previous HWI implementation
+
+0:41:49.8 --> 0:41:54.5
+with LARC and also adds support for PSPT B2.
+
+0:41:54.5 --> 0:41:59.8
+As a reminder, LARC is a Java port of the Python hardware
+
+0:41:59.8 --> 0:42:02.5
+wallet interface, HWI.
+
+0:42:02.5 --> 0:42:06.5
+We covered that in a previous recap as well.
+
+0:42:06.5 --> 0:42:10.5
+I'm pretty excited to see work on there.
+
+0:42:10.5 --> 0:42:15.2
+I think one of the motivations for that was that Python is
+
+0:42:15.2 --> 0:42:17.5
+hard to use outside of Linux.
+
+0:42:17.5 --> 0:42:22.5
+And the Java will give a much more portable library.
+
+0:42:22.5 --> 0:42:29.3
+And maybe, you know, Greg Raw will take over, you know, LAR
+
+0:42:29.3 --> 0:42:34.5
+C and HWI stuff from Ava Chow, which would be great.
+
+0:42:34.5 --> 0:42:36.5
+So I'm really excited to see that.
+
+0:42:36.5 --> 0:42:40.5
+Secure BTC Signer 1.6.0 is released.
+
+0:42:40.5 --> 0:42:47.9
+This release adds support in the signers library for V3
+
+0:42:47.9 --> 0:42:52.2
+transactions, truck transactions, as well as pay to anchors
+
+0:42:52.2 --> 0:42:52.5
+.
+
+0:42:52.5 --> 0:42:55.9
+This library is actually part of, and I hadn't heard this
+
+0:42:55.9 --> 0:42:56.5
+before.
+
+0:42:56.5 --> 0:43:00.8
+I don't know if you have, Dave, but the Secure, I think I'm
+
+0:43:00.8 --> 0:43:03.5
+pronouncing that correct, suite of libraries.
+
+0:43:03.5 --> 0:43:07.0
+And it includes a few different audited and minimal
+
+0:43:07.0 --> 0:43:08.5
+implementation.
+
+0:43:08.5 --> 0:43:10.8
+So I think they have audits that have been done on these
+
+0:43:10.8 --> 0:43:14.5
+libraries, and I think they have minimal dependencies.
+
+0:43:14.5 --> 0:43:20.0
+So there's things like BAC32, BASE64, BASE58, BIP39 mnemon
+
+0:43:20.0 --> 0:43:21.5
+ics, BIP32.
+
+0:43:21.5 --> 0:43:25.5
+And this particular library, this signer library, supports
+
+0:43:25.5 --> 0:43:29.5
+primitives like transactions, segwit, taproot, psbt, and
+
+0:43:29.5 --> 0:43:30.5
+multisig.
+
+0:43:30.5 --> 0:43:32.5
+Have you heard of this suite before, Dave?
+
+0:43:32.5 --> 0:43:33.5
+I haven't.
+
+0:43:33.5 --> 0:43:35.5
+I just clicked to the webpage.
+
+0:43:35.5 --> 0:43:37.5
+It looks like it's all JS stuff.
+
+0:43:37.5 --> 0:43:41.4
+I don't like doing cryptography stuff in JS, but if you're
+
+0:43:41.4 --> 0:43:44.8
+going to use it to have a minimal and audit library, that
+
+0:43:44.8 --> 0:43:47.5
+definitely sounds like what you want.
+
+0:43:48.5 --> 0:43:52.3
+The next two items that we highlighted were both around Lib
+
+0:43:52.3 --> 0:43:53.5
+itcoin kernel.
+
+0:43:53.5 --> 0:43:57.5
+There is PyBitcoin kernel, which is an alpha release.
+
+0:43:57.5 --> 0:44:01.7
+And that's a Python library for interacting with Libitcoin
+
+0:44:01.7 --> 0:44:06.5
+kernel, which is a library that compartmentalizes all of
+
+0:44:06.5 --> 0:44:09.5
+the coins core validation logic into a single library.
+
+0:44:09.5 --> 0:44:13.5
+And this Python wrapper allows you to call into that.
+
+0:44:13.5 --> 0:44:19.2
+And I believe when we had Abubakar on at some point, he was
+
+0:44:19.2 --> 0:44:26.0
+actually using this PyBitcoin kernel library to query block
+
+0:44:26.0 --> 0:44:28.5
+data for some of his analysis at some point.
+
+0:44:28.5 --> 0:44:35.5
+And then the second item is Rust Bitcoin kernel, which is a
+
+0:44:35.5 --> 0:44:40.5
+Rust wrapper marked as experimental.
+
+0:44:40.5 --> 0:44:44.7
+Also wraps Libitcoin kernel to read block data, validate
+
+0:44:44.7 --> 0:44:47.5
+transaction outputs, and blocks.
+
+0:44:47.5 --> 0:44:51.7
+So two different varieties of interacting with the Bitcoin
+
+0:44:51.7 --> 0:44:52.5
+kernel.
+
+0:44:52.5 --> 0:44:55.8
+I think this is an exciting development that the Bitcoin
+
+0:44:55.8 --> 0:44:58.0
+kernel has proceeded to this state where people are
+
+0:44:58.0 --> 0:44:59.5
+starting to wrap it and use it and stuff.
+
+0:44:59.5 --> 0:45:05.2
+And as a preview for next week, we have somebody who is
+
+0:45:05.2 --> 0:45:09.8
+starting work on their own node based on, I believe, the
+
+0:45:09.8 --> 0:45:11.5
+Rust Bitcoin kernel library.
+
+0:45:11.5 --> 0:45:16.2
+They want to do a different set of transaction relay rules
+
+0:45:16.2 --> 0:45:20.5
+or policy changes, but they want their own node.
+
+0:45:20.5 --> 0:45:22.7
+But they want to make sure they're using, you know, the
+
+0:45:22.7 --> 0:45:24.5
+Bitcoin kernel, the consensus library.
+
+0:45:24.5 --> 0:45:27.5
+So these tools are allowing increased experimentation.
+
+0:45:27.5 --> 0:45:29.5
+I think that's fantastic.
+
+0:45:29.5 --> 0:45:35.4
+And I do think that there is a kernel node that I don't
+
+0:45:35.4 --> 0:45:41.5
+think is ready for public display just quite yet.
+
+0:45:41.5 --> 0:45:43.6
+And I don't know that I don't think that's the one you're
+
+0:45:43.6 --> 0:45:44.5
+talking about.
+
+0:45:44.5 --> 0:45:47.5
+So, but I guess the moral of the story here with these,
+
+0:45:47.5 --> 0:45:50.8
+these items and what Dave's alluding to is that there's
+
+0:45:50.8 --> 0:45:53.5
+quite a bit of activity with around kernel, which is great
+
+0:45:53.5 --> 0:45:54.5
+to see.
+
+0:45:54.5 --> 0:45:59.5
+So, BIP32, CBIP32 library.
+
+0:45:59.5 --> 0:46:06.0
+This is a C library that implements BIP32 using LibSecP and
+
+0:46:06.0 --> 0:46:10.5
+LibSodium, which is a C crypto library.
+
+0:46:10.5 --> 0:46:14.3
+So another one of these sort of minimalist, high
+
+0:46:14.3 --> 0:46:16.5
+performance libraries.
+
+0:46:16.5 --> 0:46:19.5
+This one in the case of BIP32.
+
+0:46:19.5 --> 0:46:22.6
+Last piece of software that we highlighted this month was
+
+0:46:22.6 --> 0:46:24.5
+Lightning Loop moving to Musig2.
+
+0:46:24.5 --> 0:46:29.5
+Loop is Lightning Labs non-custodial submarine swap service
+
+0:46:29.5 --> 0:46:32.7
+that allows users to swap between on-chain Bitcoin and the
+
+0:46:32.7 --> 0:46:33.5
+Lightning network.
+
+0:46:33.5 --> 0:46:36.8
+And the blog post that we linked to in the newsletter
+
+0:46:36.8 --> 0:46:40.8
+explains how they replaced their existing architecture to
+
+0:46:40.8 --> 0:46:45.2
+use Taproot and Musig2 with the effect of reducing
+
+0:46:45.2 --> 0:46:50.4
+transaction size, lowering fees, and adding privacy to
+
+0:46:50.4 --> 0:46:52.5
+their loop service.
+
+0:46:52.5 --> 0:46:56.5
+Notable code and documentation changes.
+
+0:46:56.5 --> 0:46:59.7
+We touched on a few of these already, but there are a few
+
+0:46:59.7 --> 0:47:00.5
+that remain.
+
+0:47:00.5 --> 0:47:06.0
+Bitcoin Core 27432, which adds a Python script that
+
+0:47:06.0 --> 0:47:10.8
+converts the compact serialized UTXO set into SQLite
+
+0:47:10.8 --> 0:47:11.5
+database.
+
+0:47:11.5 --> 0:47:16.2
+So this compact serialized UTXO set is a binary format that
+
+0:47:16.2 --> 0:47:21.9
+was created specifically for Assume UTXO because you need
+
+0:47:21.9 --> 0:47:25.5
+to be able to load the UTXO set for Assume UTXO.
+
+0:47:25.5 --> 0:47:30.5
+And that format was designed to be as compact as possible.
+
+0:47:30.5 --> 0:47:34.4
+But there was demand from users who wanted to get the UTXO
+
+0:47:34.4 --> 0:47:37.5
+set in the form of a CSV file or a database.
+
+0:47:37.5 --> 0:47:43.3
+So developers considered changing the existing dump TX
+
+0:47:43.3 --> 0:47:47.8
+outset RPC, but that was determined to be maybe too burdens
+
+0:47:47.8 --> 0:47:50.5
+ome on maintenance for the project.
+
+0:47:50.5 --> 0:47:55.3
+So instead there is this separate Python script that calls
+
+0:47:55.3 --> 0:47:59.2
+dump TX outset and then converts the output of that into a
+
+0:47:59.2 --> 0:48:00.5
+SQLite database.
+
+0:48:00.5 --> 0:48:03.5
+That's another thing I'm kind of excited to see.
+
+0:48:03.5 --> 0:48:07.6
+For many years when I've needed a copy of the UTXO set, you
+
+0:48:07.6 --> 0:48:11.0
+had to modify your copy of the Bitcoin Core to just insert
+
+0:48:11.0 --> 0:48:13.5
+some debug print statements in there.
+
+0:48:13.5 --> 0:48:16.8
+And you would then read it out of your log files, which
+
+0:48:16.8 --> 0:48:21.1
+wasn't hard, but this is, I mean, getting it straight into
+
+0:48:21.1 --> 0:48:23.5
+a SQLite database would be great.
+
+0:48:23.5 --> 0:48:27.0
+So this is a nice thing for people who are doing data
+
+0:48:27.0 --> 0:48:28.5
+analysis on UTXO set.
+
+0:48:28.5 --> 0:48:32.5
+Bitcoin Core 30,529.
+
+0:48:32.5 --> 0:48:36.4
+This PR changes behavior of the negated command line
+
+0:48:36.4 --> 0:48:38.5
+options in Bitcoin Core.
+
+0:48:38.5 --> 0:48:41.5
+So there's a series of these.
+
+0:48:41.5 --> 0:48:45.5
+I won't read them all, but I'll quote from the PR in that
+
+0:48:45.5 --> 0:48:45.5
+quote,
+
+0:48:45.5 --> 0:48:49.7
+"Before this change, negating these options wouldn't fully
+
+0:48:49.7 --> 0:48:52.8
+reset them and would have confusing and undocumented side
+
+0:48:52.8 --> 0:48:53.5
+effects.
+
+0:48:53.5 --> 0:48:57.7
+Now negating these options just resets them and behaves the
+
+0:48:57.7 --> 0:49:00.5
+same as not specifying them at all."
+
+0:49:00.5 --> 0:49:04.2
+I'm, I didn't dig into exactly what sort of weird and
+
+0:49:04.2 --> 0:49:08.4
+undocumented side effects there were, but this seems like a
+
+0:49:08.4 --> 0:49:09.5
+welcome cleanup.
+
+0:49:09.5 --> 0:49:13.2
+I think one of these, if you negated it, it's a, it's an IP
+
+0:49:13.2 --> 0:49:16.7
+address based one and it would just ban the default IP
+
+0:49:16.7 --> 0:49:19.5
+address, which is 0.0.0.0.0.
+
+0:49:19.5 --> 0:49:22.5
+So if you tried to negate it, it would just ban localhost
+
+0:49:22.5 --> 0:49:23.5
+connections.
+
+0:49:23.5 --> 0:49:26.5
+So it was just a lot of weird stuff used to happen.
+
+0:49:26.5 --> 0:49:27.5
+Yeah.
+
+0:49:27.5 --> 0:49:30.4
+So a bunch of these, I won't list them all, but like they
+
+0:49:30.4 --> 0:49:35.7
+all start with no, like no bind, no RPC bind, no white bind
+
+0:49:35.7 --> 0:49:37.5
+, no RPC wallet.
+
+0:49:37.5 --> 0:49:39.9
+These sorts of things are what we're referring to when we
+
+0:49:39.9 --> 0:49:41.5
+'re saying these negated options.
+
+0:49:41.5 --> 0:49:45.5
+Bitcoin Core 31384.
+
+0:49:45.5 --> 0:49:49.9
+Back in newsletter 336, we covered a news item that was
+
+0:49:49.9 --> 0:49:53.7
+titled "Investigating Mining Pool Behavior Before Fixing a
+
+0:49:53.7 --> 0:49:55.5
+Bitcoin Core Bug."
+
+0:49:55.5 --> 0:49:59.5
+We had Abubakar on who outlined a bug in Bitcoin Core where
+
+0:49:59.5 --> 0:50:03.5
+when building a block template, Bitcoin Core would allocate
+
+0:50:03.5 --> 0:50:08.5
+some space for the blocks Coinbase transaction block header
+
+0:50:08.5 --> 0:50:10.5
+and transaction count.
+
+0:50:10.5 --> 0:50:14.3
+But it accidentally reserved that space twice, which was
+
+0:50:14.3 --> 0:50:15.5
+unnecessary.
+
+0:50:15.5 --> 0:50:19.2
+And then it reserved space in a block that could not be
+
+0:50:19.2 --> 0:50:21.5
+used by normal transactions.
+
+0:50:22.5 --> 0:50:27.1
+We also had Abubakar on in podcast 336 and he explained
+
+0:50:27.1 --> 0:50:28.5
+this issue.
+
+0:50:29.5 --> 0:50:32.8
+So this PR that we're covering this week resolves that
+
+0:50:32.8 --> 0:50:36.5
+duplicate Coinbase transaction weight reservation issue.
+
+0:50:36.5 --> 0:50:40.6
+And also then adds a block reserved weight option to allow
+
+0:50:40.6 --> 0:50:44.2
+users to customize the reserve weight, which could be
+
+0:50:44.2 --> 0:50:47.3
+useful for miners looking to customize that or looking for
+
+0:50:47.3 --> 0:50:49.9
+the previous behavior if they depended on it for some
+
+0:50:49.9 --> 0:50:50.5
+reason.
+
+0:50:50.5 --> 0:50:58.8
+Core Lightning 8,059 is a PR titled "ExPay. Don't MPP if we
+
+0:50:58.8 --> 0:51:02.5
+'re told not to." Dave?
+
+0:51:02.5 --> 0:51:07.5
+Okay, so ExPay is Core Lightning's new pay implementation.
+
+0:51:07.5 --> 0:51:12.1
+So when it's in a payment, and they discovered that they
+
+0:51:12.1 --> 0:51:16.5
+were accidentally always using multipack payments.
+
+0:51:16.5 --> 0:51:19.6
+So multipack payments where when a payment is split into
+
+0:51:19.6 --> 0:51:23.4
+multiple parts and potentially set along different routes
+
+0:51:23.4 --> 0:51:25.5
+in order to make it more reliable.
+
+0:51:25.5 --> 0:51:33.5
+So the receiving node needs to support that feature.
+
+0:51:33.5 --> 0:51:35.7
+It needs to be able to accept the payment coming in
+
+0:51:35.7 --> 0:51:36.5
+multiple parts.
+
+0:51:37.5 --> 0:51:42.7
+And to indicate that the receiving node when they create
+
+0:51:42.7 --> 0:51:46.2
+the invoice, they set a flag on it that says "I accept MPP
+
+0:51:46.2 --> 0:51:46.5
+."
+
+0:51:46.5 --> 0:51:51.5
+It's just a single small flag that it adds.
+
+0:51:51.5 --> 0:51:54.7
+But they discovered that they were always supporting multip
+
+0:51:54.7 --> 0:51:55.5
+ack payments.
+
+0:51:55.5 --> 0:51:57.2
+They wouldn't always necessarily generate a multipack
+
+0:51:57.2 --> 0:52:01.7
+payment, but they often would, even if the receiving node
+
+0:52:01.7 --> 0:52:02.5
+didn't say to support it.
+
+0:52:02.5 --> 0:52:04.9
+Now, almost everybody on the network supports multipath
+
+0:52:04.9 --> 0:52:05.5
+right now.
+
+0:52:05.5 --> 0:52:09.5
+I honestly have all the applications supported.
+
+0:52:09.5 --> 0:52:11.8
+It's only people running really old software who wouldn't
+
+0:52:11.8 --> 0:52:12.5
+support it.
+
+0:52:12.5 --> 0:52:15.6
+Or maybe people with some special cases where they can't
+
+0:52:15.6 --> 0:52:16.5
+support it.
+
+0:52:16.5 --> 0:52:21.5
+So they've updated their code that they will now only send
+
+0:52:21.5 --> 0:52:26.8
+a multipath payment for a Bolt 11 invoice if it is actually
+
+0:52:26.8 --> 0:52:30.5
+supported according to the receiving node.
+
+0:52:30.5 --> 0:52:36.5
+They also plan to update this for Bolt 12 invoices.
+
+0:52:37.5 --> 0:52:39.9
+So when you make a payment request and you receive an
+
+0:52:39.9 --> 0:52:42.5
+invoice, but they have to wait until the next release
+
+0:52:42.5 --> 0:52:46.5
+because there's some other interacting features there.
+
+0:52:46.5 --> 0:52:52.8
+So a bug fix, but not a terrible bug just due to the
+
+0:52:52.8 --> 0:52:56.8
+prevalence of support of multipath payments already on the
+
+0:52:56.8 --> 0:52:57.5
+network.
+
+0:52:57.5 --> 0:52:59.5
+So it wouldn't have a huge effect.
+
+0:52:59.5 --> 0:53:00.5
+Right, right.
+
+0:53:00.5 --> 0:53:03.3
+I'm sure that's why I didn't get caught for initial testing
+
+0:53:03.3 --> 0:53:03.5
+.
+
+0:53:03.5 --> 0:53:06.5
+Very few people are not going to have this enabled.
+
+0:53:06.5 --> 0:53:12.3
+And the only downside is that, you know, if Mike doesn't
+
+0:53:12.3 --> 0:53:15.6
+have multipath to be able on his node and I was using an
+
+0:53:15.6 --> 0:53:18.5
+old core lightning release, I couldn't pay him.
+
+0:53:18.5 --> 0:53:20.5
+We wouldn't lose any money or anything.
+
+0:53:20.5 --> 0:53:23.1
+Just the payments would, anytime I send a multipath payment
+
+0:53:23.1 --> 0:53:24.5
+to him, it would fail.
+
+0:53:24.5 --> 0:53:26.5
+And I would be like, Hey, Mike, I can't pay you.
+
+0:53:26.5 --> 0:53:27.5
+What's going on here?
+
+0:53:27.5 --> 0:53:27.5
+And I do.
+
+0:53:27.5 --> 0:53:29.5
+That's how the issue got found here.
+
+0:53:29.5 --> 0:53:30.5
+Somebody tried paying somebody.
+
+0:53:30.5 --> 0:53:31.5
+It always failed.
+
+0:53:31.5 --> 0:53:33.5
+They said, Hey, I'm having this issue.
+
+0:53:33.5 --> 0:53:35.5
+And now it's being fixed.
+
+0:53:35.5 --> 0:53:37.5
+Makes sense.
+
+0:53:37.5 --> 0:53:40.0
+We have two more core lightning PRs that Dave's going to
+
+0:53:40.0 --> 0:53:44.1
+help us out with core lightning 79 85 titled Renee pay
+
+0:53:44.1 --> 0:53:46.5
+support for bolt 12.
+
+0:53:46.5 --> 0:53:47.5
+12.
+
+0:53:47.5 --> 0:53:48.5
+Yeah.
+
+0:53:48.5 --> 0:53:53.5
+So for bolt 12, you need to support blinded paths.
+
+0:53:53.5 --> 0:54:00.8
+And Renee pay is core lightnings plugin for choosing routes
+
+0:54:00.8 --> 0:54:03.5
+and blinded paths.
+
+0:54:03.5 --> 0:54:07.5
+The final hops in those.
+
+0:54:07.5 --> 0:54:10.5
+Uh, the sending node doesn't get to see them.
+
+0:54:10.5 --> 0:54:12.7
+They're already encrypted by the time the sending node
+
+0:54:12.7 --> 0:54:13.5
+receives them.
+
+0:54:13.5 --> 0:54:16.5
+So they just need to plug in to support.
+
+0:54:16.5 --> 0:54:20.8
+Figuring out the path up to the first top of those last few
+
+0:54:20.8 --> 0:54:22.5
+blinded, uh, hops.
+
+0:54:22.5 --> 0:54:26.8
+And so they have, so now it can support paying both 12 invo
+
+0:54:26.8 --> 0:54:27.5
+ices.
+
+0:54:27.5 --> 0:54:29.5
+Uh, and, um, that's great.
+
+0:54:29.5 --> 0:54:37.5
+Last core lightning PR 78 87 titled bolt updates after 24.
+
+0:54:37.5 --> 0:54:38.5
+11.
+
+0:54:38.5 --> 0:54:44.8
+And, uh, this is, uh, just increased support in core
+
+0:54:44.8 --> 0:54:50.5
+lightning for paying, uh, human readable names, um, which
+
+0:54:50.5 --> 0:54:56.5
+are an update to bolt 21 URIs, uh, that can be plenty of
+
+0:54:56.5 --> 0:54:56.5
+people.
+
+0:54:56.5 --> 0:55:01.8
+That can be placed in a DNS text field, um, or various
+
+0:55:01.8 --> 0:55:03.5
+places in DNS.
+
+0:55:03.5 --> 0:55:08.5
+Uh, so I can pay, you know, Mike at break that debt, uh,
+
+0:55:08.5 --> 0:55:13.2
+and that payment will actually go through to Mike's, you
+
+0:55:13.2 --> 0:55:14.5
+know, node.
+
+0:55:14.5 --> 0:55:18.1
+Um, and I don't have to remember his lightning address,
+
+0:55:18.1 --> 0:55:21.5
+which is a long, uh, base 32 style address.
+
+0:55:21.5 --> 0:55:25.9
+I can just remember his lightning node address and it's all
+
+0:55:25.9 --> 0:55:28.5
+using DNS, uh, resolution.
+
+0:55:28.5 --> 0:55:29.5
+It's just clever.
+
+0:55:29.5 --> 0:55:33.8
+Um, I don't believe this is full support in core lightning
+
+0:55:33.8 --> 0:55:38.5
+for it yet, but, uh, this is a bunch of updates for that.
+
+0:55:38.5 --> 0:55:42.6
+Um, if you're interested, definitely go out and check out
+
+0:55:42.6 --> 0:55:43.5
+the details.
+
+0:55:43.5 --> 0:55:47.0
+Um, I'm thinking they're planning to have support for that
+
+0:55:47.0 --> 0:55:48.5
+in their next release.
+
+0:55:48.5 --> 0:55:50.5
+So you'll be able to pay.
+
+0:55:50.5 --> 0:55:51.5
+Yeah.
+
+0:55:51.5 --> 0:55:54.6
+I was, when I took a look at this one and, and, and, and
+
+0:55:54.6 --> 0:55:57.9
+read the writeup and then clicked into the PR, I was
+
+0:55:57.9 --> 0:56:02.2
+surprised that the PR was titled bolt updates after 24.11
+
+0:56:02.2 --> 0:56:06.5
+and had, uh, dozens or something like 50 file changes.
+
+0:56:06.5 --> 0:56:11.5
+But it really was just all, uh, uh, 353 or human readable,
+
+0:56:11.5 --> 0:56:13.5
+um, address support.
+
+0:56:13.5 --> 0:56:14.5
+Uh, I think so.
+
+0:56:14.5 --> 0:56:15.5
+The court lighting does their full updates.
+
+0:56:15.5 --> 0:56:22.7
+They have a script that periodically they run against the
+
+0:56:22.7 --> 0:56:29.7
+bolt repository and make sure their, uh, their internal
+
+0:56:29.7 --> 0:56:34.1
+comments match the text of the actual bolts to make sure
+
+0:56:34.1 --> 0:56:35.5
+they stay in specification.
+
+0:56:35.5 --> 0:56:41.0
+Um, so when we do one of these update PRs in our summary,
+
+0:56:41.0 --> 0:56:44.5
+we go through and figure out if they made any changes.
+
+0:56:44.5 --> 0:56:48.4
+So a lot of times, you know, making fixing typos and stuff,
+
+0:56:48.4 --> 0:56:51.7
+uh, and then we go through and see what the most
+
+0:56:51.7 --> 0:56:54.5
+significant changes were in that.
+
+0:56:54.5 --> 0:56:59.6
+And the ones that I pulled out for our writer who does the
+
+0:56:59.6 --> 0:57:05.7
+notable emerges, uh, uh, to do, uh, is, um, these, these,
+
+0:57:05.7 --> 0:57:09.5
+uh, changes related to the human readable names.
+
+0:57:09.5 --> 0:57:13.4
+Um, because they look like they actually changed some of
+
+0:57:13.4 --> 0:57:16.5
+court lightning's logic related to them.
+
+0:57:16.5 --> 0:57:20.2
+Um, but again, I, I don't think court currently supports
+
+0:57:20.2 --> 0:57:23.8
+this, but it sounds like they're getting ready to support
+
+0:57:23.8 --> 0:57:25.5
+it in a future release.
+
+0:57:25.5 --> 0:57:27.5
+Maybe somebody from correlating will correct us on that.
+
+0:57:27.5 --> 0:57:28.5
+I don't know.
+
+0:57:28.5 --> 0:57:29.5
+That makes a lot of sense.
+
+0:57:29.5 --> 0:57:32.5
+And that explains all the file changes as well.
+
+0:57:32.5 --> 0:57:33.5
+Thanks, Dave.
+
+0:57:35.5 --> 0:57:40.3
+LDK 3575 PR titled peer storage, add feature and store peer
+
+0:57:40.3 --> 0:57:43.5
+storage in channel manager.
+
+0:57:43.5 --> 0:57:47.8
+This is actually a breakup of a previous PR attempt to add
+
+0:57:47.8 --> 0:57:51.5
+peer storage, um, into LDK.
+
+0:57:51.5 --> 0:57:55.5
+The, this PR broke it into smaller chunks to make it easier
+
+0:57:55.5 --> 0:57:56.5
+to review.
+
+0:57:56.5 --> 0:57:59.5
+But the end effect is that this PR enables nodes to
+
+0:57:59.5 --> 0:58:04.0
+distribute small blobs of data to their peers, which could
+
+0:58:04.0 --> 0:58:07.5
+be retrieved to resume or force close the channel.
+
+0:58:07.5 --> 0:58:10.5
+If there was any sort of data corruption.
+
+0:58:10.5 --> 0:58:15.5
+Um, we have one more PR, but we discussed it earlier, which
+
+0:58:15.5 --> 0:58:17.5
+was bolts 1205.
+
+0:58:17.5 --> 0:58:21.4
+So refer back to earlier in the discussion when we had T
+
+0:58:21.4 --> 0:58:25.8
+vast explain the option simple close, which is feature bits
+
+0:58:25.8 --> 0:58:29.5
+60 and 61 that we spoke about with him earlier.
+
+0:58:29.5 --> 0:58:33.5
+Thank you to Yoast and T vast for joining us this week.
+
+0:58:33.5 --> 0:58:35.8
+And thanks for Dave for cohosting and we'll hear you all
+
+0:58:35.8 --> 0:58:36.5
+next week.
+
+0:58:36.5 --> 0:58:36.9
+next week.

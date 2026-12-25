@@ -1,0 +1,4637 @@
+0:00:00.0 --> 0:00:03.5
+Welcome everyone to Bitcoin Optech newsletter number 234
+
+0:00:03.5 --> 0:00:05.0
+recap on Twitter Spaces.
+
+0:00:05.8 --> 0:00:08.2
+Today, we're going to talk about how we can potentially
+
+0:00:08.2 --> 0:00:10.6
+upgrade existing lightning channels.
+
+0:00:10.8 --> 0:00:14.2
+There's a news item about mining pool payout schemes and e-
+
+0:00:14.2 --> 0:00:14.8
+cash.
+
+0:00:15.3 --> 0:00:17.2
+PSPTs for silent payments.
+
+0:00:18.0 --> 0:00:20.7
+There's a proposed mini script BIP now.
+
+0:00:21.3 --> 0:00:24.9
+And there's this idea of stable channels that we're going
+
+0:00:24.9 --> 0:00:26.6
+to jump into as well.
+
+0:00:26.6 --> 0:00:30.2
+We also have our regular sections on notable code changes,
+
+0:00:30.2 --> 0:00:34.3
+releases, and interesting updates to client and service
+
+0:00:34.3 --> 0:00:36.4
+software that we noticed this month.
+
+0:00:37.1 --> 0:00:38.4
+We'll do introductions.
+
+0:00:39.1 --> 0:00:42.2
+Mike Schmidt, contributor Optech, executive director, Brink
+
+0:00:42.2 --> 0:00:42.6
+.
+
+0:00:43.0 --> 0:00:43.2
+Murch?
+
+0:00:43.7 --> 0:00:47.4
+Hi, I'm Murch. I work at Chaincode Labs on Bitcoin Project.
+
+0:00:48.2 --> 0:00:48.5
+Tony?
+
+0:00:49.5 --> 0:00:52.6
+Hey folks, Tony Clausing here, Bitcoiner software developer
+
+0:00:52.6 --> 0:00:56.2
+working on stable channels, which is synthetic dollar
+
+0:00:56.2 --> 0:00:58.0
+balances on lightning.
+
+0:00:58.6 --> 0:00:58.9
+Antoine?
+
+0:01:00.2 --> 0:01:03.4
+My name is Antoine Princeur. I'm the CTO of Wizard Sardine,
+
+0:01:03.4 --> 0:01:07.6
+and I'm contributing as well to the Bitcoin Core software
+
+0:01:07.6 --> 0:01:08.7
+project.
+
+0:01:08.9 --> 0:01:09.1
+Andrew?
+
+0:01:09.1 --> 0:01:14.1
+Hi, I'm Andrew Toth. I work for Exodus Wallet, and I'm also
+
+0:01:14.1 --> 0:01:17.1
+a hobbyist contributed to Bitcoin Core.
+
+0:01:18.3 --> 0:01:21.4
+Excellent. Thanks everybody for joining us.
+
+0:01:21.8 --> 0:01:24.4
+We have five news items this week.
+
+0:01:24.8 --> 0:01:29.4
+The first one is titled, Upgrading Existing Lightning Chann
+
+0:01:29.4 --> 0:01:30.0
+els.
+
+0:01:30.2 --> 0:01:34.1
+And this is a delving post from Carla Kirk Cohen, who
+
+0:01:34.1 --> 0:01:35.4
+posted, quote,
+
+0:01:35.6 --> 0:01:38.3
+Trying to wrap my head around the various ways we could go
+
+0:01:38.3 --> 0:01:40.9
+about upgrading lightning's existing channels,
+
+0:01:41.3 --> 0:01:44.8
+specifically in the context of upgrading to use V3 channels
+
+0:01:44.8 --> 0:01:49.0
+to improve our resilience against pinning attacks, unquote.
+
+0:01:49.7 --> 0:01:54.0
+In her delving post, she outlines components of lightning
+
+0:01:54.0 --> 0:01:57.2
+channels that users may want to update,
+
+0:01:57.7 --> 0:02:01.4
+including parameter updates, which are potentially updating
+
+0:02:01.4 --> 0:02:05.0
+the constraints that are normally exchanged during channel
+
+0:02:05.0 --> 0:02:05.7
+opens.
+
+0:02:06.1 --> 0:02:10.0
+The second class of component that she thinks could use
+
+0:02:10.0 --> 0:02:12.9
+updating is commitment updates,
+
+0:02:13.1 --> 0:02:15.3
+so the ability to change the format of a commitment
+
+0:02:15.3 --> 0:02:18.9
+transaction, potentially to upgrade the channel type,
+
+0:02:19.1 --> 0:02:22.8
+including to anchor outputs, V3 transactions, or simple tap
+
+0:02:22.8 --> 0:02:23.9
+root channels.
+
+0:02:24.8 --> 0:02:29.1
+And the last category of potential lightning updates,
+
+0:02:29.1 --> 0:02:32.5
+channel updates, would be the funding output related
+
+0:02:32.5 --> 0:02:33.3
+updates.
+
+0:02:34.2 --> 0:02:38.1
+Potentially a user would want to change the spending output
+
+0:02:38.1 --> 0:02:41.3
+to change the capacity or output type,
+
+0:02:41.7 --> 0:02:43.9
+and in the newsletter we noted, quote,
+
+0:02:44.0 --> 0:02:47.0
+Originally, all lightning funding transactions used a pay-
+
+0:02:47.0 --> 0:02:48.8
+to-witness script hash output.
+
+0:02:49.2 --> 0:02:52.6
+However, newer features, such as PTLCs, require funding
+
+0:02:52.6 --> 0:02:55.2
+transactions to use pay-to-tap root outputs.
+
+0:02:56.2 --> 0:02:58.9
+So, after outlining these three ways that lightning
+
+0:02:58.9 --> 0:03:01.0
+channels could be updated,
+
+0:03:01.4 --> 0:03:04.8
+she then goes on to outline three existing approaches that
+
+0:03:04.8 --> 0:03:08.4
+could be used to achieve these different types of updates.
+
+0:03:08.4 --> 0:03:11.9
+The first one's titled dynamic commitments, which is an
+
+0:03:11.9 --> 0:03:14.5
+open proposal draft in the Boltz repository.
+
+0:03:15.1 --> 0:03:17.9
+The second one is, quote, spliced to upgrade.
+
+0:03:18.4 --> 0:03:22.2
+And that is an idea, not a draft proposal, but an idea that
+
+0:03:22.2 --> 0:03:26.0
+since splicing already requires updating a channel with an
+
+0:03:26.0 --> 0:03:27.3
+on-chain funding transaction,
+
+0:03:27.5 --> 0:03:30.6
+it could also potentially update the commitment transaction
+
+0:03:30.6 --> 0:03:31.2
+format.
+
+0:03:31.9 --> 0:03:38.9
+And the third potential approach to upgrade on reestablish,
+
+0:03:38.9 --> 0:03:42.3
+which is a proposal that has an open PR on the Boltz
+
+0:03:42.3 --> 0:03:43.6
+repository as well,
+
+0:03:43.6 --> 0:03:47.8
+that allows updating channel parameters, but does not
+
+0:03:47.8 --> 0:03:51.1
+address the other two components of the funding and commit
+
+0:03:51.1 --> 0:03:52.6
+transaction updates.
+
+0:03:53.0 --> 0:03:55.9
+There was a bunch of tables and data that she included in
+
+0:03:55.9 --> 0:03:58.5
+her post to compare the different approaches.
+
+0:03:59.8 --> 0:04:01.8
+Merch, I don't know if you would want to augment or clarify
+
+0:04:01.8 --> 0:04:04.3
+anything that I've summarized so far,
+
+0:04:04.3 --> 0:04:06.7
+and we can maybe jump to a conclusion after that.
+
+0:04:07.3 --> 0:04:11.4
+Yeah, I even wanted to jump into the dynamic commitments,
+
+0:04:11.5 --> 0:04:13.8
+because I thought that one was the least obvious just from
+
+0:04:13.8 --> 0:04:14.6
+that one line.
+
+0:04:16.5 --> 0:04:18.7
+So what is a kickoff transaction?
+
+0:04:19.5 --> 0:04:22.6
+Basically, the problem with trying to update your
+
+0:04:22.6 --> 0:04:26.9
+commitment transactions is that you still need to be able
+
+0:04:26.9 --> 0:04:31.1
+to use any of the old ones in response to the counterparty
+
+0:04:31.1 --> 0:04:32.9
+trying to cheat.
+
+0:04:33.1 --> 0:04:36.1
+So the kickoff transaction is basically just a wrapper for
+
+0:04:36.1 --> 0:04:38.9
+the original series of commitment transactions,
+
+0:04:39.3 --> 0:04:43.0
+and it is a new funding transaction that spends the old
+
+0:04:43.0 --> 0:04:45.9
+funding output to a new funding output.
+
+0:04:46.4 --> 0:04:50.1
+So when you want to go on chain, you first spend your
+
+0:04:50.1 --> 0:04:54.4
+original funding output to the new funding output,
+
+0:04:54.6 --> 0:04:58.1
+and then the commitment transaction on top of the funding
+
+0:04:58.1 --> 0:05:00.3
+output, the new one, that is.
+
+0:05:00.7 --> 0:05:03.4
+So you would have to go on chain with two transactions
+
+0:05:03.4 --> 0:05:06.3
+instead of a single commitment transaction.
+
+0:05:06.3 --> 0:05:08.7
+I thought that's kind of funny.
+
+0:05:09.3 --> 0:05:09.8
+Yeah.
+
+0:05:10.3 --> 0:05:14.5
+Splicing sounds interesting, especially when people go and
+
+0:05:14.5 --> 0:05:19.1
+splice in funds and splice out funds already.
+
+0:05:19.8 --> 0:05:24.5
+So Asank is doing that, of course, with Phoenix Wallet.
+
+0:05:24.5 --> 0:05:29.2
+If this becomes a more established pattern and people
+
+0:05:29.2 --> 0:05:34.1
+fairly regularly add balance or use their channel to pay
+
+0:05:34.1 --> 0:05:36.4
+transactions on chain,
+
+0:05:37.0 --> 0:05:40.6
+that would be, of course, a pretty nice, obvious way or
+
+0:05:40.6 --> 0:05:45.2
+occasion at which to update your channel completely,
+
+0:05:45.2 --> 0:05:48.8
+because you're essentially recreating a new channel with
+
+0:05:48.8 --> 0:05:52.0
+the starting balances of the old channel plus the new
+
+0:05:52.0 --> 0:05:52.7
+balance.
+
+0:05:52.7 --> 0:05:57.0
+So it would be optimal to...
+
+0:05:57.0 --> 0:05:59.9
+If people do it anyway already, that would be a great time.
+
+0:05:59.9 --> 0:06:00.9
+So, yeah.
+
+0:06:00.9 --> 0:06:05.3
+Otherwise, it looks like everybody will have to shut down
+
+0:06:05.3 --> 0:06:10.0
+their channel once and create a new channel once if they
+
+0:06:10.0 --> 0:06:11.8
+want to start using new features.
+
+0:06:11.8 --> 0:06:16.9
+And that sounds, well, a little uncomfortable for people
+
+0:06:16.9 --> 0:06:21.9
+that have long established channels and would need to go on
+
+0:06:21.9 --> 0:06:24.4
+chain with all of that data.
+
+0:06:25.4 --> 0:06:29.8
+Carla concluded, quote, that it makes sense to start work
+
+0:06:29.8 --> 0:06:33.3
+on a parameter plus commitment upgrade via dynamic
+
+0:06:33.3 --> 0:06:35.2
+commitments, unquote.
+
+0:06:35.2 --> 0:06:39.6
+And I think T-Bass from the Clare team seemed to agree in
+
+0:06:39.6 --> 0:06:43.5
+the thread with that sort of approach as well.
+
+0:06:44.0 --> 0:06:47.8
+Mert, I know you're occasionally in the office with Carla.
+
+0:06:48.0 --> 0:06:51.6
+Is there something more that you would add in terms of next
+
+0:06:51.6 --> 0:06:53.9
+steps or takeaways from her post?
+
+0:06:54.5 --> 0:06:55.9
+No, that was all I had.
+
+0:06:57.3 --> 0:06:57.8
+All right.
+
+0:06:58.1 --> 0:07:01.9
+Next news item titled, Challenges in Rewarding Pool Miners.
+
+0:07:01.9 --> 0:07:06.2
+This was a post by Ethan Tuttle, who posted to Delving a
+
+0:07:06.2 --> 0:07:07.4
+post titled,
+
+0:07:07.8 --> 0:07:12.5
+E-Cash Tides Using Cashew and Stratum V2, which is a bunch
+
+0:07:12.5 --> 0:07:14.7
+of terms in the title.
+
+0:07:15.2 --> 0:07:18.5
+So you have the notion of E-Cash, the Cashew system.
+
+0:07:18.8 --> 0:07:23.3
+You have Tides, which is Ocean's mining pool payout scheme.
+
+0:07:23.7 --> 0:07:27.4
+And then Stratum V2, all sort of intertwined in the title
+
+0:07:27.4 --> 0:07:28.1
+there.
+
+0:07:28.5 --> 0:07:32.4
+Ethan's idea is that mining pools could reward miners using
+
+0:07:32.4 --> 0:07:36.2
+E-Cash tokens instead of the existing schemes that they use
+
+0:07:36.2 --> 0:07:36.5
+now.
+
+0:07:37.0 --> 0:07:40.4
+And that miners could then sell those tokens in the short
+
+0:07:40.4 --> 0:07:43.9
+term or wait for the pool who issued those tokens to mine a
+
+0:07:43.9 --> 0:07:44.5
+block,
+
+0:07:44.6 --> 0:07:48.0
+at which point that pool would then exchange tokens for
+
+0:07:48.0 --> 0:07:50.4
+actual Bitcoin in the form of Satoshis.
+
+0:07:50.9 --> 0:07:54.9
+One issue that was pointed out by Blue Matt here was that
+
+0:07:54.9 --> 0:07:59.4
+given the types of payout schemes that the large existing
+
+0:07:59.4 --> 0:08:01.2
+Bitcoin miners use,
+
+0:08:01.7 --> 0:08:04.8
+those schemes don't really allow for the calculation of
+
+0:08:04.8 --> 0:08:07.7
+payments over shorter time intervals.
+
+0:08:08.5 --> 0:08:10.9
+And so that's one potential struggle that this E-Cash
+
+0:08:10.9 --> 0:08:12.7
+system might have trying to issue.
+
+0:08:12.7 --> 0:08:17.3
+How much E-Cash do you issue if these sort of pool payout
+
+0:08:17.3 --> 0:08:20.0
+scheme algorithms can vary?
+
+0:08:21.0 --> 0:08:24.1
+And someone else pointed out that in Tides that the mining
+
+0:08:24.1 --> 0:08:27.9
+shares that a miner contributes to the pool is actually
+
+0:08:27.9 --> 0:08:29.3
+paid out multiple times.
+
+0:08:29.4 --> 0:08:32.9
+So how would you handle E-Cash issuance in that scenario
+
+0:08:32.9 --> 0:08:36.4
+where potentially you get multiple E-Cash over time,
+
+0:08:36.4 --> 0:08:38.1
+multiple redeems?
+
+0:08:39.5 --> 0:08:43.0
+As part of this news for this week, Dave actually did a
+
+0:08:43.0 --> 0:08:47.7
+pretty long mining pool topic that was added to the Optech
+
+0:08:47.7 --> 0:08:49.0
+index this week.
+
+0:08:49.7 --> 0:08:52.4
+So if you're curious about mining pools and different pay
+
+0:08:52.4 --> 0:08:54.6
+out schemes, take a look at that.
+
+0:08:55.0 --> 0:08:56.3
+I thought that was a great write-up.
+
+0:08:56.9 --> 0:08:58.3
+So I'll pause here, Merch.
+
+0:08:59.2 --> 0:08:59.7
+What do you think?
+
+0:09:01.9 --> 0:09:06.1
+I mean, one of the complaints that people have about mining
+
+0:09:06.1 --> 0:09:11.7
+pools is that the mining pool holds the payout until there
+
+0:09:11.7 --> 0:09:13.0
+'s a threshold reached.
+
+0:09:13.0 --> 0:09:16.1
+That is somewhat mitigated by the first mining pools paying
+
+0:09:16.1 --> 0:09:17.3
+out in Lightning now,
+
+0:09:17.4 --> 0:09:20.3
+which allows way smaller amounts to be paid out fee
+
+0:09:20.3 --> 0:09:21.4
+efficiently.
+
+0:09:22.7 --> 0:09:27.0
+And so far, I think it's slightly preferable to pay out to
+
+0:09:27.0 --> 0:09:31.5
+E-Cash immediately because the user now has an E-Cash token
+
+0:09:31.5 --> 0:09:35.9
+and they can trade that among each other already or among
+
+0:09:35.9 --> 0:09:40.8
+other parties that are willing to trust the mining pool for
+
+0:09:40.8 --> 0:09:42.2
+the counter.
+
+0:09:42.9 --> 0:09:45.2
+Well, they are a counterparty to all the E-Cash tokens,
+
+0:09:45.2 --> 0:09:45.7
+right?
+
+0:09:45.7 --> 0:09:51.6
+But it sounds like it's not the most pressing problem that
+
+0:09:51.6 --> 0:09:53.8
+mining pools have.
+
+0:09:54.4 --> 0:09:59.7
+First, I think that is that pay per share is basically the
+
+0:09:59.7 --> 0:10:04.9
+most attractive way to get paid out as a miner because you
+
+0:10:04.9 --> 0:10:09.9
+don't have to depend on the luck of the mining pool.
+
+0:10:10.0 --> 0:10:12.7
+You get paid regardless of whether they find a block or not
+
+0:10:12.7 --> 0:10:12.9
+.
+
+0:10:13.6 --> 0:10:17.5
+But on the other hand, you need to have significant cash
+
+0:10:17.5 --> 0:10:21.8
+reserves as a mining pool in order to give this sort of
+
+0:10:21.8 --> 0:10:25.9
+advanced payment before you even find a block.
+
+0:10:26.7 --> 0:10:30.8
+So it's been something that has been supporting the bigger
+
+0:10:30.8 --> 0:10:34.3
+mining pools and especially Antpool has used to its
+
+0:10:34.3 --> 0:10:39.2
+advantage because Antpool is actually paying out the
+
+0:10:39.2 --> 0:10:43.6
+expected value almost without fees in PPS.
+
+0:10:43.6 --> 0:10:52.0
+So it's using this advanced payment method, but not taking
+
+0:10:52.0 --> 0:10:58.5
+a fee for that or making it less attractive.
+
+0:10:59.3 --> 0:11:00.6
+There's no trade-off.
+
+0:11:01.2 --> 0:11:04.5
+So everybody's been getting the best deal if they mine with
+
+0:11:04.5 --> 0:11:06.4
+Antpool economically.
+
+0:11:06.4 --> 0:11:09.4
+So, yeah, I don't know.
+
+0:11:09.9 --> 0:11:13.4
+There seem to be a lot of difficult issues there, and I'm
+
+0:11:13.4 --> 0:11:17.4
+not sure E-Cash addresses the most pressing ones.
+
+0:11:18.5 --> 0:11:22.0
+And Merch, actually, we're announcing some of it later, but
+
+0:11:22.0 --> 0:11:26.4
+there's some lightning payout from mining pools, and now we
+
+0:11:26.4 --> 0:11:28.6
+'re talking about E-Cash.
+
+0:11:28.6 --> 0:11:30.6
+Are you aware?
+
+0:11:30.9 --> 0:11:35.1
+I didn't see the word reorg in any of this delving post,
+
+0:11:35.1 --> 0:11:39.0
+but how would something like that be handled?
+
+0:11:39.6 --> 0:11:40.5
+I'm not sure.
+
+0:11:42.0 --> 0:11:45.0
+I think that most of the mining pool calculation happens
+
+0:11:45.0 --> 0:11:50.2
+within like 100 blocks or so from the mining pool getting
+
+0:11:50.2 --> 0:11:54.5
+the share and then seeing how much fees they collected and
+
+0:11:54.5 --> 0:11:55.6
+so forth.
+
+0:11:55.6 --> 0:11:58.8
+So there's actually significant issues around trying to
+
+0:11:58.8 --> 0:12:01.8
+figure out whether the mining pool fairly paid you in the
+
+0:12:01.8 --> 0:12:02.8
+first place.
+
+0:12:03.0 --> 0:12:07.0
+I'm not sure whether a reorg would complicate this
+
+0:12:07.0 --> 0:12:12.0
+significantly because either way, you have to basically
+
+0:12:12.0 --> 0:12:16.4
+wait a day or so until you know how much you finally got
+
+0:12:16.4 --> 0:12:17.3
+paid.
+
+0:12:18.0 --> 0:12:20.9
+And a reorg would at that point also be a day in the past.
+
+0:12:21.6 --> 0:12:25.5
+Antoine, Tony, or Andrew, if you guys have any comments on
+
+0:12:25.5 --> 0:12:28.9
+this E-Cash mining pool discussion or our previous
+
+0:12:28.9 --> 0:12:32.7
+discussion on upgrading lightning channels, feel free to
+
+0:12:32.7 --> 0:12:34.6
+chime in as we progress here.
+
+0:12:35.7 --> 0:12:37.2
+Merch, anything else on this topic?
+
+0:12:37.6 --> 0:12:37.9
+Great.
+
+0:12:38.5 --> 0:12:39.0
+All right.
+
+0:12:39.3 --> 0:12:43.1
+Next news item titled Discussion About PSPTs for Silent Pay
+
+0:12:43.1 --> 0:12:43.9
+ments.
+
+0:12:43.9 --> 0:12:47.9
+This discussion was spurred by Josie Baker, who posted to
+
+0:12:47.9 --> 0:12:52.1
+Delving Bitcoin about PSPT extensions for silent payments
+
+0:12:52.1 --> 0:12:56.0
+and cited a draft by our special guest, Andrew Toth.
+
+0:12:56.6 --> 0:12:59.4
+Andrew, do you want to explain briefly silent payments and
+
+0:12:59.4 --> 0:13:02.5
+then maybe some of the work you've done on the
+
+0:13:02.5 --> 0:13:05.5
+specification and what exactly we're trying to achieve here
+
+0:13:05.5 --> 0:13:05.9
+?
+
+0:13:07.1 --> 0:13:07.5
+Yeah, sure.
+
+0:13:07.6 --> 0:13:08.0
+Thank you.
+
+0:13:08.9 --> 0:13:12.8
+So silent payments is a way that you can just share a
+
+0:13:12.8 --> 0:13:17.1
+static address and it creates a new output that can't be
+
+0:13:17.1 --> 0:13:19.6
+tracked on the blockchain.
+
+0:13:19.8 --> 0:13:23.4
+Basically, you need the private keys to be able to
+
+0:13:23.4 --> 0:13:27.1
+determine which outputs are yours, right?
+
+0:13:27.2 --> 0:13:31.4
+And so it solves a lot of the problems that I think a lot
+
+0:13:31.4 --> 0:13:33.0
+of wallets have.
+
+0:13:33.0 --> 0:13:36.4
+Like one of the major UX problems with Bitcoin for new
+
+0:13:36.4 --> 0:13:40.3
+users is that they expect like their address won't change,
+
+0:13:40.3 --> 0:13:41.1
+right?
+
+0:13:41.1 --> 0:13:43.3
+They think that they have this mental model that it's like
+
+0:13:43.3 --> 0:13:43.9
+an account.
+
+0:13:44.8 --> 0:13:48.9
+And so like you can see this, like I know Trust Wallet even
+
+0:13:48.9 --> 0:13:52.8
+disabled the fact that you could reuse addresses.
+
+0:13:52.8 --> 0:13:58.7
+So when I saw silent payments, I was like, this is a huge
+
+0:13:58.7 --> 0:14:04.0
+UX boon for a lot of wallets because it's going to let us
+
+0:14:04.0 --> 0:14:06.9
+just show a single static address.
+
+0:14:07.1 --> 0:14:10.8
+And users can use that forever and never have any of their
+
+0:14:10.8 --> 0:14:12.2
+payments linked.
+
+0:14:14.0 --> 0:14:19.1
+And so when I saw this, I reached out to Josie and I asked
+
+0:14:19.1 --> 0:14:25.3
+him like, how can we basically get this into PSPTs?
+
+0:14:25.3 --> 0:14:27.5
+And so I jumped ahead of it there.
+
+0:14:27.6 --> 0:14:29.5
+But like basically I was thinking like, how can I get this
+
+0:14:29.5 --> 0:14:30.2
+into Exodus Wallet?
+
+0:14:31.0 --> 0:14:34.7
+And the first step would be to enable spending support,
+
+0:14:34.7 --> 0:14:35.4
+right?
+
+0:14:35.5 --> 0:14:38.7
+Because you need for a lot of wallets, you'll need ubiqu
+
+0:14:38.7 --> 0:14:42.2
+itous spending support before you can before like they'll
+
+0:14:42.2 --> 0:14:44.9
+even consider adding receiving support.
+
+0:14:45.7 --> 0:14:48.2
+And so also like they won't see an immediate benefit by
+
+0:14:48.2 --> 0:14:50.4
+adding spending support either.
+
+0:14:50.4 --> 0:14:54.2
+So we'll have to make it a very easy sell for them to add
+
+0:14:54.2 --> 0:14:55.2
+sending.
+
+0:14:56.1 --> 0:14:58.1
+So not spending, sending support, right?
+
+0:14:58.2 --> 0:15:00.0
+So to pay to an output.
+
+0:15:00.9 --> 0:15:05.6
+So a lot of libraries, like for example, Exodus uses
+
+0:15:05.6 --> 0:15:12.3
+Bitcoin JS Lib, but I know BDK also, they use PSPTs
+
+0:15:12.3 --> 0:15:17.9
+internally to represent like a transaction that's not yet
+
+0:15:17.9 --> 0:15:19.7
+ready to be sent.
+
+0:15:19.7 --> 0:15:21.2
+So it's still be constructed.
+
+0:15:21.6 --> 0:15:27.6
+And so to allow sending to something to be ubiquitous, we
+
+0:15:27.6 --> 0:15:30.9
+need to add support to PSPTs.
+
+0:15:31.6 --> 0:15:34.7
+And so when I was looking at the PSPT spec, one of the
+
+0:15:34.7 --> 0:15:39.1
+requirements was that like every output that's added has to
+
+0:15:39.1 --> 0:15:41.2
+have an output script.
+
+0:15:41.2 --> 0:15:45.9
+And that's fundamentally opposed to BIP 352, whereas you
+
+0:15:45.9 --> 0:15:50.0
+don't know what the output script is until you are ready to
+
+0:15:50.0 --> 0:15:51.5
+sign basically.
+
+0:15:52.0 --> 0:15:53.2
+So I reached out to Josie.
+
+0:15:53.3 --> 0:15:57.4
+I was like, how can we get this into the PSPT spec?
+
+0:15:57.6 --> 0:16:02.1
+And we started discussing how we could add it.
+
+0:16:02.1 --> 0:16:07.9
+And so I fleshed out a draft for how we would have to
+
+0:16:07.9 --> 0:16:09.2
+modify it.
+
+0:16:09.2 --> 0:16:13.5
+And basically to send to silent payment addresses, we would
+
+0:16:13.5 --> 0:16:17.6
+probably have to upgrade to PSPT version 3 because it is
+
+0:16:17.6 --> 0:16:22.1
+backwards incompatible for the reasons I stated, because it
+
+0:16:22.1 --> 0:16:25.4
+doesn't have like you can't, you have to be able to add an
+
+0:16:25.4 --> 0:16:28.3
+output with just the silent payment code instead of the
+
+0:16:28.3 --> 0:16:29.0
+output.
+
+0:16:29.0 --> 0:16:30.4
+And it needs to be computed after.
+
+0:16:31.4 --> 0:16:34.6
+And then there's also some other things because BIP 352
+
+0:16:34.6 --> 0:16:38.2
+doesn't allow you to add inputs that are spending from
+
+0:16:38.2 --> 0:16:40.2
+future SegWit versions.
+
+0:16:40.5 --> 0:16:44.8
+And it doesn't allow you to spend inputs that have anyone
+
+0:16:44.8 --> 0:16:46.4
+can pay SIG hash.
+
+0:16:46.6 --> 0:16:49.5
+But these are things that are compatible with earlier
+
+0:16:49.5 --> 0:16:50.7
+versions of PSPT.
+
+0:16:50.7 --> 0:16:54.2
+So we need to basically have a way to enforce mutual
+
+0:16:54.2 --> 0:16:58.4
+exclusion between those two things if you're adding silent
+
+0:16:58.4 --> 0:16:59.9
+payment outputs.
+
+0:17:01.1 --> 0:17:04.9
+And then also there needs to be basically a role where you
+
+0:17:04.9 --> 0:17:07.5
+have all the private keys.
+
+0:17:07.9 --> 0:17:10.9
+So like right now there's an updater that adds things but
+
+0:17:10.9 --> 0:17:13.5
+doesn't have access to the private keys.
+
+0:17:13.9 --> 0:17:16.3
+And there's a signer which may only have access to a
+
+0:17:16.3 --> 0:17:19.1
+private key of the index it's trying to sign.
+
+0:17:19.6 --> 0:17:22.1
+Sorry, I've been going on for a while.
+
+0:17:22.8 --> 0:17:24.0
+Merch, did you have something you want to say?
+
+0:17:24.9 --> 0:17:28.3
+You kind of started talking about my question I was sitting
+
+0:17:28.3 --> 0:17:28.8
+on.
+
+0:17:28.9 --> 0:17:30.5
+So I am curious.
+
+0:17:32.4 --> 0:17:34.8
+Basically, you can only calculate the correct output script
+
+0:17:34.8 --> 0:17:38.0
+at the point that you know all the inputs.
+
+0:17:38.2 --> 0:17:42.5
+And all of the participants that are contributing inputs
+
+0:17:42.5 --> 0:17:47.1
+need to contribute their private keys at some stage of this
+
+0:17:47.1 --> 0:17:51.1
+in order to calculate the elliptic curve, Diffie-Hellman.
+
+0:17:52.0 --> 0:17:53.4
+So I was curious.
+
+0:17:53.4 --> 0:17:58.0
+In your current draft, it sounds like you can only send to
+
+0:17:58.0 --> 0:18:02.9
+silent payment outputs if there's only a single entity that
+
+0:18:02.9 --> 0:18:05.3
+creates the transaction.
+
+0:18:06.4 --> 0:18:10.3
+That sort of runs counter to the idea of PSPT in that it is
+
+0:18:10.3 --> 0:18:14.6
+a format that makes it much easier to have multiple senders
+
+0:18:14.6 --> 0:18:16.0
+in a transaction.
+
+0:18:16.5 --> 0:18:22.6
+Is there a way that you can keep it private in order, like,
+
+0:18:22.6 --> 0:18:28.1
+who the silent payment recipient is while creating a
+
+0:18:28.1 --> 0:18:32.3
+transaction with multiple senders?
+
+0:18:33.7 --> 0:18:34.7
+Yeah, yeah.
+
+0:18:34.7 --> 0:18:38.3
+So first of all, like, you can actually have other people
+
+0:18:38.3 --> 0:18:42.5
+add inputs after you compute technically, because you can
+
+0:18:42.5 --> 0:18:46.6
+add inputs that are not the, that are not lexicographically
+
+0:18:46.6 --> 0:18:48.8
+the first input.
+
+0:18:48.8 --> 0:18:51.3
+And that so they won't change the input hash.
+
+0:18:51.3 --> 0:18:55.3
+And also they are not like, like a pay to tap root that,
+
+0:18:55.3 --> 0:18:59.8
+that has a, the, the, that can, that doesn't have a private
+
+0:18:59.8 --> 0:19:00.6
+key.
+
+0:19:02.0 --> 0:19:05.1
+And also like other inputs, like, like multi-sig and things
+
+0:19:05.1 --> 0:19:06.9
+can be added as well.
+
+0:19:06.9 --> 0:19:10.9
+But yeah, to your question exactly, like, can we, can we,
+
+0:19:10.9 --> 0:19:14.5
+like, so, so PSPT is also kind of just used as like a Swiss
+
+0:19:14.5 --> 0:19:18.5
+army knife for, for Bitcoin libraries to, to create their,
+
+0:19:18.5 --> 0:19:21.0
+to create their transaction.
+
+0:19:21.0 --> 0:19:24.7
+So it doesn't necessarily have to be that, that you have to
+
+0:19:24.7 --> 0:19:27.3
+pass it around to different parties.
+
+0:19:27.3 --> 0:19:32.0
+But to do support that, Josie did mention on the discussion
+
+0:19:32.0 --> 0:19:36.6
+there that, that we could have, like, that, that signers
+
+0:19:36.6 --> 0:19:42.5
+could contribute a, a, a, basically ECDH, ECDH share, which
+
+0:19:42.5 --> 0:19:46.0
+would be like the, a Diffie-Hellman, like, signature
+
+0:19:46.0 --> 0:19:48.4
+multiplied by the, the spend key.
+
+0:19:48.4 --> 0:19:51.8
+And they could all return that as well.
+
+0:19:52.7 --> 0:19:55.2
+And so that, that is one solution we could do.
+
+0:19:55.3 --> 0:20:00.2
+I think that will make, make the protocol quite a bit more
+
+0:20:00.2 --> 0:20:02.8
+complex in the PSPT though.
+
+0:20:02.9 --> 0:20:04.7
+But yeah, it was definitely something we should explore.
+
+0:20:06.0 --> 0:20:10.8
+So basically everybody that contributes an input, if it's
+
+0:20:10.8 --> 0:20:16.4
+multiple parties would have to attach their ECDH share, ell
+
+0:20:16.4 --> 0:20:18.7
+iptic curve Diffie-Hellman share.
+
+0:20:18.7 --> 0:20:22.6
+And then anyone that wants to add silent payment outputs
+
+0:20:22.6 --> 0:20:26.5
+could use all of the ECDH shares to calculate the correct
+
+0:20:26.5 --> 0:20:28.5
+output script and add it.
+
+0:20:29.1 --> 0:20:32.7
+And nobody would be the wiser because at that point, then
+
+0:20:32.7 --> 0:20:37.1
+it would look the same as any other pay to tap root to all
+
+0:20:37.1 --> 0:20:40.5
+the other PSPT, PSPT collaborators.
+
+0:20:40.5 --> 0:20:41.5
+Is that right?
+
+0:20:41.5 --> 0:20:42.5
+Did I understand it right?
+
+0:20:42.5 --> 0:20:44.5
+Yeah, that, that sounds right to me.
+
+0:20:44.5 --> 0:20:48.0
+How has feedback been so far, Andrew?
+
+0:20:48.0 --> 0:20:49.0
+Andrew?
+
+0:20:49.0 --> 0:20:53.0
+I haven't, I haven't shared it too widely yet.
+
+0:20:53.0 --> 0:20:55.5
+It was still a pretty rough draft.
+
+0:20:55.5 --> 0:20:57.9
+I didn't expect to get this much attention from, from a big
+
+0:20:57.9 --> 0:21:01.3
+one optic about it yet, but I will be sharing it in, in the
+
+0:21:01.3 --> 0:21:04.9
+silent payments IRC channel as well to get some more
+
+0:21:04.9 --> 0:21:05.9
+feedback.
+
+0:21:05.9 --> 0:21:09.4
+But it would be, it would be great to start moving, moving
+
+0:21:09.4 --> 0:21:13.0
+this forward so we can get, we can get ubiquitous sending
+
+0:21:13.0 --> 0:21:15.4
+support throughout the ecosystem.
+
+0:21:17.3 --> 0:21:18.5
+Thanks for working on this.
+
+0:21:18.5 --> 0:21:19.3
+I'm super excited.
+
+0:21:20.5 --> 0:21:22.1
+Andrew, you're, you're welcome to stay on.
+
+0:21:22.1 --> 0:21:24.5
+I think we have a PR that you're the author of later.
+
+0:21:24.5 --> 0:21:28.0
+If, if schedules allow, we'd love to keep you on to explain
+
+0:21:28.0 --> 0:21:28.5
+that.
+
+0:21:28.5 --> 0:21:29.8
+If, if not, we understand.
+
+0:21:30.6 --> 0:21:35.2
+Next, next news item proposed mini script BIP.
+
+0:21:35.9 --> 0:21:39.5
+This is a Bitcoin dev mailing list post from Ava Chow about
+
+0:21:39.5 --> 0:21:41.5
+a draft BIP for mini script.
+
+0:21:41.5 --> 0:21:48.3
+Um, and that draft BIP is actually, uh, heavily authored by
+
+0:21:48.3 --> 0:21:51.2
+our special guest, Antoine.
+
+0:21:51.2 --> 0:21:54.2
+Antoine, was there not already a mini script BIP?
+
+0:21:54.2 --> 0:21:55.2
+What's going on here?
+
+0:21:55.2 --> 0:21:58.2
+I think Merch wants to say something first.
+
+0:21:58.2 --> 0:21:59.0
+Go ahead, Merch.
+
+0:21:59.0 --> 0:22:00.0
+Hmm.
+
+0:22:00.0 --> 0:22:01.2
+I think he's been down.
+
+0:22:01.2 --> 0:22:02.2
+Down.
+
+0:22:02.2 --> 0:22:03.2
+Yeah.
+
+0:22:03.2 --> 0:22:05.2
+We might have lost Merch.
+
+0:22:05.2 --> 0:22:06.2
+All right.
+
+0:22:06.2 --> 0:22:08.3
+Well, uh, why don't you go?
+
+0:22:08.3 --> 0:22:09.8
+I'll work on this with him.
+
+0:22:09.8 --> 0:22:10.8
+Yeah.
+
+0:22:10.8 --> 0:22:11.8
+Cool.
+
+0:22:11.8 --> 0:22:16.6
+Um, so now there was no BIP yet, uh, because nobody
+
+0:22:16.6 --> 0:22:18.9
+basically did it yet.
+
+0:22:18.9 --> 0:22:24.7
+Um, however, the specifications for mini script have been
+
+0:22:24.7 --> 0:22:28.0
+used in production for quite a while.
+
+0:22:28.0 --> 0:22:33.2
+Um, so now, uh, the implementation as part of IHPD script
+
+0:22:33.2 --> 0:22:39.2
+tools have been implemented in Bitcoin core for two years,
+
+0:22:39.2 --> 0:22:40.5
+I think.
+
+0:22:40.5 --> 0:22:43.8
+And they've been adapted to the pro as well.
+
+0:22:43.8 --> 0:22:50.5
+So all the elements in order to have a BIP as part of the
+
+0:22:50.5 --> 0:22:58.2
+standard Bitcoin standard development, uh, was already, but
+
+0:22:58.2 --> 0:23:03.0
+just nobody took care of actually writing, uh, a BIP and
+
+0:23:03.0 --> 0:23:04.4
+proposing it.
+
+0:23:04.4 --> 0:23:10.2
+So Eva stepped up a little while ago and started writing
+
+0:23:10.2 --> 0:23:15.4
+the backbone of the, of the BIP in media wiki based on
+
+0:23:15.4 --> 0:23:17.4
+Peter Willis websites.
+
+0:23:17.4 --> 0:23:23.3
+And, uh, uh, we sat down, uh, the three of us, uh, uh, Eva
+
+0:23:23.3 --> 0:23:28.5
+and I, during a recent, uh, call dev, I think it was in
+
+0:23:28.5 --> 0:23:34.0
+March and decided what we actually wanted to include into
+
+0:23:34.0 --> 0:23:35.4
+the BIP.
+
+0:23:35.4 --> 0:23:41.2
+because Peter's website was more trying to give the
+
+0:23:41.2 --> 0:23:46.4
+intuition behind how mini-scripts was designed
+
+0:23:46.4 --> 0:23:49.2
+and as you would read through the website, as you would
+
+0:23:49.2 --> 0:23:51.1
+scroll down through the website,
+
+0:23:51.1 --> 0:23:54.9
+you would go through each section and it would mix the
+
+0:23:54.9 --> 0:23:57.8
+specifications of the language with
+
+0:23:57.8 --> 0:24:04.6
+the duration for each of the sections. So for instance, you
+
+0:24:04.6 --> 0:24:05.8
+would go first, you would
+
+0:24:07.0 --> 0:24:11.6
+go with the definition of the fragments of each mini-script
+
+0:24:11.6 --> 0:24:13.5
+fragments and its corresponding
+
+0:24:13.5 --> 0:24:18.0
+Bitcoin scripts. Then you would go on with the type system,
+
+0:24:18.0 --> 0:24:21.1
+which describes why we have a type
+
+0:24:21.1 --> 0:24:26.4
+system at all. Then we'd discuss the resource limitations,
+
+0:24:26.4 --> 0:24:29.4
+if I remember correctly, and then
+
+0:24:29.4 --> 0:24:34.6
+we would tackle the malleability properties and then go on
+
+0:24:34.6 --> 0:24:38.3
+about defining additions to the typing system
+
+0:24:38.9 --> 0:24:44.7
+for enforcing malleability properties. And so it made a lot
+
+0:24:44.7 --> 0:24:46.9
+of sense to a reader trying to learn
+
+0:24:46.9 --> 0:24:50.3
+about mini-scripts, but maybe it was not the most efficient
+
+0:24:50.3 --> 0:24:53.0
+approach for someone interested into
+
+0:24:53.0 --> 0:24:56.5
+implementing the specifications of mini-script. So the
+
+0:24:56.5 --> 0:25:00.7
+approach that we agreed upon during when we sat
+
+0:25:00.7 --> 0:25:05.2
+down at Core Dev was to basically take all the
+
+0:25:05.2 --> 0:25:10.0
+specifications and put all the specification at the
+
+0:25:10.0 --> 0:25:11.9
+beginning of the beginning of the beep. So we are going to
+
+0:25:11.9 --> 0:25:17.0
+have both tables for the base type system and the
+
+0:25:17.0 --> 0:25:20.8
+many-ability type system and strip out all the rational,
+
+0:25:20.8 --> 0:25:24.1
+which is going to be in a second section,
+
+0:25:24.1 --> 0:25:30.2
+in the rational section of the beep afterwards. So yeah,
+
+0:25:30.2 --> 0:25:33.0
+that's basically the idea behind the beep. That's
+
+0:25:33.0 --> 0:25:40.4
+Peter's website written down in a beep format by Ava and
+
+0:25:40.4 --> 0:25:47.0
+trying to format it more like a beep rather than a website.
+
+0:25:47.0 --> 0:25:51.0
+Other than the reorganizing of the content and
+
+0:25:51.0 --> 0:25:53.7
+specification, you mentioned sort of separating
+
+0:25:53.7 --> 0:25:57.3
+rationale from the actual specification itself. Are there
+
+0:25:57.3 --> 0:26:01.5
+deltas from this beep to what people may be
+
+0:26:01.5 --> 0:26:04.9
+familiar with in terms of using mini-script or is it really
+
+0:26:04.9 --> 0:26:07.3
+just documenting what we have today?
+
+0:26:08.0 --> 0:26:11.4
+It's only documenting what we have today for anything
+
+0:26:11.4 --> 0:26:15.0
+meaningful. The specifications of mini-script do not
+
+0:26:15.0 --> 0:26:22.3
+change. Whether it is the old P2WSH specifications or the
+
+0:26:22.3 --> 0:26:27.6
+newer-ish type-pro specifications, no specification
+
+0:26:27.6 --> 0:26:32.4
+changed. We only maybe changed the wording of one sentence
+
+0:26:32.4 --> 0:26:35.3
+or two in order to better explain the
+
+0:26:35.3 --> 0:26:39.4
+irrational, but no, nothing substantial changed.
+
+0:26:39.4 --> 0:26:41.0
+Marc, do we have you back?
+
+0:26:41.0 --> 0:26:42.2
+Marc? I think so.
+
+0:26:42.2 --> 0:26:46.1
+Marc- As a BIP editor, what are your thoughts on this
+
+0:26:46.1 --> 0:26:47.0
+proposed BIP?
+
+0:26:47.0 --> 0:26:50.5
+Marc- Well, I guess I'll have to read it and then
+
+0:26:50.5 --> 0:26:54.3
+presumably merge it pretty soon.
+
+0:26:55.9 --> 0:26:59.3
+I mean, I think it's a well-established idea that has been
+
+0:26:59.3 --> 0:27:01.8
+discussed a lot. There's already a few
+
+0:27:01.8 --> 0:27:04.9
+implementations and so forth. So I don't anticipate that
+
+0:27:04.9 --> 0:27:07.8
+this one will be either controversial or need a
+
+0:27:07.8 --> 0:27:09.0
+long time to get merged.
+
+0:27:09.0 --> 0:27:14.1
+Marc- Excellent. Antoine, anything else interesting outside
+
+0:27:14.1 --> 0:27:15.3
+of this BIP in the
+
+0:27:15.3 --> 0:27:18.3
+mini-script world or some of the work that you guys are
+
+0:27:18.3 --> 0:27:20.6
+doing on Liana at Wizard Sardine?
+
+0:27:20.6 --> 0:27:27.8
+Marc- Not on the top of my head, but maybe Salvatore, not
+
+0:27:27.8 --> 0:27:29.9
+very recently, but a while ago,
+
+0:27:29.9 --> 0:27:34.1
+maybe six months ago, he posted about how to determin
+
+0:27:34.1 --> 0:27:38.5
+istically derive the internal key for a
+
+0:27:38.5 --> 0:27:43.5
+taproot descriptor, which has no key pass spent. So let's
+
+0:27:43.5 --> 0:27:47.5
+say we have, so we use it in Liana. So I'm
+
+0:27:47.5 --> 0:27:50.5
+going to take the example for Liana and it's implemented in
+
+0:27:50.5 --> 0:27:53.1
+Ledger as well. Let's say you have
+
+0:27:53.1 --> 0:27:59.8
+a simple Liana wallet, which is a two out of three, which
+
+0:27:59.8 --> 0:28:03.7
+after one year degrades into a two out of five.
+
+0:28:03.7 --> 0:28:07.8
+And you do not have music support yet. So you are using
+
+0:28:07.8 --> 0:28:11.8
+script-based multi-sig. So you're going to end up with,
+
+0:28:11.8 --> 0:28:17.0
+well, depending on your compilation, two or more branches
+
+0:28:17.0 --> 0:28:20.2
+or maybe one, but it's not happening. So
+
+0:28:20.2 --> 0:28:23.9
+two or more branches in your taproot. So to make it simple,
+
+0:28:23.9 --> 0:28:26.3
+let's say you have one branch without a
+
+0:28:26.3 --> 0:28:31.5
+time lock and two out of three multi-sig and a second tap
+
+0:28:31.5 --> 0:28:34.5
+root branch with a time lock of one year
+
+0:28:35.0 --> 0:28:39.1
+since the output was created plus, what did I say? Two out
+
+0:28:39.1 --> 0:28:43.8
+of five. In this case, you need to find an
+
+0:28:43.8 --> 0:28:47.6
+internal key for the taproot output, such as when you're
+
+0:28:47.6 --> 0:28:50.6
+going to verify your descriptor on your,
+
+0:28:50.6 --> 0:28:54.5
+on your signer, the signer can verify that the internal key
+
+0:28:54.5 --> 0:28:57.8
+is unspendable. Otherwise, since the,
+
+0:28:57.8 --> 0:29:00.6
+the, the threat model usually when you're using this type
+
+0:29:00.6 --> 0:29:02.4
+of wallet and when you're using a signing
+
+0:29:02.4 --> 0:29:05.6
+device at all, it's that you should not trust information
+
+0:29:05.6 --> 0:29:08.1
+displayed on your, on your laptop.
+
+0:29:08.1 --> 0:29:11.0
+So you're going to verify the information on your signer
+
+0:29:11.0 --> 0:29:13.4
+and your signer needs to display to you.
+
+0:29:13.4 --> 0:29:17.3
+That's a taproot output, but feel not, it's not spendable
+
+0:29:17.3 --> 0:29:18.6
+through the key path.
+
+0:29:19.5 --> 0:29:23.8
+I checked that and how you, as a signer on the firmware,
+
+0:29:23.8 --> 0:29:27.8
+how can you check that is that you need a
+
+0:29:27.8 --> 0:29:32.3
+deterministic way of deriving the internal key from a, and
+
+0:29:32.3 --> 0:29:36.0
+nothing, nothing up my sleeve points on the
+
+0:29:36.0 --> 0:29:39.8
+curve. And you want more properties. You want, actually
+
+0:29:39.8 --> 0:29:41.9
+there's a celebratory in the room.
+
+0:29:43.2 --> 0:29:44.1
+He could speak to that.
+
+0:29:44.1 --> 0:29:48.2
+We invited him. So maybe he's, maybe he's indisposed right
+
+0:29:48.2 --> 0:29:48.7
+now.
+
+0:29:48.7 --> 0:29:50.8
+I think he's just listening.
+
+0:29:50.8 --> 0:29:52.7
+Yeah, he's listening.
+
+0:29:52.7 --> 0:29:58.5
+So yes. And, and you, you could want more properties. So
+
+0:29:58.5 --> 0:30:03.6
+let's say, so in, in BIP340 or BIP341,
+
+0:30:03.6 --> 0:30:06.8
+I think it's in BIP340. I don't remember. Basically there
+
+0:30:06.8 --> 0:30:10.4
+is a, a nursing up my sleeve points used in,
+
+0:30:10.4 --> 0:30:14.0
+in the BIPs, in the taproot BIPs, one of the three. And you
+
+0:30:14.0 --> 0:30:17.6
+could just say, I'm always going to use this
+
+0:30:18.2 --> 0:30:21.1
+point as the internal key for, so that it's easy for the
+
+0:30:21.1 --> 0:30:25.0
+signing device to check that it's a nursing up my sleeve.
+
+0:30:25.5 --> 0:30:29.1
+Obviously that's bad because then all your taproot spans
+
+0:30:29.1 --> 0:30:32.2
+are going to have the same internal key and
+
+0:30:32.2 --> 0:30:36.9
+it's going to be obvious on chain. Uh, so you need some
+
+0:30:36.9 --> 0:30:41.6
+sort of randomization of, of the internal key, but you
+
+0:30:41.6 --> 0:30:45.8
+don't want more data to backup. So you need, yeah. So you
+
+0:30:45.8 --> 0:30:48.7
+need to find a way to derive a, a different
+
+0:30:48.7 --> 0:30:54.6
+internal key for each descriptor without ideally, without,
+
+0:30:54.6 --> 0:30:57.8
+uh, uncovering the user with more data to
+
+0:30:57.8 --> 0:31:01.2
+backup, to retrieve the outputs, uh, in the future where
+
+0:31:01.2 --> 0:31:05.8
+they recover from the descriptors. So, so Salvatore
+
+0:31:05.8 --> 0:31:10.1
+came up with a scheme, which has all these properties, uh,
+
+0:31:10.1 --> 0:31:12.8
+using his wallet for it C BIP,
+
+0:31:12.8 --> 0:31:16.0
+which is a subset of descriptors, uh, specifically in the
+
+0:31:16.0 --> 0:31:18.5
+context of being used by hardware signers.
+
+0:31:18.5 --> 0:31:22.0
+So yeah, that's interesting and slightly related to, to
+
+0:31:22.0 --> 0:31:23.0
+manuscript.
+
+0:31:23.0 --> 0:31:26.8
+Awesome. I'm glad I asked you that question. Thanks for,
+
+0:31:26.8 --> 0:31:27.9
+for jumping into that.
+
+0:31:27.9 --> 0:31:30.9
+Murch, did you have any follow-up on this news item?
+
+0:31:30.9 --> 0:31:32.1
+I do not.
+
+0:31:32.1 --> 0:31:35.4
+Antoine, thanks for joining us. You're welcome to stay on
+
+0:31:35.4 --> 0:31:37.0
+for the rest of the newsletter. If you
+
+0:31:37.0 --> 0:31:39.1
+need to drop, we understand. Cheers.
+
+0:31:39.1 --> 0:31:44.5
+Last news item this week titled channel value pegging. Tony
+
+0:31:44.5 --> 0:31:46.0
+, you posted to delving about a
+
+0:31:46.0 --> 0:31:49.2
+proposal and some code for stable channels. I guess the
+
+0:31:49.2 --> 0:31:51.4
+motivation for stable channels is
+
+0:31:51.4 --> 0:31:54.6
+somewhat this, uh, notion of the terminology of stable coin
+
+0:31:54.6 --> 0:31:57.1
+, but maybe you, you want to, uh,
+
+0:31:57.1 --> 0:32:00.9
+explain the idea of what is a stable channel and then we
+
+0:32:00.9 --> 0:32:03.2
+can jump into some of the mechanics behind it.
+
+0:32:04.6 --> 0:32:07.4
+Great. Thanks guys for having me. So that's right. This
+
+0:32:07.4 --> 0:32:10.2
+project is an open source project called
+
+0:32:10.2 --> 0:32:14.9
+stable channels and the overall goal or motivation is to
+
+0:32:14.9 --> 0:32:19.4
+bring more stability like tools similar to stable
+
+0:32:19.4 --> 0:32:24.5
+coins to the Bitcoin network. Um, stable coins themselves
+
+0:32:24.5 --> 0:32:27.4
+are tremendously profitable. I mean,
+
+0:32:27.4 --> 0:32:33.8
+uh, uh, popular and profitable. Um, but, um, the, a big
+
+0:32:33.8 --> 0:32:36.2
+problem with Bitcoin is the price volatility.
+
+0:32:36.2 --> 0:32:39.0
+And so I think that this way it's some users from getting
+
+0:32:39.0 --> 0:32:41.3
+involved in, uh, in Bitcoin. And so I was
+
+0:32:41.3 --> 0:32:45.2
+just thinking about other ways that we can offer stability
+
+0:32:45.2 --> 0:32:48.2
+to users, you know, stability of purchasing
+
+0:32:48.2 --> 0:32:51.7
+power, stability of store value, uh, similar to what, um,
+
+0:32:51.7 --> 0:32:54.2
+holding your money in the us dollar or another,
+
+0:32:54.7 --> 0:32:59.1
+some other fiat currencies can give us. So, um, stable
+
+0:32:59.1 --> 0:33:01.8
+channels, the TLDR is that it matches up
+
+0:33:01.8 --> 0:33:06.7
+stability, um, seekers. So that's the stable, I call them
+
+0:33:06.7 --> 0:33:09.4
+stable receivers and they want the stable us
+
+0:33:09.4 --> 0:33:12.8
+dollar on their side of the channel and stability providers
+
+0:33:12.8 --> 0:33:14.6
+. And they are willing to take the
+
+0:33:14.6 --> 0:33:18.4
+volatility of the stable receiver or provide the stability
+
+0:33:18.4 --> 0:33:21.0
+as a service to the stable receiver. And
+
+0:33:21.0 --> 0:33:24.6
+then we create a, um, a dual funded channel. We'd create a
+
+0:33:24.6 --> 0:33:26.9
+dual funded channel with these two types
+
+0:33:26.9 --> 0:33:31.2
+of users. And we settle sets very frequently so that we
+
+0:33:31.2 --> 0:33:35.6
+keep the stable users stable in dollar terms
+
+0:33:35.6 --> 0:33:38.8
+on his or her side of the channel. So let's take an example
+
+0:33:38.8 --> 0:33:42.4
+. Like today, the Bitcoin price is approximately
+
+0:33:43.0 --> 0:33:49.2
+$70,000. And so each user, the stable receiver and stable
+
+0:33:49.2 --> 0:33:50.3
+provider will put in
+
+0:33:51.0 --> 0:33:53.9
+one Bitcoin into the channel and the stable receiver says,
+
+0:33:53.9 --> 0:33:58.7
+okay, Hey, I want to be stable at, uh, $70,000.
+
+0:33:58.7 --> 0:34:03.5
+And, uh, every, every minute or every X minutes, whatever
+
+0:34:03.5 --> 0:34:06.7
+makes sense for the use case, the, or X seconds,
+
+0:34:06.7 --> 0:34:10.2
+each user goes out and queries five different price API
+
+0:34:10.2 --> 0:34:15.4
+feeds. And so, um, right now those are, uh,
+
+0:34:15.4 --> 0:34:20.2
+Bitstamp, CoinGecko, uh, Coinbase, um, a couple other ones.
+
+0:34:20.2 --> 0:34:25.1
+And we take the median of all of those exchange prices.
+
+0:34:25.1 --> 0:34:29.2
+And then based on that updated price, let's say the price
+
+0:34:29.2 --> 0:34:32.5
+of Bitcoin went down. Then on the stable receiver side,
+
+0:34:32.5 --> 0:34:35.7
+it takes more Bitcoin to keep the stable receiver stable at
+
+0:34:35.7 --> 0:34:40.8
+$70,000. So the stable provider sends a payment over the
+
+0:34:40.8 --> 0:34:42.2
+channel to the stable receiver.
+
+0:34:42.2 --> 0:34:46.1
+And so, um, so that, that means that the stable receiver on
+
+0:34:46.1 --> 0:34:51.4
+, on his side of the channel might have something like 1.001
+
+0:34:51.4 --> 0:34:51.8
+Bitcoin,
+
+0:34:51.8 --> 0:34:55.7
+you know, something like that. And so, um, so yeah, that's
+
+0:34:55.7 --> 0:35:01.5
+the basic idea. And, um, by settling sats very frequently,
+
+0:35:01.5 --> 0:35:04.6
+we can minimize the counterparty risk at any given time
+
+0:35:04.6 --> 0:35:07.0
+because the difference is so small.
+
+0:35:07.0 --> 0:35:10.8
+So, um, so it's important to know that these channels are
+
+0:35:10.8 --> 0:35:14.4
+just vanilla channels with no DLCs, right? We just get the
+
+0:35:14.4 --> 0:35:15.6
+price API feeds and,
+
+0:35:15.6 --> 0:35:18.8
+and settle the difference. And, um, there's no
+
+0:35:18.8 --> 0:35:22.7
+modifications to Bitcoin scripts. And, um,
+
+0:35:22.7 --> 0:35:26.7
+there's no tokens involved. Uh, obviously there's no banks
+
+0:35:26.7 --> 0:35:29.8
+involved. It's more of a peer to peer approach to do,
+
+0:35:29.8 --> 0:35:36.6
+uh, stable Bitcoin balances. So, um, as far as like where I
+
+0:35:36.6 --> 0:35:38.6
+am with, uh, the development and,
+
+0:35:38.6 --> 0:35:40.9
+uh, Oh, Hey, Mercia, go ahead and ask your question.
+
+0:35:40.9 --> 0:35:47.1
+Uh, I have many. Uh, so one question I, uh, sort of feel
+
+0:35:47.1 --> 0:35:50.7
+pushed into is, uh, if they independently look
+
+0:35:50.7 --> 0:35:54.9
+up the prices from these five sites and get a median, what
+
+0:35:54.9 --> 0:35:59.2
+would happen if they happen to, uh, pull
+
+0:35:59.8 --> 0:36:03.5
+half a second apart and, uh, get different results for the
+
+0:36:03.5 --> 0:36:06.5
+price? How do they come to an agreement here?
+
+0:36:06.5 --> 0:36:11.4
+Yeah, that's, that would be that protocol to, to, to kind
+
+0:36:11.4 --> 0:36:14.9
+of like suss out what the actual price would
+
+0:36:14.9 --> 0:36:18.1
+have to be in addition, uh, to the, to the protocol right
+
+0:36:18.1 --> 0:36:22.4
+now. Um, I've found sometimes the price is
+
+0:36:22.4 --> 0:36:25.6
+off slightly, even running on the same server. Sometimes
+
+0:36:25.6 --> 0:36:27.7
+the slights, the, uh, the prices are
+
+0:36:27.7 --> 0:36:31.4
+slightly off. Um, but I, each side kind of keeps track of
+
+0:36:31.4 --> 0:36:35.3
+their version of the truth. And then if there's,
+
+0:36:35.3 --> 0:36:38.9
+uh, in practice, I found that it works decently well, you
+
+0:36:38.9 --> 0:36:42.3
+know, um, and the software is written
+
+0:36:42.3 --> 0:36:47.0
+so that it settles the difference. If there's a difference
+
+0:36:47.0 --> 0:36:51.3
+of, uh, uh, 0.01%. And so if there's
+
+0:36:51.3 --> 0:36:53.4
+a difference of points, you know, one penny on a hundred
+
+0:36:53.4 --> 0:36:55.1
+dollars, then we settle the difference.
+
+0:36:55.7 --> 0:36:59.4
+Um, if we wanted to expand that merge to have some type of
+
+0:36:59.4 --> 0:37:01.8
+like, Oh, okay, here's the price I got.
+
+0:37:01.8 --> 0:37:04.4
+Here's the price you got, you know, and another thing we
+
+0:37:04.4 --> 0:37:06.2
+can do is, um, uh, when we send over the
+
+0:37:06.2 --> 0:37:08.7
+payment, maybe add some memo that says, okay, here's the
+
+0:37:08.7 --> 0:37:10.4
+prices I got. And the other guy says,
+
+0:37:10.4 --> 0:37:13.2
+Oh, okay, here's the prices I got and see if they match up.
+
+0:37:13.2 --> 0:37:15.4
+But at the end of the day, either you're
+
+0:37:15.4 --> 0:37:18.6
+getting the money that you are supposed to have or you're
+
+0:37:18.6 --> 0:37:21.8
+not. And so, um, and so based on that
+
+0:37:21.8 --> 0:37:25.6
+information, we assign the other counterparty, a risk score
+
+0:37:25.6 --> 0:37:27.8
+. So in other words, have, have they been paying on
+
+0:37:27.8 --> 0:37:31.0
+time? And this is very rudimentary right now, but the idea
+
+0:37:31.0 --> 0:37:33.4
+is, uh, have they been paying on time? Have
+
+0:37:33.4 --> 0:37:37.8
+they been online or offline and what's going on? Um, so, uh
+
+0:37:37.8 --> 0:37:40.9
+, merch that I hope that helps a little bit.
+
+0:37:40.9 --> 0:37:45.7
+Right. So basically if the counterparty is always $3 above
+
+0:37:45.7 --> 0:37:49.5
+you and you keep track of that, you eventually
+
+0:37:49.5 --> 0:37:52.2
+assign them a higher risk score because they're lying to
+
+0:37:52.2 --> 0:37:54.2
+you consistently or something like that?
+
+0:37:54.2 --> 0:37:57.5
+Well, that's so one counterparty is only paying the other
+
+0:37:57.5 --> 0:37:58.5
+counterparty and
+
+0:37:58.5 --> 0:38:00.9
+I'm supposed to, Hey man, I'm supposed to be kept stable at
+
+0:38:00.9 --> 0:38:02.5
+70,000 and you're, you're only even
+
+0:38:02.5 --> 0:38:05.7
+keeping me stable at like 69, five for like, you know, for
+
+0:38:05.7 --> 0:38:07.8
+a while what's going, you know, then that's
+
+0:38:07.8 --> 0:38:11.0
+not in practice. I, we haven't found, I haven't discovered
+
+0:38:11.0 --> 0:38:12.9
+that with the, the exchanges are pretty
+
+0:38:12.9 --> 0:38:17.7
+close to each other. Um, but, uh, but yeah, it basically,
+
+0:38:17.7 --> 0:38:20.8
+if, if one side isn't paying, then there's an issue.
+
+0:38:20.8 --> 0:38:24.2
+And as I mentioned in the delving post, I think this system
+
+0:38:24.2 --> 0:38:26.0
+would make better sense for decently
+
+0:38:26.0 --> 0:38:29.1
+cooperative counterparties. But, uh, even in the event
+
+0:38:29.1 --> 0:38:32.5
+where there is an uncooperative counterparty,
+
+0:38:33.2 --> 0:38:35.8
+you always have the recourse to close the channel and get
+
+0:38:35.8 --> 0:38:37.3
+out of the stable channel.
+
+0:38:38.2 --> 0:38:41.8
+So that, that is the recourse then. So if I'm using this
+
+0:38:41.8 --> 0:38:42.8
+system as sort of like
+
+0:38:43.4 --> 0:38:46.6
+to, to get a free option, if you will, and if the price
+
+0:38:46.6 --> 0:38:49.3
+moves extremely against me, then I just,
+
+0:38:49.3 --> 0:38:52.4
+I'm not going to, I'm not going to cooperate regardless of
+
+0:38:52.4 --> 0:38:54.5
+what the price feeds that I see is
+
+0:38:55.1 --> 0:39:00.0
+then, then the counterparty to me when I'm cheating, uh, is
+
+0:39:00.0 --> 0:39:01.6
+to, to close this channel.
+
+0:39:01.6 --> 0:39:04.8
+And in theory, there, I guess could be some loss on their
+
+0:39:04.8 --> 0:39:05.6
+side then.
+
+0:39:06.6 --> 0:39:09.7
+That's right. And so, um, so I mentioned in the delving
+
+0:39:09.7 --> 0:39:11.8
+post, a few, I don't know if they're
+
+0:39:11.8 --> 0:39:14.5
+countervailing measures. They're just some characteristics
+
+0:39:14.5 --> 0:39:15.8
+of stable channels to consider
+
+0:39:15.8 --> 0:39:18.6
+if somebody wants to cheat. And like, one thing is they
+
+0:39:18.6 --> 0:39:20.5
+have to pony up a lot of capital to play.
+
+0:39:21.1 --> 0:39:24.1
+They also need to contribute to channel opening and closing
+
+0:39:24.1 --> 0:39:26.7
+costs. And they, you know, in the event
+
+0:39:26.7 --> 0:39:28.9
+of an uncooperative close, they may have to wait days or
+
+0:39:28.9 --> 0:39:30.2
+weeks to get their money.
+
+0:39:30.6 --> 0:39:34.1
+The big count Bitcoin and in which price is the price might
+
+0:39:34.1 --> 0:39:35.2
+have changed a little bit.
+
+0:39:35.8 --> 0:39:38.1
+Another way to handle this instead of closing the channel
+
+0:39:38.1 --> 0:39:38.9
+is just to say,
+
+0:39:39.7 --> 0:39:43.9
+uh, Hey, you know, because I presume like a lot of Bitcoin
+
+0:39:43.9 --> 0:39:45.6
+people have a pot of
+
+0:39:46.8 --> 0:39:50.2
+fiat that they keep in a pot of Bitcoin that they keep. And
+
+0:39:50.2 --> 0:39:52.8
+if one of their trade counterparties
+
+0:39:52.8 --> 0:39:57.6
+stops cooperating, then, Oh, well that's Bitcoin. And like,
+
+0:39:57.6 --> 0:39:58.9
+you know, that's just Bitcoin. You don't
+
+0:39:58.9 --> 0:40:01.8
+necessarily have to close the channel. Uh, but, uh, you
+
+0:40:01.8 --> 0:40:05.1
+know, you, you just, you just say that now I
+
+0:40:05.1 --> 0:40:07.8
+just have a regular Bitcoin lightning channel and turn off
+
+0:40:07.8 --> 0:40:09.8
+the stability mechanism essentially. And
+
+0:40:09.8 --> 0:40:12.4
+you just have a regular lightning channel. I think a couple
+
+0:40:12.4 --> 0:40:15.8
+other ways to, uh, address this free option
+
+0:40:15.8 --> 0:40:18.6
+challenge might be to use moving averages for prices. So
+
+0:40:18.6 --> 0:40:20.3
+the price doesn't in any given time
+
+0:40:20.3 --> 0:40:23.5
+period, the price doesn't move as much. And another kind of
+
+0:40:23.5 --> 0:40:25.7
+opposite way to do it is to settle like super
+
+0:40:25.7 --> 0:40:28.6
+frequently, uh, you know, every seconds or whatever, but
+
+0:40:28.6 --> 0:40:30.2
+that obviously has technical,
+
+0:40:30.8 --> 0:40:35.2
+um, challenges and a final kind of like simple ways to, uh,
+
+0:40:35.2 --> 0:40:37.9
+diversify your counterparties so that you
+
+0:40:37.9 --> 0:40:40.8
+don't have all your eggs and your Bitcoin in one basket, so
+
+0:40:40.8 --> 0:40:41.3
+to speak.
+
+0:40:43.3 --> 0:40:47.4
+Tony, what's feedback been to the idea to, to your posts,
+
+0:40:47.4 --> 0:40:49.5
+uh, publicly, as well as any feedback you've
+
+0:40:49.5 --> 0:40:53.6
+gotten privately that you're up for sharing? Uh, it's been,
+
+0:40:53.6 --> 0:40:55.4
+it's been really great. Um, most of the
+
+0:40:55.4 --> 0:40:58.6
+feedback has come from, um, I'd say developers just because
+
+0:40:58.6 --> 0:41:00.5
+it's a little bit abstract for folks to
+
+0:41:00.5 --> 0:41:03.1
+understand. You kind of have to understand how, uh,
+
+0:41:03.1 --> 0:41:05.4
+lightning channels work, uh, uh, to understand how
+
+0:41:05.4 --> 0:41:09.8
+this could work. Um, as far as like, uh, practically
+
+0:41:09.8 --> 0:41:13.7
+speaking, some people, the biggest question I get is
+
+0:41:13.7 --> 0:41:15.6
+that, uh, how people are going to cheat this or the
+
+0:41:15.6 --> 0:41:17.4
+stability mechanism is going to break down.
+
+0:41:18.0 --> 0:41:22.6
+And, uh, I think that's fair feedback. Um, the code for, I
+
+0:41:22.6 --> 0:41:24.6
+started as a core lightning plugin and that
+
+0:41:24.6 --> 0:41:27.1
+it works best on, on core lightning. And I plan to extend
+
+0:41:27.1 --> 0:41:29.1
+the functionality using core lightning.
+
+0:41:29.1 --> 0:41:32.2
+There's also an L and L and D standalone, um, L and D
+
+0:41:32.2 --> 0:41:35.7
+Python app, uh, that is compatible with, uh,
+
+0:41:35.7 --> 0:41:38.6
+one kind of, I mentioned how developers are interested.
+
+0:41:38.6 --> 0:41:40.3
+Some of you folks may have seen
+
+0:41:40.3 --> 0:41:44.0
+the boardwalk cash.com, uh, e-cash wallet in the past week
+
+0:41:44.0 --> 0:41:48.6
+or two. And on the back end that uses a
+
+0:41:49.2 --> 0:41:53.0
+mint, uh, that's meant is that you meant that cash. And you
+
+0:41:53.0 --> 0:41:55.5
+know, this is all, I didn't make the
+
+0:41:55.5 --> 0:41:57.6
+e-cash wallet, but I did make the stable channels. And so
+
+0:41:57.6 --> 0:41:58.8
+this is a number of developers coming
+
+0:41:58.8 --> 0:42:02.2
+together for this product. And then that meant uses a
+
+0:42:02.2 --> 0:42:05.4
+stable channel to offer the, uh, stable
+
+0:42:05.4 --> 0:42:11.3
+lightning balance on behalf of its e-cash token holders. So
+
+0:42:11.3 --> 0:42:14.0
+that was a really encouraging application
+
+0:42:14.0 --> 0:42:17.0
+of stable channels, uh, to the real world and people
+
+0:42:17.0 --> 0:42:19.6
+playing around with it. Um, so overall,
+
+0:42:19.6 --> 0:42:23.3
+it's been pretty good. And I think people, uh, you know,
+
+0:42:23.3 --> 0:42:25.4
+seem to want to bring some type of,
+
+0:42:25.4 --> 0:42:30.1
+you know, more stability tools to Bitcoin and, um, you know
+
+0:42:30.1 --> 0:42:32.1
+, like working with lightning is,
+
+0:42:32.1 --> 0:42:35.6
+is challenging and a little bit slow, but, uh, things are
+
+0:42:35.6 --> 0:42:37.4
+between cooperative actors,
+
+0:42:37.9 --> 0:42:40.8
+uh, you know, on reliable servers, uh, the lightning works
+
+0:42:40.8 --> 0:42:42.6
+very well. And so, uh, it's,
+
+0:42:42.6 --> 0:42:45.0
+but it's been going good and I look forward to work on it
+
+0:42:45.0 --> 0:42:45.3
+more.
+
+0:42:46.1 --> 0:42:50.9
+Great. Well, anyone listening, who's interested in
+
+0:42:50.9 --> 0:42:52.7
+discussion of these types of items,
+
+0:42:52.7 --> 0:42:56.9
+jump on Tony's delving post and, and collaborate there. And
+
+0:42:56.9 --> 0:42:59.4
+if you're interested with tinkering,
+
+0:42:59.4 --> 0:43:02.9
+uh, grab that sample code that we linked to from the
+
+0:43:02.9 --> 0:43:04.7
+newsletter. And you can, I think you said,
+
+0:43:04.7 --> 0:43:08.2
+Tony, it was a core lightning plugin that you could do this
+
+0:43:08.2 --> 0:43:11.4
+with core lighting plugin and, uh, L and D
+
+0:43:11.4 --> 0:43:14.3
+Python app. And you have to, you know, if you're having any
+
+0:43:14.3 --> 0:43:16.1
+issues at all, I'll be happy to sit with
+
+0:43:16.1 --> 0:43:18.3
+you and, and make it work. We're trying to just test on
+
+0:43:18.3 --> 0:43:20.8
+different machines, you know, different versions
+
+0:43:20.8 --> 0:43:23.4
+and all that to see, uh, what the bugs are and iron things
+
+0:43:23.4 --> 0:43:25.8
+out. So I appreciate any, uh, any feedback.
+
+0:43:25.8 --> 0:43:28.2
+Appreciate it. Thanks for joining us, Tony. You're welcome
+
+0:43:28.2 --> 0:43:30.1
+to stay on, or if you've got things to do,
+
+0:43:30.1 --> 0:43:34.4
+we understand that wraps up our news section. We have a
+
+0:43:34.4 --> 0:43:37.7
+monthly segment that we highlight interesting
+
+0:43:37.7 --> 0:43:41.4
+updates to Bitcoin wallets services and other software
+
+0:43:41.4 --> 0:43:43.9
+called changes to services and client
+
+0:43:43.9 --> 0:43:48.9
+software. This month we have a bunch, I think it's 10 this
+
+0:43:48.9 --> 0:43:52.6
+month. The first one is silent payment
+
+0:43:52.6 --> 0:43:56.2
+resources. I sort of aggregated a few different things
+
+0:43:56.2 --> 0:43:59.9
+under this bullet point, um, including a
+
+0:43:59.9 --> 0:44:05.0
+silent payment website, which is, uh, silent payments.xyz.
+
+0:44:05.0 --> 0:44:07.7
+It's an informational website.
+
+0:44:07.7 --> 0:44:10.9
+I also happen to see this month to TypeScript libraries for
+
+0:44:10.9 --> 0:44:13.3
+silent payments, uh, go based
+
+0:44:13.3 --> 0:44:16.8
+backend and a web wallet for silent payments. And there's
+
+0:44:16.8 --> 0:44:19.8
+also then a link to the silent payments.xyz
+
+0:44:19.8 --> 0:44:24.1
+slash docs slash developers page, which highlights
+
+0:44:24.1 --> 0:44:27.6
+different libraries that people are putting out
+
+0:44:27.6 --> 0:44:31.5
+that utilize silent payments. So obviously this, a lot of
+
+0:44:31.5 --> 0:44:36.8
+this is, is new work. So caution is advised with a
+
+0:44:36.8 --> 0:44:40.6
+lot of this beta or new software. Cool. Another silent
+
+0:44:40.6 --> 0:44:42.8
+payments update. Merck, did you have something on the
+
+0:44:42.8 --> 0:44:48.6
+first one? Uh, just maybe when we're talking so much about
+
+0:44:48.6 --> 0:44:51.7
+silent payments, there's a longstanding concern
+
+0:44:51.7 --> 0:44:56.3
+about the term address and Bitcoin in, in the real world.
+
+0:44:56.3 --> 0:44:59.2
+And generally we consider addresses something
+
+0:44:59.2 --> 0:45:05.0
+that is semi-permanent to a semi-permanent, um, identifier
+
+0:45:05.0 --> 0:45:07.8
+of a location or maybe an IP address or
+
+0:45:07.8 --> 0:45:11.6
+something that doesn't change. Right. So, um, um, a few
+
+0:45:11.6 --> 0:45:15.4
+years ago, some people have made a BIP in order to
+
+0:45:16.1 --> 0:45:20.6
+change public perception of what an address is and try to
+
+0:45:20.6 --> 0:45:23.7
+push it more towards calling what we currently
+
+0:45:23.7 --> 0:45:27.9
+call Bitcoin addresses, invoice identifiers, and to, to
+
+0:45:27.9 --> 0:45:31.2
+give them these single use characteristic
+
+0:45:31.8 --> 0:45:35.6
+and remind people that addresses should only be used once.
+
+0:45:35.6 --> 0:45:39.3
+I think the funny thing is now that we have
+
+0:45:39.3 --> 0:45:43.0
+silent payments, silent payments are actually addresses.
+
+0:45:43.0 --> 0:45:47.0
+This is, this is an actual Bitcoin address and, um,
+
+0:45:47.8 --> 0:45:51.6
+yeah, this is the one that you can, can put out there and
+
+0:45:51.6 --> 0:45:54.4
+permanently use because when you receive a
+
+0:45:54.4 --> 0:45:58.6
+payment, it's completely, um, unidentifiable for third
+
+0:45:58.6 --> 0:46:01.6
+parties that they were received to the same
+
+0:46:01.6 --> 0:46:05.3
+recipient and they generate a new output script from the
+
+0:46:05.3 --> 0:46:09.1
+address. So these are really, it's a form of
+
+0:46:09.1 --> 0:46:14.9
+static address technology and, um, reusable address. Cake
+
+0:46:14.9 --> 0:46:18.3
+wallet recently announced their beta release that
+
+0:46:18.3 --> 0:46:22.6
+supports silent payments as well. So a lot of silent
+
+0:46:22.6 --> 0:46:25.4
+payment love going on out there. You love to see it.
+
+0:46:26.1 --> 0:46:30.4
+Third item that we highlighted here is a proof of concept
+
+0:46:30.4 --> 0:46:37.0
+tool titled MSB, which is quite a creative name. It's a
+
+0:46:37.0 --> 0:46:39.0
+proof of concept project to
+
+0:46:39.0 --> 0:46:43.4
+create a coin join transaction without a central
+
+0:46:43.4 --> 0:46:46.4
+coordinator. I think this was super test net that
+
+0:46:46.4 --> 0:46:49.0
+cranks out a lot of these interesting proof of concepts.
+
+0:46:49.0 --> 0:46:52.8
+The repo was originally titled coin join workshop now
+
+0:46:52.8 --> 0:46:55.7
+titled, I think MSB. I did not play with it.
+
+0:46:55.7 --> 0:46:57.3
+It seems interesting.
+
+0:46:57.3 --> 0:47:03.6
+And obviously Tony, and obviously Tony Antoine or Andrew,
+
+0:47:03.6 --> 0:47:05.2
+if you guys have any insights on some of these pieces of
+
+0:47:05.2 --> 0:47:06.5
+software or commentary, feel free to just jump in.
+
+0:47:06.5 --> 0:47:12.7
+Jump in. Fourth piece of software. Ocean adds bolt 12
+
+0:47:12.7 --> 0:47:15.7
+support. So the ocean mining pool uses, uh,
+
+0:47:15.7 --> 0:47:19.6
+they've been wanting to do lightning payouts since they, um
+
+0:47:19.6 --> 0:47:23.9
+, announced the ocean mining pool late last year and they
+
+0:47:23.9 --> 0:47:24.6
+figured out a way to do it.
+
+0:47:24.6 --> 0:47:28.8
+So they're allowing their miners who are already acquired
+
+0:47:28.8 --> 0:47:32.8
+to have a Bitcoin address sort of on file, if you will,
+
+0:47:32.8 --> 0:47:36.6
+with the pool to sign a message using that Bitcoin address
+
+0:47:36.6 --> 0:47:41.0
+that essentially, uh, encapsulates their bolt 12 offer as
+
+0:47:41.0 --> 0:47:43.9
+part of the, and this is part of the payout setup for ocean
+
+0:47:43.9 --> 0:47:44.1
+.
+
+0:47:44.1 --> 0:47:47.6
+So, you know, you know, you know, they now can pay bolt 12
+
+0:47:47.6 --> 0:47:51.0
+offers as part of their lightning payout, which is pretty
+
+0:47:51.0 --> 0:47:51.4
+cool.
+
+0:47:52.2 --> 0:47:52.5
+Merch.
+
+0:47:52.9 --> 0:47:58.8
+Yeah. And bolt 12 is so to speak, uh, a similar, uh, um,
+
+0:47:58.8 --> 0:48:02.4
+corresponding type of receiving lightning payments as
+
+0:48:02.4 --> 0:48:06.5
+silent payments in the sense that it is reusable and it
+
+0:48:06.5 --> 0:48:08.1
+comes with privacy features.
+
+0:48:08.4 --> 0:48:14.2
+In the bolt 11 setup, the recipient usually has extremely
+
+0:48:14.2 --> 0:48:17.8
+little privacy because it outright tells the sender who to
+
+0:48:17.8 --> 0:48:22.2
+send to, but with bolt 12, you can have, um, a blended path
+
+0:48:22.2 --> 0:48:22.4
+.
+
+0:48:22.4 --> 0:48:27.1
+So they would best know a few hops near the receiver.
+
+0:48:27.8 --> 0:48:32.7
+And, um, um, that way this fits well with ocean setup,
+
+0:48:32.7 --> 0:48:37.8
+which doesn't do KYC and, um, like allows people to just
+
+0:48:37.8 --> 0:48:41.2
+jump in, set up their miner, only provide an address
+
+0:48:41.2 --> 0:48:45.0
+through the, I think through the stratum protocol, you can
+
+0:48:45.0 --> 0:48:47.5
+provide an address to get your payout.
+
+0:48:47.7 --> 0:48:51.1
+So it's all ad hoc and immediately paid out just to the
+
+0:48:51.1 --> 0:48:54.9
+address and there's no further business relationship.
+
+0:48:56.1 --> 0:48:56.9
+Pretty cool.
+
+0:48:57.5 --> 0:48:58.8
+More lightning updates.
+
+0:48:59.4 --> 0:49:01.1
+Coinbase adds lightning support.
+
+0:49:01.5 --> 0:49:03.6
+They did not do that in-house.
+
+0:49:03.7 --> 0:49:06.2
+They're using an infrastructure, uh, lightning
+
+0:49:06.2 --> 0:49:08.7
+infrastructure company called light spark.
+
+0:49:09.0 --> 0:49:11.8
+And Coinbase is integrated light spark technology for
+
+0:49:11.8 --> 0:49:14.2
+deposits and withdrawals using lightning.
+
+0:49:15.3 --> 0:49:15.7
+Yay.
+
+0:49:16.3 --> 0:49:18.2
+So no more when lightning for Coinbase.
+
+0:49:18.4 --> 0:49:21.8
+Next piece of software, a Bitcoin escrow tooling set
+
+0:49:21.8 --> 0:49:24.3
+announced by the bit escrow team.
+
+0:49:24.4 --> 0:49:27.2
+There's a bunch of developer tools for implementing non-c
+
+0:49:27.2 --> 0:49:28.8
+ustodial Bitcoin escrow.
+
+0:49:29.4 --> 0:49:32.1
+Um, I think there is behind the scenes.
+
+0:49:32.4 --> 0:49:35.7
+I think you can maybe plug in your own escrow agent, but
+
+0:49:35.7 --> 0:49:39.6
+bit escrow obviously provides that as an option as well.
+
+0:49:39.7 --> 0:49:41.0
+That's how they make their money.
+
+0:49:41.2 --> 0:49:43.6
+There's a bunch of, uh, open source developer tools for
+
+0:49:43.6 --> 0:49:46.4
+folks interested in doing Bitcoin escrow in a non-custodial
+
+0:49:46.4 --> 0:49:47.1
+fashion.
+
+0:49:47.9 --> 0:49:52.1
+Next item we highlighted here was Block, the company Block,
+
+0:49:52.1 --> 0:49:55.4
+and their call for mining community feedback.
+
+0:49:55.9 --> 0:49:59.6
+So they posted an update about their three nanometer mining
+
+0:49:59.6 --> 0:50:00.9
+chip progress.
+
+0:50:00.9 --> 0:50:05.5
+But in addition to the actual just chips, they're trying to
+
+0:50:05.5 --> 0:50:09.9
+put a Bitcoin mining sort of broader comprehensive system
+
+0:50:09.9 --> 0:50:11.1
+together.
+
+0:50:11.3 --> 0:50:15.1
+So they are continuously asking the community for feedback.
+
+0:50:15.4 --> 0:50:18.3
+This time is mining community feedback that they're asking
+
+0:50:18.3 --> 0:50:21.2
+about in terms of what kind of software features are you
+
+0:50:21.2 --> 0:50:25.4
+looking for out of your, um, uh, mining hardware provider.
+
+0:50:25.7 --> 0:50:27.2
+What sort of maintenance?
+
+0:50:27.2 --> 0:50:30.2
+And there's also some other questions that they are hoping
+
+0:50:30.2 --> 0:50:33.2
+that the community can help shape feedback on their mining
+
+0:50:33.2 --> 0:50:33.9
+system.
+
+0:50:34.7 --> 0:50:38.3
+Centrum is a wallet tracker software that released recently
+
+0:50:38.3 --> 0:50:38.6
+.
+
+0:50:39.1 --> 0:50:43.3
+And this is a watch only wallet that actually,
+
+0:50:43.5 --> 0:50:46.6
+the idea here is that you provide this watch only wallet
+
+0:50:46.6 --> 0:50:50.5
+information and then some configuration information about
+
+0:50:50.5 --> 0:50:53.8
+how you would like to be notified about if there's any
+
+0:50:53.8 --> 0:50:56.1
+changes related to that wallet.
+
+0:50:56.3 --> 0:50:58.3
+So there's a bunch of notification options.
+
+0:50:58.3 --> 0:51:00.9
+I think there's a slew of communication ways that you can
+
+0:51:00.9 --> 0:51:04.2
+get notified that something's changed regarding, um,
+
+0:51:04.2 --> 0:51:05.5
+receiving a payment.
+
+0:51:05.5 --> 0:51:07.9
+And for example, you can get that as like a desktop
+
+0:51:07.9 --> 0:51:09.9
+notification, SMS, et cetera.
+
+0:51:10.7 --> 0:51:13.9
+So pretty simple, sort of like, like Linux philosophy of
+
+0:51:13.9 --> 0:51:14.5
+tools.
+
+0:51:14.5 --> 0:51:16.6
+You have this little tool that's just going to notify you
+
+0:51:16.6 --> 0:51:18.5
+when there's a watch only update to your wallet.
+
+0:51:19.5 --> 0:51:21.9
+Stack wallet adds frost support.
+
+0:51:21.9 --> 0:51:26.7
+Um, this is the version two of stack wallet, which added
+
+0:51:26.7 --> 0:51:30.4
+threshold multi-signature support using the frost threshold
+
+0:51:30.4 --> 0:51:31.1
+scheme.
+
+0:51:31.3 --> 0:51:34.8
+And there's actually this modular frost rust library
+
+0:51:34.8 --> 0:51:36.7
+underneath all of that.
+
+0:51:36.7 --> 0:51:40.8
+It seems like fairly cutting edge stuff.
+
+0:51:41.3 --> 0:51:47.3
+I am unsure of the, uh, maturity of, of any of this, but it
+
+0:51:47.3 --> 0:51:50.4
+is something that I thought was interesting to, to
+
+0:51:50.4 --> 0:51:51.4
+highlight.
+
+0:51:51.4 --> 0:51:54.8
+March, I don't know if you've have any familiarity with
+
+0:51:54.8 --> 0:51:58.8
+this frost rust library, this modular frost frost, frost
+
+0:51:58.8 --> 0:52:00.0
+rust library.
+
+0:52:00.3 --> 0:52:03.3
+Um, but yeah, I mean, I wanted to highlight it, but I also
+
+0:52:03.3 --> 0:52:06.7
+like asterisks and this stuff's kind of new, it seems.
+
+0:52:06.7 --> 0:52:07.3
+Yeah.
+
+0:52:07.3 --> 0:52:07.4
+Yeah.
+
+0:52:07.5 --> 0:52:13.4
+I, I don't want to sound mean, but I looked at the 2.0
+
+0:52:13.4 --> 0:52:17.3
+release and from what I see, it's three people working on
+
+0:52:17.3 --> 0:52:17.8
+this.
+
+0:52:18.0 --> 0:52:21.7
+And in a single release, they added pure coin Solana, Tezos
+
+0:52:21.7 --> 0:52:24.0
+, stellar frost and tap root.
+
+0:52:24.7 --> 0:52:29.8
+And that just gives me a bad feeling because it's so many
+
+0:52:29.8 --> 0:52:31.9
+things at once.
+
+0:52:32.0 --> 0:52:36.9
+Maybe they are super efficient and really good programmers,
+
+0:52:36.9 --> 0:52:41.4
+but I know for a fact that there's a few teams with crypt
+
+0:52:41.4 --> 0:52:47.8
+ographers working for multiple months slash, um, maybe going
+
+0:52:47.8 --> 0:52:51.2
+on to years on getting frost safe to deploy in an
+
+0:52:51.2 --> 0:52:53.3
+enterprise environment.
+
+0:52:54.1 --> 0:52:55.1
+And there's a lot of caveats.
+
+0:52:55.1 --> 0:52:56.1
+And there's a lot of caveats.
+
+0:52:56.1 --> 0:53:00.0
+There's a lot of things how you can, um, do that wrong and,
+
+0:53:00.0 --> 0:53:02.3
+and leave key material exposed.
+
+0:53:03.0 --> 0:53:06.8
+So I, I'm not familiar with stack wallet, but it just, uh,
+
+0:53:06.8 --> 0:53:08.9
+sounds very ambitious.
+
+0:53:08.9 --> 0:53:13.0
+Um, um, um, I hope that they did their due diligence with
+
+0:53:13.0 --> 0:53:14.9
+that implementation.
+
+0:53:16.9 --> 0:53:19.5
+We have heard about, I believe the name of the library is
+
+0:53:19.5 --> 0:53:24.6
+libsecp256k fun, which I think has some frost stuff in it
+
+0:53:24.6 --> 0:53:29.6
+that Lloyd Fournay and the frost net folks are working on.
+
+0:53:29.7 --> 0:53:32.4
+I had not heard of this modular frost for us library.
+
+0:53:32.4 --> 0:53:36.2
+So, um, yep, we're, we're highlighting this, but we are not
+
+0:53:36.2 --> 0:53:38.8
+vouching for it, um, in any capacity.
+
+0:53:39.4 --> 0:53:39.7
+Feedback.
+
+0:53:39.8 --> 0:53:40.0
+Welcome.
+
+0:53:41.4 --> 0:53:44.2
+Last piece of software was another of these sort of
+
+0:53:44.2 --> 0:53:46.6
+minimalist kind of tools.
+
+0:53:46.9 --> 0:53:51.3
+This one is a transaction broadcasting tool called push TX.
+
+0:53:51.7 --> 0:53:54.8
+All it is, is a rust program that when you want to
+
+0:53:54.8 --> 0:53:59.5
+broadcast a transaction and actually starts the program.
+
+0:53:59.7 --> 0:54:04.3
+It looks at the DNS, uh, seed and grabs some nodes.
+
+0:54:04.3 --> 0:54:08.6
+There looks to see if Tor is running and then broadcast the
+
+0:54:08.6 --> 0:54:12.5
+transaction to 10, uh, different Bitcoin peers.
+
+0:54:12.5 --> 0:54:16.0
+And then closes the program, which as a Bitcoin core
+
+0:54:16.0 --> 0:54:19.7
+developer is what do you, what do you think about that sort
+
+0:54:19.7 --> 0:54:23.5
+of approach of just only connecting to nodes broadcasting
+
+0:54:23.5 --> 0:54:26.7
+and then sort of shutting down the quote unquote node.
+
+0:54:27.1 --> 0:54:29.7
+That sounds like a great idea.
+
+0:54:29.7 --> 0:54:34.0
+And I'm very curious to see how many people are going to
+
+0:54:34.0 --> 0:54:35.8
+start using that.
+
+0:54:35.9 --> 0:54:39.3
+There's a similar pull request in Bitcoin core.
+
+0:54:39.5 --> 0:54:44.5
+I think I see Vasil also, uh, contributed to this.
+
+0:54:44.5 --> 0:54:48.4
+So I'm, I'm not quite sure what, what, uh, direction here
+
+0:54:48.4 --> 0:54:53.4
+is, is that just moving out of Bitcoin core to be deployed
+
+0:54:53.4 --> 0:54:58.3
+faster or, um, well, anyway, the, the single connect to a
+
+0:54:58.3 --> 0:55:01.6
+Tor node in order to submit that transaction is pretty cool
+
+0:55:01.6 --> 0:55:01.7
+.
+
+0:55:01.7 --> 0:55:06.0
+Cause it gives you a, cause it gives you sort of a similar
+
+0:55:06.0 --> 0:55:10.7
+privacy, uh, model as with Dandelion, which, um, had all
+
+0:55:10.7 --> 0:55:15.6
+these open, uh, denial of service, uh, attack surface.
+
+0:55:15.6 --> 0:55:19.4
+And, um, well, if it works and if those transactions come
+
+0:55:19.4 --> 0:55:22.8
+back to clear net from those Tor nodes that received them
+
+0:55:22.8 --> 0:55:26.5
+originally, it would be a great way to improve the privacy
+
+0:55:26.5 --> 0:55:29.2
+of submitting your own transactions.
+
+0:55:30.2 --> 0:55:34.1
+That wraps up the services and client software section.
+
+0:55:34.6 --> 0:55:34.8
+Sorry.
+
+0:55:34.9 --> 0:55:35.9
+Can I just jump in there?
+
+0:55:36.2 --> 0:55:36.5
+Sure.
+
+0:55:36.6 --> 0:55:36.7
+Yeah.
+
+0:55:37.2 --> 0:55:37.9
+Uh, yeah.
+
+0:55:37.9 --> 0:55:40.5
+I just want to say that, uh, I think this library is, is
+
+0:55:40.5 --> 0:55:43.1
+also great for, so, so there's a pull request to Bitcoin
+
+0:55:43.1 --> 0:55:44.9
+core, but that's in C plus plus.
+
+0:55:44.9 --> 0:55:46.1
+And this library is in rust.
+
+0:55:46.3 --> 0:55:49.5
+So if any rust, uh, wallet wants to add this private
+
+0:55:49.5 --> 0:55:53.1
+sending, uh, they can use this, this library to do that,
+
+0:55:53.1 --> 0:55:54.4
+which is great.
+
+0:55:55.1 --> 0:55:58.8
+Um, and then also, uh, just a clarification, it, it doesn't
+
+0:55:58.8 --> 0:56:01.9
+have to send the transaction to a Tor node.
+
+0:56:01.9 --> 0:56:05.9
+It sends the transactions through Tor, which could be like
+
+0:56:05.9 --> 0:56:09.7
+through an exit node to another clear net, um, node.
+
+0:56:09.8 --> 0:56:10.1
+Right.
+
+0:56:10.1 --> 0:56:14.5
+Um, and I think, yeah, echoing what Mert said, this is, uh,
+
+0:56:14.5 --> 0:56:18.2
+uh, like a, a much simpler solution than dandelion.
+
+0:56:18.2 --> 0:56:19.8
+And, and it's also ready today.
+
+0:56:19.8 --> 0:56:23.2
+So I think we should, uh, we should really embrace this,
+
+0:56:23.2 --> 0:56:24.3
+this approach.
+
+0:56:26.0 --> 0:56:27.1
+Thanks for the correction.
+
+0:56:28.0 --> 0:56:29.5
+Releases and release candidates.
+
+0:56:29.9 --> 0:56:32.6
+Bitcoin inquisition 27.0.
+
+0:56:33.3 --> 0:56:37.8
+This version of inquisition, which is the, uh, signet, uh,
+
+0:56:37.8 --> 0:56:42.4
+it's a signet client that essentially enables protocol
+
+0:56:42.4 --> 0:56:46.7
+changes on signet in a way that you can sort of test out
+
+0:56:46.7 --> 0:56:49.5
+these particular changes.
+
+0:56:49.5 --> 0:56:53.4
+There's a bunch of cool stuff on there now 27.0 activates
+
+0:56:53.4 --> 0:56:57.7
+op cat actually, which is specified in the three 47, as
+
+0:56:57.7 --> 0:57:01.5
+well as the banana repository been 24 dash one.
+
+0:57:02.1 --> 0:57:05.5
+So you can now play with op cat on inquisition.
+
+0:57:05.7 --> 0:57:08.8
+And if it's something that you think is going to break and
+
+0:57:08.8 --> 0:57:10.7
+go break it in inquisition.
+
+0:57:11.7 --> 0:57:16.6
+Uh, also in inquisition 27.0 support for annex data carrier
+
+0:57:16.6 --> 0:57:18.0
+was dropped.
+
+0:57:18.6 --> 0:57:22.9
+That was an option that allowed pushing from zero to 126
+
+0:57:22.9 --> 0:57:26.6
+bytes of data into the taproot inputs annex field.
+
+0:57:26.9 --> 0:57:30.5
+That is now not supported any longer in inquisition.
+
+0:57:30.8 --> 0:57:34.4
+The plan with that was to use the feature to allow people
+
+0:57:34.4 --> 0:57:37.6
+to experiment, uh, on signet with L2.
+
+0:57:38.0 --> 0:57:40.6
+I'm not exactly sure what happened with that, but this is
+
+0:57:40.6 --> 0:57:41.8
+being removed now.
+
+0:57:43.1 --> 0:57:46.4
+Additionally, pseudo ephemeral anchor support was dropped
+
+0:57:46.4 --> 0:57:47.3
+as well.
+
+0:57:47.7 --> 0:57:51.6
+And then there is a new eval script command for Bitcoin
+
+0:57:51.6 --> 0:57:56.1
+util, which can be used to test script opcode behavior.
+
+0:57:56.4 --> 0:57:59.5
+And you can actually specify different script sig versions.
+
+0:57:59.5 --> 0:58:04.4
+So seg would be two or sorry, uh, witness V zero tap script
+
+0:58:04.4 --> 0:58:07.2
+and base are the options there.
+
+0:58:07.2 --> 0:58:09.2
+Merch, did you get a chance to look at this inquisition
+
+0:58:09.2 --> 0:58:09.7
+release?
+
+0:58:10.2 --> 0:58:12.7
+I did not, but I'll talk a little about op cat.
+
+0:58:12.9 --> 0:58:13.0
+Okay.
+
+0:58:14.6 --> 0:58:15.5
+Um, sure.
+
+0:58:16.0 --> 0:58:18.9
+I mean, there, there, there, there, there, there, there's a
+
+0:58:18.9 --> 0:58:20.7
+lot of people super excited about op cat.
+
+0:58:20.7 --> 0:58:24.3
+And it's kind of interesting that they are because op cat
+
+0:58:24.3 --> 0:58:28.0
+by itself is such a primitive, uh, building stone.
+
+0:58:28.2 --> 0:58:31.8
+In a way it allows you to do a lot of things that are super
+
+0:58:31.8 --> 0:58:35.5
+complicated and certainly wouldn't be adopted on mainnet
+
+0:58:35.5 --> 0:58:37.4
+just due to the block space cost.
+
+0:58:37.6 --> 0:58:42.2
+But it would allow them to build, um, these proof of
+
+0:58:42.2 --> 0:58:47.0
+concept implementations of a lot of features that may or
+
+0:58:47.0 --> 0:58:51.4
+may not be demanded by the broader community.
+
+0:58:51.4 --> 0:58:56.3
+So one thing that I hope to see on a signet now is that
+
+0:58:56.3 --> 0:59:02.0
+people show a few of these other op codes in like simulated
+
+0:59:02.0 --> 0:59:07.4
+fashion with op cat in order to, to show us how cool that
+
+0:59:07.4 --> 0:59:09.6
+would be if we had those.
+
+0:59:10.3 --> 0:59:14.3
+Also, um, I, I saw someone mention, um, well, a lot of
+
+0:59:14.3 --> 0:59:19.3
+people have been saying, oh, op cat has been considered a
+
+0:59:19.3 --> 0:59:21.3
+bad idea many times.
+
+0:59:21.3 --> 0:59:22.0
+In the past.
+
+0:59:22.6 --> 0:59:26.5
+Um, I haven't really seen a lot of evidence of that.
+
+0:59:27.1 --> 0:59:31.9
+If you are looking for ideas, what you could do with op cat
+
+0:59:31.9 --> 0:59:37.3
+in order to, um, prove that it's broken and shouldn't be,
+
+0:59:37.3 --> 0:59:40.3
+um, adopted or, or turned on.
+
+0:59:40.7 --> 0:59:43.9
+I would suggest that you could look for example, at B cash,
+
+0:59:43.9 --> 0:59:45.9
+which had op cat for six years.
+
+0:59:46.3 --> 0:59:49.0
+So they probably have some op cat transactions that you can
+
+0:59:49.0 --> 0:59:49.7
+look at.
+
+0:59:50.3 --> 0:59:50.8
+Um,
+
+0:59:51.2 --> 0:59:53.9
+Anyway, I'm, I'm kind of curious.
+
+0:59:53.9 --> 0:59:57.9
+I'm, I'm not personally invested in op cat, but a bunch of
+
+0:59:57.9 --> 1:00:01.6
+people have been talking about it and been very excited
+
+1:00:01.6 --> 1:00:02.5
+about it.
+
+1:00:02.5 --> 1:00:06.4
+So I'm curious to see what people do on signet with it and
+
+1:00:06.4 --> 1:00:10.0
+please show us it's broken or it's really powerful.
+
+1:00:10.0 --> 1:00:14.7
+LND 0.18.0 beta RC2.
+
+1:00:14.7 --> 1:00:16.4
+We've covered for several weeks.
+
+1:00:16.4 --> 1:00:16.4
+We've covered for several weeks.
+
+1:00:16.4 --> 1:00:17.0
+Actually.
+
+1:00:17.0 --> 1:00:17.9
+I looked in.
+
+1:00:17.9 --> 1:00:20.6
+There's actually a beta RC three out now.
+
+1:00:20.6 --> 1:00:24.1
+When that is actually out of release candidate status, we
+
+1:00:24.1 --> 1:00:25.9
+will cover in the future.
+
+1:00:25.9 --> 1:00:29.6
+Notable code and documentation changes.
+
+1:00:29.6 --> 1:00:30.2
+Bitcoin core.
+
+1:00:30.2 --> 1:00:30.5
+Bitcoin core.
+
+1:00:30.5 --> 1:00:30.8
+Bitcoin core.
+
+1:00:30.8 --> 1:00:32.3
+27.1.0.1.
+
+1:00:32.3 --> 1:00:38.2
+This, uh, so Bitcoin core has JSON RPC functionality, but
+
+1:00:38.2 --> 1:00:43.2
+before this PR, the JSON RPC server behaved, uh, quite
+
+1:00:43.2 --> 1:00:46.3
+unique. There's sort of a blend of support for.
+
+1:00:46.3 --> 1:00:52.0
+JSON RPC 1.0 1.1 and 2.0 different behaviors.
+
+1:00:52.0 --> 1:00:58.0
+This PR triggers strict JSON RPC 2.0 spec behavior.
+
+1:00:58.0 --> 1:01:04.0
+When there is a JSON RPC key that is set to the 2.0 value.
+
+1:01:04.0 --> 1:01:09.9
+So that, uh, that being that, the key value pair being
+
+1:01:09.9 --> 1:01:14.2
+detected now triggers appropriate JSON RPC 2.0 spec
+
+1:01:14.2 --> 1:01:16.0
+behavior explicitly.
+
+1:01:16.0 --> 1:01:17.7
+And that also then.
+
+1:01:17.7 --> 1:01:20.7
+That, that sort of flag, if you will, helps preserve
+
+1:01:20.7 --> 1:01:23.6
+backwards compatibility for the way things currently are as
+
+1:01:23.6 --> 1:01:24.0
+well.
+
+1:01:24.0 --> 1:01:25.2
+Merch.
+
+1:01:25.2 --> 1:01:26.3
+Anything to add there?
+
+1:01:26.3 --> 1:01:26.8
+All right.
+
+1:01:26.8 --> 1:01:28.5
+Bitcoin core.
+
+1:01:28.5 --> 1:01:29.9
+30,000.
+
+1:01:29.9 --> 1:01:31.9
+What a cool PR number.
+
+1:01:31.9 --> 1:01:36.4
+This allows multiple transactions with the same TX ID to
+
+1:01:36.4 --> 1:01:41.2
+coexist in Bitcoin cores transaction orphanage by indexing
+
+1:01:41.2 --> 1:01:44.7
+on witness or WTX ID instead of just TX ID.
+
+1:01:44.7 --> 1:01:49.0
+You can now have two transactions with the same TX ID in
+
+1:01:49.0 --> 1:01:50.4
+the orphanage.
+
+1:01:50.4 --> 1:01:55.4
+We talked about this previously in newsletter and podcast
+
+1:01:55.4 --> 1:02:01.5
+301 as this PR Bitcoin core 30,000 was actually the PR
+
+1:02:01.5 --> 1:02:05.6
+review club highlight in episode 301.
+
+1:02:05.7 --> 1:02:09.4
+And we even had Gloria, the PR's author on to explain it.
+
+1:02:09.4 --> 1:02:13.5
+So I think if you're looking to learn more about this, that
+
+1:02:13.5 --> 1:02:15.9
+would be a good place to jump in.
+
+1:02:16.4 --> 1:02:16.8
+Merch.
+
+1:02:16.9 --> 1:02:20.3
+We could punt everybody to that episode or we can try to
+
+1:02:20.3 --> 1:02:23.0
+elaborate on some of that here as well.
+
+1:02:23.0 --> 1:02:23.5
+What do you think?
+
+1:02:24.4 --> 1:02:27.3
+I'm happy to talk more about it, but I was like, hadn't we
+
+1:02:27.3 --> 1:02:28.9
+talked about this already?
+
+1:02:28.9 --> 1:02:32.3
+So I guess it's only been three weeks.
+
+1:02:33.1 --> 1:02:37.0
+Go check out Gloria talking about this PR so we don't
+
+1:02:37.0 --> 1:02:39.2
+butcher it on her behalf.
+
+1:02:39.7 --> 1:02:41.9
+That is newsletter and podcast 301.
+
+1:02:42.3 --> 1:02:44.6
+Bitcoin core 28233.
+
+1:02:44.8 --> 1:02:49.3
+I am relieved to see that Andrew is still in the spaces.
+
+1:02:49.8 --> 1:02:51.4
+He is the author of this PR.
+
+1:02:51.8 --> 1:02:55.3
+And all I had down in my notes was Andrew question mark.
+
+1:02:55.5 --> 1:02:57.7
+So Andrew, thank you for sticking around.
+
+1:02:58.5 --> 1:02:59.1
+Hey, thanks.
+
+1:03:00.0 --> 1:03:02.1
+Yeah, so this was great to get merged.
+
+1:03:03.3 --> 1:03:06.7
+But basically some background on it is like your Bitcoin
+
+1:03:06.7 --> 1:03:10.5
+core node has the UTXO set, which is all the unspent
+
+1:03:10.5 --> 1:03:11.4
+outputs.
+
+1:03:11.4 --> 1:03:15.2
+And whenever a new block comes in, it deletes all the
+
+1:03:15.2 --> 1:03:19.3
+entries from the UTXO set that are inputs to that block in
+
+1:03:19.3 --> 1:03:25.9
+their transactions and writes new UTXOs for all the outputs
+
+1:03:25.9 --> 1:03:26.4
+.
+
+1:03:27.1 --> 1:03:29.2
+And so it does this during validation.
+
+1:03:29.3 --> 1:03:32.3
+It also checks that every input belongs to the current UTXO
+
+1:03:32.3 --> 1:03:32.7
+set.
+
+1:03:32.8 --> 1:03:34.1
+Otherwise, it's an invalid block.
+
+1:03:34.1 --> 1:03:37.7
+And so when you're doing your initial sync, it's basically
+
+1:03:37.7 --> 1:03:41.7
+doing this over and over for every block 800 and something
+
+1:03:41.7 --> 1:03:42.9
+thousand times.
+
+1:03:43.6 --> 1:03:45.8
+And so that can be very slow, right?
+
+1:03:45.8 --> 1:03:48.6
+If all your UTXO set is stored in memory, because for every
+
+1:03:48.6 --> 1:03:51.0
+block, it'll have to delete all inputs and write all
+
+1:03:51.0 --> 1:03:51.8
+outputs.
+
+1:03:52.6 --> 1:03:55.3
+And so what Bitcoin core data is has this abstraction.
+
+1:03:56.6 --> 1:03:59.9
+Well, it has this cache to store the diff of the UTXO set
+
+1:03:59.9 --> 1:04:05.1
+so that it doesn't have to write it for every block, right?
+
+1:04:05.1 --> 1:04:09.8
+So it'll store all the – like it'll keep storing all the
+
+1:04:09.8 --> 1:04:13.2
+spent UTXOs but mark them as spent.
+
+1:04:13.8 --> 1:04:17.6
+And then just store the outputs in the cache and not write
+
+1:04:17.6 --> 1:04:18.8
+them to disk.
+
+1:04:19.0 --> 1:04:23.2
+And then once that disk gets full – so this is the toggle
+
+1:04:23.2 --> 1:04:27.4
+you have in your config, the dbcache – it will flush all
+
+1:04:27.4 --> 1:04:31.3
+those changes to disk and then wipe the cache, right?
+
+1:04:31.8 --> 1:04:35.8
+And historically, this is the only way to write all the UTX
+
+1:04:35.8 --> 1:04:40.4
+O changes back to disk was to flush the cache and erase it.
+
+1:04:40.4 --> 1:04:42.0
+And now you're back to a zero cache.
+
+1:04:42.1 --> 1:04:45.7
+So every time a new block comes in now, you'll have to read
+
+1:04:45.7 --> 1:04:47.9
+every input back into memory.
+
+1:04:48.2 --> 1:04:52.4
+And that can be slow on a slow disk also because LevelDB
+
+1:04:52.4 --> 1:04:55.0
+doesn't have like batch reads.
+
+1:04:55.0 --> 1:04:58.1
+So you have to read every single input as the block is
+
+1:04:58.1 --> 1:05:01.4
+being connected and read each one individually from disk
+
+1:05:01.4 --> 1:05:03.8
+while you're validating that block.
+
+1:05:05.0 --> 1:05:08.0
+And so once you're done IBD, you don't really need this
+
+1:05:08.0 --> 1:05:12.1
+anymore because you can connect to every block as it's
+
+1:05:12.1 --> 1:05:14.7
+coming every 10 minutes.
+
+1:05:14.8 --> 1:05:16.0
+You don't have to do it as fast.
+
+1:05:16.0 --> 1:05:18.8
+But there are some services that really want your block
+
+1:05:18.8 --> 1:05:20.2
+connection to be fast.
+
+1:05:20.4 --> 1:05:27.4
+So what this PR does is change the way we save that cache
+
+1:05:27.4 --> 1:05:33.7
+to disk by not wiping all the UTXO set out of it.
+
+1:05:33.7 --> 1:05:35.9
+So we can persist that cache to disk.
+
+1:05:37.1 --> 1:05:41.1
+So basically every 24 hours, so we don't lose data, it
+
+1:05:41.1 --> 1:05:43.7
+writes that cache to disk after IBD.
+
+1:05:44.1 --> 1:05:47.1
+But it would flush that cache every 24 hours.
+
+1:05:47.2 --> 1:05:49.8
+So now we don't flush it.
+
+1:05:50.2 --> 1:05:52.4
+We keep all the UTXO set in memory.
+
+1:05:52.9 --> 1:05:55.4
+And then so every block that comes in can be connected much
+
+1:05:55.4 --> 1:05:56.0
+faster.
+
+1:05:56.1 --> 1:06:00.5
+It doesn't have to read every input from disk.
+
+1:06:00.6 --> 1:06:02.0
+It can just keep it in the cache.
+
+1:06:03.9 --> 1:06:04.1
+Yeah.
+
+1:06:04.5 --> 1:06:05.9
+I hope that made sense.
+
+1:06:07.4 --> 1:06:08.6
+This is really cool.
+
+1:06:11.9 --> 1:06:16.8
+This read from desk is not to be underestimated, especially
+
+1:06:16.8 --> 1:06:21.0
+people with small, well, microcomputers.
+
+1:06:21.5 --> 1:06:25.7
+And if they have connected their hard drive via USB, I
+
+1:06:25.7 --> 1:06:30.5
+think that is for many nodes the bottleneck is the right.
+
+1:06:30.9 --> 1:06:34.2
+So it doesn't really matter that much when you're at the
+
+1:06:34.2 --> 1:06:38.3
+chain tip, because every time you see a transaction in your
+
+1:06:38.3 --> 1:06:42.3
+mempool, you will already load the inputs, right?
+
+1:06:42.3 --> 1:06:46.4
+So the loading of the inputs for the new block that is
+
+1:06:46.4 --> 1:06:49.5
+going to appear happens over time.
+
+1:06:49.7 --> 1:06:52.2
+And you generally are aware of all the transactions that
+
+1:06:52.2 --> 1:06:53.4
+are in your mempool.
+
+1:06:53.5 --> 1:06:56.9
+So if you've seen almost all or all transactions that are
+
+1:06:56.9 --> 1:07:00.3
+in the next block, you have all of the UTXOs in your UTXO
+
+1:07:00.3 --> 1:07:01.6
+cache, right?
+
+1:07:02.1 --> 1:07:03.3
+But especially...
+
+1:07:03.3 --> 1:07:03.9
+Oh, go ahead.
+
+1:07:04.7 --> 1:07:08.2
+Well, I mean, I think the mempool UTXO set is different
+
+1:07:08.2 --> 1:07:11.6
+than the UTXO, like the DV cache UTXO set, right?
+
+1:07:12.2 --> 1:07:13.7
+And so you don't like...
+
+1:07:14.4 --> 1:07:16.6
+When a block moves...
+
+1:07:16.6 --> 1:07:19.9
+Like when you find a new block, it doesn't have to fetch
+
+1:07:19.9 --> 1:07:23.2
+the transactions that are in the mempool from peers.
+
+1:07:23.3 --> 1:07:24.3
+It can just use them.
+
+1:07:24.5 --> 1:07:27.8
+But it still has to then, for each input of that block,
+
+1:07:27.8 --> 1:07:29.5
+read the input from disk.
+
+1:07:29.5 --> 1:07:33.0
+And so now it has a longer live cache, so it doesn't have
+
+1:07:33.0 --> 1:07:34.7
+to read those inputs.
+
+1:07:35.2 --> 1:07:35.9
+And then...
+
+1:07:35.9 --> 1:07:37.6
+So what that means is for miners.
+
+1:07:37.8 --> 1:07:40.9
+So I noticed that there's a lot of miners that sometimes
+
+1:07:40.9 --> 1:07:42.8
+have blocks that are empty.
+
+1:07:43.0 --> 1:07:46.2
+And this is because once they receive a new block, before
+
+1:07:46.2 --> 1:07:49.2
+they finish validating it, they start mining on an empty
+
+1:07:49.2 --> 1:07:49.8
+template.
+
+1:07:50.3 --> 1:07:53.1
+And then once they actually finish validating that block,
+
+1:07:53.1 --> 1:07:56.3
+can they start actually mining with new transactions?
+
+1:07:56.3 --> 1:08:01.4
+So what this will do is let them mine a full block faster.
+
+1:08:01.6 --> 1:08:06.3
+So ideally, it will result in fewer empty blocks.
+
+1:08:07.1 --> 1:08:09.4
+Now I'm going to go out on a limb here.
+
+1:08:09.5 --> 1:08:11.9
+I'm sure you've looked at this more carefully recently than
+
+1:08:11.9 --> 1:08:12.3
+me.
+
+1:08:12.4 --> 1:08:16.2
+But I believe when you validate a transaction, you need the
+
+1:08:16.2 --> 1:08:20.0
+inputs in order to be able to do script validation, which
+
+1:08:20.0 --> 1:08:22.4
+we do on everything in a mempool.
+
+1:08:22.4 --> 1:08:26.0
+And I believe at that point, we also put stuff into cache.
+
+1:08:26.1 --> 1:08:26.8
+Is that not right?
+
+1:08:29.2 --> 1:08:33.3
+I don't know if we put it into the UTXO cache.
+
+1:08:33.5 --> 1:08:34.0
+We might.
+
+1:08:34.8 --> 1:08:38.2
+But if we do, we're not clearing it every 24 hours like we
+
+1:08:38.2 --> 1:08:39.1
+used to.
+
+1:08:40.1 --> 1:08:42.1
+Yeah, and I'm super excited about that.
+
+1:08:42.1 --> 1:08:42.7
+Get me right.
+
+1:08:44.0 --> 1:08:45.3
+That's a great improvement.
+
+1:08:45.3 --> 1:08:48.7
+Because previously, we've seen every time you flush your UT
+
+1:08:48.7 --> 1:08:53.0
+XO cache completely, your block validation times spike after
+
+1:08:53.0 --> 1:08:56.1
+that for like a factor two, even.
+
+1:08:57.2 --> 1:09:00.7
+And now, even if you have a small cache and you have to
+
+1:09:00.7 --> 1:09:02.7
+flush kind of frequently.
+
+1:09:03.5 --> 1:09:04.6
+Well, actually, that's wrong.
+
+1:09:05.2 --> 1:09:07.1
+If you flush fully, you still flush.
+
+1:09:07.3 --> 1:09:11.7
+But only when you have the 24-hour-based flush, you keep it
+
+1:09:11.7 --> 1:09:13.0
+warm, right?
+
+1:09:14.0 --> 1:09:19.3
+Yeah, so right now, if you set your DB cache to like 5,000,
+
+1:09:19.3 --> 1:09:23.4
+you probably only have to do a flush like once a year or so
+
+1:09:23.4 --> 1:09:25.3
+, probably, right?
+
+1:09:25.4 --> 1:09:28.7
+So, like, you won't have to do a full flush for a long time
+
+1:09:28.7 --> 1:09:30.3
+once you're out of IBD.
+
+1:09:31.7 --> 1:09:34.6
+Thanks for explaining all that, Andrew, and for the
+
+1:09:34.6 --> 1:09:36.0
+questions from Merch.
+
+1:09:36.3 --> 1:09:38.7
+You did a much better job than I would have.
+
+1:09:38.9 --> 1:09:40.4
+So, I'm glad you stayed on, Andrew.
+
+1:09:41.5 --> 1:09:46.0
+Core Lightning 7304 adds the ability for Core Lightning 2,
+
+1:09:46.0 --> 1:09:49.9
+if it cannot find a path to a node in an offer-style
+
+1:09:49.9 --> 1:09:52.3
+invoice request workflow,
+
+1:09:53.1 --> 1:09:56.9
+to just use a direct connection for sending an Onion
+
+1:09:56.9 --> 1:09:58.0
+message.
+
+1:09:58.2 --> 1:10:01.7
+This would be for the case when a path cannot be found, but
+
+1:10:01.7 --> 1:10:06.0
+the IP address of the Lightning node is known.
+
+1:10:06.3 --> 1:10:09.0
+For example, if the peer is a public node that's gossiped
+
+1:10:09.0 --> 1:10:10.2
+their IP address.
+
+1:10:10.2 --> 1:10:15.0
+And this improves some interoperability between Core
+
+1:10:15.0 --> 1:10:16.9
+Lightning and LDK.
+
+1:10:17.7 --> 1:10:22.9
+Core Lightning 7063, titled Reduce the Fee Rate Security
+
+1:10:22.9 --> 1:10:26.2
+Margin in High Fee Environments.
+
+1:10:26.4 --> 1:10:29.8
+I'll quote a bit from the PR here.
+
+1:10:29.8 --> 1:10:33.8
+Quote, the fee rate security margin is a multiplicative
+
+1:10:33.8 --> 1:10:37.5
+factor applied to the fee rate of some transactions
+
+1:10:37.5 --> 1:10:41.6
+in order to guarantee that the transaction remains publish
+
+1:10:41.6 --> 1:10:45.8
+able and has a sufficient chance of being confirmed, unquote
+
+1:10:45.8 --> 1:10:46.1
+.
+
+1:10:47.1 --> 1:10:51.8
+Previously, that security margin was a constant value of
+
+1:10:51.8 --> 1:10:57.1
+two, which essentially gave a margin of 100% fee rate.
+
+1:10:57.1 --> 1:11:01.3
+So, in low fee rate environments, that's obviously fine if
+
+1:11:01.3 --> 1:11:05.6
+you double, you know, very low fee rates, one Satoshi per V
+
+1:11:05.6 --> 1:11:07.8
+-byte to two Satoshi per V-byte.
+
+1:11:08.1 --> 1:11:11.7
+But while it's fine in low fee environments, it hasn't been
+
+1:11:11.7 --> 1:11:14.7
+a great fit lately with higher fee rates.
+
+1:11:14.7 --> 1:11:19.0
+So, now this PR re-architects that instead of being a
+
+1:11:19.0 --> 1:11:22.5
+factor of two to have a 10% margin.
+
+1:11:22.5 --> 1:11:26.4
+So, instead of 100% margin, it's a 10% margin in higher fee
+
+1:11:26.4 --> 1:11:27.5
+rate scenarios.
+
+1:11:27.5 --> 1:11:31.2
+So, after this change, the multiplier starts at 2x, the
+
+1:11:31.2 --> 1:11:33.1
+current fee rate estimates.
+
+1:11:33.8 --> 1:11:38.4
+And then as the fee rates approach the daily high max fee
+
+1:11:38.4 --> 1:11:44.6
+rate, that 2x goes down to 1.1 as fee rates increase.
+
+1:11:44.8 --> 1:11:48.8
+So, making that margin a little bit more dynamic based on
+
+1:11:48.8 --> 1:11:51.6
+what the conditions are for fee rates.
+
+1:11:52.4 --> 1:11:53.8
+Merch, this might be something that you're interested in if
+
+1:11:53.8 --> 1:11:55.6
+you didn't get a chance to look at it already.
+
+1:11:56.1 --> 1:11:56.8
+I don't know if you did.
+
+1:11:57.5 --> 1:11:57.8
+What do you think?
+
+1:11:57.8 --> 1:12:00.2
+I see Tony was going to say something.
+
+1:12:00.7 --> 1:12:03.5
+I just wanted to mention that this channel reserve stuff,
+
+1:12:03.5 --> 1:12:06.1
+like when I was working on stable channels,
+
+1:12:06.6 --> 1:12:11.8
+it's kind of a difference between the RPCs of L&D and Core
+
+1:12:11.8 --> 1:12:13.0
+Lightning.
+
+1:12:13.6 --> 1:12:16.0
+When you say, all right, hey, what's the balance in my
+
+1:12:16.0 --> 1:12:16.6
+channel?
+
+1:12:16.6 --> 1:12:17.9
+How many stats do I have in my channel?
+
+1:12:18.4 --> 1:12:21.4
+For example, L&D takes out the anchor outputs in channel
+
+1:12:21.4 --> 1:12:24.8
+reserve and Core Lightning treats it differently.
+
+1:12:25.3 --> 1:12:29.4
+So, this whole business with accounting for channel reserve
+
+1:12:29.4 --> 1:12:33.5
+and anchor outputs and whatever it is can get hairy
+
+1:12:33.5 --> 1:12:36.9
+when you're trying to really suss out what every set is
+
+1:12:36.9 --> 1:12:39.1
+doing in the lightning channel.
+
+1:12:39.7 --> 1:12:41.9
+And it was just a little bit of a pain point for me when
+
+1:12:41.9 --> 1:12:43.0
+working with it.
+
+1:12:43.2 --> 1:12:45.5
+Just something I wanted to mention quickly.
+
+1:12:47.1 --> 1:12:47.5
+Sorry.
+
+1:12:47.8 --> 1:12:48.4
+Go ahead, Mike.
+
+1:12:48.8 --> 1:12:50.3
+Oh, I have nothing smart to say.
+
+1:12:50.3 --> 1:12:51.5
+Did you have something smart to say?
+
+1:12:52.7 --> 1:12:57.7
+I think that we saw in the past year a bunch of situations
+
+1:12:57.7 --> 1:13:02.4
+where high fee spikes caused issues between interoper
+
+1:13:02.4 --> 1:13:03.8
+ability issues,
+
+1:13:03.8 --> 1:13:06.8
+similar to the ones that Tony mentioned with the fee rates,
+
+1:13:06.8 --> 1:13:08.5
+where one node said,
+
+1:13:08.8 --> 1:13:12.5
+hey, I want to have a fee rate of at least X.
+
+1:13:12.6 --> 1:13:15.3
+And then the other node was like, oh, I don't want a fee
+
+1:13:15.3 --> 1:13:16.7
+rate of more than half X.
+
+1:13:16.9 --> 1:13:18.1
+And then they disconnect.
+
+1:13:18.1 --> 1:13:21.8
+And I think this is now related to the extreme spikes in
+
+1:13:21.8 --> 1:13:24.0
+fee rates we've been seeing,
+
+1:13:24.2 --> 1:13:28.0
+where suddenly we've had a block where previously the fee
+
+1:13:28.0 --> 1:13:30.9
+rates were in the 8 to 12 range.
+
+1:13:31.0 --> 1:13:35.6
+And then suddenly someone starts minting a new rune and
+
+1:13:35.6 --> 1:13:40.0
+whatever, like the fee rate goes to 250.
+
+1:13:40.4 --> 1:13:43.9
+So now the lightning nodes that had previously established
+
+1:13:43.9 --> 1:13:47.3
+a fee rate with which they felt comfortable to be able to
+
+1:13:47.3 --> 1:13:52.6
+get their commitment transactions through would probably in
+
+1:13:52.6 --> 1:13:58.0
+subsequent HDLCs or channel updates that they negotiate use
+
+1:13:58.0 --> 1:13:59.5
+a higher fee rate.
+
+1:14:00.3 --> 1:14:02.8
+Tony, did you have anything to say based on what Murch
+
+1:14:02.8 --> 1:14:03.7
+mentioned?
+
+1:14:04.0 --> 1:14:07.1
+No, I think it's just more ironing out all of these edge
+
+1:14:07.1 --> 1:14:10.2
+cases with high fees and which Murch said, you know, we
+
+1:14:10.2 --> 1:14:13.1
+didn't seem to face until the super high fee environment.
+
+1:14:13.6 --> 1:14:16.2
+And it's just one of those edge cases with lightning that
+
+1:14:16.2 --> 1:14:18.9
+got to iron out over time and see what's best.
+
+1:14:19.3 --> 1:14:23.6
+I mean, in a way, you can have all sorts of feelings about
+
+1:14:23.6 --> 1:14:26.6
+ordinals, inscriptions and runes.
+
+1:14:27.1 --> 1:14:30.6
+But one thing that they help us do is stress test our
+
+1:14:30.6 --> 1:14:34.3
+software to high fee rates, which a lot of us have been
+
+1:14:34.3 --> 1:14:36.3
+talking about for many years.
+
+1:14:36.6 --> 1:14:39.6
+If there's more adoption, if the price goes up, eventually
+
+1:14:39.6 --> 1:14:42.4
+fee rates will go up because people will be able to pay
+
+1:14:42.4 --> 1:14:45.3
+larger fees to get their transactions through.
+
+1:14:45.3 --> 1:14:51.6
+And that will naturally make it hard for low amount cases
+
+1:14:51.6 --> 1:14:55.1
+to be competitive on chain.
+
+1:14:55.6 --> 1:14:59.3
+So actually, one thing that I'm surprised to see is that
+
+1:14:59.3 --> 1:15:03.8
+these extreme fee rates that we've been seeing in the last
+
+1:15:03.8 --> 1:15:08.8
+year has not caused an efficiency improvement in many
+
+1:15:08.8 --> 1:15:11.6
+established businesses.
+
+1:15:13.1 --> 1:15:16.6
+Obviously, pay to taproot is pretty well established now
+
+1:15:16.6 --> 1:15:17.4
+already.
+
+1:15:18.1 --> 1:15:21.8
+And especially if you have a multi-sig setup, it is a very
+
+1:15:21.8 --> 1:15:25.6
+significant decrease in input script size.
+
+1:15:26.4 --> 1:15:29.8
+So, for example, if you have a two or three multi-sig, a
+
+1:15:29.8 --> 1:15:34.3
+pay to witness script hash input is 104.5 V bytes.
+
+1:15:34.8 --> 1:15:39.5
+And with pay to taproot, it would only be 58.5, I think.
+
+1:15:40.1 --> 1:15:44.3
+So you outright save somewhere around 40% on every input if
+
+1:15:44.3 --> 1:15:46.7
+you switch to pay to taproot.
+
+1:15:47.1 --> 1:15:50.5
+And I know that service providers have implemented pay to
+
+1:15:50.5 --> 1:15:51.3
+taproot.
+
+1:15:51.7 --> 1:15:55.8
+But on the other hand, we see the likes of Coinbase still
+
+1:15:55.8 --> 1:16:01.0
+using wrapped segwit, which is for single-sig, 91 V bytes.
+
+1:16:01.8 --> 1:16:05.4
+And even though they've been paying all these fees and
+
+1:16:05.4 --> 1:16:10.0
+there was this ridiculous situation with this ordinal
+
+1:16:10.0 --> 1:16:13.5
+marketplace where they collected all these tiny payments
+
+1:16:13.5 --> 1:16:17.1
+because Coinbase will consolidate them for free for them.
+
+1:16:17.4 --> 1:16:23.2
+They're paying this 50% extra on input size, even though
+
+1:16:23.2 --> 1:16:26.3
+the fees are ludicrously high.
+
+1:16:26.3 --> 1:16:31.3
+So, theoretically, all of these high fee rates and the
+
+1:16:31.3 --> 1:16:36.8
+stress testing would provide economic pressure to make your
+
+1:16:36.8 --> 1:16:39.4
+business more efficient.
+
+1:16:39.7 --> 1:16:42.9
+And I would have expected, especially with the high fee
+
+1:16:42.9 --> 1:16:46.4
+rates, people to start adopting at least pay to witness
+
+1:16:46.4 --> 1:16:49.5
+script hash or pay to taproot in order to save.
+
+1:16:49.9 --> 1:16:53.3
+Yet, the biggest businesses don't seem to feel any pressure
+
+1:16:53.3 --> 1:16:54.0
+at all.
+
+1:16:54.1 --> 1:16:55.4
+And it's quite astonishing.
+
+1:16:56.2 --> 1:16:58.8
+So, in a way, fee rates are still too low or they're just
+
+1:16:58.8 --> 1:17:01.5
+making too much money with other things.
+
+1:17:02.0 --> 1:17:03.2
+It's kind of ludicrous.
+
+1:17:04.5 --> 1:17:07.0
+Well, Merge, we've run into something similar before.
+
+1:17:07.1 --> 1:17:10.3
+I don't remember if it was a year ago or more.
+
+1:17:10.5 --> 1:17:13.4
+But I think it was like, maybe there's, I think they're
+
+1:17:13.4 --> 1:17:16.6
+maybe doing it, but the Binance consolidation dump or there
+
+1:17:16.6 --> 1:17:19.3
+'s some inefficiencies that they were doing.
+
+1:17:19.4 --> 1:17:21.3
+I think you and I had spitballed it.
+
+1:17:21.5 --> 1:17:24.4
+Maybe it was something like $2 million or something annual
+
+1:17:24.4 --> 1:17:27.4
+ized that could be saved if they did it a different way.
+
+1:17:27.6 --> 1:17:31.6
+And, yeah, this is just another, I guess, version of that
+
+1:17:31.6 --> 1:17:32.1
+now.
+
+1:17:33.2 --> 1:17:36.8
+Yeah, it's on the range of like an engineering day or like
+
+1:17:36.8 --> 1:17:41.5
+maybe an engineer week to enable sending to pay to taproot
+
+1:17:41.5 --> 1:17:44.8
+or to do your consolidations better.
+
+1:17:45.0 --> 1:17:47.2
+And they're burning money like mad.
+
+1:17:47.8 --> 1:17:49.2
+My offer is still open.
+
+1:17:49.3 --> 1:17:52.5
+If you give me 10% of your savings, I'll come and implement
+
+1:17:52.5 --> 1:17:53.3
+it for you.
+
+1:17:54.4 --> 1:17:58.6
+Last PR this week, RustBitcoin2740, which is adding a
+
+1:17:58.6 --> 1:18:02.4
+difficulty adjustment calculation in a method named from
+
+1:18:02.4 --> 1:18:06.4
+underscore next underscore work underscore required.
+
+1:18:06.7 --> 1:18:10.2
+So this from next work required method takes parameters of
+
+1:18:10.2 --> 1:18:13.8
+the previous difficulty target, a time span between the
+
+1:18:13.8 --> 1:18:17.1
+current and previous blocks, and a network parameters
+
+1:18:17.1 --> 1:18:17.8
+object.
+
+1:18:17.8 --> 1:18:23.1
+And then it returns the expected next difficulty target.
+
+1:18:24.1 --> 1:18:27.1
+So if you need that sort of information in Rust, you can
+
+1:18:27.1 --> 1:18:30.4
+now use RustBitcoin to calculate the next difficulty target
+
+1:18:30.4 --> 1:18:30.8
+.
+
+1:18:31.0 --> 1:18:32.0
+Anything to add there, Mersh?
+
+1:18:33.0 --> 1:18:37.3
+I did not solicit questions at the appropriate time, but we
+
+1:18:37.3 --> 1:18:40.1
+did have some comments here.
+
+1:18:41.4 --> 1:18:47.3
+Salvatore actually linked to the post that we were talking
+
+1:18:47.3 --> 1:18:51.3
+about with regards to taproot keys.
+
+1:18:51.3 --> 1:18:54.3
+So check that out in the Twitter space thread.
+
+1:18:54.7 --> 1:18:57.7
+I'm not going to read out the URL here by any means.
+
+1:18:58.3 --> 1:19:01.0
+Mersh, you got a shout out with your silent payment
+
+1:19:01.0 --> 1:19:03.9
+addresses being a real Bitcoin address.
+
+1:19:04.9 --> 1:19:09.5
+And Larry makes a mention talking about, I think it was the
+
+1:19:09.5 --> 1:19:14.8
+Bitcoin core 30,000 PR about the fact that a transaction
+
+1:19:14.8 --> 1:19:17.1
+can have multiple TX IDs.
+
+1:19:18.4 --> 1:19:21.5
+And that he says it may be worth mentioning transactions
+
+1:19:21.5 --> 1:19:25.6
+with the same TX ID can have different WTX IDs, but not
+
+1:19:25.6 --> 1:19:26.9
+vice versa.
+
+1:19:27.8 --> 1:19:30.3
+I did not see any other questions or comments.
+
+1:19:30.3 --> 1:19:32.2
+Would you like me to explain that?
+
+1:19:32.9 --> 1:19:33.7
+Oh, yeah, go ahead.
+
+1:19:34.3 --> 1:19:38.9
+Okay, so the whole idea with SegWit was that we needed a
+
+1:19:38.9 --> 1:19:43.0
+way to fix a bunch of transaction malleability issues,
+
+1:19:43.0 --> 1:19:46.2
+which was you could negotiate a transaction with a
+
+1:19:46.2 --> 1:19:50.0
+counterparty, but then not rely on that transaction ID
+
+1:19:50.0 --> 1:19:51.7
+remaining unchanged.
+
+1:19:51.7 --> 1:19:55.2
+Because, for example, the counterparty would be able to
+
+1:19:55.2 --> 1:19:58.4
+just resign their side of the transaction and thereby
+
+1:19:58.4 --> 1:20:00.3
+change the transaction ID.
+
+1:20:00.7 --> 1:20:06.5
+Even worse, there is issues with the ECGSA signatures where
+
+1:20:06.5 --> 1:20:11.8
+any party can change the transaction's signature after the
+
+1:20:11.8 --> 1:20:15.3
+transaction has been broadcast.
+
+1:20:16.0 --> 1:20:19.1
+For example, you can just flip the S value in the signature
+
+1:20:19.1 --> 1:20:22.8
+, and that also does change the transaction ID in legacy
+
+1:20:22.8 --> 1:20:24.1
+transactions.
+
+1:20:24.4 --> 1:20:28.4
+So the trick with SegWit is that the malleable data still
+
+1:20:28.4 --> 1:20:32.3
+exists in the transaction, but it only appears in the
+
+1:20:32.3 --> 1:20:33.7
+witness stack.
+
+1:20:34.3 --> 1:20:38.3
+And the witness stack or the witness section in general for
+
+1:20:38.3 --> 1:20:41.9
+all inputs does not contribute to the TX ID.
+
+1:20:42.1 --> 1:20:44.5
+It's skipped for the calculation of the TX ID.
+
+1:20:44.8 --> 1:20:48.6
+However, in the block, you still want to have a way in
+
+1:20:48.6 --> 1:20:52.4
+order to commit to the witness transaction data.
+
+1:20:54.1 --> 1:20:57.4
+So we added a new commitment in the block, which is on an
+
+1:20:57.4 --> 1:21:02.6
+up-return output in the Coinbase transaction of SegWit
+
+1:21:02.6 --> 1:21:06.1
+blocks, which commits to the witness TX IDs of all the
+
+1:21:06.1 --> 1:21:07.2
+transactions.
+
+1:21:07.4 --> 1:21:11.6
+And the witness TX IDs are different from TX IDs such that
+
+1:21:11.6 --> 1:21:14.4
+they do commit to the witness data.
+
+1:21:14.5 --> 1:21:17.6
+They take the whole serialized transaction, including the
+
+1:21:17.6 --> 1:21:21.6
+witness data, to calculate the witness TX ID, whereas the T
+
+1:21:21.6 --> 1:21:27.7
+X ID is only calculated from the non-witness data, which
+
+1:21:27.7 --> 1:21:31.5
+also makes it backwards compatible for non-SegWit nodes.
+
+1:21:31.5 --> 1:21:35.5
+So to have a transaction that has the same outcome is
+
+1:21:35.5 --> 1:21:39.9
+possible by having, for example, a different witness
+
+1:21:39.9 --> 1:21:44.3
+section where one spends the key path and one spends the
+
+1:21:44.3 --> 1:21:48.8
+script path or where just one signature was made slightly
+
+1:21:48.8 --> 1:21:50.3
+differently.
+
+1:21:51.2 --> 1:21:54.7
+And if you have a different signature on your SegWit
+
+1:21:54.7 --> 1:21:58.8
+transaction, it would have a different witness TX ID, or if
+
+1:21:58.8 --> 1:22:02.6
+you're doing an alternative spend like key path versus
+
+1:22:02.6 --> 1:22:06.4
+script path, whereas the TX ID stays the same because
+
+1:22:06.4 --> 1:22:09.2
+witness data does not matter for TX ID.
+
+1:22:09.4 --> 1:22:13.9
+So this ties into the whole Bitcoin core 30,000 PR about
+
+1:22:13.9 --> 1:22:17.1
+the orphanage, how you would be able to have two
+
+1:22:17.1 --> 1:22:21.1
+transactions that have the same TX ID but different witness
+
+1:22:21.1 --> 1:22:21.8
+TX IDs.
+
+1:22:22.2 --> 1:22:26.6
+And the shenanigans that people would be able to do here is
+
+1:22:26.6 --> 1:22:30.4
+if they change the witness stack in a way that the
+
+1:22:30.4 --> 1:22:35.0
+transaction is invalid, you might see a transaction with a
+
+1:22:35.0 --> 1:22:39.0
+specific TX ID already and then be like, well, this is
+
+1:22:39.0 --> 1:22:39.5
+invalid.
+
+1:22:40.2 --> 1:22:44.6
+So in the very original behavior, you might not ask for
+
+1:22:44.6 --> 1:22:49.2
+this transaction again after it's announced by a peer to
+
+1:22:49.2 --> 1:22:50.0
+you.
+
+1:22:50.5 --> 1:22:53.3
+You would reconsider it if it appeared in a block, I think.
+
+1:22:54.1 --> 1:22:59.0
+But people realized that and then made it so that when you
+
+1:22:59.0 --> 1:23:03.9
+saw an invalid transaction with an issue in the witness
+
+1:23:03.9 --> 1:23:08.1
+data, you would only not request transactions with the same
+
+1:23:08.1 --> 1:23:12.1
+witness TX ID anymore, but still be open to look at a
+
+1:23:12.1 --> 1:23:14.3
+second version with the same TX ID.
+
+1:23:15.7 --> 1:23:16.5
+Slash rant.
+
+1:23:17.7 --> 1:23:18.7
+That was great.
+
+1:23:19.0 --> 1:23:21.0
+Larry, thanks for noting that.
+
+1:23:21.5 --> 1:23:25.2
+And then, Murch, thank you for double-clicking on that and
+
+1:23:25.2 --> 1:23:26.5
+explaining that.
+
+1:23:27.1 --> 1:23:30.0
+I think that wraps up the newsletter for this week.
+
+1:23:30.2 --> 1:23:32.8
+Thanks to our special guests, Andrew, Antoine, and Tony,
+
+1:23:32.8 --> 1:23:34.8
+and to my co-host, Murch, as always.
+
+1:23:35.1 --> 1:23:37.4
+Thanks for your questions and comments from the audience,
+
+1:23:37.4 --> 1:23:38.8
+and we'll see you next week.
+
+1:23:39.8 --> 1:23:40.8
+Enjoy the holiday.
+
+1:23:41.3 --> 1:23:41.6
+Cheers.

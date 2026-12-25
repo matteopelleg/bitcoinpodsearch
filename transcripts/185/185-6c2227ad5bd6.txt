@@ -1,0 +1,3089 @@
+0:00:00.0 --> 0:00:03.8
+Welcome everyone to Bitcoin Optech newsletter number 298,
+
+0:00:03.8 --> 0:00:05.3
+Recap on Twitter Spaces.
+
+0:00:05.5 --> 0:00:07.9
+Today we're going to be talking about a cluster mempool
+
+0:00:07.9 --> 0:00:10.6
+simulation and some data that came out of that.
+
+0:00:11.2 --> 0:00:13.6
+We're going to talk about changes to services and client
+
+0:00:13.6 --> 0:00:17.1
+software, including a Stratum v2 related update
+
+0:00:17.1 --> 0:00:20.6
+and a Teleport Transactions related update, among some
+
+0:00:20.6 --> 0:00:21.6
+other things.
+
+0:00:21.6 --> 0:00:26.3
+There is the Bitcoin Core 27.0 release that recently made
+
+0:00:26.3 --> 0:00:27.2
+its way out.
+
+0:00:27.9 --> 0:00:31.4
+And also our regular releases and notable code changes
+
+0:00:31.4 --> 0:00:32.2
+updates.
+
+0:00:32.5 --> 0:00:35.4
+I'm Mike Schmidt. I'm a contributor at Optech and executive
+
+0:00:35.4 --> 0:00:36.5
+director at Brink.
+
+0:00:36.8 --> 0:00:37.0
+Merch?
+
+0:00:37.8 --> 0:00:42.3
+Hi, I'm Merch. I'm a full-time Bitcoiner at Chaincode Labs.
+
+0:00:42.8 --> 0:00:45.0
+We have one news item this week titled,
+
+0:00:45.5 --> 0:00:48.2
+What would have happened if cluster mempool had been
+
+0:00:48.2 --> 0:00:49.7
+deployed a year ago?
+
+0:00:50.0 --> 0:00:53.8
+And this is motivated by a recent post from Suhas on the
+
+0:00:53.8 --> 0:00:55.5
+Delving Bitcoin Forum.
+
+0:00:55.8 --> 0:00:59.8
+And Merch, it looks like he had a record of every
+
+0:00:59.8 --> 0:01:05.1
+transaction and block that his node happened to receive
+
+0:01:05.1 --> 0:01:06.8
+throughout the year of 2023.
+
+0:01:07.5 --> 0:01:09.9
+And he has a record of all that.
+
+0:01:09.9 --> 0:01:15.1
+And he was able to then replay that in its entirety against
+
+0:01:15.1 --> 0:01:19.3
+a different version of Bitcoin Core that had cluster mem
+
+0:01:19.3 --> 0:01:20.5
+pool enabled.
+
+0:01:21.4 --> 0:01:24.2
+And then he drew a bunch of conclusions from that, which we
+
+0:01:24.2 --> 0:01:26.6
+noted in the newsletter and we can jump into.
+
+0:01:27.2 --> 0:01:29.7
+And then some quotes as well from the newsletter.
+
+0:01:30.0 --> 0:01:34.8
+But Merch, maybe, is that the correct setup to this?
+
+0:01:34.9 --> 0:01:38.1
+And then maybe we can get into maybe what's the difference
+
+0:01:38.1 --> 0:01:41.4
+between cluster mempool and, I don't know, do we call it
+
+0:01:41.4 --> 0:01:42.5
+legacy mempool?
+
+0:01:42.7 --> 0:01:44.1
+And then maybe some of the conclusions.
+
+0:01:45.0 --> 0:01:45.2
+Right.
+
+0:01:45.4 --> 0:01:48.5
+So my understanding is that he must have been running two
+
+0:01:48.5 --> 0:01:52.4
+nodes, one that was using the regular mempool and one that
+
+0:01:52.4 --> 0:01:55.0
+was running with cluster mempool.
+
+0:01:55.2 --> 0:01:59.9
+And he used his records to replay all of the transaction
+
+0:01:59.9 --> 0:02:04.1
+submissions and the block discovery events.
+
+0:02:04.4 --> 0:02:08.8
+And whenever a block was found, he would use his two node
+
+0:02:08.8 --> 0:02:13.7
+variants to build a block template right before applying
+
+0:02:13.7 --> 0:02:15.1
+the new block.
+
+0:02:15.1 --> 0:02:19.4
+So basically on the mempool before reading in the new block
+
+0:02:19.4 --> 0:02:22.5
+, he would build his own block template.
+
+0:02:23.3 --> 0:02:26.3
+And it's important that you build them for both variants
+
+0:02:26.3 --> 0:02:30.2
+rather than compare to the actual block, because your node
+
+0:02:30.2 --> 0:02:33.8
+might have seen some transactions that weren't available to
+
+0:02:33.8 --> 0:02:35.1
+the block builder.
+
+0:02:35.8 --> 0:02:40.2
+Often the actual block was given out to a miner and only
+
+0:02:40.2 --> 0:02:42.6
+found some seconds after.
+
+0:02:42.9 --> 0:02:45.5
+So the mempool might include transactions that are not in
+
+0:02:45.5 --> 0:02:46.3
+the block.
+
+0:02:46.6 --> 0:02:49.9
+So anyway, he had then these two block templates, one from
+
+0:02:49.9 --> 0:02:53.5
+the regular Bitcoin core and one from the cluster mempool
+
+0:02:53.5 --> 0:02:54.5
+Bitcoin core.
+
+0:02:54.5 --> 0:03:00.5
+And he compared those for the fees collected in the blocks.
+
+0:03:01.5 --> 0:03:05.6
+And yeah, pretty much that's what he did.
+
+0:03:05.7 --> 0:03:08.5
+He did then apply the actual block that was found, though.
+
+0:03:08.8 --> 0:03:12.5
+So that has some...
+
+0:03:12.5 --> 0:03:15.9
+That'll cause us to discuss some more stuff later.
+
+0:03:16.8 --> 0:03:17.7
+You still there?
+
+0:03:18.6 --> 0:03:19.2
+Oh, sorry.
+
+0:03:19.3 --> 0:03:20.2
+I was talking on mute.
+
+0:03:20.7 --> 0:03:22.8
+So we noted three of his findings.
+
+0:03:23.0 --> 0:03:28.6
+The first one here, the cluster mempool node accepted 0.01%
+
+0:03:28.6 --> 0:03:30.5
+more transactions.
+
+0:03:31.4 --> 0:03:34.1
+Is that just a fluke merge or is there a reason behind that
+
+0:03:34.1 --> 0:03:34.9
+number?
+
+0:03:35.6 --> 0:03:38.4
+My understanding is that it's basically...
+
+0:03:38.4 --> 0:03:44.3
+Well, it means that there is very, very little difference.
+
+0:03:44.4 --> 0:03:45.4
+That's good news.
+
+0:03:45.7 --> 0:03:48.9
+It means that if you run your node in cluster mempool, it
+
+0:03:48.9 --> 0:03:52.6
+will largely process exactly the same unconfirmed
+
+0:03:52.6 --> 0:03:53.9
+transactions.
+
+0:03:54.4 --> 0:03:59.3
+And yeah, a difference of 0.01% is insignificant.
+
+0:03:59.3 --> 0:04:01.3
+There is a slight difference.
+
+0:04:01.3 --> 0:04:05.1
+So what he noted is, for example, transactions that got
+
+0:04:05.1 --> 0:04:08.9
+accepted to cluster mempool because they were under the
+
+0:04:08.9 --> 0:04:12.8
+cluster limit, but that didn't get accepted into the old-
+
+0:04:12.8 --> 0:04:16.3
+style mempool because they were above a descendant or
+
+0:04:16.3 --> 0:04:17.7
+ancestor limit.
+
+0:04:18.1 --> 0:04:21.3
+And that's, of course, expected that different limits will
+
+0:04:21.3 --> 0:04:22.5
+apply differently.
+
+0:04:22.5 --> 0:04:26.0
+He also had the reverse, of course, where something might
+
+0:04:26.0 --> 0:04:29.4
+have exceeded a cluster limit, but was in line with the
+
+0:04:29.4 --> 0:04:31.5
+ancestor and descendant limit.
+
+0:04:31.9 --> 0:04:35.3
+He overall sidestepped larger effects of that by resubm
+
+0:04:35.3 --> 0:04:38.9
+itting all the rejected transactions whenever a block was
+
+0:04:38.9 --> 0:04:39.8
+applied.
+
+0:04:39.8 --> 0:04:43.6
+So basically, he simulates the behavior of most wallets
+
+0:04:43.6 --> 0:04:47.4
+that will continuously resubmit transactions that haven't
+
+0:04:47.4 --> 0:04:49.0
+gotten in mind yet.
+
+0:04:50.1 --> 0:04:53.7
+So, yeah, to answer your question, that's a good news.
+
+0:04:54.8 --> 0:04:58.0
+Merch, it's primarily what's being measured there than what
+
+0:04:58.0 --> 0:05:02.3
+you mentioned, which is under the classic mempool algorithm
+
+0:05:02.3 --> 0:05:05.8
+, it's ancestor and descendant limit based.
+
+0:05:06.0 --> 0:05:09.5
+So that if something doesn't go into the mempool for that
+
+0:05:09.5 --> 0:05:12.1
+reason, it exceeded those limits.
+
+0:05:12.1 --> 0:05:15.5
+And then on the flip side, then, with cluster mempool,
+
+0:05:15.5 --> 0:05:18.8
+there's no notion of ancestor descendant limits.
+
+0:05:19.0 --> 0:05:21.8
+We're talking about cluster size limits being hit.
+
+0:05:22.1 --> 0:05:24.8
+And so those are the two, like, sort of rails that are
+
+0:05:24.8 --> 0:05:27.1
+getting hit in these simulations.
+
+0:05:27.9 --> 0:05:30.8
+Yeah, that's a big part of what he is trying to find out.
+
+0:05:31.0 --> 0:05:35.6
+How hard will these new cluster limits affect regular use
+
+0:05:35.6 --> 0:05:37.1
+on the network?
+
+0:05:37.2 --> 0:05:41.4
+So we have at times seen very strange, humongous clusters
+
+0:05:41.4 --> 0:05:42.7
+in the mempool.
+
+0:05:43.6 --> 0:05:47.1
+And because of the ancestor and descendant limit, how it
+
+0:05:47.1 --> 0:05:50.5
+works, you can basically go down a few child connections
+
+0:05:50.5 --> 0:05:52.6
+and then go up another parent.
+
+0:05:52.6 --> 0:05:56.0
+And you can make very broad clusters that are connected
+
+0:05:56.0 --> 0:05:59.8
+through child parent relationships, but that don't directly
+
+0:05:59.8 --> 0:06:03.0
+affect each other's descendant and ancestor limits.
+
+0:06:03.7 --> 0:06:08.3
+So I think the biggest cluster that I've seen was 1400
+
+0:06:08.3 --> 0:06:09.9
+transactions or so.
+
+0:06:09.9 --> 0:06:16.0
+So with cluster mempool, we would be limiting the number of
+
+0:06:16.0 --> 0:06:21.3
+transactions that are allowed to be in a cluster.
+
+0:06:21.3 --> 0:06:25.1
+The cluster being the transactions, the transitive group,
+
+0:06:25.1 --> 0:06:28.7
+close group of everything that is connected via child and
+
+0:06:28.7 --> 0:06:30.4
+parent relationships.
+
+0:06:31.0 --> 0:06:35.1
+So a very broad cluster that would be permitted with
+
+0:06:35.1 --> 0:06:39.7
+ancestor and descendant limits may not be acceptable for
+
+0:06:39.7 --> 0:06:41.3
+cluster limits.
+
+0:06:41.3 --> 0:06:44.3
+And vice versa, in a cluster limit, you could descend
+
+0:06:44.3 --> 0:06:46.8
+further than 25 transactions down.
+
+0:06:47.8 --> 0:06:52.4
+And that would, of course, fall afoul of the ancestor limit
+
+0:06:52.4 --> 0:06:53.3
+, right?
+
+0:06:53.3 --> 0:06:57.0
+So basically, he's trying to see, is there a ton of people
+
+0:06:57.0 --> 0:07:00.4
+using big clusters in a way that would be affected by the
+
+0:07:00.4 --> 0:07:02.8
+introduction of cluster mempool?
+
+0:07:04.1 --> 0:07:07.2
+The second finding was related to RBF changes between these
+
+0:07:07.2 --> 0:07:08.8
+two simulations.
+
+0:07:09.7 --> 0:07:13.9
+Cluster mempool uses slightly different replacement rules,
+
+0:07:13.9 --> 0:07:14.7
+right?
+
+0:07:15.1 --> 0:07:17.7
+I think it's focused on the fee rate diagram.
+
+0:07:18.5 --> 0:07:21.6
+Would the fee rate diagram of the mempool improve or not is
+
+0:07:21.6 --> 0:07:23.8
+the criteria for replacement?
+
+0:07:24.6 --> 0:07:29.0
+And Bitcoin Core's current RBF-related rules are basically
+
+0:07:29.0 --> 0:07:34.2
+what's in BIP-125, SAM, some slight differences.
+
+0:07:34.9 --> 0:07:37.0
+So there's some different rules there that are also being
+
+0:07:37.0 --> 0:07:38.5
+evaluated in a simulation.
+
+0:07:39.4 --> 0:07:40.6
+Do you want to...
+
+0:07:40.6 --> 0:07:42.0
+First, Merch, is that correct?
+
+0:07:42.0 --> 0:07:44.5
+And then second, what came of the simulation related to
+
+0:07:44.5 --> 0:07:45.4
+replacements?
+
+0:07:46.1 --> 0:07:47.3
+Yeah, that's correct.
+
+0:07:47.5 --> 0:07:52.0
+So basically, in BIP-125, we have a few known constructions
+
+0:07:52.0 --> 0:07:56.8
+where essentially a replacement is allowed by the BIP-125
+
+0:07:56.8 --> 0:07:57.1
+rules.
+
+0:07:57.6 --> 0:08:00.0
+That doesn't really make the mempool better.
+
+0:08:00.7 --> 0:08:05.0
+So for example, when you have a low fee rate parent and a
+
+0:08:05.0 --> 0:08:12.1
+high fee rate child, you do not need to supersede the
+
+0:08:12.1 --> 0:08:15.3
+package fee rate of that.
+
+0:08:15.3 --> 0:08:16.9
+But just the...
+
+0:08:16.9 --> 0:08:17.6
+Sorry.
+
+0:08:17.8 --> 0:08:21.8
+If you replace the parent, you only have to exceed the
+
+0:08:21.8 --> 0:08:26.3
+absolute fee of the entire package and the fee rate of the
+
+0:08:26.3 --> 0:08:27.2
+parent.
+
+0:08:27.2 --> 0:08:31.5
+But the package might actually have a higher mining score.
+
+0:08:31.8 --> 0:08:34.1
+Like the package would be mined at a higher fee rate than
+
+0:08:34.1 --> 0:08:35.6
+the parent fee rate, right?
+
+0:08:36.0 --> 0:08:40.3
+So it is, for example, possible with the current BIP-125
+
+0:08:40.3 --> 0:08:43.9
+rules to replace things with stuff that does not make the
+
+0:08:43.9 --> 0:08:45.3
+mempool better.
+
+0:08:45.3 --> 0:08:51.0
+So that is one of the main motivations behind cluster mem
+
+0:08:51.0 --> 0:08:56.7
+pool is that it will be easier and cleaner to assess the
+
+0:08:56.7 --> 0:09:01.9
+incentive compatibility of replacements and actually only
+
+0:09:01.9 --> 0:09:04.6
+accept stuff that makes the mempool better.
+
+0:09:05.0 --> 0:09:09.3
+And the tool on basis of which we do that is, as you said
+
+0:09:09.3 --> 0:09:14.3
+already, the fee rate diagram, which essentially is you
+
+0:09:14.3 --> 0:09:18.2
+take a cluster, you find out what the optimal order would
+
+0:09:18.2 --> 0:09:20.1
+be for picking it into a block.
+
+0:09:20.3 --> 0:09:24.3
+And then you look at the chunks in which it would be picked
+
+0:09:24.3 --> 0:09:25.7
+into the block.
+
+0:09:25.8 --> 0:09:29.3
+And you can calculate the chunk fee rates of those chunks
+
+0:09:29.3 --> 0:09:31.3
+and draw those as a diagram.
+
+0:09:31.8 --> 0:09:34.5
+How much fee will you collect for how much block space?
+
+0:09:35.0 --> 0:09:40.0
+And that forms a concave diagram.
+
+0:09:40.0 --> 0:09:43.3
+And if you compare two clusters, one with the original
+
+0:09:43.3 --> 0:09:47.3
+transaction, one with the replacement, you should see that
+
+0:09:47.3 --> 0:09:51.4
+the replacement is at least as good as the fee rate diagram
+
+0:09:51.4 --> 0:09:56.1
+of the original, but should be better in some part of it,
+
+0:09:56.1 --> 0:09:57.1
+at least.
+
+0:09:57.8 --> 0:10:00.6
+And only then would we accept the replacement.
+
+0:10:01.2 --> 0:10:04.5
+And then the last conclusion that we noted from the write-
+
+0:10:04.5 --> 0:10:07.3
+up was related to how does this affect miners?
+
+0:10:07.3 --> 0:10:13.6
+Is the construction of the mempool significantly better or
+
+0:10:13.6 --> 0:10:17.0
+worse under either scenario?
+
+0:10:17.0 --> 0:10:21.9
+There are a bunch of interesting histograms and graphs in
+
+0:10:21.9 --> 0:10:26.6
+the write-up that show fee differences between the two
+
+0:10:26.6 --> 0:10:30.9
+simulations and differences in fees.
+
+0:10:30.9 --> 0:10:35.7
+And what did Suhas tentatively conclude there, Merch?
+
+0:10:36.2 --> 0:10:41.2
+Is cluster mempool a clear win or a clear loser for a miner
+
+0:10:41.2 --> 0:10:41.6
+?
+
+0:10:41.9 --> 0:10:42.6
+Yeah.
+
+0:10:42.6 --> 0:10:45.5
+So here it gets a little more complicated.
+
+0:10:45.8 --> 0:10:49.8
+The thing is, because he simulates, he plays back the
+
+0:10:49.8 --> 0:10:52.7
+actual history of the last year.
+
+0:10:53.3 --> 0:10:56.4
+And the actual history, for example, contains Coinbase
+
+0:10:56.4 --> 0:10:59.0
+transactions that later get spent.
+
+0:10:59.2 --> 0:11:03.0
+So you actually do want to replay exactly the blocks as
+
+0:11:03.0 --> 0:11:04.9
+they existed back then.
+
+0:11:05.5 --> 0:11:09.1
+And otherwise, you might halfway through start having
+
+0:11:09.1 --> 0:11:12.1
+missing inputs and stuff like that.
+
+0:11:12.9 --> 0:11:16.7
+So anyway, one of the things that cluster mempool can
+
+0:11:16.7 --> 0:11:20.5
+discover is when multiple children pay for a parent.
+
+0:11:20.9 --> 0:11:24.7
+So if you have a parent transaction with two transactions
+
+0:11:24.7 --> 0:11:27.3
+that spend two different outputs,
+
+0:11:27.7 --> 0:11:30.3
+and they both are trying to CPFP the parent,
+
+0:11:30.8 --> 0:11:35.6
+in the ancestor set-based mining, what we currently use,
+
+0:11:36.6 --> 0:11:40.5
+these two child-pays-for-parent situations would be
+
+0:11:40.5 --> 0:11:43.3
+competing with each other.
+
+0:11:43.4 --> 0:11:46.3
+The two children each have an ancestor set fee score,
+
+0:11:47.1 --> 0:11:51.0
+and the one that has the higher fee rate will get picked
+
+0:11:51.0 --> 0:11:53.1
+into the block first with the parent,
+
+0:11:53.3 --> 0:11:57.4
+and then the second child, unencumbered from the parent,
+
+0:11:57.4 --> 0:11:59.7
+will have a vastly higher fee rate.
+
+0:12:00.5 --> 0:12:04.8
+And with cluster mempool, we would discover that these
+
+0:12:04.8 --> 0:12:07.9
+three transactions would form a chunk together,
+
+0:12:08.2 --> 0:12:11.4
+and we would calculate the chunk fee rate across all three
+
+0:12:11.4 --> 0:12:12.5
+transactions.
+
+0:12:13.3 --> 0:12:16.2
+And in result, the three transactions might get picked at a
+
+0:12:16.2 --> 0:12:17.5
+way higher fee rate
+
+0:12:17.5 --> 0:12:20.8
+than either of the two child-pays-for-parent constellations
+
+0:12:20.8 --> 0:12:21.1
+.
+
+0:12:21.9 --> 0:12:26.1
+So what can happen here in this simulation is that while
+
+0:12:26.1 --> 0:12:28.6
+you're replaying the blocks,
+
+0:12:28.6 --> 0:12:32.6
+you keep collecting the best ancestor sets.
+
+0:12:33.2 --> 0:12:37.2
+But there might be a cluster that contains some children-p
+
+0:12:37.2 --> 0:12:39.8
+ays-for-parent situations,
+
+0:12:40.2 --> 0:12:42.4
+and they just don't make it into the block.
+
+0:12:42.8 --> 0:12:46.3
+So for multiple blocks in a row, your comparison where you
+
+0:12:46.3 --> 0:12:49.0
+build the cluster mempool-based block template
+
+0:12:49.0 --> 0:12:53.5
+would keep picking up these children-pays-for-parent
+
+0:12:53.5 --> 0:12:54.7
+situations,
+
+0:12:55.7 --> 0:12:59.3
+and score higher than the ancestor set-based.
+
+0:12:59.5 --> 0:13:03.5
+Whereas the ancestor set-based block template keeps going
+
+0:13:03.5 --> 0:13:03.9
+down
+
+0:13:03.9 --> 0:13:06.9
+according to the best ancestor sets getting picked out of
+
+0:13:06.9 --> 0:13:07.8
+the mempool,
+
+0:13:08.0 --> 0:13:09.9
+and then, of course, new transactions arriving.
+
+0:13:10.7 --> 0:13:14.5
+So one of the concerns that Suhas has here is that the
+
+0:13:14.5 --> 0:13:15.9
+cluster mempool,
+
+0:13:16.4 --> 0:13:19.2
+since the actual blockchain being built is not based on the
+
+0:13:19.2 --> 0:13:21.0
+cluster mempool template,
+
+0:13:21.0 --> 0:13:26.2
+scores higher repeatedly because favorable situations of
+
+0:13:26.2 --> 0:13:29.7
+cluster mempool are not removed by the block.
+
+0:13:30.3 --> 0:13:35.1
+So he can only conclude that in the direct comparison of
+
+0:13:35.1 --> 0:13:36.9
+each mempool situation
+
+0:13:36.9 --> 0:13:38.3
+to build the next block template,
+
+0:13:39.0 --> 0:13:42.6
+every, like 70% of the cluster mempool block templates
+
+0:13:42.6 --> 0:13:43.9
+scored better.
+
+0:13:44.6 --> 0:13:47.0
+And that is a good sign.
+
+0:13:47.1 --> 0:13:50.3
+That means that cluster mempool does not appear to be doing
+
+0:13:50.3 --> 0:13:53.5
+worse than the regular ancestor set-based building,
+
+0:13:54.1 --> 0:13:55.2
+block template, sorry.
+
+0:13:55.9 --> 0:13:59.7
+But it doesn't really permit the conclusion that cluster
+
+0:13:59.7 --> 0:14:02.3
+mempool actually is always better.
+
+0:14:03.1 --> 0:14:06.5
+We sort of just have proof that it doesn't do worse.
+
+0:14:07.0 --> 0:14:13.5
+But altogether, those things are quite happy because you,
+
+0:14:14.1 --> 0:14:16.5
+well, on the one hand, we know now we can do better
+
+0:14:16.5 --> 0:14:19.1
+incentive compatibility assessments.
+
+0:14:19.6 --> 0:14:22.6
+On the other hand, we know that mining will do better.
+
+0:14:23.4 --> 0:14:28.2
+We solve a big issue that's been in existence for years,
+
+0:14:28.2 --> 0:14:33.1
+which is that the building of block templates is not the
+
+0:14:33.1 --> 0:14:35.8
+exact opposite of pruning.
+
+0:14:36.6 --> 0:14:39.1
+So in the ancestor set-based mempool,
+
+0:14:39.5 --> 0:14:42.6
+we might prune things that are significantly better,
+
+0:14:43.7 --> 0:14:47.6
+that contain subsets that would get picked into a near
+
+0:14:47.6 --> 0:14:48.4
+block,
+
+0:14:48.8 --> 0:14:51.8
+even though their descendant scores are terrible,
+
+0:14:51.9 --> 0:14:53.3
+and that's why we prune them.
+
+0:14:54.1 --> 0:14:57.5
+And in cluster mempool, this is symmetric.
+
+0:14:57.5 --> 0:15:03.4
+So what we drop and trim from the mempool is exactly the
+
+0:15:03.4 --> 0:15:05.9
+last stuff that we would ever mine.
+
+0:15:06.5 --> 0:15:09.7
+And that's another one of the main reasons why cluster mem
+
+0:15:09.7 --> 0:15:11.1
+pool is exciting.
+
+0:15:11.5 --> 0:15:16.5
+Anyway, so the overall take that I have on this write-up is
+
+0:15:16.5 --> 0:15:21.3
+it is looking like cluster mempool is working great.
+
+0:15:22.1 --> 0:15:24.5
+It will do at least as well in mining.
+
+0:15:24.7 --> 0:15:27.4
+Block templates are built way faster because we already
+
+0:15:27.4 --> 0:15:29.5
+have the order of each cluster.
+
+0:15:29.9 --> 0:15:33.1
+So we only have to look at what part of each cluster from
+
+0:15:33.1 --> 0:15:35.0
+the front we pick into the block,
+
+0:15:35.1 --> 0:15:38.0
+which is way faster than updating the ancestor sets all the
+
+0:15:38.0 --> 0:15:40.1
+time during block template building.
+
+0:15:41.1 --> 0:15:46.7
+And RBF and cluster limits seem to affect only a very, very
+
+0:15:46.7 --> 0:15:49.6
+small count of transactions.
+
+0:15:50.0 --> 0:15:54.4
+So I think overall, it looks like there's no big concern
+
+0:15:54.4 --> 0:15:57.1
+with moving forward with the cluster mempool project.
+
+0:15:58.4 --> 0:16:01.5
+That makes a lot of sense what you mentioned about the
+
+0:16:01.5 --> 0:16:05.5
+analysis over bias towards cluster mempool due to the fact
+
+0:16:05.5 --> 0:16:09.8
+that the simulation is done on data that was in an ancestor
+
+0:16:09.8 --> 0:16:10.8
+descendant world,
+
+0:16:10.8 --> 0:16:16.6
+such that the cluster mempool best options weren't chosen.
+
+0:16:16.8 --> 0:16:19.6
+So they just kept appearing block after block potentially,
+
+0:16:19.6 --> 0:16:23.5
+maybe overemphasizing the value of cluster mempool.
+
+0:16:24.9 --> 0:16:27.6
+Merch, if I'm a miner, this sounds like something that I
+
+0:16:27.6 --> 0:16:30.1
+would be paying attention to.
+
+0:16:30.8 --> 0:16:35.7
+What is the – I don't think there's any published timelines
+
+0:16:35.7 --> 0:16:37.9
+of cluster mempool,
+
+0:16:37.9 --> 0:16:41.7
+but maybe you have an idea of availability if it were to
+
+0:16:41.7 --> 0:16:45.0
+continue to progress positively as it has?
+
+0:16:45.7 --> 0:16:49.2
+Yeah, so there's currently a proof of concept branch that
+
+0:16:49.2 --> 0:16:51.1
+Suhas is maintaining.
+
+0:16:52.7 --> 0:16:57.8
+Hopefully, there's going to be – well, Suhas and Peter are
+
+0:16:57.8 --> 0:17:01.7
+working on making some more improvements on that branch
+
+0:17:01.7 --> 0:17:06.3
+and then make the branch available for first reviews.
+
+0:17:07.1 --> 0:17:10.3
+I anticipate that that might happen in the next month or so
+
+0:17:10.3 --> 0:17:10.5
+.
+
+0:17:12.5 --> 0:17:16.0
+But timeline-wise, it's a very big project.
+
+0:17:16.3 --> 0:17:18.9
+Mempool is at the center of the node software.
+
+0:17:19.4 --> 0:17:22.6
+It interacts with P2P.
+
+0:17:22.8 --> 0:17:24.2
+It interacts with block building.
+
+0:17:24.5 --> 0:17:27.2
+It interacts with the wallet because the wallet submits its
+
+0:17:27.2 --> 0:17:29.6
+own transactions to the mempool and so forth.
+
+0:17:30.3 --> 0:17:35.9
+So the draft PR that I've seen has roughly 70 commits.
+
+0:17:36.3 --> 0:17:41.1
+I anticipate that it might take a while until it is picked
+
+0:17:41.1 --> 0:17:44.8
+into the master branch in smaller chunks and reviewed and
+
+0:17:44.8 --> 0:17:45.4
+everything.
+
+0:17:46.7 --> 0:17:49.9
+It would be nice to have it in the next release, but who
+
+0:17:49.9 --> 0:17:50.5
+knows?
+
+0:17:50.5 --> 0:17:54.4
+It's maybe one of the next three releases if we're honest
+
+0:17:54.4 --> 0:17:58.6
+with the speed that Bitcoin Core development can progress
+
+0:17:58.6 --> 0:17:59.0
+on.
+
+0:18:00.2 --> 0:18:03.8
+Is there something that our audience, whether that's
+
+0:18:03.8 --> 0:18:07.6
+individuals but also potentially industry businesses or
+
+0:18:07.6 --> 0:18:08.7
+participants,
+
+0:18:09.2 --> 0:18:12.8
+could be doing to help this along in a productive manner,
+
+0:18:12.8 --> 0:18:14.5
+do you think, Murch?
+
+0:18:14.5 --> 0:18:21.7
+I mean, if you frequently build large clusters in your use,
+
+0:18:21.7 --> 0:18:25.9
+I would say then probably there's better ways to achieve
+
+0:18:25.9 --> 0:18:28.6
+the outputs that you want to create.
+
+0:18:28.6 --> 0:18:32.0
+But if you often do that, maybe look at cluster mempool and
+
+0:18:32.0 --> 0:18:33.8
+see how it would affect you.
+
+0:18:33.8 --> 0:18:38.4
+If you're heavily reliant on replacement of transactions
+
+0:18:38.4 --> 0:18:44.0
+and or have implemented that, maybe take a look at the fee
+
+0:18:44.0 --> 0:18:48.0
+rate diagram replacement because it works slightly
+
+0:18:48.0 --> 0:18:48.9
+differently.
+
+0:18:49.6 --> 0:18:53.8
+I mean, at this stage, it's mostly for the curious and
+
+0:18:53.8 --> 0:18:58.3
+heavily involved because there's not even a PR open yet for
+
+0:18:58.3 --> 0:18:59.3
+review.
+
+0:19:00.0 --> 0:19:03.2
+But yeah, if you're involved at that level, maybe take a
+
+0:19:03.2 --> 0:19:04.9
+look at those two things.
+
+0:19:05.1 --> 0:19:09.4
+And if that affects negatively, especially something that
+
+0:19:09.4 --> 0:19:12.2
+you're working on, maybe chime in.
+
+0:19:13.4 --> 0:19:15.6
+Next section from the newsletter is our monthly segment
+
+0:19:15.6 --> 0:19:19.2
+that highlights changes to different client software and
+
+0:19:19.2 --> 0:19:22.8
+service software in the industry using and adopting and
+
+0:19:22.8 --> 0:19:25.4
+releasing interesting Bitcoin tech.
+
+0:19:25.4 --> 0:19:29.7
+First one here is Phoenix for server being announced.
+
+0:19:29.7 --> 0:19:33.7
+I've seen it on their site as Phoenix for server, but also
+
+0:19:33.7 --> 0:19:36.3
+more colloquially as Phoenix D.
+
+0:19:37.1 --> 0:19:41.5
+So Phoenix wallet built by the async people who do the ec
+
+0:19:41.5 --> 0:19:42.8
+lair node.
+
+0:19:42.8 --> 0:19:49.0
+They have a popular mobile lightning wallet, and they've
+
+0:19:49.0 --> 0:19:54.2
+now announced a simplified version of that wallet that has
+
+0:19:54.2 --> 0:19:55.4
+a GUI on mobile.
+
+0:19:55.4 --> 0:19:58.2
+And it's a headless lightning node they call Phoenix D.
+
+0:19:58.8 --> 0:20:01.5
+And it's focused on sending and receiving.
+
+0:20:02.3 --> 0:20:06.2
+So the folks behind the scenes there at async will be
+
+0:20:06.2 --> 0:20:11.6
+managing your channels, your peers, and any sort of
+
+0:20:11.6 --> 0:20:13.7
+liquidity management.
+
+0:20:13.7 --> 0:20:16.8
+So this would be targeted at developers who want to have
+
+0:20:16.8 --> 0:20:20.2
+some sort of lightning send receive functionality, but don
+
+0:20:20.2 --> 0:20:23.8
+'t want to worry about all of the plumbing associated with
+
+0:20:23.8 --> 0:20:26.1
+having such a lightning wallet.
+
+0:20:26.8 --> 0:20:28.3
+So pretty cool there.
+
+0:20:28.5 --> 0:20:31.4
+I didn't play with it, but that's something that seems
+
+0:20:31.4 --> 0:20:33.1
+pretty interesting to me.
+
+0:20:34.0 --> 0:20:35.4
+Merch, what do you think about Phoenix D?
+
+0:20:35.6 --> 0:20:39.4
+I think that could be very interesting for someone trying
+
+0:20:39.4 --> 0:20:42.6
+to run some sort of lightning enabled business.
+
+0:20:42.6 --> 0:20:47.6
+And I wonder, so obviously, if you already run a server or
+
+0:20:47.6 --> 0:20:52.6
+so, you won't gain a lot because your lightning node might
+
+0:20:52.6 --> 0:20:57.0
+already be able to do most of the things that Async is
+
+0:20:57.0 --> 0:20:58.7
+doing for you.
+
+0:20:59.0 --> 0:21:03.3
+But if you sort of just have a website that you want to
+
+0:21:03.3 --> 0:21:08.3
+integrate your lightning payments into, I think this could
+
+0:21:08.3 --> 0:21:12.1
+be a very attractive way of taking a lot of the compl
+
+0:21:12.1 --> 0:21:15.4
+ication out of running your lightning service.
+
+0:21:16.3 --> 0:21:19.7
+And yeah, if I were in the webshop business, I think I
+
+0:21:19.7 --> 0:21:21.9
+might start paying attention.
+
+0:21:21.9 --> 0:21:25.4
+I wonder whether it would integrate well with something
+
+0:21:25.4 --> 0:21:29.2
+like BTC Pay Server, but I haven't read anything about that
+
+0:21:29.2 --> 0:21:29.7
+yet.
+
+0:21:30.6 --> 0:21:31.6
+Interesting idea.
+
+0:21:32.5 --> 0:21:36.2
+Next piece of software was Mercury Layer adding lightning
+
+0:21:36.2 --> 0:21:36.9
+swaps.
+
+0:21:37.8 --> 0:21:40.9
+We've talked a little bit with the Mercury folks previously
+
+0:21:40.9 --> 0:21:44.3
+, I believe the parent company's commerce block, and their
+
+0:21:44.3 --> 0:21:46.6
+state chain called Mercury Layer.
+
+0:21:47.1 --> 0:21:50.0
+And this latest announcement is about adding lightning swap
+
+0:21:50.0 --> 0:21:52.4
+functionality to their state chain.
+
+0:21:52.4 --> 0:21:57.0
+So they use these hodl or hold invoices to enable sweeping
+
+0:21:57.0 --> 0:22:00.8
+a state chain coin for a lightning payment.
+
+0:22:01.4 --> 0:22:05.1
+And the way that they have that set up, so the state chain
+
+0:22:05.1 --> 0:22:08.9
+coin is separate from Bitcoin, but it's supposed to be a
+
+0:22:08.9 --> 0:22:10.0
+one-way peg.
+
+0:22:10.2 --> 0:22:14.2
+So this isn't necessarily alt chains per se.
+
+0:22:14.9 --> 0:22:16.7
+And there's also some swapping functionality.
+
+0:22:16.7 --> 0:22:22.0
+If you dig into the article, which I did not, unfortunately
+
+0:22:22.0 --> 0:22:26.0
+, post in the write-up here, there's some interesting
+
+0:22:26.0 --> 0:22:28.4
+research on their repository outside of just lightning sw
+
+0:22:28.4 --> 0:22:28.7
+aps.
+
+0:22:29.3 --> 0:22:32.9
+Some atomic swaps that are possible as well using similar
+
+0:22:32.9 --> 0:22:34.1
+technology.
+
+0:22:34.7 --> 0:22:37.0
+So I apologize for not including that, but that's something
+
+0:22:37.0 --> 0:22:39.7
+that you can Google yourself and find the markdown file in
+
+0:22:39.7 --> 0:22:40.8
+their repository.
+
+0:22:41.3 --> 0:22:42.3
+Anything there, Merch, for you?
+
+0:22:43.5 --> 0:22:44.2
+No, sorry.
+
+0:22:44.3 --> 0:22:45.9
+I haven't really looked much into that.
+
+0:22:46.5 --> 0:22:49.2
+Next piece of software is the Stratum v2 reference
+
+0:22:49.2 --> 0:22:52.7
+implementation version 1.0.0 being released.
+
+0:22:53.0 --> 0:22:56.9
+We've covered the Stratum reference implementation
+
+0:22:56.9 --> 0:22:59.8
+previously in its alpha version.
+
+0:23:00.2 --> 0:23:04.3
+This is now the official 1.0.0 release.
+
+0:23:04.9 --> 0:23:08.0
+Stratum v2, as a reminder, is a set of protocols and tools
+
+0:23:08.0 --> 0:23:10.6
+for miners and pools to communicate.
+
+0:23:11.4 --> 0:23:14.8
+I think probably most people, the feature that people are
+
+0:23:14.8 --> 0:23:18.2
+most excited about or familiar with is this idea that an
+
+0:23:18.2 --> 0:23:21.6
+individual miner can choose their own block template while
+
+0:23:21.6 --> 0:23:24.4
+also participating as part of a pool setup.
+
+0:23:25.5 --> 0:23:28.6
+Obviously, that is something we as Bitcoiners are super
+
+0:23:28.6 --> 0:23:31.7
+interested in from a decentralization perspective.
+
+0:23:31.7 --> 0:23:37.0
+And in fact, B10C had some analysis recently.
+
+0:23:37.0 --> 0:23:40.2
+I'm not sure if you saw that, Merch, I'm not sure if you
+
+0:23:40.2 --> 0:23:43.6
+saw that, Merch, on Twitter, showing that it appears
+
+0:23:43.6 --> 0:23:46.7
+potentially some pools that appear previously to be
+
+0:23:46.7 --> 0:23:50.2
+independent were potentially participating in a sort of
+
+0:23:50.2 --> 0:23:54.2
+pool of pool setup, and that maybe the mining and mining
+
+0:23:54.2 --> 0:23:58.0
+pool ecosystem is a bit more centralized than we had
+
+0:23:58.0 --> 0:23:59.3
+anticipated.
+
+0:23:59.5 --> 0:24:02.2
+Did you see that research that B10C put out, Merch?
+
+0:24:03.0 --> 0:24:04.9
+Yeah, I've skimmed it.
+
+0:24:04.9 --> 0:24:09.9
+I saw that it looks like some of the maybe seven or so
+
+0:24:09.9 --> 0:24:15.3
+larger mining pools are actually all mining is very similar
+
+0:24:15.3 --> 0:24:18.0
+, if not the same template as ant pool.
+
+0:24:18.7 --> 0:24:22.9
+So there had been long some rumors about several of the
+
+0:24:22.9 --> 0:24:27.4
+bigger Chinese mining pools all being just sock puppets of
+
+0:24:27.4 --> 0:24:31.9
+ant pool, but this template overlap seems to be pretty
+
+0:24:31.9 --> 0:24:35.9
+indicative of that there being more to that rumor.
+
+0:24:37.6 --> 0:24:41.4
+Well, hopefully, some of the miners participating in that
+
+0:24:41.4 --> 0:24:45.0
+setup have some urge to want to help decentralize some of
+
+0:24:45.0 --> 0:24:48.2
+that and want to participate in some block template
+
+0:24:48.2 --> 0:24:52.7
+building themselves, and they can check out the stratum 1.0
+
+0:24:52.7 --> 0:24:56.0
+.0 reference implementation release.
+
+0:24:56.1 --> 0:24:57.9
+There's also a starting guide.
+
+0:24:57.9 --> 0:25:01.6
+So if you look for stratum v2 reference implementation,
+
+0:25:01.6 --> 0:25:05.2
+getting started guide that can help miners integrate that
+
+0:25:05.2 --> 0:25:08.0
+technology as part of their mining setup.
+
+0:25:09.0 --> 0:25:12.3
+Next software update is related to teleport transactions.
+
+0:25:13.1 --> 0:25:17.0
+Back in newsletter 192, we covered the announcement of the
+
+0:25:17.0 --> 0:25:21.2
+teleport transaction software, and that at the time, I
+
+0:25:21.2 --> 0:25:23.6
+think it was a 0.1 release,
+
+0:25:23.6 --> 0:25:26.3
+and it was implementing or trying to implement the coin
+
+0:25:26.3 --> 0:25:27.3
+swap protocol.
+
+0:25:27.8 --> 0:25:31.1
+The coin swap protocol, as a reminder, lets users create a
+
+0:25:31.1 --> 0:25:34.2
+set of transactions that look like different and
+
+0:25:34.2 --> 0:25:35.4
+independent.
+
+0:25:35.7 --> 0:25:38.0
+Well, they are different transactions, but they look like
+
+0:25:38.0 --> 0:25:40.9
+independent payments, but they're actually just swapping
+
+0:25:40.9 --> 0:25:42.3
+coins with each other.
+
+0:25:42.8 --> 0:25:47.0
+So an interesting privacy tech, but it hasn't had much
+
+0:25:47.0 --> 0:25:51.0
+momentum, at least the teleport transactions project hasn't
+
+0:25:51.0 --> 0:25:51.0
+,
+
+0:25:51.4 --> 0:25:54.3
+in the last couple years, partially due to the primary
+
+0:25:54.3 --> 0:25:55.6
+author becoming ill.
+
+0:25:55.6 --> 0:26:00.3
+But in the last few weeks, a software fork of that original
+
+0:26:00.3 --> 0:26:03.9
+teleport transactions was announced, which seems to have
+
+0:26:03.9 --> 0:26:08.6
+largely re-architected the coin swap setup,
+
+0:26:08.6 --> 0:26:11.7
+and also finished the original, and also implemented some
+
+0:26:11.7 --> 0:26:13.4
+additional supporting features.
+
+0:26:13.4 --> 0:26:18.5
+So there's a tweet thread about that that you can dig into
+
+0:26:18.5 --> 0:26:21.9
+and find the GitHub backing that.
+
+0:26:22.3 --> 0:26:25.2
+And it's exciting to see folks pick up that torch and
+
+0:26:25.2 --> 0:26:26.6
+continue with it.
+
+0:26:26.8 --> 0:26:27.9
+I haven't played with it.
+
+0:26:28.0 --> 0:26:30.6
+I haven't seen much feedback, but you love to see people
+
+0:26:30.6 --> 0:26:32.4
+putting their time towards that.
+
+0:26:33.1 --> 0:26:33.7
+Any thoughts, Murch?
+
+0:26:34.5 --> 0:26:35.2
+Yeah.
+
+0:26:35.2 --> 0:26:35.2
+Yeah.
+
+0:26:35.8 --> 0:26:39.9
+So I think that bringing up the teleport transaction
+
+0:26:39.9 --> 0:26:44.2
+proposal in the context of Taproot being available on the
+
+0:26:44.2 --> 0:26:46.2
+network is pretty interesting,
+
+0:26:46.2 --> 0:26:50.0
+because previously, the atomic swap that is performed
+
+0:26:50.0 --> 0:26:55.5
+between the two transactions required you to explicitly
+
+0:26:55.5 --> 0:26:58.6
+show in the Bitcoin script what is happening.
+
+0:26:58.6 --> 0:27:05.8
+And with Taproot, due to the tweak, you don't even show
+
+0:27:05.8 --> 0:27:07.7
+that it's a 2 of 2 multi-sig.
+
+0:27:07.7 --> 0:27:13.4
+You could have a music input that is under the hood crafted
+
+0:27:13.4 --> 0:27:15.1
+from two keys.
+
+0:27:15.8 --> 0:27:19.8
+But people wouldn't even see that it's not a single-sig
+
+0:27:19.8 --> 0:27:21.1
+transaction.
+
+0:27:21.4 --> 0:27:25.5
+So it'll be cheaper, and it will be even more like every
+
+0:27:25.5 --> 0:27:28.6
+other transaction on the network.
+
+0:27:31.6 --> 0:27:33.0
+I'm actually catching myself.
+
+0:27:33.3 --> 0:27:35.0
+I might have...
+
+0:27:35.0 --> 0:27:37.3
+I don't think that you have to show it in the script, but
+
+0:27:37.3 --> 0:27:40.6
+it would be a 2 of 2 multi-sig in the old style.
+
+0:27:40.9 --> 0:27:44.6
+So, yeah, now it would just look like single-sig, so it's
+
+0:27:44.6 --> 0:27:46.4
+even cheaper and cooler.
+
+0:27:47.1 --> 0:27:53.0
+There is a version 0.1.star from the readme file, which is
+
+0:27:53.0 --> 0:27:58.0
+a future-looking version, sort of a roadmap checklist.
+
+0:27:58.3 --> 0:28:00.9
+And one of the items in there is transitioning to Taproot
+
+0:28:00.9 --> 0:28:02.5
+outputs for the protocol,
+
+0:28:03.0 --> 0:28:06.1
+which would, like you said, enhance some privacy and obfusc
+
+0:28:06.1 --> 0:28:08.7
+ate some of the contract information.
+
+0:28:09.2 --> 0:28:10.0
+So that's great.
+
+0:28:10.0 --> 0:28:14.2
+Next piece of software that we highlighted this week was to
+
+0:28:14.2 --> 0:28:16.8
+the Bitcoin Keeper mobile wallet.
+
+0:28:17.5 --> 0:28:20.5
+Bitcoin Keeper is a mobile wallet app that has multi-sign
+
+0:28:20.5 --> 0:28:23.6
+ature capabilities, hardware wallet support,
+
+0:28:24.4 --> 0:28:25.9
+Whirlpool coin join support.
+
+0:28:26.8 --> 0:28:30.0
+And in their most recent release before this newsletter was
+
+0:28:30.0 --> 0:28:33.1
+published, they've added Taproot wallet support.
+
+0:28:33.6 --> 0:28:36.3
+So it's good to see more Taproot adoption.
+
+0:28:36.3 --> 0:28:39.9
+I know we highlighted a lot of that in years past, but I
+
+0:28:39.9 --> 0:28:42.8
+still want to give a little kudos to folks that are doing
+
+0:28:42.8 --> 0:28:43.1
+that.
+
+0:28:43.1 --> 0:28:44.9
+So good job, Bitcoin Keeper team.
+
+0:28:44.9 --> 0:28:46.9
+Maybe here a comment.
+
+0:28:46.9 --> 0:28:51.1
+The Bitcoin Keeper wallet was previously known as Hexa
+
+0:28:51.1 --> 0:28:54.6
+wallet, and so they're not coming out of the nowhere,
+
+0:28:54.9 --> 0:28:57.2
+which was my first impression when I saw that name.
+
+0:28:57.9 --> 0:29:01.1
+They've been around for a while, just rebranded.
+
+0:29:01.7 --> 0:29:06.3
+Next item, titled BIP329 label management software.
+
+0:29:06.7 --> 0:29:12.5
+Back in newsletter 273, we covered a Python library that
+
+0:29:12.5 --> 0:29:17.6
+was for working with BIP329 labels, wallet labels.
+
+0:29:17.7 --> 0:29:22.6
+So BIP329 is the wallet label BIP that specifies how you
+
+0:29:22.6 --> 0:29:27.6
+can attach a little bit of text to transactions or outputs.
+
+0:29:28.2 --> 0:29:31.6
+That's meant to be a piece of private information for you
+
+0:29:31.6 --> 0:29:36.2
+to say, maybe you receive this from XYZ person and don't do
+
+0:29:36.2 --> 0:29:37.8
+this with this UTXO.
+
+0:29:37.9 --> 0:29:40.2
+You can sort of put labels towards those pieces of
+
+0:29:40.2 --> 0:29:41.7
+information in your wallet.
+
+0:29:42.2 --> 0:29:45.2
+So back in 273, we highlighted a Python library that helped
+
+0:29:45.2 --> 0:29:46.8
+facilitate some of that.
+
+0:29:47.7 --> 0:29:51.3
+And on top of that library, the same authors had built a
+
+0:29:51.3 --> 0:29:55.6
+hosted service for label management called labelbase.space.
+
+0:29:55.6 --> 0:30:00.3
+And that team of this newsletter that we're highlighting
+
+0:30:00.3 --> 0:30:04.5
+now has a version 2 of that service and software,
+
+0:30:04.7 --> 0:30:08.5
+which include the ability to self-host your own version of
+
+0:30:08.5 --> 0:30:10.9
+that wallet management software.
+
+0:30:11.6 --> 0:30:15.1
+It allows you, sorry, wallet labeling management software.
+
+0:30:15.3 --> 0:30:18.6
+It includes features like importing and exporting the
+
+0:30:18.6 --> 0:30:22.8
+wallet labels in BIP329 format and a bunch of other goodies
+
+0:30:22.8 --> 0:30:23.2
+.
+
+0:30:23.4 --> 0:30:26.2
+So good to see someone taking the torch on the label
+
+0:30:26.2 --> 0:30:29.1
+management side of things and moving that along.
+
+0:30:29.5 --> 0:30:30.3
+Any thoughts there, Mitch?
+
+0:30:30.9 --> 0:30:31.3
+Yeah.
+
+0:30:31.6 --> 0:30:34.5
+So one of the things that people sometimes don't consider
+
+0:30:34.5 --> 0:30:38.5
+when they make the backup of their wallet is having the
+
+0:30:38.5 --> 0:30:42.3
+keys is enough to recover all of the funds.
+
+0:30:43.1 --> 0:30:47.8
+But you do not actually, like, not all wallet backups
+
+0:30:47.8 --> 0:30:51.1
+actually store these labels.
+
+0:30:51.1 --> 0:30:55.4
+And, well, especially for people that take a manual
+
+0:30:55.4 --> 0:31:00.4
+approach to privacy and build many of their transactions
+
+0:31:00.4 --> 0:31:01.1
+themselves,
+
+0:31:01.3 --> 0:31:05.1
+or at least label all of the addresses they create
+
+0:31:05.1 --> 0:31:06.4
+extensively,
+
+0:31:07.2 --> 0:31:09.8
+that can be a real loss when they have to jump back to a
+
+0:31:09.8 --> 0:31:12.5
+backup and don't have these labels.
+
+0:31:13.0 --> 0:31:16.0
+So my understanding is that the label base actually, just
+
+0:31:16.0 --> 0:31:19.0
+to be clear, stores encrypted backups,
+
+0:31:19.3 --> 0:31:23.8
+and that would enable someone to have access to these even
+
+0:31:23.8 --> 0:31:29.9
+if they have to roll back to a prior state or lose the
+
+0:31:29.9 --> 0:31:32.0
+device or something like that.
+
+0:31:32.2 --> 0:31:34.2
+So this is pretty cool.
+
+0:31:34.2 --> 0:31:34.2
+So this is pretty cool.
+
+0:31:34.7 --> 0:31:36.0
+It makes life easier.
+
+0:31:37.3 --> 0:31:40.1
+Last piece of software we highlighted this month was key
+
+0:31:40.1 --> 0:31:42.2
+agent Sigbash launching.
+
+0:31:43.8 --> 0:31:46.3
+Sigbash is a signing service.
+
+0:31:47.0 --> 0:31:51.3
+So how it works is you can actually buy an XPUB from this
+
+0:31:51.3 --> 0:31:55.3
+service and then use that in a multi-sig setup.
+
+0:31:56.2 --> 0:31:59.3
+And they will, the service will sign only in certain
+
+0:31:59.3 --> 0:32:02.6
+conditions that you specified at the time that you
+
+0:32:02.6 --> 0:32:04.1
+purchased the XPUB.
+
+0:32:04.3 --> 0:32:07.5
+So that could be based on hash rate, Bitcoin price, a
+
+0:32:07.5 --> 0:32:09.1
+certain address balance,
+
+0:32:09.1 --> 0:32:12.4
+or after a certain time is what they listed as conditions.
+
+0:32:13.0 --> 0:32:16.6
+And I believe all those are being pulled from the mempool.
+
+0:32:16.6 --> 0:32:18.8
+space API behind the scenes.
+
+0:32:19.8 --> 0:32:22.6
+And a couple interesting pieces of tech that I thought were
+
+0:32:22.6 --> 0:32:25.1
+worth highlighting related to that,
+
+0:32:25.2 --> 0:32:28.4
+because I think on the surface that maybe isn't so
+
+0:32:28.4 --> 0:32:31.1
+interesting for Optech listeners.
+
+0:32:31.3 --> 0:32:33.3
+But there's a couple of things I thought were, and I wanted
+
+0:32:33.3 --> 0:32:35.0
+to hear what your thoughts were on this merch.
+
+0:32:35.0 --> 0:32:40.2
+It uses blind XPUBs, which is a proposal for how to blind X
+
+0:32:40.2 --> 0:32:45.0
+PUBs so that the possession of a certain seed phrase doesn't
+
+0:32:45.0 --> 0:32:47.8
+reveal anything about what it protects.
+
+0:32:48.1 --> 0:32:49.3
+So I thought that was cool.
+
+0:32:49.4 --> 0:32:51.2
+I haven't heard too much about that.
+
+0:32:51.5 --> 0:32:53.4
+Any thoughts on that piece before I move to the next one,
+
+0:32:53.4 --> 0:32:53.9
+merch?
+
+0:32:54.8 --> 0:32:59.5
+I don't have a deep understanding of the blinded pub keys.
+
+0:32:59.8 --> 0:33:02.9
+If that is true and can be proven to be, so that would be
+
+0:33:02.9 --> 0:33:03.9
+very cool.
+
+0:33:04.4 --> 0:33:08.6
+But maybe as a different description or summary of what's
+
+0:33:08.6 --> 0:33:11.1
+going on here, this is an oracle.
+
+0:33:11.1 --> 0:33:15.1
+An oracle that will sign off on something after certain
+
+0:33:15.1 --> 0:33:17.6
+events or conditions are met.
+
+0:33:18.4 --> 0:33:22.7
+And that enables you, for example, to make a bet on the
+
+0:33:22.7 --> 0:33:26.2
+price or hash rate with a second party,
+
+0:33:26.5 --> 0:33:29.7
+and then have this independent oracle that doesn't even
+
+0:33:29.7 --> 0:33:31.3
+know what it's signing,
+
+0:33:31.9 --> 0:33:35.2
+or doesn't even know what you wanted the public key for.
+
+0:33:35.3 --> 0:33:37.6
+But when you do sign something, it does see what you signed
+
+0:33:37.6 --> 0:33:38.2
+probably.
+
+0:33:40.5 --> 0:33:45.8
+Anyway, it's sort of like a way to automate a judgment in a
+
+0:33:45.8 --> 0:33:50.7
+bet or maybe even fancier protocols or contracts.
+
+0:33:51.9 --> 0:33:52.4
+Yes, yes.
+
+0:33:52.5 --> 0:33:56.5
+Oracle is probably a good word to convey what's going on at
+
+0:33:56.5 --> 0:33:58.5
+the heart of the service.
+
+0:33:59.1 --> 0:34:01.6
+And the other piece of tech that I thought was interesting,
+
+0:34:01.6 --> 0:34:06.7
+nothing sophisticated, but I thought it was a clever add-on
+
+0:34:06.7 --> 0:34:07.2
+.
+
+0:34:07.8 --> 0:34:11.0
+So because it is an oracle, we'll roll with that term.
+
+0:34:11.7 --> 0:34:15.8
+Instead of having some sort of slashing mechanism or bonds
+
+0:34:15.8 --> 0:34:19.9
+or something like that to ensure that the SIGBASH signing
+
+0:34:19.9 --> 0:34:21.9
+service doesn't go rogue,
+
+0:34:22.1 --> 0:34:26.8
+they make use of something that previously was referred to
+
+0:34:26.8 --> 0:34:28.8
+as like a GPG contract,
+
+0:34:29.1 --> 0:34:33.6
+which what goes on there is when you purchase this XPUB,
+
+0:34:33.6 --> 0:34:36.9
+there's a date that you purchased it,
+
+0:34:36.9 --> 0:34:41.2
+and the service will then sign a sort of receipt with their
+
+0:34:41.2 --> 0:34:44.2
+PGP key and provide that signed receipt,
+
+0:34:44.5 --> 0:34:47.6
+as well as an open timestamps file for the GPG signed
+
+0:34:47.6 --> 0:34:48.4
+receipt,
+
+0:34:48.5 --> 0:34:52.3
+proving that that receipt was signed on or before that date
+
+0:34:52.3 --> 0:34:54.3
+that the XPUB was issued.
+
+0:34:54.5 --> 0:34:56.2
+So a few different things going on there.
+
+0:34:56.3 --> 0:35:00.6
+We have XPUBs, we have GPG keys, we have open timestamps to
+
+0:35:00.6 --> 0:35:04.4
+sort of ensure somewhat of a reputation system.
+
+0:35:04.8 --> 0:35:06.8
+Now, obviously, if the service doesn't sign, that doesn't
+
+0:35:06.8 --> 0:35:08.7
+mean you get your money back or anything,
+
+0:35:08.8 --> 0:35:11.3
+but you at least have proof that they said they were going
+
+0:35:11.3 --> 0:35:13.0
+to do something and they did not.
+
+0:35:14.0 --> 0:35:15.0
+Anything to add there, Mitch?
+
+0:35:15.4 --> 0:35:15.7
+All right.
+
+0:35:16.2 --> 0:35:17.6
+Releases and release candidates.
+
+0:35:18.1 --> 0:35:23.0
+First one, the big one, Bitcoin Core 27.0 is officially
+
+0:35:23.0 --> 0:35:24.2
+released.
+
+0:35:24.5 --> 0:35:26.9
+Murch, I know we've gone through the testing guide,
+
+0:35:27.0 --> 0:35:29.6
+which touched on some of the items that we covered here in
+
+0:35:29.6 --> 0:35:32.4
+the newsletter this week with the full release.
+
+0:35:33.2 --> 0:35:36.0
+I will turn it over to you as our resident Bitcoin Core
+
+0:35:36.0 --> 0:35:36.8
+developer
+
+0:35:36.8 --> 0:35:40.2
+to outline what you think is most interesting about the
+
+0:35:40.2 --> 0:35:40.8
+release.
+
+0:35:41.1 --> 0:35:43.8
+We can drill in as deep or as shallow as you'd like.
+
+0:35:44.4 --> 0:35:44.9
+All right.
+
+0:35:44.9 --> 0:35:49.8
+Well, I think the biggest elephant in the room is that the
+
+0:35:49.8 --> 0:35:54.4
+27 release will enable V2 Transport by default.
+
+0:35:54.9 --> 0:35:59.3
+So we've talked about this a number of times before,
+
+0:35:59.6 --> 0:36:04.6
+but V2 Transport will encrypt all communication between two
+
+0:36:04.6 --> 0:36:05.5
+nodes.
+
+0:36:05.9 --> 0:36:09.3
+Note that it only encrypts it, but not authenticates it.
+
+0:36:09.3 --> 0:36:14.9
+So what this achieves is if you previously had a passive
+
+0:36:14.9 --> 0:36:19.6
+listener on the way between yourself and the node,
+
+0:36:19.9 --> 0:36:22.5
+all of the traffic was unencrypted and they could, for
+
+0:36:22.5 --> 0:36:22.9
+example,
+
+0:36:23.0 --> 0:36:25.5
+see if you were the originator of a new transaction that
+
+0:36:25.5 --> 0:36:26.7
+they never saw before.
+
+0:36:27.0 --> 0:36:33.0
+They were probably already, if they were logging that, or
+
+0:36:33.0 --> 0:36:35.4
+sorry,
+
+0:36:35.7 --> 0:36:38.3
+if they were keeping logs on the Bitcoin traffic that was
+
+0:36:38.3 --> 0:36:39.9
+going through their nodes,
+
+0:36:40.2 --> 0:36:43.6
+they would, for example, be able to tell that some specific
+
+0:36:43.6 --> 0:36:47.0
+IP address might have been the sender of a transaction.
+
+0:36:47.8 --> 0:36:52.4
+But when now the traffic is encrypted, it takes a little
+
+0:36:52.4 --> 0:36:56.5
+more work to identify that traffic is Bitcoin traffic
+
+0:36:56.5 --> 0:37:01.5
+because it no longer necessarily identifies.
+
+0:37:01.9 --> 0:37:04.8
+Well, you have to run Bitcoin software in order to
+
+0:37:04.8 --> 0:37:07.1
+recognize Bitcoin traffic now,
+
+0:37:07.1 --> 0:37:11.4
+which means that any listener along the way has to come
+
+0:37:11.4 --> 0:37:16.4
+from being passive to actually actively man in the middling
+
+0:37:16.4 --> 0:37:18.7
+any Bitcoin communication.
+
+0:37:19.3 --> 0:37:22.0
+So that in itself doesn't make it impossible to be surve
+
+0:37:22.0 --> 0:37:22.5
+illed,
+
+0:37:22.7 --> 0:37:26.5
+but it makes it a lot more expensive and difficult.
+
+0:37:27.3 --> 0:37:31.7
+It may also enable other protocols that use encrypted
+
+0:37:31.7 --> 0:37:36.8
+traffic to piggyback on the popularity of Bitcoin
+
+0:37:36.8 --> 0:37:40.3
+and hide their own encrypted traffic by looking like
+
+0:37:40.3 --> 0:37:41.7
+Bitcoin traffic.
+
+0:37:42.3 --> 0:37:46.9
+And the idea in the long run is that this may be overlaid
+
+0:37:46.9 --> 0:37:50.4
+with an authentication mechanism
+
+0:37:50.4 --> 0:37:53.7
+where if you are trying to reach a specific node on the
+
+0:37:53.7 --> 0:37:55.1
+other side, for example,
+
+0:37:55.1 --> 0:37:58.9
+your mobile client is trying to reach the full node that
+
+0:37:58.9 --> 0:38:00.6
+you're running at home
+
+0:38:00.6 --> 0:38:03.6
+so that you trust your own node for information about the
+
+0:38:03.6 --> 0:38:06.6
+blockchain or unconfirmed transactions,
+
+0:38:07.4 --> 0:38:11.3
+then you would be able to authenticate that you actually
+
+0:38:11.3 --> 0:38:13.2
+reached the other node
+
+0:38:13.2 --> 0:38:17.7
+and the encryption plus authentication would make it
+
+0:38:17.7 --> 0:38:21.7
+impossible to man in the middle undetected.
+
+0:38:23.9 --> 0:38:26.7
+Anyway, that's like the biggest piece probably.
+
+0:38:28.2 --> 0:38:31.5
+There is some stuff that excites the developers.
+
+0:38:31.9 --> 0:38:35.8
+So for example, in the 27.0 release, we finally switched to
+
+0:38:35.8 --> 0:38:36.7
+C++20.
+
+0:38:36.9 --> 0:38:44.9
+You require now a C++20 capable compiler to build Bitcoin
+
+0:38:44.9 --> 0:38:46.1
+Core.
+
+0:38:46.6 --> 0:38:51.0
+That's pretty awesome because it enables us to finally use
+
+0:38:51.0 --> 0:38:54.7
+C++20 standard libraries and things like that.
+
+0:38:56.8 --> 0:38:57.6
+What else?
+
+0:38:57.8 --> 0:39:00.3
+There's a few smaller things.
+
+0:39:01.0 --> 0:39:03.9
+One thing that might be interesting in the context of
+
+0:39:03.9 --> 0:39:09.1
+potentially approaching mempool congestion
+
+0:39:09.1 --> 0:39:13.6
+is that 27.0 comes with the coin grander coin selection
+
+0:39:13.6 --> 0:39:14.4
+algorithm.
+
+0:39:15.0 --> 0:39:20.0
+And this algorithm will minimize the weight of the input
+
+0:39:20.0 --> 0:39:21.6
+set when you build a transaction
+
+0:39:21.6 --> 0:39:25.0
+if the fee rate is 30 sats per V byte or higher,
+
+0:39:25.2 --> 0:39:29.2
+or if you set the consolidate fee rate at a lower fee rate.
+
+0:39:30.2 --> 0:39:36.4
+So if you are building a lot of transactions and if the run
+
+0:39:36.4 --> 0:39:42.4
+es protocol actually leads to a lot of block space demand in
+
+0:39:42.4 --> 0:39:43.1
+the next week,
+
+0:39:43.2 --> 0:39:46.8
+you might want to upgrade to this release and use coin
+
+0:39:46.8 --> 0:39:50.4
+grander in order to at least build minimal transactions.
+
+0:39:50.6 --> 0:39:53.6
+I was going to say, maybe runes is going to force people to
+
+0:39:53.6 --> 0:39:56.6
+upgrade to 27.0 sooner than later because they're going to
+
+0:39:56.6 --> 0:39:57.4
+have the coin grinder.
+
+0:39:58.4 --> 0:40:00.6
+Yeah, I mean, maybe, maybe.
+
+0:40:00.9 --> 0:40:04.0
+And yeah, I think those would be my biggest ones.
+
+0:40:04.3 --> 0:40:08.6
+Maybe for developers, it's worthy to note that the Bitcoin
+
+0:40:08.6 --> 0:40:11.2
+consensus is getting deprecated,
+
+0:40:11.4 --> 0:40:13.4
+and this is the last version that will ship it.
+
+0:40:14.7 --> 0:40:17.2
+In V28, it'll be removed.
+
+0:40:18.1 --> 0:40:21.5
+It's just, it's been a maintenance burden, and it doesn't
+
+0:40:21.5 --> 0:40:23.8
+really get used much from what we see.
+
+0:40:24.9 --> 0:40:31.6
+The on-disk saving file for mempool is getting XORed now.
+
+0:40:31.7 --> 0:40:34.4
+So if you have any unconfirmed transactions that have a
+
+0:40:34.4 --> 0:40:39.5
+funky byte string that might get picked up by a
+
+0:40:41.6 --> 0:40:44.9
+malware scanner or something on your, an anti-virus
+
+0:40:44.9 --> 0:40:46.9
+software on your computer,
+
+0:40:47.0 --> 0:40:49.6
+then it's now XORed and it won't.
+
+0:40:50.0 --> 0:40:53.8
+And that's maybe, probably not a big deal, but maybe
+
+0:40:53.8 --> 0:40:55.5
+interesting for some people.
+
+0:40:57.3 --> 0:40:57.7
+Yeah.
+
+0:40:58.1 --> 0:41:03.1
+Oh, and the truck transactions, previously known as V3
+
+0:41:03.1 --> 0:41:05.9
+transactions, are now available on Testnet.
+
+0:41:05.9 --> 0:41:09.2
+So we'll be able to test package relay with two
+
+0:41:09.2 --> 0:41:11.5
+transactions pretty soon.
+
+0:41:11.9 --> 0:41:14.6
+So yeah, that's cool.
+
+0:41:15.1 --> 0:41:17.7
+We talked about this maybe a couple times.
+
+0:41:17.8 --> 0:41:20.6
+I think there was a peer review club on it, but we talked
+
+0:41:20.6 --> 0:41:22.4
+about network-adjusted time.
+
+0:41:23.0 --> 0:41:27.2
+And that is now removed from the consensus code, replaced
+
+0:41:27.2 --> 0:41:29.6
+with unadjusted system time.
+
+0:41:30.0 --> 0:41:31.4
+We had some conversations about that.
+
+0:41:31.8 --> 0:41:34.1
+I think you could probably Google or comb the site for
+
+0:41:34.1 --> 0:41:37.0
+those discussions if you're interested in more there.
+
+0:41:38.0 --> 0:41:40.6
+Yeah, the big problem just is if all of your peers are
+
+0:41:40.6 --> 0:41:43.1
+lying to you about their own time,
+
+0:41:43.4 --> 0:41:44.8
+you would have a funky time.
+
+0:41:45.3 --> 0:41:49.4
+And so now we're just relying on the time of your computer.
+
+0:41:50.6 --> 0:41:54.7
+Next release, BTC Pay Server 1.13.1.
+
+0:41:54.8 --> 0:42:00.1
+Our last BTC Pay release highlight was for BTC Pay Server 1
+
+0:42:00.1 --> 0:42:03.8
+.11.1, and that was in August of last year.
+
+0:42:04.3 --> 0:42:06.9
+So we've batched the last several BTC Pay releases into a
+
+0:42:06.9 --> 0:42:08.2
+single update here.
+
+0:42:08.3 --> 0:42:12.6
+We talked about making the webhook system in BTC Pay a
+
+0:42:12.6 --> 0:42:16.2
+little bit more extendable and plug-inable,
+
+0:42:16.4 --> 0:42:17.8
+I believe is the title of the PR.
+
+0:42:18.7 --> 0:42:23.5
+Also adds support for BIP-129 secure multi-sig wallet setup
+
+0:42:23.5 --> 0:42:26.5
+that would let BTC Pay Server communicate
+
+0:42:26.5 --> 0:42:30.3
+with multiple wallets as part of a coordinating multi-sig
+
+0:42:30.3 --> 0:42:31.0
+setup.
+
+0:42:31.0 --> 0:42:36.9
+And we talked about Bbqr encoded PSPTs previously, and that
+
+0:42:36.9 --> 0:42:38.8
+'s now in BTC Pay.
+
+0:42:39.1 --> 0:42:42.7
+And there's also a bunch of other features and fixes that
+
+0:42:42.7 --> 0:42:45.5
+we did not know in this particular release,
+
+0:42:45.6 --> 0:42:48.7
+but you're free to scroll through the last several releases
+
+0:42:48.7 --> 0:42:51.9
+back to 1.11.1 to see the details there.
+
+0:42:52.7 --> 0:42:53.6
+Anything to add, Merch?
+
+0:42:55.2 --> 0:42:59.7
+Final release for this week is LDK 0.0.122.
+
+0:43:00.0 --> 0:43:03.4
+And we referenced the 0.0.121 as well.
+
+0:43:03.5 --> 0:43:04.5
+There's two separate releases.
+
+0:43:05.1 --> 0:43:10.4
+The .122 release included two fixes that were around serial
+
+0:43:10.4 --> 0:43:13.0
+ization and deserialization,
+
+0:43:13.0 --> 0:43:17.0
+and also an optimization around excessive, unneeded
+
+0:43:17.0 --> 0:43:21.7
+persistence of state with LDK's channel manager.
+
+0:43:22.7 --> 0:43:27.1
+So an optimization improvement and two fixes in 1.122.
+
+0:43:27.5 --> 0:43:31.2
+And we did not have a chance to cover 1.21, which was also
+
+0:43:31.2 --> 0:43:32.6
+released last week.
+
+0:43:33.0 --> 0:43:36.8
+And that release fixed a deadlock issue and also included a
+
+0:43:36.8 --> 0:43:39.6
+denial of service vulnerability fix
+
+0:43:39.6 --> 0:43:44.3
+that seems to have crept up since the .119 release,
+
+0:43:44.4 --> 0:43:48.9
+which was related to a scenario where during LDK's hands
+
+0:43:48.9 --> 0:43:51.1
+hake process with a peer,
+
+0:43:51.1 --> 0:43:54.8
+if a gossip message is received in the middle of that hands
+
+0:43:54.8 --> 0:43:57.0
+hake or another peer,
+
+0:43:57.5 --> 0:43:58.3
+oh, from another peer,
+
+0:43:58.5 --> 0:44:02.6
+or if the user calls a certain function broadcast node
+
+0:44:02.6 --> 0:44:03.9
+announcement,
+
+0:44:04.2 --> 0:44:08.9
+during that time, it can actually cause a panic in Rust's
+
+0:44:08.9 --> 0:44:09.4
+world
+
+0:44:09.4 --> 0:44:14.0
+and that it could be manipulated as a DOS vulnerability.
+
+0:44:14.0 --> 0:44:19.3
+So that was 1.21 and 1.22 for LDK.
+
+0:44:19.3 --> 0:44:23.4
+We have one notable code change this week to LDK repository
+
+0:44:23.4 --> 0:44:23.6
+.
+
+0:44:24.1 --> 0:44:26.5
+I'll take the opportunity, if anybody has any questions
+
+0:44:26.5 --> 0:44:28.2
+about Bitcoin Core 27.0
+
+0:44:28.2 --> 0:44:31.0
+or any of the pieces of software that we talked about
+
+0:44:31.0 --> 0:44:33.9
+and Merch's great overview of the cluster mempool
+
+0:44:33.9 --> 0:44:35.7
+simulation we did earlier,
+
+0:44:36.1 --> 0:44:39.5
+feel free to post a question or request speaker access.
+
+0:44:40.5 --> 0:44:42.1
+LDK 27.04.
+
+0:44:43.0 --> 0:44:46.3
+This is actually, I know we say this section is notable
+
+0:44:46.3 --> 0:44:47.9
+code and documentation changes,
+
+0:44:47.9 --> 0:44:51.0
+but I don't really recall actually having a solid
+
+0:44:51.0 --> 0:44:53.7
+documentation change here until now.
+
+0:44:54.1 --> 0:44:58.7
+I'm sure we've had it, but this LDK 27.04 is 660 lines of
+
+0:44:58.7 --> 0:44:59.9
+documentation
+
+0:44:59.9 --> 0:45:04.1
+and example code around LDK's important channel manager
+
+0:45:04.1 --> 0:45:04.9
+class.
+
+0:45:05.2 --> 0:45:07.7
+We noted, and I'll quote here,
+
+0:45:07.7 --> 0:45:11.7
+the channel manager is a Lightning nodes channel state
+
+0:45:11.7 --> 0:45:12.3
+machine
+
+0:45:12.3 --> 0:45:15.3
+and payment management logic, which facilitates sending,
+
+0:45:15.3 --> 0:45:15.8
+forwarding,
+
+0:45:15.9 --> 0:45:17.9
+and receiving payments through Lightning channels.
+
+0:45:18.1 --> 0:45:19.6
+So that sounds important.
+
+0:45:19.8 --> 0:45:22.2
+That sounds like worthy of having 660 lines of
+
+0:45:22.2 --> 0:45:24.7
+documentation and sample code for.
+
+0:45:25.1 --> 0:45:26.7
+So that's what this PR is.
+
+0:45:27.4 --> 0:45:29.2
+Merch, anything to add?
+
+0:45:29.9 --> 0:45:30.4
+I agree.
+
+0:45:30.6 --> 0:45:31.0
+Announcements.
+
+0:45:31.8 --> 0:45:33.8
+Upgrade Bitcoin Core.
+
+0:45:34.2 --> 0:45:38.4
+I saw Nicholas Goga posted something, something 20 plus
+
+0:45:38.4 --> 0:45:40.2
+percent of the Bitcoin network
+
+0:45:40.2 --> 0:45:44.6
+is on an unsupported version of Bitcoin Core.
+
+0:45:45.1 --> 0:45:46.2
+Obviously there's features.
+
+0:45:46.6 --> 0:45:47.8
+Obviously there's bug fixes.
+
+0:45:48.3 --> 0:45:50.9
+And you can get Merch's Coin Grinder in the next 24 hours
+
+0:45:50.9 --> 0:45:52.5
+before things get crazy.
+
+0:45:52.9 --> 0:45:57.2
+Yeah, I wanted to talk about that a little bit actually.
+
+0:45:57.5 --> 0:46:03.5
+So I've seen again a bunch of people talking about how they
+
+0:46:03.5 --> 0:46:06.2
+don't like some of the new features
+
+0:46:06.2 --> 0:46:10.0
+or are generally unhappy with what Bitcoin Core
+
+0:46:10.0 --> 0:46:12.8
+contributors have been focusing on
+
+0:46:12.8 --> 0:46:15.6
+and therefore are running old versions.
+
+0:46:16.4 --> 0:46:20.0
+A popular one seems to be 22.0 for some reason.
+
+0:46:21.7 --> 0:46:25.8
+The release cycle of Bitcoin Core is such that the two
+
+0:46:25.8 --> 0:46:29.0
+major brand releases are maintained
+
+0:46:29.0 --> 0:46:32.1
+until a new release comes out.
+
+0:46:32.3 --> 0:46:35.4
+And then those two latest are maintained.
+
+0:46:35.4 --> 0:46:41.9
+So when 27.0 was released, 25.2 was also released.
+
+0:46:42.3 --> 0:46:46.8
+And that is the final, presumably final, release of the 25
+
+0:46:46.8 --> 0:46:47.6
+branch.
+
+0:46:47.8 --> 0:46:51.4
+If there's something really dire that needs to be fixed and
+
+0:46:51.4 --> 0:46:54.7
+it might get a security update,
+
+0:46:54.9 --> 0:46:58.5
+but features or smaller things will not be backported to
+
+0:46:58.5 --> 0:47:00.6
+the 25 branch anymore.
+
+0:47:01.2 --> 0:47:02.6
+24 is end of life.
+
+0:47:02.8 --> 0:47:03.9
+It'll not get support.
+
+0:47:04.0 --> 0:47:05.2
+23 is end of life.
+
+0:47:05.3 --> 0:47:06.4
+22 is end of life.
+
+0:47:07.3 --> 0:47:11.9
+In the release 27, there's been, I looked it up yesterday,
+
+0:47:11.9 --> 0:47:15.3
+about 1,170 commits.
+
+0:47:16.2 --> 0:47:21.0
+And as you heard us talk, there's maybe a dozen or so
+
+0:47:21.0 --> 0:47:26.2
+notable new features in the release notes,
+
+0:47:26.3 --> 0:47:27.9
+or I should say notable changes.
+
+0:47:28.1 --> 0:47:29.6
+Not all of those are features even.
+
+0:47:30.5 --> 0:47:33.9
+So you might imagine that there is a number of other things
+
+0:47:33.9 --> 0:47:37.2
+that got addressed in the last six months,
+
+0:47:38.0 --> 0:47:43.2
+notably like a thousand other code changes.
+
+0:47:43.7 --> 0:47:45.4
+We do fix issues.
+
+0:47:45.6 --> 0:47:46.9
+We do fix bugs.
+
+0:47:47.1 --> 0:47:50.6
+So if you're running a version that is multiple years, end
+
+0:47:50.6 --> 0:47:55.3
+of life, there might be a bug in it that could cause issues
+
+0:47:55.3 --> 0:47:56.4
+to you.
+
+0:47:56.9 --> 0:47:59.5
+That's why people are harping on, you might want to run,
+
+0:47:59.5 --> 0:48:00.9
+maintain software.
+
+0:48:00.9 --> 0:48:04.3
+Other things that happen are that, of course, operating
+
+0:48:04.3 --> 0:48:05.8
+systems get updated.
+
+0:48:06.0 --> 0:48:07.5
+Some libraries might get removed.
+
+0:48:07.7 --> 0:48:12.6
+Eventually, software will just not install correctly out of
+
+0:48:12.6 --> 0:48:17.1
+the box or the whole environment of what runs on computers
+
+0:48:17.1 --> 0:48:19.3
+changes over the years.
+
+0:48:19.3 --> 0:48:24.4
+So even when Bitcoin remains forward compatible in the
+
+0:48:24.4 --> 0:48:28.6
+sense that you can run old nodes and you'll be able to
+
+0:48:28.6 --> 0:48:32.4
+consume all of the blockchain data that is propagated and
+
+0:48:32.4 --> 0:48:33.7
+gossiped on the network,
+
+0:48:34.4 --> 0:48:37.8
+you do might want to consider keeping with the current
+
+0:48:37.8 --> 0:48:42.9
+version, especially if you run it as a wallet or have a
+
+0:48:42.9 --> 0:48:45.8
+service or money tied to it.
+
+0:48:46.5 --> 0:48:49.0
+Anyway, you do you.
+
+0:48:49.1 --> 0:48:51.4
+You can run old versions if that's your thing.
+
+0:48:51.7 --> 0:48:54.3
+Just be aware that we're not making this up.
+
+0:48:54.4 --> 0:48:57.6
+We're actually working on fixing stuff and those fixes
+
+0:48:57.6 --> 0:48:59.4
+might be relevant to you.
+
+0:48:59.8 --> 0:49:03.0
+Maybe one reason from the release notes of 27.0 that you
+
+0:49:03.0 --> 0:49:06.0
+might not want to upgrade is if you are a Windows user
+
+0:49:06.0 --> 0:49:09.8
+using external signing that is disabled until the
+
+0:49:09.8 --> 0:49:13.0
+underlying library can be replaced with a different library
+
+0:49:13.0 --> 0:49:13.3
+.
+
+0:49:13.5 --> 0:49:17.1
+So maybe a reason there to hold back if you're in that Venn
+
+0:49:17.1 --> 0:49:20.1
+diagram, which I imagine is quite small.
+
+0:49:20.8 --> 0:49:22.1
+And then, yeah.
+
+0:49:22.2 --> 0:49:23.6
+So I don't know what's happening with version.
+
+0:49:23.9 --> 0:49:27.5
+I didn't see anything about this 22 being the new thing we
+
+0:49:27.5 --> 0:49:28.6
+jump back to.
+
+0:49:28.7 --> 0:49:30.4
+I know we covered a Stack Exchange question.
+
+0:49:30.5 --> 0:49:33.9
+I think it was 0.12.1 or something.
+
+0:49:34.7 --> 0:49:37.5
+People saying, what happens if I run it?
+
+0:49:37.6 --> 0:49:38.9
+What happens if the network runs it?
+
+0:49:39.5 --> 0:49:39.9
+I don't know.
+
+0:49:39.9 --> 0:49:43.8
+I think if you guys want to be hardcore, like who was it?
+
+0:49:43.9 --> 0:49:47.2
+The Bitcoin Assets guys back in the IRC Bitcoin Assets
+
+0:49:47.2 --> 0:49:48.0
+channel.
+
+0:49:48.2 --> 0:49:49.4
+They said, like, what was it?
+
+0:49:49.5 --> 0:49:52.2
+0.3 dot something was the real Bitcoin.
+
+0:49:52.7 --> 0:49:54.7
+So why not just go all the way back there?
+
+0:49:55.2 --> 0:49:56.2
+Get back.
+
+0:49:56.8 --> 0:49:58.2
+What is this 22 stuff?
+
+0:49:59.2 --> 0:50:02.7
+He says sarcastically, please upgrade to 27.0.
+
+0:50:03.5 --> 0:50:07.3
+I see we have a speaker request, maybe.
+
+0:50:07.3 --> 0:50:10.4
+If you do want to play it safe, maybe run 25.2.
+
+0:50:10.7 --> 0:50:16.9
+It's by far the, or 26.1, if you don't want to upgrade to
+
+0:50:16.9 --> 0:50:18.4
+27 yet.
+
+0:50:18.9 --> 0:50:19.9
+And that's reasonable.
+
+0:50:20.1 --> 0:50:22.2
+Give it a few weeks, especially if you have a service on it
+
+0:50:22.2 --> 0:50:22.4
+.
+
+0:50:22.8 --> 0:50:26.4
+But maybe don't run multiple year outdated software.
+
+0:50:27.4 --> 0:50:29.0
+Do you allow that?
+
+0:50:29.6 --> 0:50:30.4
+Let's do it.
+
+0:50:30.8 --> 0:50:32.9
+Satoshi's Bride is connecting.
+
+0:50:33.6 --> 0:50:35.6
+Satoshi's Bride, do you have a question or comment for Mer
+
+0:50:35.6 --> 0:50:36.2
+churai?
+
+0:50:37.2 --> 0:50:37.9
+Yes, sir.
+
+0:50:38.0 --> 0:50:38.8
+Thank you for your time.
+
+0:50:39.4 --> 0:50:43.0
+My question is, if you're going to be a brand new miner,
+
+0:50:43.4 --> 0:50:45.9
+you want to do the new upgrade, or you want to do something
+
+0:50:45.9 --> 0:50:46.3
+else?
+
+0:50:46.6 --> 0:50:47.3
+That's my question.
+
+0:50:48.3 --> 0:50:51.6
+I think as a miner, you will not see a huge difference
+
+0:50:51.6 --> 0:50:54.1
+between 27 and 26.
+
+0:50:54.5 --> 0:50:57.7
+So if you want to play it safe, run 26.1.
+
+0:50:57.8 --> 0:51:00.6
+It's a maintained release that also was just released a few
+
+0:51:00.6 --> 0:51:01.3
+days ago.
+
+0:51:03.2 --> 0:51:08.2
+Some people choose to wait a little for a few weeks to sort
+
+0:51:08.2 --> 0:51:08.8
+of,
+
+0:51:09.1 --> 0:51:15.1
+in case that the pre-release testing didn't catch something
+
+0:51:15.1 --> 0:51:15.4
+,
+
+0:51:16.0 --> 0:51:18.9
+if someone has an issue in production, they don't want to
+
+0:51:18.9 --> 0:51:20.2
+be on the latest version.
+
+0:51:20.7 --> 0:51:22.0
+That's totally reasonable.
+
+0:51:23.1 --> 0:51:23.6
+Yeah.
+
+0:51:24.2 --> 0:51:28.4
+Just keep with it and keep an eye on it.
+
+0:51:29.0 --> 0:51:31.6
+Maybe just don't let it run for multiple years.
+
+0:51:32.3 --> 0:51:32.7
+Okay.
+
+0:51:32.8 --> 0:51:32.9
+Okay.
+
+0:51:33.0 --> 0:51:36.8
+And then my second question is, I was confused between SegW
+
+0:51:36.8 --> 0:51:37.5
+it and Taproot,
+
+0:51:37.8 --> 0:51:42.5
+and which allow more transactions total per block.
+
+0:51:43.1 --> 0:51:48.8
+So they are slightly different in the input size and output
+
+0:51:48.8 --> 0:51:49.6
+size.
+
+0:51:49.8 --> 0:51:52.2
+I assume that you're talking about PayToWitness public key
+
+0:51:52.2 --> 0:51:54.6
+hash, which is native SegWit v0,
+
+0:51:54.6 --> 0:51:58.3
+which was introduced when SegWit came out, and PayToTaproot
+
+0:51:58.3 --> 0:52:00.6
+, which is native SegWit v1.
+
+0:52:01.4 --> 0:52:03.3
+They are very similar in size.
+
+0:52:03.9 --> 0:52:07.3
+One big advantage of PayToTaproot is that you can do multi-
+
+0:52:07.3 --> 0:52:12.1
+SIG, where sign-off of multiple keys is required,
+
+0:52:12.2 --> 0:52:14.7
+but it's still on-chain, only looks like single-SIG.
+
+0:52:15.2 --> 0:52:18.5
+So, for example, if you are reliant on a multi-SIG setup,
+
+0:52:18.5 --> 0:52:22.6
+that would be an obvious blocks-based savings to switch to
+
+0:52:22.6 --> 0:52:23.0
+that.
+
+0:52:24.2 --> 0:52:26.9
+Regarding the actual transaction size, they are very
+
+0:52:26.9 --> 0:52:27.8
+similar.
+
+0:52:27.8 --> 0:52:32.3
+I have a write-up where I argue why, from the perspective
+
+0:52:32.3 --> 0:52:35.7
+of a user, it is economically rational to switch to PayToT
+
+0:52:35.7 --> 0:52:36.3
+aproot.
+
+0:52:37.9 --> 0:52:38.6
+But, yeah.
+
+0:52:40.7 --> 0:52:41.9
+Was that your question?
+
+0:52:42.9 --> 0:52:47.3
+Yeah, but I guess I'm asking in regards to...
+
+0:52:47.3 --> 0:52:49.0
+Okay, I'm still kind of confused about everything, but
+
+0:52:49.0 --> 0:52:52.0
+basically, like, the limit of...
+
+0:52:52.0 --> 0:52:55.3
+I'm talking about lightning and, like, the fees and
+
+0:52:55.3 --> 0:53:00.1
+lowering fees and how much messages you can send within one
+
+0:53:00.1 --> 0:53:01.0
+block.
+
+0:53:01.8 --> 0:53:02.5
+Right. Okay.
+
+0:53:02.6 --> 0:53:05.3
+So SegWit introduced something called the witness discount,
+
+0:53:05.3 --> 0:53:10.1
+where it counts witness data at a different weight than
+
+0:53:10.1 --> 0:53:11.7
+other transaction data.
+
+0:53:11.9 --> 0:53:14.8
+So, with the SegWit release and...
+
+0:53:14.8 --> 0:53:19.0
+Or the SegWit activation in August 2017, the blocks could
+
+0:53:19.0 --> 0:53:22.3
+get bigger, up to four megabytes.
+
+0:53:23.4 --> 0:53:26.4
+And this got more used over the years by more people using
+
+0:53:26.4 --> 0:53:28.3
+SegWit transactions.
+
+0:53:28.9 --> 0:53:31.6
+And most recently, of course, with inscriptions that write
+
+0:53:31.6 --> 0:53:35.3
+to witness data, we've seen some really, really big blocks.
+
+0:53:35.7 --> 0:53:37.9
+Okay, okay, okay. But if I want to keep leap fees low, then
+
+0:53:37.9 --> 0:53:40.3
+I would go for the small blocks and the software with the
+
+0:53:40.3 --> 0:53:41.5
+small block ability.
+
+0:53:42.7 --> 0:53:43.0
+Or...
+
+0:53:43.0 --> 0:53:43.3
+No.
+
+0:53:44.0 --> 0:53:44.4
+No.
+
+0:53:44.7 --> 0:53:46.8
+It has nothing to do with them.
+
+0:53:47.4 --> 0:53:49.8
+Okay. I want more transactions, though, per block, right?
+
+0:53:51.0 --> 0:53:52.1
+If I want to have more fees.
+
+0:53:52.5 --> 0:53:53.1
+Yes.
+
+0:53:53.1 --> 0:53:53.4
+I'm...
+
+0:53:53.4 --> 0:53:55.3
+Yes.
+
+0:53:55.4 --> 0:53:58.2
+But since we're a whole network that collaborates and
+
+0:53:58.2 --> 0:54:00.8
+producing blocks, it's not just up to you.
+
+0:54:01.8 --> 0:54:03.9
+And Satoshi's Bride, if any of this is confusing for you,
+
+0:54:03.9 --> 0:54:07.4
+you could also always ask your husband, who could probably
+
+0:54:07.4 --> 0:54:08.7
+clarify some of it as well.
+
+0:54:10.2 --> 0:54:12.3
+Merch, anything else before we wrap up?
+
+0:54:13.2 --> 0:54:13.5
+Nope.
+
+0:54:13.6 --> 0:54:14.4
+That's all from me.
+
+0:54:14.9 --> 0:54:17.5
+All right. Thanks, Merch. No special guests this week. We
+
+0:54:17.5 --> 0:54:22.0
+did it. We did it just to co-host together. And thanks, you
+
+0:54:22.0 --> 0:54:26.3
+all, for joining us. And we will see you and hear you next
+
+0:54:26.3 --> 0:54:27.0
+week.
+
+0:54:27.6 --> 0:54:28.2
+Hear you, then.
+
+0:54:28.5 --> 0:54:28.9
+Cheers.
