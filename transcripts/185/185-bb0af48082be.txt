@@ -1,0 +1,3359 @@
+0:00:00.0 --> 0:00:03.6
+Welcome everyone to Bitcoin Optech Newsletter number 293
+
+0:00:03.6 --> 0:00:05.1
+recap on Twitter Spaces.
+
+0:00:05.6 --> 0:00:08.5
+Today we're going to be talking about on-chain betting on
+
+0:00:08.5 --> 0:00:09.4
+soft forks.
+
+0:00:10.1 --> 0:00:12.8
+We're going to talk about a variant of the Lisp programming
+
+0:00:12.8 --> 0:00:16.0
+language that's used by the Chia cryptocurrency and how
+
+0:00:16.0 --> 0:00:18.1
+that might be applicable to Bitcoin.
+
+0:00:18.6 --> 0:00:21.2
+There is a Bitcoin Core PR Review Club, which is actually
+
+0:00:21.2 --> 0:00:25.8
+Bitcoin Inquisition this go-around, that has to do with OpC
+
+0:00:25.8 --> 0:00:26.3
+at.
+
+0:00:27.3 --> 0:00:31.0
+And then we are also talking about Bitcoin Core 27.0
+
+0:00:31.0 --> 0:00:34.7
+Release Candidate 1, in addition to notable code changes
+
+0:00:34.7 --> 0:00:36.8
+and a couple other releases.
+
+0:00:37.7 --> 0:00:39.9
+I'm Mike Schmidt, contributor at Optech and executive
+
+0:00:39.9 --> 0:00:43.6
+director at Brink, funding Bitcoin open source developers.
+
+0:00:44.3 --> 0:00:44.4
+Murch?
+
+0:00:45.0 --> 0:00:48.7
+Hi, I'm Murch. I work at ChainCode Labs on Bitcoin stuff.
+
+0:00:49.8 --> 0:00:50.1
+Zeman?
+
+0:00:51.3 --> 0:00:53.8
+Hi, I'm Zeman, SCPXJ.
+
+0:00:53.8 --> 0:00:57.1
+I'm some random person on the internet who is definitely
+
+0:00:57.1 --> 0:01:00.3
+not a cat and definitely does not have plans to take over
+
+0:01:00.3 --> 0:01:01.2
+the world.
+
+0:01:02.4 --> 0:01:04.2
+Well, thanks for joining us, Zeman.
+
+0:01:05.0 --> 0:01:09.3
+The first news item is actually about your post to Delving
+
+0:01:09.3 --> 0:01:10.4
+Bitcoin.
+
+0:01:11.0 --> 0:01:14.1
+Zeman, you posted to Delving Bitcoin about a protocol for
+
+0:01:14.1 --> 0:01:17.4
+using a UTXO for betting on whether or not a particular
+
+0:01:17.4 --> 0:01:19.3
+software will activate.
+
+0:01:19.6 --> 0:01:23.0
+Maybe you can walk us through that conceptually and then
+
+0:01:23.0 --> 0:01:25.9
+also the details that you jump into for doing such a
+
+0:01:25.9 --> 0:01:29.4
+construction for specifically activation of OpCTV.
+
+0:01:31.4 --> 0:01:31.8
+Right.
+
+0:01:31.8 --> 0:01:37.8
+So the basic construction only actually works for repl
+
+0:01:37.8 --> 0:01:39.9
+acements of OpNop.
+
+0:01:40.2 --> 0:01:45.2
+So you have to realize that CTV is old enough that it pred
+
+0:01:45.2 --> 0:01:47.7
+ates Taproot activation.
+
+0:01:48.5 --> 0:01:52.5
+And therefore, it used OpNop replacement rather than
+
+0:01:52.5 --> 0:01:55.8
+replacing an OpSuccess opcode in Taproot.
+
+0:01:56.2 --> 0:01:56.4
+Okay.
+
+0:01:56.5 --> 0:02:02.5
+So the big issue with using OpSuccess actually is that it
+
+0:02:02.5 --> 0:02:07.3
+always succeeds if it gets parsed as an OpCode in the
+
+0:02:07.3 --> 0:02:08.5
+script.
+
+0:02:09.2 --> 0:02:15.8
+So that's the big difference here between OpNop and OpS
+
+0:02:15.8 --> 0:02:17.1
+uccess.
+
+0:02:17.6 --> 0:02:23.5
+With OpNop, an older version will just skip over this OpC
+
+0:02:23.5 --> 0:02:28.1
+ode and not do anything, but it will still actually execute
+
+0:02:28.1 --> 0:02:29.4
+the rest of the script.
+
+0:02:29.9 --> 0:02:33.5
+Versus OpSuccess, which does not execute the rest of the
+
+0:02:33.5 --> 0:02:34.2
+script.
+
+0:02:34.2 --> 0:02:41.4
+Now, an older version, a pre-soft fork version, will accept
+
+0:02:41.4 --> 0:02:48.0
+a witness or a transaction that will violate the rules of a
+
+0:02:48.0 --> 0:02:53.6
+post-soft fork, meaning for an OpNop replacement.
+
+0:02:53.7 --> 0:02:58.9
+So in the case of OpCTV, we can determine whether this
+
+0:02:58.9 --> 0:03:04.5
+particular blockchain is CTV activated by deliberately
+
+0:03:04.5 --> 0:03:07.3
+violating the CTV rules.
+
+0:03:07.5 --> 0:03:13.4
+So by deliberately violating the CTV rules in a piece of
+
+0:03:13.4 --> 0:03:18.4
+script that has OpCTV in it, we are also ensuring that it
+
+0:03:18.4 --> 0:03:23.7
+can only execute on a blockchain that does not have CTV
+
+0:03:23.7 --> 0:03:25.2
+activated.
+
+0:03:26.0 --> 0:03:29.8
+And by executing, if it executes on a blockchain
+
+0:03:29.8 --> 0:03:34.2
+successfully, then we know that the blockchain does not
+
+0:03:34.2 --> 0:03:36.5
+have this CTV activated.
+
+0:03:36.5 --> 0:03:41.5
+So what we now do is that the other side has a time-locked
+
+0:03:41.5 --> 0:03:46.7
+branch from the same UTXO to be able to differentiate
+
+0:03:46.7 --> 0:03:52.1
+between a CTV-enabled versus CTV-disabled blockchain.
+
+0:03:52.7 --> 0:03:57.4
+So if the blockchain actually has CTV enabled, then after
+
+0:03:57.4 --> 0:04:02.9
+the time-locked branch, the other branch, which requires a
+
+0:04:02.9 --> 0:04:07.4
+violation of CTV to be executed correctly or to be executed
+
+0:04:07.4 --> 0:04:08.9
+successfully,
+
+0:04:09.2 --> 0:04:14.3
+So that UTXO cannot be executed by the same blockade. So
+
+0:04:14.3 --> 0:04:16.5
+that UTXO cannot be executed by the same as the other
+
+0:04:16.5 --> 0:04:19.4
+branch. And the time-locked branch can now execute, which
+
+0:04:19.4 --> 0:04:21.4
+now goes to the person who wants to have coins on a
+
+0:04:21.4 --> 0:04:23.3
+blockchain that has CTV activated.
+
+0:04:23.6 --> 0:04:28.8
+So now we can have a single UTXO that has different
+
+0:04:28.8 --> 0:04:34.8
+histories depending on whether CTV activates or not.
+
+0:04:35.9 --> 0:04:41.1
+And, you know, that is the base layer that you need to do,
+
+0:04:41.1 --> 0:04:46.5
+you know, futures or other kinds of operations, like
+
+0:04:46.5 --> 0:04:51.7
+betting on which activates or whether it activates or does
+
+0:04:51.7 --> 0:04:53.2
+not activate.
+
+0:04:53.8 --> 0:04:55.8
+So basically that's the whole run-through.
+
+0:04:57.9 --> 0:04:59.6
+Okay. So, oh, go ahead, Marge.
+
+0:04:59.6 --> 0:05:00.0
+Yeah.
+
+0:05:00.0 --> 0:05:04.8
+Oh, I just had a small comment on the activation of CTV.
+
+0:05:05.5 --> 0:05:09.1
+So yes, CTV is older than Taproot and therefore was
+
+0:05:09.1 --> 0:05:15.5
+originally built around the OPNOP4, but replacing OPNOP4.
+
+0:05:15.9 --> 0:05:22.3
+But when proposed to change it to an OPNOP4, people were
+
+0:05:22.3 --> 0:05:27.7
+also interested in using bare CTV in the outputs, which
+
+0:05:27.7 --> 0:05:30.3
+would save a few bytes.
+
+0:05:30.9 --> 0:05:34.0
+So I think there's even other reasons than just it being
+
+0:05:34.0 --> 0:05:37.7
+old that it still uses the replacement of OPNOP4.
+
+0:05:38.5 --> 0:05:40.1
+Yeah, that's correct.
+
+0:05:40.7 --> 0:05:44.4
+But basically this technique only works when you're looking
+
+0:05:44.4 --> 0:05:48.5
+at the activation of an OP code that replaces an OPNOP.
+
+0:05:48.6 --> 0:05:50.0
+It doesn't work for OP success.
+
+0:05:51.0 --> 0:05:54.3
+I think we actually get into some of the OP success versus
+
+0:05:54.3 --> 0:05:58.7
+OPNOP discussion later in the newsletter with regards to OP
+
+0:05:58.7 --> 0:05:59.3
+CAT.
+
+0:05:59.7 --> 0:06:02.1
+But we can maybe save that discussion for then.
+
+0:06:02.2 --> 0:06:05.9
+So Z-Man, it sounds like if you have two people, one wants
+
+0:06:05.9 --> 0:06:09.5
+to bet that it will activate by a certain timeframe and one
+
+0:06:09.5 --> 0:06:11.2
+betting against that.
+
+0:06:11.8 --> 0:06:15.2
+The coins from each person are then placed into a single UT
+
+0:06:15.2 --> 0:06:15.8
+XO.
+
+0:06:16.0 --> 0:06:18.8
+And I guess it could be one-to-one ratio or you could put
+
+0:06:18.8 --> 0:06:22.0
+in different amounts of coins depending on what the odds
+
+0:06:22.0 --> 0:06:24.0
+are, I guess, of activation.
+
+0:06:24.9 --> 0:06:27.1
+And those coins are locked in a UTXO.
+
+0:06:27.2 --> 0:06:28.7
+And there's two spending paths.
+
+0:06:28.7 --> 0:06:35.0
+One is essentially the activation of CTV and that one has a
+
+0:06:35.0 --> 0:06:38.8
+longer lock time than the other.
+
+0:06:39.1 --> 0:06:40.0
+Is that correct?
+
+0:06:41.0 --> 0:06:41.3
+Yes.
+
+0:06:42.5 --> 0:06:46.1
+The one which activates the OPNOP replacement OP code is
+
+0:06:46.1 --> 0:06:49.2
+the one with the labor lock time.
+
+0:06:49.7 --> 0:06:50.9
+Can you explain that to me?
+
+0:06:51.0 --> 0:06:53.8
+I guess I don't intuitively understand why that is the
+
+0:06:53.8 --> 0:06:55.1
+longer timeout one.
+
+0:06:55.2 --> 0:06:56.9
+I guess I would think it would be the first one.
+
+0:06:57.0 --> 0:06:59.2
+Like if it activates, then I'm the one who bet that it
+
+0:06:59.2 --> 0:07:00.2
+would activate.
+
+0:07:00.4 --> 0:07:01.4
+I would take the coins.
+
+0:07:01.4 --> 0:07:05.2
+But if it didn't activate, then the longer timeout would go
+
+0:07:05.2 --> 0:07:09.2
+to sort of the, I guess, the default non-activate status.
+
+0:07:09.3 --> 0:07:11.7
+Can you help my intuition there?
+
+0:07:12.1 --> 0:07:18.2
+The intuition here is that we cannot, we can prove that the
+
+0:07:18.2 --> 0:07:24.0
+CTV was not activated by violating the rules of CTV.
+
+0:07:24.4 --> 0:07:27.7
+However, if you follow the rules of CTV, you cannot
+
+0:07:27.7 --> 0:07:31.4
+differentiate between a blockchain which activates it and
+
+0:07:31.4 --> 0:07:34.6
+imposes that rule versus a blockchain that does not
+
+0:07:34.6 --> 0:07:38.1
+actually impose that rule because you're still following
+
+0:07:38.1 --> 0:07:39.2
+the rules.
+
+0:07:39.6 --> 0:07:43.0
+And, you know, you're following the rules, but you don't
+
+0:07:43.0 --> 0:07:46.9
+know if it will be actually guarded or checked or validated
+
+0:07:46.9 --> 0:07:50.1
+by the actual blockchain that you are using.
+
+0:07:50.8 --> 0:07:56.7
+This is why you are actually checking if the blockchain did
+
+0:07:56.7 --> 0:08:00.9
+not activate this particular soft fork.
+
+0:08:01.3 --> 0:08:02.5
+And that's why it comes first.
+
+0:08:02.7 --> 0:08:06.9
+And then the one that says, oh yeah, it will activate is
+
+0:08:06.9 --> 0:08:10.9
+the one that goes second because it gives time for the
+
+0:08:10.9 --> 0:08:15.3
+first one to say, hey, on this blockchain, I, it did not
+
+0:08:15.3 --> 0:08:16.5
+activate.
+
+0:08:16.7 --> 0:08:20.0
+Therefore, I can violate the rules of whatever, or this one
+
+0:08:20.0 --> 0:08:21.7
+is on OpsiTV, whatever.
+
+0:08:22.3 --> 0:08:25.7
+And then I can get the coins and then the second branch
+
+0:08:25.7 --> 0:08:29.1
+never manages to trigger because it's too late.
+
+0:08:29.6 --> 0:08:30.9
+It's at a later time log.
+
+0:08:31.2 --> 0:08:34.7
+However, if in this blockchain, then the soft fork did
+
+0:08:34.7 --> 0:08:38.1
+activate, then the rules have been applied.
+
+0:08:38.8 --> 0:08:43.9
+And, you know, this branch tries to violate this opcode
+
+0:08:43.9 --> 0:08:46.6
+will not be able to trigger.
+
+0:08:46.8 --> 0:08:47.6
+It cannot work.
+
+0:08:48.1 --> 0:08:51.6
+And therefore, after some time, the remaining branch is the
+
+0:08:51.6 --> 0:08:55.3
+time lock, which goes to the person who says, oh yeah, I
+
+0:08:55.3 --> 0:08:55.9
+want it.
+
+0:08:56.2 --> 0:09:00.5
+I want to be, I want my coins to live on a blockchain that
+
+0:09:00.5 --> 0:09:03.3
+has this soft fork activated.
+
+0:09:03.4 --> 0:09:08.3
+So basically, we are proving that CTV was not activated or
+
+0:09:08.3 --> 0:09:11.8
+whatever soft fork was not activated.
+
+0:09:12.2 --> 0:09:15.3
+And then we're inverting that logic by using a time lock.
+
+0:09:15.8 --> 0:09:16.7
+I understand.
+
+0:09:17.0 --> 0:09:17.1
+Okay.
+
+0:09:17.2 --> 0:09:20.0
+So the point of confusion that I had was that the first
+
+0:09:20.0 --> 0:09:23.3
+conditional is that you're actually violating the rules of
+
+0:09:23.3 --> 0:09:23.8
+CTV.
+
+0:09:24.4 --> 0:09:26.7
+So that was the part that I didn't understand.
+
+0:09:26.9 --> 0:09:27.0
+Okay.
+
+0:09:27.4 --> 0:09:28.5
+That's clear now.
+
+0:09:29.8 --> 0:09:34.3
+Zeman, we noted in the newsletter that this is potentially
+
+0:09:34.3 --> 0:09:38.6
+an idea inspired by Jeremy Rubin's bet around, or not his
+
+0:09:38.6 --> 0:09:41.9
+bet, but his construction of a similar way to bet for tap
+
+0:09:41.9 --> 0:09:43.1
+root activation.
+
+0:09:43.7 --> 0:09:48.9
+Was it just a matter of swapping the taproot violation for
+
+0:09:48.9 --> 0:09:51.1
+the CTV violation?
+
+0:09:51.4 --> 0:09:53.9
+Or was there something more deeper to the change that you
+
+0:09:53.9 --> 0:09:54.8
+made with this?
+
+0:09:56.5 --> 0:09:59.3
+Sorry, I don't actually remember the details of that
+
+0:09:59.3 --> 0:10:00.3
+construction.
+
+0:10:01.2 --> 0:10:03.8
+So I'm not sure what the differences are.
+
+0:10:04.4 --> 0:10:05.3
+Okay, no problem.
+
+0:10:06.0 --> 0:10:08.4
+So it sounds like you maybe came up with this somewhat
+
+0:10:08.4 --> 0:10:11.9
+independently then, if you don't have Jeremy's scheme in
+
+0:10:11.9 --> 0:10:13.2
+mind at the moment.
+
+0:10:13.5 --> 0:10:15.0
+Merch, any follow-up questions?
+
+0:10:15.4 --> 0:10:16.6
+Are you ready to place your bets?
+
+0:10:17.8 --> 0:10:18.2
+No.
+
+0:10:18.2 --> 0:10:18.3
+No.
+
+0:10:18.3 --> 0:10:18.3
+No.
+
+0:10:18.3 --> 0:10:18.3
+No.
+
+0:10:18.3 --> 0:10:18.3
+No.
+
+0:10:18.3 --> 0:10:18.3
+No.
+
+0:10:18.3 --> 0:10:24.3
+I mean, that seems reasonable.
+
+0:10:24.5 --> 0:10:27.8
+Op-nop means that there is no operation while it is being
+
+0:10:27.8 --> 0:10:28.6
+executed.
+
+0:10:28.8 --> 0:10:34.1
+So if we can just pass by the script during execution, we
+
+0:10:34.1 --> 0:10:36.3
+can run one branch.
+
+0:10:36.9 --> 0:10:40.7
+And if the execution is actually encumbered by some rules,
+
+0:10:40.7 --> 0:10:44.3
+and we have to follow those rules, a different thing must
+
+0:10:44.3 --> 0:10:45.1
+happen.
+
+0:10:45.2 --> 0:10:48.6
+That sounds like a useful construction.
+
+0:10:48.6 --> 0:10:52.8
+I'm just thinking with the Op-Success code, I guess you
+
+0:10:52.8 --> 0:10:57.2
+could do something similar like that if you basically put
+
+0:10:57.2 --> 0:11:01.5
+the Op-Success in a branch where it can only be reached if
+
+0:11:01.5 --> 0:11:03.8
+the rules are not active.
+
+0:11:05.1 --> 0:11:08.5
+But I mean, I assumed you would be able to build a
+
+0:11:08.5 --> 0:11:13.0
+different, notably a different construction, but somewhat
+
+0:11:13.0 --> 0:11:14.0
+similar.
+
+0:11:15.7 --> 0:11:19.1
+The problem is that Op-Success, you know, immediately
+
+0:11:19.1 --> 0:11:22.5
+succeeds as soon as it gets parsed.
+
+0:11:22.8 --> 0:11:25.8
+Like, this is before execution of any script.
+
+0:11:26.1 --> 0:11:28.6
+As soon as it gets parsed, it passes.
+
+0:11:29.6 --> 0:11:30.0
+Oh, okay.
+
+0:11:30.2 --> 0:11:31.6
+Then I'll take that back.
+
+0:11:32.2 --> 0:11:34.2
+Yeah, which is why it cannot work with Op-Success.
+
+0:11:34.9 --> 0:11:37.8
+Because if you try to use an Op-Success and you violate
+
+0:11:37.8 --> 0:11:42.4
+this, it's like, the rules is that anyone can spend this
+
+0:11:42.4 --> 0:11:43.3
+branch.
+
+0:11:43.9 --> 0:11:44.9
+Merch with a thumbs up.
+
+0:11:45.3 --> 0:11:45.6
+Okay.
+
+0:11:46.5 --> 0:11:47.4
+Cool topic.
+
+0:11:47.6 --> 0:11:48.6
+Interesting idea.
+
+0:11:48.9 --> 0:11:52.7
+Z-Man, anything else you want people to know about what you
+
+0:11:52.7 --> 0:11:55.2
+posted about before we move on?
+
+0:11:58.2 --> 0:11:59.3
+Not particularly.
+
+0:12:00.1 --> 0:12:04.8
+The issue here, I guess, is that it only works for Op-CTV
+
+0:12:04.8 --> 0:12:07.2
+and cannot work for Op1.
+
+0:12:07.4 --> 0:12:08.6
+No, what do they call this?
+
+0:12:09.3 --> 0:12:13.4
+Op-InternalKey or Op-CheckSickFromStack, which are the
+
+0:12:13.4 --> 0:12:15.9
+other bits of L-Enhanced.
+
+0:12:16.7 --> 0:12:20.0
+Now, the problem here is that Op-InternalKey cannot be
+
+0:12:20.0 --> 0:12:25.2
+implemented as an Op-Nop because it specifically exists to
+
+0:12:25.2 --> 0:12:30.7
+reduce the witness size and extract the internal key from
+
+0:12:30.7 --> 0:12:35.5
+the tap root and push it on the stack, which cannot be done
+
+0:12:35.5 --> 0:12:36.8
+by an Op-Nop.
+
+0:12:36.9 --> 0:12:38.0
+It has to be an Op-Success.
+
+0:12:38.0 --> 0:12:42.3
+Now, if all of these changes were packaged in a single,
+
+0:12:42.3 --> 0:12:46.4
+what do you call this, in a single soft fork, then you
+
+0:12:46.4 --> 0:12:48.8
+could write it off Op-CTV.
+
+0:12:49.5 --> 0:12:50.2
+Makes sense.
+
+0:12:51.6 --> 0:12:52.1
+Z-Man?
+
+0:12:53.4 --> 0:12:55.5
+I have a follow-up question at this point.
+
+0:12:55.5 --> 0:12:59.0
+So, what would be the application of this bet?
+
+0:12:59.3 --> 0:13:03.5
+Would you say, basically, people could do something like to
+
+0:13:03.5 --> 0:13:07.8
+segwit 2x futures to bet on the outcome of the soft fork or
+
+0:13:07.8 --> 0:13:09.8
+to use it as signaling?
+
+0:13:10.2 --> 0:13:11.5
+Or what did you have in mind?
+
+0:13:11.6 --> 0:13:13.5
+Why are you proposing this idea?
+
+0:13:14.5 --> 0:13:20.5
+So, the idea is that, yes, it can be made as the basis of a
+
+0:13:20.5 --> 0:13:26.5
+scheme for futures that does not require as much trust in
+
+0:13:26.5 --> 0:13:31.7
+some kind of exchange doing things honestly.
+
+0:13:31.7 --> 0:13:34.4
+You know, reduces rugged risk.
+
+0:13:35.3 --> 0:13:41.4
+But otherwise, yeah, it's just, you know, a trust-minimized
+
+0:13:41.4 --> 0:13:45.9
+way of basing soft fork activation futures.
+
+0:13:46.4 --> 0:13:47.2
+Anything else, Merch?
+
+0:13:47.8 --> 0:13:49.2
+No, that makes sense to me.
+
+0:13:49.5 --> 0:13:51.4
+Z-Man, you're welcome to stay on and chat some of these
+
+0:13:51.4 --> 0:13:52.0
+other items.
+
+0:13:52.2 --> 0:13:54.3
+Otherwise, if you have things to do, we understand, and you
+
+0:13:54.3 --> 0:13:55.1
+'re free to drop.
+
+0:13:56.3 --> 0:13:57.3
+Yeah, sorry.
+
+0:13:57.4 --> 0:13:59.9
+It's kind of late here on my time zone.
+
+0:14:00.0 --> 0:14:00.4
+So, yeah.
+
+0:14:00.8 --> 0:14:01.1
+Bye.
+
+0:14:01.5 --> 0:14:01.9
+Good night.
+
+0:14:02.3 --> 0:14:03.4
+Thanks for joining us.
+
+0:14:04.1 --> 0:14:04.7
+Okay, bye.
+
+0:14:04.7 --> 0:14:05.6
+You're welcome.
+
+0:14:06.0 --> 0:14:09.5
+Next item from the newsletter is titled Overview of Chia L
+
+0:14:09.5 --> 0:14:11.2
+isp for Bitcoiners.
+
+0:14:11.7 --> 0:14:15.2
+And this is a post from AJ Towns on the Delving Bitcoin
+
+0:14:15.2 --> 0:14:16.0
+Forum.
+
+0:14:16.8 --> 0:14:20.6
+AJ's been talking about, on and off for, I think, two years
+
+0:14:20.6 --> 0:14:25.6
+now, this idea of using the Lisp programming language in
+
+0:14:25.6 --> 0:14:27.1
+some way with Bitcoin.
+
+0:14:28.5 --> 0:14:31.5
+The Lisp programming language, L-I-S-P.
+
+0:14:32.0 --> 0:14:33.5
+Oh, AJ's here.
+
+0:14:34.0 --> 0:14:34.9
+Right on time.
+
+0:14:35.7 --> 0:14:38.2
+Before I butcher your news summary, AJ.
+
+0:14:38.5 --> 0:14:39.7
+Hey, you prepared it.
+
+0:14:39.7 --> 0:14:40.7
+Come on, let us hear it.
+
+0:14:40.7 --> 0:14:41.5
+No way.
+
+0:14:41.9 --> 0:14:42.7
+Not for an AJ.
+
+0:14:43.9 --> 0:14:45.2
+If AJ has a speaker.
+
+0:14:46.2 --> 0:14:47.2
+Well, I did invite him already.
+
+0:14:47.2 --> 0:14:47.6
+Well, I did invite him already.
+
+0:14:47.6 --> 0:14:47.6
+Well, I did invite him already.
+
+0:14:47.6 --> 0:14:47.6
+Well, I did invite him already.
+
+0:14:47.6 --> 0:14:51.1
+But why don't you go ahead anyway?
+
+0:14:51.6 --> 0:14:52.4
+Because I don't know.
+
+0:14:52.8 --> 0:14:53.9
+He's not accepted yet.
+
+0:14:53.9 --> 0:14:54.4
+Sure.
+
+0:14:54.8 --> 0:14:59.2
+We're talking about Lisp, L-I-S-P programming language.
+
+0:14:59.2 --> 0:15:02.5
+It's an abbreviation for Lisp processing.
+
+0:15:02.5 --> 0:15:07.0
+And it's actually from, originated in the 60s.
+
+0:15:07.0 --> 0:15:10.5
+And it's actually one of the oldest programming languages
+
+0:15:10.5 --> 0:15:11.7
+still in use today.
+
+0:15:11.7 --> 0:15:17.1
+But this week, we covered AJ's post providing a primer of
+
+0:15:17.1 --> 0:15:21.1
+Chia Lisp with a target of Bitcoiners.
+
+0:15:21.7 --> 0:15:24.1
+And Chia Lisp is a variant of the Lisp programming language
+
+0:15:24.1 --> 0:15:24.3
+.
+
+0:15:24.3 --> 0:15:28.1
+And it's running currently on the Chia blockchain, which I
+
+0:15:28.1 --> 0:15:30.1
+don't know anything about.
+
+0:15:32.1 --> 0:15:35.1
+AJ sort of starts the post off with, why would this be
+
+0:15:35.1 --> 0:15:38.1
+worth thinking about at all?
+
+0:15:38.5 --> 0:15:42.0
+And he points out two things that Bitcoin's script language
+
+0:15:42.0 --> 0:15:44.5
+, which currently he writes smart contracts and do
+
+0:15:44.5 --> 0:15:47.1
+programming with in Bitcoin, can't do well.
+
+0:15:47.7 --> 0:15:49.7
+Which is, one, looping.
+
+0:15:50.3 --> 0:15:53.1
+And two, the handling of structured data.
+
+0:15:53.1 --> 0:15:57.0
+He notes, quote, the approach Chia Lisp takes addresses
+
+0:15:57.0 --> 0:16:00.2
+both of these limitations in perhaps the simplest way
+
+0:16:00.2 --> 0:16:01.8
+possible, unquote.
+
+0:16:02.5 --> 0:16:06.1
+AJ, how does Chia Lisp address both of the limitations that
+
+0:16:06.1 --> 0:16:08.6
+you noted in your delving post?
+
+0:16:09.5 --> 0:16:10.5
+Hello, can you hear me?
+
+0:16:11.6 --> 0:16:12.2
+I can hear you.
+
+0:16:12.3 --> 0:16:12.8
+Can you hear us?
+
+0:16:13.6 --> 0:16:14.1
+That's cool.
+
+0:16:15.1 --> 0:16:17.9
+Apparently, I reinstalled Twitter, so I had to enable
+
+0:16:17.9 --> 0:16:21.8
+microphone permissions by going through some process.
+
+0:16:21.8 --> 0:16:25.1
+I set the stage for you, AJ, which is I sort of gave an
+
+0:16:25.1 --> 0:16:28.5
+overview of the history of Lisp and the fact that you're
+
+0:16:28.5 --> 0:16:31.9
+talking about Chia Lisp from the Chia blockchain.
+
+0:16:32.7 --> 0:16:35.9
+You mentioned two things that Bitcoin script isn't good at
+
+0:16:35.9 --> 0:16:38.0
+looping and structured data.
+
+0:16:38.7 --> 0:16:40.2
+And then that's where we stopped.
+
+0:16:40.4 --> 0:16:43.2
+So maybe you could reframe some of that or you can kind of
+
+0:16:43.2 --> 0:16:45.1
+address those two components.
+
+0:16:45.1 --> 0:16:46.1
+Sure.
+
+0:16:46.1 --> 0:16:46.1
+Sure.
+
+0:16:46.1 --> 0:16:52.0
+So the basic idea for Lisp is that it's a functional
+
+0:16:52.0 --> 0:16:54.3
+programming language.
+
+0:16:54.5 --> 0:16:57.2
+And the way you do loops in functional programming is by
+
+0:16:57.2 --> 0:16:58.0
+recursion.
+
+0:16:58.2 --> 0:17:01.6
+So you have the function call itself, however many number
+
+0:17:01.6 --> 0:17:04.0
+of times you need the loop to continue.
+
+0:17:04.7 --> 0:17:09.3
+And the way that Chia does that is it just has an opcode
+
+0:17:09.3 --> 0:17:13.5
+that says run this bit of code and you can pass the bit of
+
+0:17:13.5 --> 0:17:16.5
+code to the bit of code you're running, which lets you do
+
+0:17:16.5 --> 0:17:17.2
+recursion.
+
+0:17:17.2 --> 0:17:21.6
+And that gives you looping and that basically gives you
+
+0:17:21.6 --> 0:17:26.0
+more or less all the looping sort of constructs you need
+
+0:17:26.0 --> 0:17:28.4
+with just a single opcode.
+
+0:17:29.0 --> 0:17:32.2
+And the reason it can do that is because what you're
+
+0:17:32.2 --> 0:17:35.7
+passing to that opcode is kind of structured data that
+
+0:17:35.7 --> 0:17:37.6
+represents a program.
+
+0:17:38.1 --> 0:17:42.8
+So that structure can contain all the conditions for the
+
+0:17:42.8 --> 0:17:43.9
+looping.
+
+0:17:44.1 --> 0:17:47.2
+So if it's a for like loop or if it's a while like loop or
+
+0:17:47.2 --> 0:17:48.1
+whatever.
+
+0:17:48.9 --> 0:17:52.0
+And that then gets to the other part, which is the
+
+0:17:52.0 --> 0:17:55.6
+structured data and the structured data of it is because it
+
+0:17:55.6 --> 0:17:59.1
+'s Lisp, it's all lists, which is as far as I can think of
+
+0:17:59.1 --> 0:18:02.7
+at least the most basic sort of structure you can get.
+
+0:18:03.8 --> 0:18:07.6
+And Lisp has been around long enough that we know that even
+
+0:18:07.6 --> 0:18:11.5
+that simple amount of structure is enough to do pretty much
+
+0:18:11.5 --> 0:18:13.8
+whatever you might want to do.
+
+0:18:14.0 --> 0:18:16.7
+Even if it's not in the most pretty way possible, it's
+
+0:18:16.7 --> 0:18:18.3
+still at least possible.
+
+0:18:19.5 --> 0:18:22.6
+And keeping what you put in consensus as simple as possible
+
+0:18:22.6 --> 0:18:24.9
+seems like a good strategy.
+
+0:18:24.9 --> 0:18:28.8
+So those were the two kind of things that added up to me as
+
+0:18:28.8 --> 0:18:30.8
+a really good approach.
+
+0:18:31.0 --> 0:18:33.9
+Like keep things simple, but still have it be basically as
+
+0:18:33.9 --> 0:18:35.6
+powerful as anything can be.
+
+0:18:36.0 --> 0:18:38.1
+And I had a look at other sorts of languages.
+
+0:18:38.4 --> 0:18:40.9
+Like you can do stack-based languages like Script.
+
+0:18:42.0 --> 0:18:45.1
+But instead of just putting like a number or a byte string
+
+0:18:45.1 --> 0:18:52.2
+on the stack, you put basically a stack itself on the stack
+
+0:18:52.2 --> 0:18:52.2
+.
+
+0:18:52.2 --> 0:18:54.6
+So you can have recursive stacks.
+
+0:18:55.6 --> 0:18:59.8
+And that I think is exactly as powerful as doing basically
+
+0:18:59.8 --> 0:19:02.4
+recursive lists in Lisp.
+
+0:19:03.0 --> 0:19:06.4
+But it also seemed pretty confusing and not very popular.
+
+0:19:06.6 --> 0:19:09.1
+So why do something strange just for the heck of it?
+
+0:19:09.1 --> 0:19:11.8
+Why don't go with something that's pretty well understood
+
+0:19:11.8 --> 0:19:13.0
+is the way I think of it.
+
+0:19:14.0 --> 0:19:18.1
+AJ, what's your big picture vision for exploring this idea?
+
+0:19:18.6 --> 0:19:22.8
+So a couple of hours ago, I posted the follow-up post,
+
+0:19:22.8 --> 0:19:28.8
+which was what a Lisp for Bitcoin would look like rather
+
+0:19:28.8 --> 0:19:29.8
+than a Lisp for Chia.
+
+0:19:30.3 --> 0:19:33.7
+So maybe that'll get summarized in the next object or the
+
+0:19:33.7 --> 0:19:35.0
+one after that.
+
+0:19:35.1 --> 0:19:36.3
+And we can talk about that then.
+
+0:19:36.9 --> 0:19:42.0
+But the basic idea is that Chia Lisp is obviously designed
+
+0:19:42.0 --> 0:19:47.2
+for Chia, which works in a slightly different way to
+
+0:19:47.2 --> 0:19:47.9
+Bitcoin.
+
+0:19:49.6 --> 0:19:55.0
+But if you kind of pull out those differences and just keep
+
+0:19:55.0 --> 0:19:59.9
+the stuff that makes sense for Bitcoin and add some opcodes
+
+0:19:59.9 --> 0:20:03.6
+that make sense for Bitcoin that wouldn't make sense for Ch
+
+0:20:03.6 --> 0:20:03.9
+ia,
+
+0:20:04.9 --> 0:20:10.8
+then you can pretty much just drop in replace scripts with
+
+0:20:10.8 --> 0:20:16.0
+a Lisp thing that takes the same sort of inputs and gives
+
+0:20:16.0 --> 0:20:18.7
+the same sort of output, i.e. valid or invalid,
+
+0:20:19.7 --> 0:20:22.9
+but lets you write more complicated expressions.
+
+0:20:24.2 --> 0:20:28.0
+And I think with the way Taproot's designed is that we can
+
+0:20:28.0 --> 0:20:31.7
+drop in that as a separate language.
+
+0:20:31.7 --> 0:20:36.3
+And that's already been kind of explored a little bit on
+
+0:20:36.3 --> 0:20:39.7
+Liquid with their changes to script.
+
+0:20:40.4 --> 0:20:48.9
+That is kind of a separate script to BIP 342 TapScript,
+
+0:20:48.9 --> 0:20:51.0
+arguably.
+
+0:20:51.7 --> 0:20:55.3
+And the simplicity work has also been designed that way and
+
+0:20:55.3 --> 0:20:56.9
+seems to work that way.
+
+0:20:57.0 --> 0:20:58.8
+So I'm pretty confident that'll work.
+
+0:21:00.1 --> 0:21:04.0
+And so the question is more, well, for a start, just doing
+
+0:21:04.0 --> 0:21:07.8
+the work to actually implement all that so that you can use
+
+0:21:07.8 --> 0:21:08.1
+it.
+
+0:21:08.3 --> 0:21:11.3
+And then working out if there's actual interesting things
+
+0:21:11.3 --> 0:21:14.4
+to be done with it once you've got that flexibility.
+
+0:21:15.3 --> 0:21:19.4
+Okay, so it would be, I've heard this with simplicity that
+
+0:21:19.4 --> 0:21:22.8
+it could be introduced via a new Taple version.
+
+0:21:23.6 --> 0:21:26.0
+And so then I guess the script that you would be providing
+
+0:21:26.0 --> 0:21:28.2
+would just not be in Bitcoin script.
+
+0:21:28.3 --> 0:21:30.4
+It would be in this BTC Lisp?
+
+0:21:30.6 --> 0:21:31.2
+Yeah, exactly.
+
+0:21:31.8 --> 0:21:32.7
+Okay, cool.
+
+0:21:33.1 --> 0:21:38.9
+How would you contrast BTC Lisp with simplicity?
+
+0:21:39.6 --> 0:21:41.4
+And what are your thoughts on simplicity?
+
+0:21:41.7 --> 0:21:42.9
+Maybe you can weave that in as well.
+
+0:21:44.9 --> 0:21:49.1
+So there's a few different levels you can look at it.
+
+0:21:49.3 --> 0:21:53.2
+On a really fundamental level, it's really two different
+
+0:21:53.2 --> 0:21:56.5
+ways of saying pretty much the same thing.
+
+0:21:57.4 --> 0:22:01.1
+Like there's some subtle differences in that, at least the
+
+0:22:01.1 --> 0:22:05.5
+way Chia and the way I think about Lisp is that you have
+
+0:22:05.5 --> 0:22:08.8
+lists of arbitrary byte strings.
+
+0:22:09.1 --> 0:22:12.6
+So the byte strings can be as long as we'll fit in a block.
+
+0:22:12.6 --> 0:22:17.0
+And that's essentially all the same type.
+
+0:22:17.4 --> 0:22:22.5
+Whereas in simplicity, the length of byte strings is much
+
+0:22:22.5 --> 0:22:26.0
+more fixed as part of the type system.
+
+0:22:26.0 --> 0:22:31.9
+And that slightly changes the sort of things you can, the
+
+0:22:31.9 --> 0:22:35.2
+sort of way you express things.
+
+0:22:35.3 --> 0:22:39.5
+But that's really technical more than fundamental, I think.
+
+0:22:40.6 --> 0:22:46.5
+But on the other side of things, simplicity goes into a lot
+
+0:22:46.5 --> 0:22:50.5
+more detail about what opcodes there are.
+
+0:22:50.5 --> 0:22:55.7
+So as a, for instance, the SHA-256 in Chia-Lisp is a single
+
+0:22:55.7 --> 0:22:58.6
+opcode that does SHA-256.
+
+0:22:59.5 --> 0:23:03.3
+In simplicity, there are six opcodes for doing that.
+
+0:23:03.4 --> 0:23:07.3
+So there's one for getting the IV.
+
+0:23:07.8 --> 0:23:11.9
+There is one for adding data to a block.
+
+0:23:12.6 --> 0:23:15.9
+There is one for finalizing a block.
+
+0:23:16.1 --> 0:23:17.7
+And I forget what the other three are.
+
+0:23:19.0 --> 0:23:22.4
+And so it ends up a fair bit more fine-grained.
+
+0:23:24.4 --> 0:23:27.8
+And I'm not sure how valuable that is.
+
+0:23:28.8 --> 0:23:32.7
+And I think it makes things a lot more complicated.
+
+0:23:33.7 --> 0:23:37.6
+So, I mean, it's hard to say without really being able to
+
+0:23:37.6 --> 0:23:41.5
+see what an implementation of a real script looks like in
+
+0:23:41.5 --> 0:23:44.3
+basically either Lisp or in simplicity.
+
+0:23:45.1 --> 0:23:48.4
+But that's my rough take on the differences, the main
+
+0:23:48.4 --> 0:23:50.6
+differences, I guess.
+
+0:23:51.7 --> 0:23:53.2
+Merge, what do you think?
+
+0:23:53.7 --> 0:23:54.9
+Yeah, I was curious.
+
+0:23:54.9 --> 0:23:59.4
+Merge, how do you perceive the time until arrival for if we
+
+0:23:59.4 --> 0:24:03.6
+started working on something like Bitcoin Lisp, which
+
+0:24:03.6 --> 0:24:07.4
+apparently is already deployed on other systems where we
+
+0:24:07.4 --> 0:24:13.8
+could very heavily lean on prior work and simplicity, which
+
+0:24:13.8 --> 0:24:19.3
+is also has been progressing for a long time.
+
+0:24:19.3 --> 0:24:24.1
+But it feels a little intransparent to me where exactly or
+
+0:24:24.1 --> 0:24:26.7
+how far it exactly is by now.
+
+0:24:29.2 --> 0:24:34.2
+So, as far as implementation goes, simplicity has the
+
+0:24:34.2 --> 0:24:39.2
+disadvantage that it's coming from fundamentals.
+
+0:24:39.5 --> 0:24:43.7
+So, it has the calculus of simplicity, like the four or
+
+0:24:43.7 --> 0:24:47.3
+five axioms that let you build up the entirety of
+
+0:24:47.3 --> 0:24:49.2
+mathematics from it.
+
+0:24:49.6 --> 0:24:53.0
+And that's then implemented in a proof system.
+
+0:24:53.0 --> 0:24:56.1
+And then everything's implemented in Haskell and then
+
+0:24:56.1 --> 0:24:59.0
+everything's implemented in C on top of that.
+
+0:24:59.0 --> 0:25:00.2
+And I mean, all of that's done.
+
+0:25:00.2 --> 0:25:01.4
+And I mean, all of that's done.
+
+0:25:01.4 --> 0:25:05.2
+Like there is code in the simplicity GitHub for all that.
+
+0:25:05.8 --> 0:25:08.5
+And I haven't tried building or running it, but as far as I
+
+0:25:08.5 --> 0:25:10.4
+can tell, it should all work.
+
+0:25:10.4 --> 0:25:15.5
+And then there's the step of integrating that C code into
+
+0:25:15.5 --> 0:25:21.3
+Bitcoin and the step of actually writing that all up in a B
+
+0:25:21.3 --> 0:25:26.4
+IP that people are going to accept.
+
+0:25:27.2 --> 0:25:30.2
+And all that formalism is very complicated.
+
+0:25:30.2 --> 0:25:34.3
+And because it's broken up into so many steps, so like
+
+0:25:34.3 --> 0:25:38.2
+there's a specification of all the details of SHA-256 in
+
+0:25:38.2 --> 0:25:42.3
+order to specify the opcodes that do SHA-256.
+
+0:25:42.5 --> 0:25:46.9
+And ditto for SHA-3 and ditto for SEC-P and every other
+
+0:25:46.9 --> 0:25:49.9
+operation that there is in there.
+
+0:25:49.9 --> 0:25:53.8
+And so, specifying that is a lot more complicated than just
+
+0:25:53.8 --> 0:25:58.3
+hand-waving and saying, oh, this opcode does SHA-256.
+
+0:25:59.8 --> 0:26:03.0
+Given that it's implemented in COC, a formal proof system,
+
+0:26:03.0 --> 0:26:07.3
+and we know what the output of SHA-256 should be for
+
+0:26:07.3 --> 0:26:08.9
+certain inputs,
+
+0:26:09.3 --> 0:26:13.9
+could we maybe just prove that it does what it does?
+
+0:26:15.7 --> 0:26:20.7
+That is definitely the principle, but there's the question
+
+0:26:20.7 --> 0:26:25.0
+of how confident you are that the proof that's written out
+
+0:26:25.0 --> 0:26:25.7
+is correct
+
+0:26:25.7 --> 0:26:28.5
+and how confident you are in all the tooling that connects
+
+0:26:28.5 --> 0:26:30.0
+all these things together.
+
+0:26:31.9 --> 0:26:33.2
+And I don't...
+
+0:26:33.2 --> 0:26:41.4
+The steps from the COC code to the C code, I'm not sure how
+
+0:26:41.4 --> 0:26:45.3
+well-connected that all is.
+
+0:26:46.3 --> 0:26:47.5
+And there is a lot of...
+
+0:26:47.5 --> 0:26:51.9
+There is like just plain a lot of code slash text in all of
+
+0:26:51.9 --> 0:26:53.4
+that to review.
+
+0:26:55.4 --> 0:26:59.3
+And I mean, doing like the code that I've got at the moment
+
+0:26:59.3 --> 0:27:02.8
+is a couple of thousand lines of Python by comparison,
+
+0:27:03.3 --> 0:27:07.6
+which I mean is pulling in all the SHA-256 and the SEC-P
+
+0:27:07.6 --> 0:27:11.0
+stuff from the Bitcoin Core test suite.
+
+0:27:11.8 --> 0:27:16.0
+So it like it still is kind of as complicated, but the
+
+0:27:16.0 --> 0:27:19.4
+stuff that you review is smaller.
+
+0:27:19.8 --> 0:27:20.9
+Yeah.
+
+0:27:22.2 --> 0:27:27.2
+So I've looked at the simplicity PR a couple of times, and
+
+0:27:27.2 --> 0:27:30.2
+it just scares me trying to figure out how you might even
+
+0:27:30.2 --> 0:27:31.5
+start to review that.
+
+0:27:31.5 --> 0:27:32.2
+Yeah.
+
+0:27:32.5 --> 0:27:35.4
+So I'm getting a little bit of a sense, if I'm reading
+
+0:27:35.4 --> 0:27:39.9
+between the lines here, that the simplicity of work is
+
+0:27:39.9 --> 0:27:44.8
+maybe a little too complicated to review easily,
+
+0:27:44.8 --> 0:27:49.2
+and such a big chunk of work to actually formally prepare
+
+0:27:49.2 --> 0:27:53.7
+that it would really help if we had some steps to get there
+
+0:27:53.7 --> 0:27:55.0
+in between.
+
+0:27:55.2 --> 0:27:59.7
+But it's just this humongous mountain by itself.
+
+0:28:00.5 --> 0:28:03.9
+And it might be a case of perfect is the enemy of good,
+
+0:28:03.9 --> 0:28:09.0
+where you do something much simpler, but get many of the
+
+0:28:09.0 --> 0:28:11.9
+benefits, even though maybe not provably so.
+
+0:28:13.3 --> 0:28:13.8
+Yeah.
+
+0:28:13.8 --> 0:28:13.8
+Yeah.
+
+0:28:13.8 --> 0:28:18.6
+And I mean, the other thing I'm not sure about is how, so
+
+0:28:18.6 --> 0:28:23.4
+the idea behind the idea with simplicity is that while you
+
+0:28:23.4 --> 0:28:28.2
+can build up all of mathematics or logic or whatever from
+
+0:28:28.2 --> 0:28:33.1
+like bare bones ones and zeros in, in practice, you have
+
+0:28:33.1 --> 0:28:38.2
+jets that, that codify all the logic for the common sort of
+
+0:28:38.2 --> 0:28:41.2
+operations and do it quickly.
+
+0:28:41.2 --> 0:28:45.8
+And one way of looking at those jets that was the original
+
+0:28:45.8 --> 0:28:50.3
+kind of way is that the jet is specified as the sharty five
+
+0:28:50.3 --> 0:28:54.1
+, six hash of all the code that goes into it.
+
+0:28:55.5 --> 0:29:00.1
+Um, and, and doing it that way makes your op codes be 32
+
+0:29:00.1 --> 0:29:04.6
+bytes instead of one byte, which seems kind of lame, but
+
+0:29:04.6 --> 0:29:09.1
+equally, you can just have an encoding of all those long
+
+0:29:09.1 --> 0:29:10.7
+strings that reduce that.
+
+0:29:10.7 --> 0:29:15.2
+Essentially compresses those common 32 byte strings to one
+
+0:29:15.2 --> 0:29:15.9
+byte.
+
+0:29:16.8 --> 0:29:21.0
+And that gets you more or less back to just having one byte
+
+0:29:21.0 --> 0:29:24.8
+up codes for things that you want to do.
+
+0:29:24.8 --> 0:29:28.3
+And so I'm not apart from that caveat that I said earlier
+
+0:29:28.3 --> 0:29:32.0
+about simplicity, having fixed size strings and the list
+
+0:29:32.0 --> 0:29:34.9
+stuff, having arbitrary size strings.
+
+0:29:35.5 --> 0:29:38.1
+I'm not really sure that you couldn't just, but I'm not
+
+0:29:38.1 --> 0:29:40.5
+really sure that you couldn't just specify all the
+
+0:29:40.5 --> 0:29:42.9
+interesting parts of Lisp as essentially jets and
+
+0:29:42.9 --> 0:29:43.9
+simplicity.
+
+0:29:43.9 --> 0:29:47.9
+And then leverage all the proof that you'd done with
+
+0:29:47.9 --> 0:29:52.8
+simplicity in, in designing that to get you up to a proof
+
+0:29:52.8 --> 0:29:57.5
+of the list stuff working the way you hope it would.
+
+0:29:57.5 --> 0:30:01.4
+So, I mean, mostly I think they're, I don't think they're,
+
+0:30:01.4 --> 0:30:04.8
+I think they're two separate ways of approaching the
+
+0:30:04.8 --> 0:30:08.6
+problem, but I don't, I don't think they're kind of
+
+0:30:08.6 --> 0:30:11.1
+fundamentally in opposition.
+
+0:30:11.5 --> 0:30:14.2
+But like I said, I haven't, I haven't done things with
+
+0:30:14.2 --> 0:30:15.1
+simplicity.
+
+0:30:15.1 --> 0:30:17.4
+So take that with a grain of salt.
+
+0:30:17.4 --> 0:30:18.0
+Right.
+
+0:30:18.0 --> 0:30:18.0
+Right.
+
+0:30:18.2 --> 0:30:20.9
+From how it was described to me earlier, I thought it was
+
+0:30:20.9 --> 0:30:24.8
+two competing approaches, but that's an interesting way of
+
+0:30:24.8 --> 0:30:29.2
+seeing how they could maybe compound into a stepping ladder
+
+0:30:29.2 --> 0:30:33.4
+to get the more complex system integrated with a simpler
+
+0:30:33.4 --> 0:30:37.8
+framework to, to make it maybe deployable more quickly.
+
+0:30:38.3 --> 0:30:42.6
+Yeah. And I mean, the, like the, the way, the way the cheer
+
+0:30:42.6 --> 0:30:46.4
+list stuff was developed was by looking at the work that
+
+0:30:46.4 --> 0:30:50.8
+was going on in simplicity and taproot and graftroot and,
+
+0:30:50.8 --> 0:30:54.9
+and figuring out ways to get all the, at least easy wins
+
+0:30:54.9 --> 0:30:58.0
+from all that stuff and to do other stuff on top.
+
+0:30:58.0 --> 0:31:01.0
+So they're not, they're, they've got a lot of the same
+
+0:31:01.0 --> 0:31:02.0
+ideas as well.
+
+0:31:03.1 --> 0:31:05.7
+AJ, what are you looking for from the community at this
+
+0:31:05.7 --> 0:31:06.3
+point?
+
+0:31:06.4 --> 0:31:10.3
+Obviously read your materials, be, be educated on it.
+
+0:31:11.4 --> 0:31:12.7
+But it's, yeah.
+
+0:31:13.1 --> 0:31:17.1
+Like I said, I've made, I've made the second post in it,
+
+0:31:17.1 --> 0:31:21.0
+which talks about what the Python stuff does and gives it
+
+0:31:21.0 --> 0:31:24.8
+kind of bit of an overview of what I think it looks like in
+
+0:31:24.8 --> 0:31:28.6
+the Bitcoin context rather than the geo context.
+
+0:31:29.6 --> 0:31:33.8
+And the next thing I want to do is give an example of
+
+0:31:33.8 --> 0:31:38.1
+something actually interesting slash useful that you could
+
+0:31:38.1 --> 0:31:38.7
+do with it.
+
+0:31:39.0 --> 0:31:44.4
+And in, in, in the vein of L2 or, or op vaults or that,
+
+0:31:44.4 --> 0:31:45.3
+that sort of thing.
+
+0:31:47.6 --> 0:31:51.8
+And yeah, from that point, that's a matter of a matter of
+
+0:31:51.8 --> 0:31:54.6
+implementing it on inquisition, I guess.
+
+0:31:55.6 --> 0:31:59.3
+Speaking of inquisition, we actually, our next item is a PR
+
+0:31:59.3 --> 0:32:01.1
+P club about inquisition.
+
+0:32:01.6 --> 0:32:04.0
+Sorry, I had one more follow-up question.
+
+0:32:05.1 --> 0:32:06.3
+Just a very quick one.
+
+0:32:06.3 --> 0:32:10.5
+I see that in your Delving Bitcoin thread, Russell O'Connor
+
+0:32:10.5 --> 0:32:12.9
+and Bram Cohen both weighed in.
+
+0:32:12.9 --> 0:32:16.2
+Did they have some, some interesting thoughts on, on the
+
+0:32:16.2 --> 0:32:19.2
+comparison of simplicity and, and chairless?
+
+0:32:20.4 --> 0:32:23.8
+Um, let me look up what Russell said.
+
+0:32:24.2 --> 0:32:24.4
+Yeah.
+
+0:32:24.5 --> 0:32:30.4
+So Bram's comments, uh, um, in particular that, that, um,
+
+0:32:30.4 --> 0:32:33.4
+she had, uh, I put this.
+
+0:32:33.6 --> 0:32:37.5
+So the thing I skipped over a lot in this is, um, how she
+
+0:32:37.5 --> 0:32:40.2
+is coin set model works versus the
+
+0:32:40.2 --> 0:32:41.1
+UTXO set.
+
+0:32:41.6 --> 0:32:45.7
+So rather than having the transaction as the base unit,
+
+0:32:45.7 --> 0:32:48.7
+like we do in Bitcoin, um, Chia has
+
+0:32:48.7 --> 0:32:52.4
+the output coin be the base unit.
+
+0:32:52.4 --> 0:32:56.5
+Um, and that, it makes things a lot easier for some sorts
+
+0:32:56.5 --> 0:32:59.5
+of NFTs and covenant constructions.
+
+0:33:00.2 --> 0:33:04.8
+Um, and is really cool in that sense, but seems like it
+
+0:33:04.8 --> 0:33:08.0
+would be really hard to, uh, do some
+
+0:33:08.0 --> 0:33:11.7
+sort of smooth upgrade for Bitcoin to adopt that.
+
+0:33:11.7 --> 0:33:16.3
+That doesn't involve essentially having, you know, stop and
+
+0:33:16.3 --> 0:33:18.4
+pass through the entire UTXO
+
+0:33:18.4 --> 0:33:21.1
+set and regenerate it with some extra data or something
+
+0:33:21.1 --> 0:33:21.8
+like that.
+
+0:33:22.7 --> 0:33:26.5
+Um, so I, I've been pretty much ignoring all the sorts of
+
+0:33:26.5 --> 0:33:29.7
+cool things that you could do that
+
+0:33:29.7 --> 0:33:33.3
+way and Bram is kind of bringing up some of the cool things
+
+0:33:33.3 --> 0:33:34.0
+there.
+
+0:33:34.0 --> 0:33:38.7
+I think, um, Russell had a couple of comments.
+
+0:33:38.7 --> 0:33:43.4
+One was on the soft fork thing and, um, we had a quick back
+
+0:33:43.4 --> 0:33:45.0
+and forth about that.
+
+0:33:45.0 --> 0:33:48.7
+And it sounds like the way that Chia does the soft fork
+
+0:33:48.7 --> 0:33:50.8
+stuff is, turns out to be a good
+
+0:33:50.8 --> 0:33:53.5
+solution that could also work in simplicity.
+
+0:33:53.9 --> 0:33:55.1
+Um, so that sounds cool.
+
+0:33:55.4 --> 0:33:59.1
+And, um, uh, he also talks about delegation.
+
+0:33:59.1 --> 0:34:05.7
+So one of the neat things about Chia Lisp is that, um, so
+
+0:34:05.7 --> 0:34:08.1
+the way we do, the way we do
+
+0:34:08.1 --> 0:34:13.4
+like a standard transaction, I guess, in Bitcoin is that we
+
+0:34:13.4 --> 0:34:14.5
+have this taproot construct.
+
+0:34:14.5 --> 0:34:18.9
+So you choose an address that matches the taproot formula.
+
+0:34:18.9 --> 0:34:22.6
+And that lets you have a key path and it lets you have a
+
+0:34:22.6 --> 0:34:24.8
+multitude of script parts.
+
+0:34:24.8 --> 0:34:29.3
+The way that it works in Chia is that there isn't standard
+
+0:34:29.3 --> 0:34:31.6
+kind of patterns like we have
+
+0:34:31.6 --> 0:34:32.8
+in Bitcoin these days.
+
+0:34:32.8 --> 0:34:35.4
+Instead, everything is a script like it was in Bitcoin
+
+0:34:35.4 --> 0:34:36.1
+originally.
+
+0:34:36.1 --> 0:34:40.0
+And the standard scripts that they have let you do the
+
+0:34:40.0 --> 0:34:43.4
+operations like taproot, where you plug
+
+0:34:43.4 --> 0:34:48.1
+in a hash reveal of the complicated scripts that you want
+
+0:34:48.1 --> 0:34:50.4
+and prove that it adds up via
+
+0:34:50.4 --> 0:34:51.9
+the elliptic curve stuff.
+
+0:34:52.4 --> 0:34:56.0
+And so some of the cool stuff they've got in Chia is that
+
+0:34:56.0 --> 0:34:58.0
+they've already got craftroot
+
+0:34:58.0 --> 0:35:00.6
+as part of their standard transaction because they can
+
+0:35:00.6 --> 0:35:01.7
+program that in Lisp.
+
+0:35:02.2 --> 0:35:08.2
+Um, and it's a similar sort of thing in simplicity where
+
+0:35:08.2 --> 0:35:12.2
+the whole idea behind, um, the way that
+
+0:35:12.2 --> 0:35:14.9
+the witness data works is that that is just going to be a
+
+0:35:14.9 --> 0:35:16.9
+simplicity program that gets called
+
+0:35:16.9 --> 0:35:21.0
+from the simplicity program in your public key that you've
+
+0:35:21.0 --> 0:35:22.8
+committed in your UTXO.
+
+0:35:23.8 --> 0:35:27.9
+And that new script that's called as you spend it can do
+
+0:35:27.9 --> 0:35:31.0
+more complicated stuff and eventually
+
+0:35:31.0 --> 0:35:34.9
+include new features from soft forks or whatever.
+
+0:35:35.4 --> 0:35:37.5
+And yeah, so that's one of the other things that he
+
+0:35:37.5 --> 0:35:38.3
+mentioned.
+
+0:35:39.1 --> 0:35:39.2
+Cool.
+
+0:35:39.3 --> 0:35:43.3
+Thank you for this look over to the edge of what's going on
+
+0:35:43.3 --> 0:35:44.5
+in Bitcoin.
+
+0:35:45.2 --> 0:35:47.5
+The edge of the cliff of the future of consensus.
+
+0:35:48.5 --> 0:35:50.3
+AJ, I mentioned Inquisition.
+
+0:35:50.8 --> 0:35:54.2
+We actually have a PR review club that covered Bitcoin In
+
+0:35:54.2 --> 0:35:57.2
+quisition 39, which is re-enabling
+
+0:35:57.2 --> 0:35:58.4
+of OpCat.
+
+0:35:59.1 --> 0:36:00.3
+And we have yourself.
+
+0:36:00.3 --> 0:36:01.9
+And we also have Armin here.
+
+0:36:02.4 --> 0:36:05.3
+Armin, do you want to introduce yourself really quick?
+
+0:36:06.4 --> 0:36:07.1
+Hey guys.
+
+0:36:07.2 --> 0:36:07.7
+Good morning.
+
+0:36:07.9 --> 0:36:08.7
+Armin here.
+
+0:36:09.0 --> 0:36:12.4
+I've been hacking on Bitcoin things for the last four or
+
+0:36:12.4 --> 0:36:13.4
+five years.
+
+0:36:13.5 --> 0:36:17.9
+I was building multi-sig wallets at Casa starting 2019.
+
+0:36:18.7 --> 0:36:22.4
+And as of the last year, I've been taking an interest into
+
+0:36:22.4 --> 0:36:24.1
+protocol development.
+
+0:36:24.1 --> 0:36:28.6
+So I've been doing some sidechain research as my day job.
+
+0:36:28.8 --> 0:36:31.3
+And in the last couple of months, I've been focusing on
+
+0:36:31.3 --> 0:36:32.2
+Bitcoin Core.
+
+0:36:32.5 --> 0:36:33.8
+Thanks for joining us.
+
+0:36:33.8 --> 0:36:36.9
+I know that you and AJ are going back and forth on the PR
+
+0:36:36.9 --> 0:36:38.1
+to Inquisition.
+
+0:36:38.5 --> 0:36:42.9
+Maybe Armin, it would make sense for you to provide an
+
+0:36:42.9 --> 0:36:46.6
+overview of re-enabling OpCat on Inquisition.
+
+0:36:47.0 --> 0:36:49.6
+And we can talk about that high level.
+
+0:36:49.8 --> 0:36:52.8
+And then maybe if you and AJ want to riff a little bit at a
+
+0:36:52.8 --> 0:36:54.7
+lower level, we can go from there.
+
+0:36:54.7 --> 0:36:55.6
+Yeah, yeah, totally.
+
+0:36:56.3 --> 0:36:58.5
+So I guess how did this thing start?
+
+0:37:00.1 --> 0:37:03.7
+Ethan Heilman, he's the other author on the OpCat bit.
+
+0:37:03.8 --> 0:37:05.2
+We were just talking one day.
+
+0:37:05.5 --> 0:37:08.5
+And he's been thinking about Cat and other have for years
+
+0:37:08.5 --> 0:37:11.4
+about all the cool things that you could build with it.
+
+0:37:11.4 --> 0:37:14.7
+And as he was explaining all these different use cases to
+
+0:37:14.7 --> 0:37:17.9
+me, I realized, oh, this can actually solve some of the
+
+0:37:17.9 --> 0:37:21.6
+problems in sidechains and layer 2 designs as well.
+
+0:37:21.9 --> 0:37:25.1
+And so the next kind of thought was, you know, we should
+
+0:37:25.1 --> 0:37:28.0
+just put together the BIP and see how that goes.
+
+0:37:28.1 --> 0:37:31.1
+And originally, I was just taking a look at his BIP,
+
+0:37:31.1 --> 0:37:34.0
+looking over some of the use cases, and I added a few
+
+0:37:34.0 --> 0:37:34.8
+things.
+
+0:37:34.8 --> 0:37:38.4
+And, you know, he asked if I could take a look at where
+
+0:37:38.4 --> 0:37:42.4
+this could get activated, and that's where we found Inquis
+
+0:37:42.4 --> 0:37:43.1
+ition.
+
+0:37:43.5 --> 0:37:46.5
+So originally, I thought we would just hack something
+
+0:37:46.5 --> 0:37:49.6
+together on RegTest and kind of pass that around and
+
+0:37:49.6 --> 0:37:51.0
+implement some of these use cases.
+
+0:37:51.2 --> 0:37:55.1
+But Inquisition seemed like the next best fit, I guess.
+
+0:37:55.1 --> 0:37:57.2
+And that's where I opened the pull request.
+
+0:37:57.9 --> 0:38:00.9
+And AJ has just been helping me review, helping me with
+
+0:38:00.9 --> 0:38:02.8
+activation parameters.
+
+0:38:03.5 --> 0:38:05.9
+And fast forward a couple months later, that's where we
+
+0:38:05.9 --> 0:38:08.1
+ended up with the Bitcoin Review Club.
+
+0:38:08.2 --> 0:38:11.9
+So we wanted to get a few more people's eyes on this, just
+
+0:38:11.9 --> 0:38:14.5
+to find edge cases, which we did.
+
+0:38:14.5 --> 0:38:17.5
+We actually, out of the Review Club, I think we found two
+
+0:38:17.5 --> 0:38:20.5
+or three different things that needed to get fixed.
+
+0:38:21.1 --> 0:38:24.1
+Some builds were failing on various versions of GCC, those
+
+0:38:24.1 --> 0:38:25.3
+kind of things.
+
+0:38:26.3 --> 0:38:26.4
+Yeah.
+
+0:38:28.2 --> 0:38:31.6
+AJ, what's your take on OpCat and maybe a perspective from
+
+0:38:31.6 --> 0:38:33.2
+Inquisition?
+
+0:38:37.2 --> 0:38:43.2
+I find it hard to believe that OpCat is a sensible thing to
+
+0:38:43.2 --> 0:38:43.9
+do.
+
+0:38:43.9 --> 0:38:48.9
+Like, it always seems so, I don't know, trying to make an
+
+0:38:48.9 --> 0:38:52.8
+Iron Man suit in a cave with a box of scraps.
+
+0:38:53.2 --> 0:38:55.5
+Like, we should be able to have better tools than this.
+
+0:38:55.8 --> 0:39:00.5
+Like, equally, if we can't have, like, OpCat is the most
+
+0:39:00.5 --> 0:39:04.9
+basic thing, so we should be able to get that as well.
+
+0:39:05.3 --> 0:39:06.7
+Like, it should be easy.
+
+0:39:07.6 --> 0:39:10.8
+So, yeah, I'm not, I think there are, I think we should be
+
+0:39:10.8 --> 0:39:13.3
+able to do better things than it.
+
+0:39:13.5 --> 0:39:17.4
+But it's such a super basic thing that we should have it in
+
+0:39:17.4 --> 0:39:18.8
+the first place.
+
+0:39:18.8 --> 0:39:23.5
+And so, like, at the very least, it should be a good test
+
+0:39:23.5 --> 0:39:27.9
+of can we get things into Inquisition and try them out.
+
+0:39:28.2 --> 0:39:32.5
+And if I'm wrong and we can get cool stuff built with just
+
+0:39:32.5 --> 0:39:37.3
+Cat or just Cat and check sig from Stack or whatever other
+
+0:39:37.3 --> 0:39:41.6
+things that we've got in Inquisition, then that's pretty
+
+0:39:41.6 --> 0:39:42.6
+awesome too.
+
+0:39:42.9 --> 0:39:47.1
+And maybe just clarifying for folks, I saw in the pull
+
+0:39:47.1 --> 0:39:51.9
+request that there was actually people knacking this PR,
+
+0:39:51.9 --> 0:39:57.2
+maybe not having the full context of the purpose of Inquis
+
+0:39:57.2 --> 0:39:58.1
+ition.
+
+0:39:59.0 --> 0:40:01.6
+AJ, maybe you want to just maybe give a quick summary of,
+
+0:40:01.6 --> 0:40:05.1
+like, why we would want OpCat in Inquisition, even if you
+
+0:40:05.1 --> 0:40:07.9
+'re not necessarily a supporter of OpCat?
+
+0:40:07.9 --> 0:40:11.9
+So, just to give a quick summary of why my understanding of
+
+0:40:11.9 --> 0:40:15.2
+why people might knack it in the first place.
+
+0:40:16.1 --> 0:40:21.0
+A lot of people are concerned about too much programm
+
+0:40:21.0 --> 0:40:26.7
+ability in Bitcoin being a kind of, I don't know, a
+
+0:40:26.7 --> 0:40:29.3
+temptation too far.
+
+0:40:29.3 --> 0:40:33.5
+And that if you let people program stuff, they're going to
+
+0:40:33.5 --> 0:40:37.8
+let governments program them into a corner so that Bitcoin
+
+0:40:37.8 --> 0:40:41.4
+no longer works the way that they want it to.
+
+0:40:42.4 --> 0:40:45.7
+And I'm not the best advocate for that position because
+
+0:40:45.7 --> 0:40:47.9
+that's not my position.
+
+0:40:48.4 --> 0:40:52.1
+But that's also not completely implausible or unreasonable.
+
+0:40:52.6 --> 0:40:57.7
+So, I mean, that's so I'm not sure that Cat is alone the
+
+0:40:57.7 --> 0:41:00.4
+worst example of that.
+
+0:41:00.5 --> 0:41:03.2
+Like, all the Lisp stuff is definitely a bad example if you
+
+0:41:03.2 --> 0:41:06.1
+'re concerned about programmability becoming a problem.
+
+0:41:07.1 --> 0:41:11.2
+But insofar as Cat and ChekZig from Stack or Cat and just
+
+0:41:11.2 --> 0:41:15.5
+regular ChekZig let you do kind of crazy things if you put
+
+0:41:15.5 --> 0:41:18.6
+them together in complicated ways.
+
+0:41:19.2 --> 0:41:21.7
+And I guess Andrew Polster probably gave a talk on this
+
+0:41:21.7 --> 0:41:25.1
+today, which might be online or something somewhere.
+
+0:41:27.0 --> 0:41:30.2
+But you can look at it as a foot in the door of horrible
+
+0:41:30.2 --> 0:41:32.0
+things, essentially.
+
+0:41:33.2 --> 0:41:35.8
+And so that's a good reason to be concerned about
+
+0:41:35.8 --> 0:41:38.1
+activating on a mainnet.
+
+0:41:38.5 --> 0:41:42.4
+But the whole point of Inquisition is to catch heretics or
+
+0:41:42.4 --> 0:41:46.4
+people that aren't going the right way or ideas that aren't
+
+0:41:46.4 --> 0:41:49.6
+going the right way and nail them down and work out exactly
+
+0:41:49.6 --> 0:41:51.4
+what they're doing wrong.
+
+0:41:51.8 --> 0:41:55.8
+And so at least my view is that that's still a good reason
+
+0:41:55.8 --> 0:41:59.8
+to enable these features on the test network, work out
+
+0:41:59.8 --> 0:42:03.0
+exactly how they're going to misbehave.
+
+0:42:03.6 --> 0:42:06.9
+And then we can say, look, this isn't just FUD.
+
+0:42:07.0 --> 0:42:09.5
+It's not just a random concern that we have.
+
+0:42:09.6 --> 0:42:10.4
+It's not just fear.
+
+0:42:10.6 --> 0:42:12.0
+It's not just scary.
+
+0:42:12.3 --> 0:42:15.7
+This is a specific way that it can be used to attack us,
+
+0:42:15.7 --> 0:42:19.5
+cause problems, make you lose money, make you not be able
+
+0:42:19.5 --> 0:42:22.8
+to spend your money, make you be more vulnerable to
+
+0:42:22.8 --> 0:42:24.0
+censorship.
+
+0:42:25.0 --> 0:42:28.2
+All the whatever bad things it actually enables.
+
+0:42:28.2 --> 0:42:33.0
+We can be specific about how it enables those bad things
+
+0:42:33.0 --> 0:42:37.9
+and what the impact of those bad things actually is.
+
+0:42:39.3 --> 0:42:42.5
+And so that's at least my view that we should have
+
+0:42:42.5 --> 0:42:46.0
+somewhere that we can investigate this on a real life
+
+0:42:46.0 --> 0:42:50.8
+network, make it have real evidence that we can show to
+
+0:42:50.8 --> 0:42:51.9
+people.
+
+0:42:51.9 --> 0:42:53.7
+This is exactly what went wrong.
+
+0:42:54.0 --> 0:42:56.6
+And this is exactly why we shouldn't do it on mainnet.
+
+0:42:57.1 --> 0:43:00.3
+And conversely, if we can't show problems, if we were just
+
+0:43:00.3 --> 0:43:03.6
+scared and the problems aren't real, we can't demonstrate
+
+0:43:03.6 --> 0:43:04.2
+them.
+
+0:43:04.7 --> 0:43:07.9
+And in contrast, we can demonstrate that actually good
+
+0:43:07.9 --> 0:43:11.3
+things happen with these upcodes and if they make lightning
+
+0:43:11.3 --> 0:43:14.8
+better or they make self-custody more safe or some other
+
+0:43:14.8 --> 0:43:18.2
+thing like that, then knowing that gives us a good reason
+
+0:43:18.2 --> 0:43:20.1
+to activate them on mainnet.
+
+0:43:20.6 --> 0:43:24.4
+So I think having the features available on a test network
+
+0:43:24.4 --> 0:43:28.2
+so they can be investigated and just be better understood
+
+0:43:28.2 --> 0:43:32.0
+and give us a better idea of what's good and bad about them
+
+0:43:32.0 --> 0:43:34.0
+is a much better approach.
+
+0:43:34.5 --> 0:43:35.9
+Merch, did you have a comment or question?
+
+0:43:36.8 --> 0:43:40.4
+I just wanted to say that while there are certainly the
+
+0:43:40.4 --> 0:43:44.4
+people that think about the concern with too much programm
+
+0:43:44.4 --> 0:43:50.8
+ability might elicit a wish by governments to restrict
+
+0:43:50.8 --> 0:43:53.6
+Bitcoin usage to certain patterns.
+
+0:43:53.6 --> 0:43:58.1
+I think there's also not a position that I necessarily
+
+0:43:58.1 --> 0:44:02.8
+subscribe to, but there's a broad mass of people that just
+
+0:44:02.8 --> 0:44:07.7
+have undefined concerns about adding new features because
+
+0:44:07.7 --> 0:44:11.6
+it might break things in unexpected ways.
+
+0:44:11.6 --> 0:44:15.0
+A lot of people have the misunderstanding that Taproot
+
+0:44:15.0 --> 0:44:18.9
+broke Bitcoin in some ways because, of course, we're seeing
+
+0:44:18.9 --> 0:44:21.2
+the inscriptions going on now.
+
+0:44:21.2 --> 0:44:27.1
+And, well, I think that there's a few different camps that
+
+0:44:27.1 --> 0:44:32.2
+have different flavors of this concern that aren't
+
+0:44:32.2 --> 0:44:36.3
+necessarily always well expressed.
+
+0:44:36.8 --> 0:44:40.5
+I wanted to give Armin a chance to chime in a little more
+
+0:44:40.5 --> 0:44:45.3
+on this because, yeah, AJ spoke a bunch about his position
+
+0:44:45.3 --> 0:44:49.7
+on UpCat and I wanted to hear whether Armin has a response
+
+0:44:49.7 --> 0:44:50.8
+to that.
+
+0:44:51.2 --> 0:44:57.1
+Yeah, just to touch on these kind of knacks and maybe the
+
+0:44:57.1 --> 0:44:59.0
+ossify crowd.
+
+0:44:59.8 --> 0:45:01.8
+So I'll just echo what AJ said.
+
+0:45:01.9 --> 0:45:04.3
+I think that was said perfectly, like this is a really good
+
+0:45:04.3 --> 0:45:04.8
+space.
+
+0:45:04.9 --> 0:45:07.7
+The Inquisition Network is a really good place to have main
+
+0:45:07.7 --> 0:45:10.0
+met conditions to prove those things out.
+
+0:45:10.1 --> 0:45:12.8
+I mean, that's the whole purpose of doing it on Inquisition
+
+0:45:12.8 --> 0:45:13.1
+.
+
+0:45:13.3 --> 0:45:15.7
+So I think those opinions are valid.
+
+0:45:16.1 --> 0:45:17.8
+They seem to be backed up a little bit.
+
+0:45:17.9 --> 0:45:19.6
+I expect more of them to come.
+
+0:45:20.1 --> 0:45:24.3
+But I also think that's also a good measure of the system
+
+0:45:24.3 --> 0:45:26.1
+working, right?
+
+0:45:26.1 --> 0:45:29.7
+Because softworks are not supposed to be easy to do.
+
+0:45:30.1 --> 0:45:32.5
+It was easy to do and you just have one every year.
+
+0:45:32.6 --> 0:45:35.1
+And that wouldn't really be Bitcoin consensus because
+
+0:45:35.1 --> 0:45:38.0
+Bitcoin consensus is really, really hard to change.
+
+0:45:38.8 --> 0:45:41.6
+So I guess my point is that this is the system working.
+
+0:45:42.4 --> 0:45:47.0
+And I forget what AJ's original comment was about Cat.
+
+0:45:47.1 --> 0:45:50.0
+I think maybe that we should have this and other things.
+
+0:45:50.1 --> 0:45:51.2
+I think that's totally true.
+
+0:45:51.7 --> 0:45:55.0
+We saw some use cases of people building covenants, kind of
+
+0:45:55.0 --> 0:45:58.7
+the Andrew Polstra fashion of doing it without checks safe
+
+0:45:58.7 --> 0:45:59.8
+from stack.
+
+0:46:00.3 --> 0:46:03.6
+And those have interesting trade-offs.
+
+0:46:04.4 --> 0:46:08.2
+So I agree that like Cat shouldn't be the final thing, but
+
+0:46:08.2 --> 0:46:10.8
+it's a really good first step.
+
+0:46:11.3 --> 0:46:14.9
+And the reason for that is because it does offer a wide
+
+0:46:14.9 --> 0:46:19.3
+variety of use cases with little complexity, making it a
+
+0:46:19.3 --> 0:46:22.8
+really good candidate for Bitcoin consensus change.
+
+0:46:23.5 --> 0:46:26.5
+So like as, as you know, people are really excited to use
+
+0:46:26.5 --> 0:46:28.0
+Cat for covenant things.
+
+0:46:28.6 --> 0:46:32.4
+I think that's great, but I do think there are better opc
+
+0:46:32.4 --> 0:46:36.7
+odes out there, whether it's TX hash or CTV or something
+
+0:46:36.7 --> 0:46:37.5
+else.
+
+0:46:38.5 --> 0:46:38.7
+Yeah.
+
+0:46:42.0 --> 0:46:45.3
+So if you, or AJ, did you want to chime in?
+
+0:46:46.5 --> 0:46:47.0
+Yeah.
+
+0:46:47.1 --> 0:46:51.6
+So one thing that Cat actually works really well for is all
+
+0:46:51.6 --> 0:46:53.3
+the BitVM stuff.
+
+0:46:55.0 --> 0:46:59.6
+So one of the, one of the annoying things about BitVM is
+
+0:46:59.6 --> 0:47:05.2
+that the only thing it can do is, what are they called NAND
+
+0:47:05.2 --> 0:47:06.3
+operation?
+
+0:47:06.3 --> 0:47:08.4
+Like one bit NAND operations.
+
+0:47:09.2 --> 0:47:14.4
+But once you add in Cat and SHA-256, I think that's all you
+
+0:47:14.4 --> 0:47:15.3
+need.
+
+0:47:15.9 --> 0:47:19.8
+You can extend that to have a single operation operating on
+
+0:47:19.8 --> 0:47:24.5
+many more inputs, many more potential inputs at once.
+
+0:47:25.3 --> 0:47:27.9
+And at least if you think BitVM is a good idea, it makes it
+
+0:47:27.9 --> 0:47:29.5
+much more efficient.
+
+0:47:30.0 --> 0:47:33.2
+And that, I think, is just with adding opcat, which is
+
+0:47:33.2 --> 0:47:34.4
+pretty cool.
+
+0:47:35.4 --> 0:47:39.8
+If we had the opcat functionality, could we sort of build
+
+0:47:39.8 --> 0:47:44.2
+something like a jet on a Bitcoin script where opcat is
+
+0:47:44.2 --> 0:47:49.2
+executed multiple times in combination with other opcodes,
+
+0:47:49.3 --> 0:47:53.2
+and all of that was packaged as some other named opcode
+
+0:47:53.2 --> 0:47:57.2
+that just is based on opcat, but does something more
+
+0:47:57.2 --> 0:47:58.6
+complicated?
+
+0:48:00.4 --> 0:48:03.8
+I think any time you mention a jet, that is essentially a
+
+0:48:03.8 --> 0:48:05.3
+new soft fork anyway.
+
+0:48:05.7 --> 0:48:10.0
+So it's not really a super interesting way to think about
+
+0:48:10.0 --> 0:48:13.3
+things, because if you have a new soft fork, you can add a
+
+0:48:13.3 --> 0:48:16.6
+new opcode that does whatever specific thing you want
+
+0:48:16.6 --> 0:48:17.4
+anyway.
+
+0:48:17.9 --> 0:48:19.1
+Right. That was silly.
+
+0:48:20.1 --> 0:48:22.1
+Armin, I have a question.
+
+0:48:22.2 --> 0:48:26.1
+You mentioned earlier that there were some edge cases found
+
+0:48:26.1 --> 0:48:27.0
+in this PR.
+
+0:48:27.4 --> 0:48:30.2
+Was it in the PR review club that you all identified that,
+
+0:48:30.2 --> 0:48:32.0
+or was that in the PR itself?
+
+0:48:32.1 --> 0:48:33.4
+And maybe you can just touch on that.
+
+0:48:34.8 --> 0:48:35.0
+Yeah.
+
+0:48:35.1 --> 0:48:37.2
+This actually came from the review club.
+
+0:48:38.2 --> 0:48:39.3
+Some small things.
+
+0:48:40.3 --> 0:48:43.5
+I noticed a couple people were building on Windows machines
+
+0:48:43.5 --> 0:48:45.5
+or just had other versions of GCC.
+
+0:48:46.1 --> 0:48:49.1
+And the way the activation parameters are set up, at first
+
+0:48:49.1 --> 0:48:52.6
+I didn't think the order of the properties of the struct
+
+0:48:52.6 --> 0:48:53.5
+mattered.
+
+0:48:54.0 --> 0:48:56.3
+But on certain versions of GCC, they do.
+
+0:48:56.4 --> 0:48:59.1
+So a couple of like four or five people couldn't build the
+
+0:48:59.1 --> 0:48:59.4
+PR.
+
+0:48:59.6 --> 0:49:01.2
+We got that patch pretty quickly.
+
+0:49:01.7 --> 0:49:06.9
+And there was a few more edge cases found with the script
+
+0:49:06.9 --> 0:49:07.9
+tests.
+
+0:49:08.7 --> 0:49:12.0
+So if you look at script tests on JSON, you know, Ethan had
+
+0:49:12.0 --> 0:49:15.3
+this little mini project of introducing new TAP script sem
+
+0:49:15.3 --> 0:49:16.1
+antics.
+
+0:49:16.8 --> 0:49:19.4
+So if you just look at that file, you'll see there's this
+
+0:49:19.4 --> 0:49:22.7
+kind of new symbol, might be the wrong word for it, but
+
+0:49:22.7 --> 0:49:26.1
+this new semantic that says like auto-generate this control
+
+0:49:26.1 --> 0:49:31.6
+block or auto-generate this witness for this particular TAP
+
+0:49:31.6 --> 0:49:32.4
+script.
+
+0:49:32.6 --> 0:49:35.8
+And there was just some small issues there with counting
+
+0:49:35.8 --> 0:49:39.1
+how many bytes were being pushed, things that should have
+
+0:49:39.1 --> 0:49:41.3
+been failing, but were passing.
+
+0:49:41.5 --> 0:49:42.9
+And then we got those patched up as well.
+
+0:49:43.4 --> 0:49:43.6
+Cool.
+
+0:49:43.7 --> 0:49:47.2
+It's nice to see the review club contributing in those ways
+
+0:49:47.2 --> 0:49:47.5
+.
+
+0:49:48.6 --> 0:49:51.4
+Armin, anything that you'd say in wrapping up this review
+
+0:49:51.4 --> 0:49:52.0
+club?
+
+0:49:52.9 --> 0:49:55.7
+No, I don't think there's anything else to say.
+
+0:49:57.3 --> 0:50:00.6
+If anyone else wants to take a look at the pull request, it
+
+0:50:00.6 --> 0:50:03.8
+'s up on Inquisition, pull request number 39.
+
+0:50:05.0 --> 0:50:07.4
+Certainly looking for more testers, reviewers.
+
+0:50:08.4 --> 0:50:09.8
+Yeah, thanks for having me today.
+
+0:50:10.5 --> 0:50:12.5
+Yeah, thanks for joining us on short notice.
+
+0:50:13.3 --> 0:50:17.5
+AJ, anything else you'd say about OpCat, Inquisition, or Ch
+
+0:50:17.5 --> 0:50:18.6
+ieldisp?
+
+0:50:20.7 --> 0:50:21.8
+No, I don't think so.
+
+0:50:22.6 --> 0:50:23.0
+All right.
+
+0:50:23.1 --> 0:50:24.7
+Well, you're both welcome to stay on.
+
+0:50:25.1 --> 0:50:26.7
+Or if you have other things to do, we understand and you
+
+0:50:26.7 --> 0:50:27.2
+can drop.
+
+0:50:27.5 --> 0:50:28.3
+Thanks for joining us.
+
+0:50:29.9 --> 0:50:31.3
+Releases and release candidates.
+
+0:50:31.6 --> 0:50:33.1
+We have three this week.
+
+0:50:33.3 --> 0:50:37.3
+First one is Core Lightning version 24.02.1.
+
+0:50:38.2 --> 0:50:42.4
+It involves a bunch of changes to the pay plugin and a few
+
+0:50:42.4 --> 0:50:44.8
+fixes to the pay plugin.
+
+0:50:44.8 --> 0:50:47.8
+So it seems to be all around this pay plugin, which is a
+
+0:50:47.8 --> 0:50:51.0
+command for sending a payment to a Bolt 11 invoice.
+
+0:50:51.7 --> 0:50:54.3
+And there's bug fixes as well as changes to the scoring
+
+0:50:54.3 --> 0:50:57.4
+algorithm, which is used by that pay plugin.
+
+0:50:57.6 --> 0:51:01.3
+So if you're using that particular plugin heavily, check
+
+0:51:01.3 --> 0:51:02.2
+that out.
+
+0:51:02.7 --> 0:51:06.4
+Next release candidate that we highlighted here is Bitcoin
+
+0:51:06.4 --> 0:51:09.3
+Core 26.1 release candidate one.
+
+0:51:09.9 --> 0:51:13.0
+Merch, I know you and Harding did a recap last week in
+
+0:51:13.0 --> 0:51:16.4
+which you covered this release candidate.
+
+0:51:16.4 --> 0:51:20.3
+So that's 292 recap for folks who are interested in
+
+0:51:20.3 --> 0:51:23.0
+discussing this particular item.
+
+0:51:23.2 --> 0:51:26.6
+Merch, I think the summary was a bunch of small issues and
+
+0:51:26.6 --> 0:51:27.5
+bug fixes.
+
+0:51:27.9 --> 0:51:30.3
+Do you have anything that you'd add to that this week?
+
+0:51:31.0 --> 0:51:34.2
+No, just as I said last week already, the maintenance
+
+0:51:34.2 --> 0:51:39.0
+releases, so that's the ones with a number after the dot.
+
+0:51:39.2 --> 0:51:44.0
+They are primarily follow-up releases that fix issues in
+
+0:51:44.0 --> 0:51:46.1
+the major releases.
+
+0:51:46.5 --> 0:51:49.6
+And we only ever release new features in the major releases
+
+0:51:49.6 --> 0:51:49.9
+.
+
+0:51:50.3 --> 0:51:55.2
+So generally in a maintenance release like 26.1, you would
+
+0:51:55.2 --> 0:51:57.9
+only ever be looking for bug fixes.
+
+0:51:58.6 --> 0:52:04.5
+Very, very, very occasionally some backports of something,
+
+0:52:04.5 --> 0:52:08.8
+but just in the sense of fixing a bug, not introducing a
+
+0:52:08.8 --> 0:52:09.8
+feature.
+
+0:52:11.1 --> 0:52:15.5
+This week we also covered Bitcoin Core 27.0 release
+
+0:52:15.5 --> 0:52:16.9
+candidate one.
+
+0:52:16.9 --> 0:52:21.6
+We have our resident Bitcoin Core developer Merch as well
+
+0:52:21.6 --> 0:52:22.9
+as AJ Merch.
+
+0:52:23.7 --> 0:52:26.4
+Maybe I'll give it to you to summarize whatever you see fit
+
+0:52:26.4 --> 0:52:29.9
+with regards to this particular release candidate.
+
+0:52:30.0 --> 0:52:31.9
+I know we didn't go into the details on the write-up, but
+
+0:52:31.9 --> 0:52:33.8
+maybe there's some things that you'd like to say.
+
+0:52:34.7 --> 0:52:38.2
+Yeah, so 27.0 is a little funny in the sense that we
+
+0:52:38.2 --> 0:52:40.2
+changed the release schedule.
+
+0:52:40.4 --> 0:52:44.6
+We had sort of been doing the feature freeze six months
+
+0:52:44.6 --> 0:52:49.3
+after the previous feature freeze for a while, and it kept
+
+0:52:49.3 --> 0:52:52.9
+slipping a little more and more and getting close to the
+
+0:52:52.9 --> 0:52:54.6
+holidays on either end.
+
+0:52:55.2 --> 0:52:59.8
+And now with 27.0, we're going to a fixed schedule where we
+
+0:52:59.8 --> 0:53:03.3
+aim for a release in early April and a release in early
+
+0:53:03.3 --> 0:53:04.1
+October.
+
+0:53:04.8 --> 0:53:07.9
+So this release cycle has been a little shorter than usual.
+
+0:53:08.6 --> 0:53:11.0
+The last release was only four months ago.
+
+0:53:12.0 --> 0:53:16.0
+So what you might be able to see in this release because of
+
+0:53:16.0 --> 0:53:20.4
+that is that there's fewer features included in this one.
+
+0:53:21.0 --> 0:53:26.9
+I just went over the PRs and issues that were tagged for
+
+0:53:26.9 --> 0:53:31.6
+this milestone, and there's a lot of bug fixes.
+
+0:53:31.6 --> 0:53:36.5
+And as far as I can tell, the main two features are that
+
+0:53:36.5 --> 0:53:42.7
+the P2 transport will be enabled by default in 27.0.
+
+0:53:43.4 --> 0:53:46.4
+This is the encryption of traffic between Bitcoin nodes
+
+0:53:46.4 --> 0:53:50.3
+that we've talked about extensively in the past months.
+
+0:53:50.5 --> 0:53:56.7
+And then there, well, yeah, I think that's the main new
+
+0:53:56.7 --> 0:53:58.0
+feature.
+
+0:53:58.5 --> 0:54:02.2
+And there's also a fix in the coin selection that I'm
+
+0:54:02.2 --> 0:54:06.8
+pretty excited about personally, where at very high fee
+
+0:54:06.8 --> 0:54:07.4
+rates,
+
+0:54:07.5 --> 0:54:11.4
+we will now look for the absolute minimum weight in the
+
+0:54:11.4 --> 0:54:14.1
+input set to build a transaction.
+
+0:54:15.6 --> 0:54:18.2
+Merch, do you know if there will be a testing guide for
+
+0:54:18.2 --> 0:54:19.5
+this release?
+
+0:54:19.5 --> 0:54:21.1
+I think it's in the works.
+
+0:54:21.4 --> 0:54:23.5
+Also, the release notes are still being written.
+
+0:54:23.8 --> 0:54:27.5
+So I think if I miss something, we'll be able to follow up.
+
+0:54:27.7 --> 0:54:30.5
+Since we're only on the first release candidate, I expect
+
+0:54:30.5 --> 0:54:33.6
+that there might be another two iterations or so, one or
+
+0:54:33.6 --> 0:54:34.5
+two at least.
+
+0:54:35.4 --> 0:54:39.4
+And yeah, so we'll probably, if there's more to report, we
+
+0:54:39.4 --> 0:54:41.2
+'ll know next week.
+
+0:54:41.6 --> 0:54:44.4
+Moving on to notable code and documentation changes.
+
+0:54:44.6 --> 0:54:48.3
+I'll take this opportunity to solicit from the audience any
+
+0:54:48.3 --> 0:54:51.8
+questions you have for Merch or I or AJ or Armin about this
+
+0:54:51.8 --> 0:54:54.3
+newsletter, questions in general.
+
+0:54:54.5 --> 0:54:57.3
+We'll try to get to those at the end after these three PRs.
+
+0:54:58.0 --> 0:55:03.9
+First PR, LND 8136, which improves the fee estimation
+
+0:55:03.9 --> 0:55:07.7
+functionality of the estimate route fee RPC.
+
+0:55:08.6 --> 0:55:11.0
+And it does so by adding two additional parameters.
+
+0:55:11.5 --> 0:55:15.1
+First, it adds an invoice string as a parameter to estimate
+
+0:55:15.1 --> 0:55:16.2
+the fee for.
+
+0:55:16.3 --> 0:55:20.0
+And then second, it also adds a probe payment timeout
+
+0:55:20.0 --> 0:55:24.0
+parameter, which the sending user can use to control how
+
+0:55:24.0 --> 0:55:26.7
+much time the payment should take.
+
+0:55:27.8 --> 0:55:30.6
+A few of the comments on this PR actually brought up
+
+0:55:30.6 --> 0:55:33.9
+considerations around probing when an LSP is involved, a
+
+0:55:33.9 --> 0:55:35.9
+Lightning service provider.
+
+0:55:36.3 --> 0:55:40.0
+I think there's some detailed comments, but I think the
+
+0:55:40.0 --> 0:55:44.5
+criticism or the consideration comes down to basically prep
+
+0:55:44.5 --> 0:55:48.4
+ayment probes are not compatible with the current LSP
+
+0:55:48.4 --> 0:55:49.6
+protocols.
+
+0:55:50.0 --> 0:55:51.9
+And so there's a lot of discussion around that.
+
+0:55:52.1 --> 0:55:55.8
+So if you're doing LSP work, maybe take a look at that.
+
+0:55:56.6 --> 0:55:59.7
+I just had a funny thought in the sense, or I mean, it's
+
+0:55:59.7 --> 0:56:03.6
+not a new thought, but one thing that is interesting about
+
+0:56:03.6 --> 0:56:07.3
+probing is that if you start probing, the moment that you
+
+0:56:07.3 --> 0:56:11.1
+learn about a pending payment that your user is trying to
+
+0:56:11.1 --> 0:56:11.7
+make,
+
+0:56:12.0 --> 0:56:14.8
+the node already learns updated information about all the
+
+0:56:14.8 --> 0:56:18.1
+channels along the route, which is the point of probing, of
+
+0:56:18.1 --> 0:56:18.8
+course.
+
+0:56:18.8 --> 0:56:21.8
+But it's also not really that different from making
+
+0:56:21.8 --> 0:56:25.4
+multiple attempts of trying to route the payment itself.
+
+0:56:25.4 --> 0:56:29.8
+Because if the first one won't, well, the difference is a
+
+0:56:29.8 --> 0:56:34.3
+qualitative one in the sense that if you're making multiple
+
+0:56:34.3 --> 0:56:35.9
+payment attempts,
+
+0:56:36.4 --> 0:56:38.4
+you're actually trying to send the payment as soon as you
+
+0:56:38.4 --> 0:56:39.7
+succeed, you're done.
+
+0:56:40.2 --> 0:56:44.0
+But when you probe, you just learn which route will be
+
+0:56:44.0 --> 0:56:47.1
+conducive to routing your payment.
+
+0:56:47.1 --> 0:56:49.9
+But then you will need to make fewer attempts later to
+
+0:56:49.9 --> 0:56:53.0
+actually route it because you have already updated your
+
+0:56:53.0 --> 0:56:55.6
+knowledge about all the channels along the way.
+
+0:56:56.2 --> 0:57:00.0
+So especially if you run an LSP, I would assume that
+
+0:57:00.0 --> 0:57:04.1
+actually your information about the network and all the
+
+0:57:04.1 --> 0:57:08.2
+channels that you frequently route through is much more
+
+0:57:08.2 --> 0:57:09.0
+current.
+
+0:57:09.0 --> 0:57:12.8
+And I would say it's kind of interesting that LSP is
+
+0:57:12.8 --> 0:57:17.1
+probably generally will have just much higher rates of
+
+0:57:17.1 --> 0:57:20.6
+success because, well, not only are they well connected,
+
+0:57:20.6 --> 0:57:23.4
+but they have a very current view of the state of the
+
+0:57:23.4 --> 0:57:24.2
+network.
+
+0:57:25.8 --> 0:57:28.9
+Next PR, LND 8499.
+
+0:57:28.9 --> 0:57:34.9
+This makes changes to LND's handling of simple taproot
+
+0:57:34.9 --> 0:57:38.5
+channel TLV, type length value types.
+
+0:57:38.5 --> 0:57:42.1
+So we've covered simple taproot channels previously.
+
+0:57:42.3 --> 0:57:44.8
+LND is sort of a pioneer on that front.
+
+0:57:45.4 --> 0:57:48.2
+And they've made changes to the type system or the type
+
+0:57:48.2 --> 0:57:51.8
+length value system behind the scenes for those simple tap
+
+0:57:51.8 --> 0:57:53.3
+root channel data.
+
+0:57:54.1 --> 0:57:58.4
+For example, taproot related TLVs are nonces, partial
+
+0:57:58.4 --> 0:58:03.5
+signatures, signature with a nonce, et cetera, as examples.
+
+0:58:04.6 --> 0:58:09.5
+And one other noted benefit for LND other than improvements
+
+0:58:09.5 --> 0:58:13.8
+to the API is that they're better able to protect against
+
+0:58:13.8 --> 0:58:14.7
+API misuse
+
+0:58:14.7 --> 0:58:20.2
+using this new type system behind the scenes.
+
+0:58:20.2 --> 0:58:23.4
+And so I guess they were worried about people potentially
+
+0:58:23.4 --> 0:58:26.6
+misusing the API given the current TLV setup that they have
+
+0:58:26.6 --> 0:58:26.9
+.
+
+0:58:28.1 --> 0:58:29.8
+Merch, any comment on that?
+
+0:58:31.1 --> 0:58:37.0
+Last PR this week is to LDK, LDK 2916, which adds a simple
+
+0:58:37.0 --> 0:58:41.5
+API for converting a Lightning payment pre-image into a
+
+0:58:41.5 --> 0:58:42.9
+payment hash.
+
+0:58:43.8 --> 0:58:48.2
+In the PR, the author, Sergi, noted, quote,
+
+0:58:48.4 --> 0:58:51.3
+Currently, there is no way to build a payment hash from a
+
+0:58:51.3 --> 0:58:54.3
+payment pre-image apart from doing it manually.
+
+0:58:54.8 --> 0:58:57.9
+This seems like a useful interface to have for downstream
+
+0:58:57.9 --> 0:58:59.3
+users, end quote.
+
+0:59:00.2 --> 0:59:03.0
+So since a hash can be derived from a pre-image in
+
+0:59:03.0 --> 0:59:06.6
+Lightning receivers and forwarding nodes usually or could
+
+0:59:06.6 --> 0:59:08.2
+only store the pre-image,
+
+0:59:08.2 --> 0:59:11.7
+so this API makes it convenient to also derive the hash
+
+0:59:11.7 --> 0:59:14.9
+from that pre-image using that API on demand.
+
+0:59:16.4 --> 0:59:19.4
+I don't see any requests for speaker access except Merch.
+
+0:59:19.5 --> 0:59:21.1
+Merch, you have a comment or question?
+
+0:59:21.8 --> 0:59:25.3
+Yeah, one thing that I actually had noted down and forgot
+
+0:59:25.3 --> 0:59:27.7
+to mention with the 27 release,
+
+0:59:28.2 --> 0:59:32.4
+in Bitcoin Core 27, we will start requiring a C++ 20
+
+0:59:32.4 --> 0:59:33.6
+compiler.
+
+0:59:34.4 --> 0:59:38.3
+And that's awesome for us people working on Bitcoin Core
+
+0:59:38.3 --> 0:59:43.9
+because it allows us finally to use C++ 20 features in the
+
+0:59:43.9 --> 0:59:45.4
+code base.
+
+0:59:45.8 --> 0:59:49.4
+And yeah, if you were just sitting in the starting hole and
+
+0:59:49.4 --> 0:59:53.2
+waiting for being able to use C++ 20 before contributing to
+
+0:59:53.2 --> 0:59:53.9
+Bitcoin Core,
+
+0:59:54.2 --> 0:59:55.1
+this is your sign.
+
+0:59:56.1 --> 0:59:58.6
+Doesn't look like there's any other comments or questions.
+
+0:59:59.0 --> 1:00:02.7
+Armin, AJ, Zman, who's no longer here.
+
+1:00:02.9 --> 1:00:04.1
+Thank you all for joining.
+
+1:00:04.4 --> 1:00:06.3
+Thanks always to my co-host Merch and for you all for
+
+1:00:06.3 --> 1:00:07.0
+listening.
+
+1:00:07.3 --> 1:00:07.9
+See you next week.
+
+1:00:08.3 --> 1:00:08.7
+Thanks.
+
+1:00:09.1 --> 1:00:09.6
+See you.
+
+1:00:10.8 --> 1:00:11.1
+Thanks.
+
+1:00:11.3 --> 1:00:11.4
+Bye.

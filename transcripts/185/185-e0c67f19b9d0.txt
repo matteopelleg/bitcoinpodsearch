@@ -1,0 +1,5867 @@
+0:00:00.0 --> 0:00:04.2
+Welcome to Bitcoin Optech newsletter number 373 recap. This
+
+0:00:04.2 --> 0:00:05.9
+week we're going to talk about an
+
+0:00:05.9 --> 0:00:10.2
+Eclare vulnerability, research into Bitcoin network node
+
+0:00:10.2 --> 0:00:12.8
+fee rate settings. We have a dozen
+
+0:00:12.8 --> 0:00:17.1
+stack exchange questions, most of them being about OpReturn
+
+0:00:17.1 --> 0:00:19.5
+and our usual releases in notable
+
+0:00:19.5 --> 0:00:23.2
+code segments. Merch and I are joined this week by Matt
+
+0:00:23.2 --> 0:00:25.6
+Morehouse. Hey Matt, say hi.
+
+0:00:25.6 --> 0:00:33.3
+Hey folks. Daniela. Hey everyone. And Gustavo. Hey everyone
+
+0:00:33.3 --> 0:00:35.1
+. Thank you for having me. We're
+
+0:00:35.1 --> 0:00:37.3
+going to jump right into the news section. We'll go a
+
+0:00:37.3 --> 0:00:38.8
+little bit out of order based on some
+
+0:00:38.8 --> 0:00:42.1
+scheduling. We're going to jump to the research into fee
+
+0:00:42.1 --> 0:00:44.8
+rate settings news item. Daniela,
+
+0:00:44.8 --> 0:00:48.2
+you posted to Delving Bitcoin about crawling the Bitcoin
+
+0:00:48.2 --> 0:00:50.1
+network and querying reachable
+
+0:00:50.1 --> 0:00:54.9
+nodes. What were you looking for in your crawl and why?
+
+0:00:55.6 --> 0:01:01.0
+Yeah, I was trying to understand what nodes have as a mean
+
+0:01:01.0 --> 0:01:03.9
+relay TX fee setting. So to explain
+
+0:01:03.9 --> 0:01:07.5
+a little bit that mean relay TX fee is a configuration
+
+0:01:07.5 --> 0:01:10.5
+option that you can put in your Bitcoin node.
+
+0:01:10.5 --> 0:01:14.6
+And it means that you won't accept in your mempool and you
+
+0:01:14.6 --> 0:01:17.7
+won't relay any transaction that pays
+
+0:01:17.7 --> 0:01:21.6
+less than the fee rate you specified. Those transactions
+
+0:01:21.6 --> 0:01:25.3
+will still be valid if they come into blocks. But
+
+0:01:25.3 --> 0:01:29.0
+if you see one being relayed and that could enter your mem
+
+0:01:29.0 --> 0:01:33.1
+pool, you won't let it enter if it's less than your minimum
+
+0:01:33.1 --> 0:01:33.6
+fee rate.
+
+0:01:33.6 --> 0:01:38.3
+And there's been a lot of discussion lately about lowering
+
+0:01:38.3 --> 0:01:41.9
+these mean relay TX fee. So for some time now, it has been
+
+0:01:41.9 --> 0:01:46.8
+one sub V byte, meaning if you want to create a transaction
+
+0:01:46.8 --> 0:01:50.2
+and you want it to be relayed in the network, you have to
+
+0:01:50.2 --> 0:01:52.9
+pay at least one Satoshi for each V byte of that
+
+0:01:52.9 --> 0:01:54.9
+transaction size.
+
+0:01:54.9 --> 0:02:03.2
+But starting from Bitcoin Core 29.1 and Bitcoin Core 30,
+
+0:02:03.2 --> 0:02:03.2
+this minimum is going to be
+
+0:02:03.2 --> 0:02:07.3
+lower to 0.1 Satoshi for each byte. And the reason for that
+
+0:02:07.3 --> 0:02:11.2
+is that recently we saw a lot of transactions that made it
+
+0:02:11.2 --> 0:02:15.4
+into blocks through the peer-to-peer network that were
+
+0:02:15.4 --> 0:02:17.2
+paying less than one Satoshi for each byte.
+
+0:02:17.2 --> 0:02:20.6
+which signals that some nodes started accepting those in
+
+0:02:20.6 --> 0:02:24.8
+their mempool and relaying that and a big enough percentage
+
+0:02:24.8 --> 0:02:25.5
+of the network did that.
+
+0:02:25.5 --> 0:02:29.7
+And so those transactions were able to reach miners. So at
+
+0:02:29.7 --> 0:02:34.5
+this point, it's better for the rest of the nodes to adjust
+
+0:02:34.5 --> 0:02:39.2
+their configuration settings so that they can actually see
+
+0:02:39.2 --> 0:02:39.5
+what is getting into blocks.
+
+0:02:39.5 --> 0:02:42.8
+what is getting into blocks because it's very helpful for a
+
+0:02:42.8 --> 0:02:46.0
+node to have a mempool that is reflective of what gets into
+
+0:02:46.0 --> 0:02:46.8
+blocks.
+
+0:02:46.8 --> 0:02:51.5
+So I was very curious about what percentage of nodes were
+
+0:02:51.5 --> 0:02:54.8
+accepting these low fee rate transactions. And so I crawled
+
+0:02:54.8 --> 0:02:55.8
+the network.
+
+0:02:55.8 --> 0:02:59.8
+I had a script that connected to each node that accepted in
+
+0:02:59.8 --> 0:03:03.4
+bound connections and collected what is called a fee filter
+
+0:03:03.4 --> 0:03:03.8
+message.
+
+0:03:03.8 --> 0:03:07.5
+That is a peer-to-peer message that nodes send to their
+
+0:03:07.5 --> 0:03:11.1
+peers basically saying, "Hey, this is the minimum fee rate
+
+0:03:11.1 --> 0:03:13.1
+I accept for transactions."
+
+0:03:13.1 --> 0:03:17.7
+So I collected those and I found that as I did two runs,
+
+0:03:17.7 --> 0:03:21.1
+one on the 10th of September and one on the 15th.
+
+0:03:21.1 --> 0:03:26.6
+In the first days of September, Bitcoin Core 29.1 was
+
+0:03:26.6 --> 0:03:29.4
+released, which has this lower fee rate.
+
+0:03:29.4 --> 0:03:33.1
+So I was able to see actually the number of nodes that
+
+0:03:33.1 --> 0:03:36.4
+accepted these low fee rate transactions.
+
+0:03:36.4 --> 0:03:40.4
+I saw the percentage of nodes getting higher over time.
+
+0:03:40.4 --> 0:03:43.8
+So on my first run, it was about 2% of nodes and on the
+
+0:03:43.8 --> 0:03:46.4
+second one, it was 4%.
+
+0:03:46.4 --> 0:03:50.3
+Which to me, I think it's a good empirical proof of the
+
+0:03:50.3 --> 0:03:55.7
+fact that transaction filters work when a very high
+
+0:03:55.7 --> 0:03:58.7
+percentage of the network has them and enforces them.
+
+0:03:58.7 --> 0:04:02.3
+And when even a little bit, like a small percentage of the
+
+0:04:02.3 --> 0:04:06.3
+network starts relaxing these filters, transactions can get
+
+0:04:06.3 --> 0:04:08.7
+relayed and get through the network.
+
+0:04:08.7 --> 0:04:08.7
+I have a few...
+
+0:04:08.7 --> 0:04:08.7
+I have a few...
+
+0:04:08.7 --> 0:04:09.2
+I have a few...
+
+0:04:09.2 --> 0:04:09.2
+I have a few...
+
+0:04:09.2 --> 0:04:09.2
+I have a few...
+
+0:04:09.2 --> 0:04:10.2
+I have a few...
+
+0:04:10.2 --> 0:04:11.2
+You have a few...
+
+0:04:11.2 --> 0:04:12.2
+Okay, go first.
+
+0:04:12.2 --> 0:04:13.2
+You go first.
+
+0:04:13.2 --> 0:04:14.2
+Okay.
+
+0:04:14.2 --> 0:04:15.2
+A few different things.
+
+0:04:15.2 --> 0:04:18.2
+One is, folks may say, "Oh, cool.
+
+0:04:18.2 --> 0:04:22.2
+There's this fee filter message and I can query my peers
+
+0:04:22.2 --> 0:04:25.2
+about essentially their policy."
+
+0:04:25.2 --> 0:04:29.0
+But that is somewhat of a unique message, right?
+
+0:04:29.0 --> 0:04:34.4
+You can't say, "Hey, tell me what arbitrary data you're
+
+0:04:34.4 --> 0:04:36.0
+filtering or not."
+
+0:04:36.0 --> 0:04:37.5
+And you can't say...
+
+0:04:37.5 --> 0:04:41.2
+There's not a message, equivalent message for every sort of
+
+0:04:41.2 --> 0:04:43.5
+policy or standardness rule on the network, right?
+
+0:04:43.5 --> 0:04:46.5
+It just happens to be one for this fee rate, right?
+
+0:04:46.5 --> 0:04:47.5
+Yes.
+
+0:04:47.5 --> 0:04:48.5
+Yes, exactly.
+
+0:04:48.5 --> 0:04:52.5
+And also, you don't have a way to ask it to your peers.
+
+0:04:52.5 --> 0:04:55.5
+You just have to connect and wait for them to send it to
+
+0:04:55.5 --> 0:04:56.0
+you.
+
+0:04:56.0 --> 0:04:59.2
+So what happened to me is that a good percentage of the
+
+0:04:59.2 --> 0:05:01.5
+nodes just didn't send that message.
+
+0:05:01.5 --> 0:05:04.5
+And maybe we can talk a bit more about that later.
+
+0:05:04.5 --> 0:05:07.5
+But yeah, you just have that and you're connecting.
+
+0:05:07.5 --> 0:05:10.5
+You wait a little bit for nodes to send it to you.
+
+0:05:10.5 --> 0:05:15.5
+Now, you said you did two separate crawls, right?
+
+0:05:15.5 --> 0:05:21.5
+And what was the subset fee rate percentage for each crawl?
+
+0:05:21.5 --> 0:05:25.0
+So for the first one, it was 2% of the network.
+
+0:05:25.0 --> 0:05:29.0
+And for the second one, it was 4% of the network.
+
+0:05:29.0 --> 0:05:32.5
+I also had some data on the versions that those nodes were
+
+0:05:32.5 --> 0:05:35.9
+running, but I didn't publish it because I was scared I
+
+0:05:35.9 --> 0:05:39.0
+would hurt the privacy of nodes.
+
+0:05:39.0 --> 0:05:44.2
+Because, you know, it's one thing if you say, oh, 2,000
+
+0:05:44.2 --> 0:05:47.1
+nodes do this, but at a certain point, it's just very few
+
+0:05:47.1 --> 0:05:47.5
+nodes.
+
+0:05:47.5 --> 0:05:48.5
+Yeah.
+
+0:05:48.5 --> 0:05:52.2
+And as far as I remember, the majority of the nodes that
+
+0:05:52.2 --> 0:05:56.5
+had a lower fee rate were running core 29.1.
+
+0:05:56.5 --> 0:06:01.2
+So the new version that has this lower fee rate as the
+
+0:06:01.2 --> 0:06:02.5
+default.
+
+0:06:02.5 --> 0:06:03.5
+Okay.
+
+0:06:03.5 --> 0:06:04.0
+Yeah.
+
+0:06:04.0 --> 0:06:07.5
+I was going to ask about like the different user agents and
+
+0:06:07.5 --> 0:06:09.0
+versions that you saw.
+
+0:06:09.0 --> 0:06:11.0
+So that makes sense.
+
+0:06:11.0 --> 0:06:12.0
+Yeah.
+
+0:06:12.0 --> 0:06:17.8
+I was a little bit curious about uptake of software in your
+
+0:06:17.8 --> 0:06:23.0
+fee rate filter can kind of be a proxy for that.
+
+0:06:23.0 --> 0:06:27.7
+And also just maybe also pointing out to listeners how slow
+
+0:06:27.7 --> 0:06:31.4
+it is to change things like policy, even in the default
+
+0:06:31.4 --> 0:06:32.5
+implementation.
+
+0:06:32.5 --> 0:06:33.5
+Right.
+
+0:06:33.5 --> 0:06:36.0
+The latest version of Bitcoin Core changed that.
+
+0:06:36.0 --> 0:06:41.5
+And you saw, you know, a jump from 2% to 4%, right?
+
+0:06:41.5 --> 0:06:43.0
+Over a few weeks.
+
+0:06:43.0 --> 0:06:46.0
+And I don't know if you've, have you run it since?
+
+0:06:46.0 --> 0:06:48.0
+Do you have any other data?
+
+0:06:48.0 --> 0:06:49.5
+No, no.
+
+0:06:49.5 --> 0:06:51.5
+I just run it those two times.
+
+0:06:51.5 --> 0:06:54.5
+And I did one test run a few days before.
+
+0:06:54.5 --> 0:06:58.7
+And in that test run, the number of nodes that accepted was
+
+0:06:58.7 --> 0:06:59.5
+so low.
+
+0:06:59.5 --> 0:07:02.5
+So I was actually scared that I was doing something wrong.
+
+0:07:02.5 --> 0:07:05.8
+So it took me a while to, you know, yeah, just make sure
+
+0:07:05.8 --> 0:07:07.0
+everything was working.
+
+0:07:07.0 --> 0:07:08.0
+Yeah.
+
+0:07:08.0 --> 0:07:11.0
+But I have like complete data only on.
+
+0:07:11.0 --> 0:07:15.0
+So it's one on the 10th of September and one on the 15th.
+
+0:07:15.0 --> 0:07:17.0
+So it's five days apart.
+
+0:07:17.0 --> 0:07:18.0
+Yeah.
+
+0:07:18.0 --> 0:07:19.0
+Okay.
+
+0:07:19.0 --> 0:07:19.0
+Yeah.
+
+0:07:19.0 --> 0:07:20.0
+That makes sense.
+
+0:07:20.0 --> 0:07:23.5
+I think, you know, and we'll get to some of the operaturn
+
+0:07:23.5 --> 0:07:27.6
+discussion and that leaks into spam discussion as well
+
+0:07:27.6 --> 0:07:28.0
+later.
+
+0:07:28.0 --> 0:07:31.0
+But I think some folks have advocated, you know, an
+
+0:07:31.0 --> 0:07:34.0
+aggressive sort of cat and mouse game, right?
+
+0:07:34.0 --> 0:07:39.0
+Which would, would one accelerate, you know, the release
+
+0:07:39.0 --> 0:07:43.8
+cycle of node software, obviously, to quickly adapt to that
+
+0:07:43.8 --> 0:07:47.0
+, which is also its whole, you know, ball, ball of wax.
+
+0:07:47.0 --> 0:07:50.1
+We're seeing Bitcoin core version 30 go through the release
+
+0:07:50.1 --> 0:07:51.0
+process now.
+
+0:07:51.0 --> 0:07:53.0
+And you see there's run second release candidate.
+
+0:07:53.0 --> 0:07:55.0
+There's maybe going to be a third release candidate.
+
+0:07:55.0 --> 0:07:57.9
+And so there's friction there in terms of playing the cat
+
+0:07:57.9 --> 0:07:59.0
+and mouse game.
+
+0:07:59.0 --> 0:08:02.2
+But then even once the software is released, you see now,
+
+0:08:02.2 --> 0:08:05.6
+you know, at least anecdotally, you know, as a proxy metric
+
+0:08:05.6 --> 0:08:11.0
+, what you've done, sort of showing how slow that can be.
+
+0:08:11.0 --> 0:08:13.0
+Anyways, that was a little bit of a tangent.
+
+0:08:13.0 --> 0:08:15.0
+And, Merch, I know you had questions.
+
+0:08:15.0 --> 0:08:19.8
+Yeah, I wanted to point out first that 29.1, according to
+
+0:08:19.8 --> 0:08:25.0
+Clark Moody's dashboard has now 12.5% of listening nodes.
+
+0:08:25.0 --> 0:08:29.7
+So, yes, there is a, it usually takes a little bit for the
+
+0:08:29.7 --> 0:08:31.0
+adoption to start.
+
+0:08:31.0 --> 0:08:34.8
+And then I think there is in the first month or so, a chunk
+
+0:08:34.8 --> 0:08:39.8
+of people that switch over, but then it takes forever for
+
+0:08:39.8 --> 0:08:42.0
+other people to follow.
+
+0:08:42.0 --> 0:08:47.0
+So, about 40% or so of listening nodes run outdated
+
+0:08:47.0 --> 0:08:52.0
+versions that are more than one and a half years old.
+
+0:08:52.0 --> 0:08:57.1
+So, there is a decent amount of adoption of the new version
+
+0:08:57.1 --> 0:08:59.0
+when it comes out.
+
+0:08:59.0 --> 0:09:02.0
+It's just not on the first day necessarily.
+
+0:09:02.0 --> 0:09:08.0
+I wanted to jump in on the no fee rate filter sent message,
+
+0:09:08.0 --> 0:09:10.0
+because I think that's interesting.
+
+0:09:10.0 --> 0:09:15.1
+So, if you configure your node with a min fee rate of zero,
+
+0:09:15.1 --> 0:09:18.0
+would you also not send a fee rate filter?
+
+0:09:18.0 --> 0:09:23.1
+Because I am quite sure, I did a similar test, much more j
+
+0:09:23.1 --> 0:09:26.0
+anky than your approach here.
+
+0:09:26.0 --> 0:09:30.1
+Just looking at my nodes peers, and a bunch of them did
+
+0:09:30.1 --> 0:09:32.0
+relay transactions.
+
+0:09:32.0 --> 0:09:35.0
+I checked that they had sent and received data.
+
+0:09:35.0 --> 0:09:41.2
+And I think that some of them had a fee rate set of zero,
+
+0:09:41.2 --> 0:09:45.0
+and you did not have that row in your table.
+
+0:09:45.0 --> 0:09:50.0
+So, I'm wondering, is a no fee rate, no fee filter sent?
+
+0:09:50.0 --> 0:09:53.0
+Maybe sometimes I have no minimum fee rate.
+
+0:09:53.0 --> 0:09:59.1
+Yeah, so basically, if you set your min-related_x_fee to
+
+0:09:59.1 --> 0:10:02.0
+zero, you wouldn't send a fee filter message.
+
+0:10:02.0 --> 0:10:06.0
+I checked the code, and basically, we have this variable
+
+0:10:06.0 --> 0:10:09.6
+where we hold the last value of fee filter that we ever
+
+0:10:09.6 --> 0:10:10.0
+sent.
+
+0:10:10.0 --> 0:10:12.4
+Because if we ever change the fee filter, then we need to
+
+0:10:12.4 --> 0:10:14.0
+resend the message to everyone.
+
+0:10:14.0 --> 0:10:17.0
+And we initialize that to zero.
+
+0:10:17.0 --> 0:10:21.3
+So, if we say, "Oh, no min-related_x_fee" in the code, it's
+
+0:10:21.3 --> 0:10:26.0
+as if we already send that message, and it gets never sent.
+
+0:10:26.0 --> 0:10:29.0
+I tried quickly yesterday with the functional framework.
+
+0:10:29.0 --> 0:10:34.0
+Yeah, and I think that was so interesting, because on IPv4,
+
+0:10:34.0 --> 0:10:38.0
+it's about 20% of nodes that didn't send a fee filter.
+
+0:10:38.0 --> 0:10:42.8
+And, I mean, the only explanation that I can think of is
+
+0:10:42.8 --> 0:10:47.0
+the spy nodes, because I don't know why, like, a normal
+
+0:10:47.0 --> 0:10:48.0
+user would say,
+
+0:10:48.0 --> 0:10:51.3
+"No, I will accept any transaction, doesn't matter the fee
+
+0:10:51.3 --> 0:10:52.0
+rate."
+
+0:10:52.0 --> 0:10:53.0
+It's a bit...
+
+0:10:53.0 --> 0:10:56.3
+Maybe, you know, maybe block explorers, that there might be
+
+0:10:56.3 --> 0:11:00.8
+some entities that want to do that, but 20% is a very high
+
+0:11:00.8 --> 0:11:02.0
+percentage.
+
+0:11:02.0 --> 0:11:06.1
+So, the reasoning might be, they set it to zero so that
+
+0:11:06.1 --> 0:11:10.3
+they see every possible transaction, and they decide to spy
+
+0:11:10.3 --> 0:11:11.0
+on ClearNet,
+
+0:11:11.0 --> 0:11:14.6
+because they can gather way more information compared to
+
+0:11:14.6 --> 0:11:18.0
+privacy networks, such as Tor and I2P.
+
+0:11:18.0 --> 0:11:21.2
+Because usually, if you are, let's say, a surveillance
+
+0:11:21.2 --> 0:11:24.1
+company, what you want to know, you want to link a
+
+0:11:24.1 --> 0:11:27.0
+transaction to an IP address.
+
+0:11:27.0 --> 0:11:30.8
+Because then, it's relatively easy to link an IP address to
+
+0:11:30.8 --> 0:11:32.0
+a real person.
+
+0:11:32.0 --> 0:11:35.5
+In a lot of jurisdictions, your IOSP needs to have your
+
+0:11:35.5 --> 0:11:36.0
+data.
+
+0:11:36.0 --> 0:11:41.2
+So, yeah, you run it on ClearNet for that, because then you
+
+0:11:41.2 --> 0:11:45.0
+can try to link the actual IP address to the transaction.
+
+0:11:45.0 --> 0:11:49.7
+And also because it's quite timely, as in you don't have
+
+0:11:49.7 --> 0:11:54.0
+all the delays that you might have on privacy networks,
+
+0:11:54.0 --> 0:11:57.2
+that might make it a bit harder to understand where a
+
+0:11:57.2 --> 0:11:59.0
+transaction comes from.
+
+0:11:59.0 --> 0:12:02.4
+Yeah, there are certainly some spy nodes, but also, I think
+
+0:12:02.4 --> 0:12:06.5
+that some of the Lite client implementations might just not
+
+0:12:06.5 --> 0:12:08.0
+send a fee rate filter.
+
+0:12:08.0 --> 0:12:13.0
+So, I didn't check that, but when I was looking at my node,
+
+0:12:13.0 --> 0:12:22.3
+I had 125 peers, and I believe only 60 of them I identified
+
+0:12:22.3 --> 0:12:25.0
+as Bitcoin Core peers.
+
+0:12:25.0 --> 0:12:31.7
+And so, the other 60, 65, a lot of them were BTC wire,
+
+0:12:31.7 --> 0:12:34.0
+which I think is BTCD.
+
+0:12:34.0 --> 0:12:40.0
+And there were some other Bitcoin J based clients.
+
+0:12:40.0 --> 0:12:43.2
+I would imagine that some of them might not send a fee rate
+
+0:12:43.2 --> 0:12:44.0
+filter.
+
+0:12:44.0 --> 0:12:47.0
+So, it could be a mix of the three things.
+
+0:12:47.0 --> 0:12:52.3
+Spy nodes, Lite clients that do not support this network
+
+0:12:52.3 --> 0:12:56.0
+message, and Bitcoin Core nodes that are set to zero.
+
+0:12:56.0 --> 0:13:00.7
+I think that actually, yes, there's some monitoring
+
+0:13:00.7 --> 0:13:08.0
+services like lock explorers and mempool visualizers.
+
+0:13:08.0 --> 0:13:11.8
+But there's also, I think, a few users, because it's been a
+
+0:13:11.8 --> 0:13:17.0
+configuration option forever, that just sent it to zero.
+
+0:13:17.0 --> 0:13:19.9
+Because they run a big mempool and they want all
+
+0:13:19.9 --> 0:13:23.6
+transactions for, I don't know what reason, but I imagine
+
+0:13:23.6 --> 0:13:26.7
+that setting it to zero would be more likely than some
+
+0:13:26.7 --> 0:13:29.0
+arbitrary higher number.
+
+0:13:29.0 --> 0:13:32.0
+Yeah, yeah, that makes a lot of sense.
+
+0:13:32.0 --> 0:13:35.0
+I didn't think about Lite clients, so thank you.
+
+0:13:35.0 --> 0:13:38.5
+One thing that might be happening on your node, but doesn't
+
+0:13:38.5 --> 0:13:42.8
+happen with my script, is that block relay only connections
+
+0:13:42.8 --> 0:13:45.0
+don't send a fee filter.
+
+0:13:45.0 --> 0:13:48.0
+So, block relay only, my script doesn't have them because I
+
+0:13:48.0 --> 0:13:50.0
+'m simply connecting to everyone.
+
+0:13:50.0 --> 0:13:53.5
+But the connection that your node makes, that are only used
+
+0:13:53.5 --> 0:13:55.0
+to exchange blocks.
+
+0:13:55.0 --> 0:13:58.3
+And those are very useful in the case of someone trying to
+
+0:13:58.3 --> 0:14:00.0
+partition the network.
+
+0:14:00.0 --> 0:14:03.5
+So, yeah, when you have block relay only peers, then you
+
+0:14:03.5 --> 0:14:06.7
+wouldn't see a fee filter because you wouldn't exchange one
+
+0:14:06.7 --> 0:14:07.0
+.
+
+0:14:07.0 --> 0:14:10.0
+You're not exchanging transactions.
+
+0:14:10.0 --> 0:14:11.0
+So, yeah.
+
+0:14:11.0 --> 0:14:12.0
+Right, right.
+
+0:14:12.0 --> 0:14:14.0
+I forgot to mention those.
+
+0:14:14.0 --> 0:14:16.0
+So, we have four explanations now.
+
+0:14:16.0 --> 0:14:17.0
+Yeah, yeah.
+
+0:14:17.0 --> 0:14:22.5
+Daniela, talk about this fee filter value that you saw that
+
+0:14:22.5 --> 0:14:26.0
+was 9,170,997.
+
+0:14:26.0 --> 0:14:27.0
+Yeah, yeah.
+
+0:14:27.0 --> 0:14:28.0
+So, that's filter value.
+
+0:14:28.0 --> 0:14:31.7
+I spent hours debugging it because I was so sure I had a
+
+0:14:31.7 --> 0:14:36.0
+problem in my script somewhere because it made no sense.
+
+0:14:36.0 --> 0:14:39.2
+And then I decided to simply post on Delving and find if
+
+0:14:39.2 --> 0:14:41.0
+someone had an explanation.
+
+0:14:41.0 --> 0:14:45.0
+And the developer 0xB10C had one.
+
+0:14:45.0 --> 0:14:48.0
+So, when a node is in initial block download, they're
+
+0:14:48.0 --> 0:14:52.6
+trying to catch up and download all the blocks from the
+
+0:14:52.6 --> 0:14:53.0
+network.
+
+0:14:53.0 --> 0:14:57.4
+So, what they see is they, what they do is they set the fee
+
+0:14:57.4 --> 0:14:59.7
+filter to a really high number to basically say to their
+
+0:14:59.7 --> 0:15:02.0
+peers, hey, I don't want any transactions.
+
+0:15:02.0 --> 0:15:05.0
+I'm stuck trying to sink blocks.
+
+0:15:05.0 --> 0:15:08.0
+I don't care about transactions right now.
+
+0:15:08.0 --> 0:15:12.7
+And on top of that, what Bitcoin Core does is there's a
+
+0:15:12.7 --> 0:15:15.0
+structure to round fee rates.
+
+0:15:15.0 --> 0:15:19.7
+So, if I set my fee rate to a very unlike and quirky number
+
+0:15:19.7 --> 0:15:25.2
+, Bitcoin Core will still round it a little bit to get into
+
+0:15:25.2 --> 0:15:29.0
+buckets basically to prevent some fingerprinting attacks.
+
+0:15:29.0 --> 0:15:33.7
+So, basically, Bitcoin Core would set the fee filter to a
+
+0:15:33.7 --> 0:15:38.0
+very high number, which is 10,000 SATS Vbyte.
+
+0:15:38.0 --> 0:15:42.7
+And then the structure that would round the fee rate would
+
+0:15:42.7 --> 0:15:46.9
+round it to that weird number you said, which is about 9,
+
+0:15:46.9 --> 0:15:49.0
+000 SATS Vbyte.
+
+0:15:50.0 --> 0:15:52.7
+So, yeah, that's why I saw so many nodes that had that
+
+0:15:52.7 --> 0:15:57.0
+specific number that seemed really, really specific.
+
+0:15:57.0 --> 0:16:00.8
+And then when those nodes get out of IBD, they will send a
+
+0:16:00.8 --> 0:16:04.6
+new fee filter to their peers saying, okay, now I'm caught
+
+0:16:04.6 --> 0:16:05.0
+up.
+
+0:16:05.0 --> 0:16:08.0
+I'm waiting for new blocks, but I'm also okay with relaying
+
+0:16:08.0 --> 0:16:09.0
+transactions.
+
+0:16:09.0 --> 0:16:11.0
+And so, they will lower that fee filter.
+
+0:16:12.0 --> 0:16:14.3
+So, there's not a mechanism to say, hey, don't send me
+
+0:16:14.3 --> 0:16:16.0
+transactions right now.
+
+0:16:16.0 --> 0:16:19.7
+So, Bitcoin Core is using the fee filter as a way to
+
+0:16:19.7 --> 0:16:24.5
+essentially achieve that, which is set the fee filter so
+
+0:16:24.5 --> 0:16:26.0
+high that basically no transaction.
+
+0:16:26.0 --> 0:16:29.5
+Basically, no transactions are going to come through
+
+0:16:29.5 --> 0:16:32.5
+because they're busy processing blocks and don't want to
+
+0:16:32.5 --> 0:16:36.0
+worry about processing transactions right now.
+
+0:16:36.0 --> 0:16:37.0
+Exactly. Exactly.
+
+0:16:37.0 --> 0:16:40.9
+And from my understanding, the fee filter message is more
+
+0:16:40.9 --> 0:16:43.0
+of a gentleman agreement.
+
+0:16:43.0 --> 0:16:45.8
+Because if I send a fee filter and I say, don't send me
+
+0:16:45.8 --> 0:16:49.2
+transactions lower than this fee rate, and then you don't
+
+0:16:49.2 --> 0:16:51.4
+do it and you send it anyways, even low fee rate
+
+0:16:51.4 --> 0:16:54.0
+transactions, that's not a protocol violation.
+
+0:16:54.0 --> 0:16:55.0
+I don't know exactly why.
+
+0:16:55.0 --> 0:16:58.7
+Maybe it's because in this way, you could be compatible
+
+0:16:58.7 --> 0:17:02.0
+with older clients that wouldn't know the message.
+
+0:17:02.0 --> 0:17:03.0
+I'm not sure though.
+
+0:17:03.0 --> 0:17:07.0
+So, yeah, it's more of a, please don't do that.
+
+0:17:07.0 --> 0:17:10.0
+But if you do, I'm not going to punish you as a peer.
+
+0:17:10.0 --> 0:17:13.0
+Yeah, I would imagine that if the counterparty doesn't
+
+0:17:13.0 --> 0:17:18.3
+understand the fee rate filter, they would just behave
+
+0:17:18.3 --> 0:17:23.0
+however they behave and send you stuff.
+
+0:17:23.0 --> 0:17:26.0
+Maybe one last addition to the topic.
+
+0:17:26.0 --> 0:17:30.7
+You mentioned that at some points, the minrelay TX fee
+
+0:17:30.7 --> 0:17:35.2
+filter might be, sorry, the fee filter message might be
+
+0:17:35.2 --> 0:17:37.0
+sent to increase it.
+
+0:17:37.0 --> 0:17:40.6
+It just happens, of course, when the mempool runs full and
+
+0:17:40.6 --> 0:17:42.0
+we start evicting.
+
+0:17:42.0 --> 0:17:47.1
+So when we evict from the mempool, we increase the fee
+
+0:17:47.1 --> 0:17:52.2
+filter to one set, sorry, one incremental relay TX fee more
+
+0:17:52.2 --> 0:17:54.0
+than what we just evicted.
+
+0:17:54.0 --> 0:17:57.7
+So we wouldn't just add back exactly what we kicked out the
+
+0:17:57.7 --> 0:17:59.0
+moment before.
+
+0:17:59.0 --> 0:18:03.1
+So that's basically all that's to be said about that fee
+
+0:18:03.1 --> 0:18:05.0
+rate filter message.
+
+0:18:05.0 --> 0:18:08.0
+Oh, I didn't know about that. Nice.
+
+0:18:08.0 --> 0:18:11.1
+Daniela, anything else that you would call out for the
+
+0:18:11.1 --> 0:18:14.0
+audience or next steps or anything like that?
+
+0:18:14.0 --> 0:18:16.0
+Or just check out your research on delving?
+
+0:18:16.0 --> 0:18:19.0
+I think, yeah, we pretty much covered everything.
+
+0:18:19.0 --> 0:18:22.7
+I have to say this particular area of the code is one that
+
+0:18:22.7 --> 0:18:25.0
+I haven't explored that much.
+
+0:18:25.0 --> 0:18:28.6
+So there might be a lot of, you know, mistakes or things
+
+0:18:28.6 --> 0:18:31.0
+that I'm learning along the way.
+
+0:18:31.0 --> 0:18:36.0
+So definitely if you have any comment which might be, hey,
+
+0:18:36.0 --> 0:18:38.0
+Daniela, you got this and that wrong.
+
+0:18:38.0 --> 0:18:40.0
+Let me know because I'd love to learn more.
+
+0:18:40.0 --> 0:18:42.0
+Daniela, thanks for taking the time to join us.
+
+0:18:42.0 --> 0:18:43.0
+Have a good rest of your day.
+
+0:18:43.0 --> 0:18:47.0
+Awesome. Thank you. And chat soon and see you soon.
+
+0:18:47.0 --> 0:18:48.0
+Bye bye.
+
+0:18:50.0 --> 0:18:54.7
+The next news item titled Eclair vulnerability and all the
+
+0:18:54.7 --> 0:18:59.3
+lightning implementations shake in their boots as we bring
+
+0:18:59.3 --> 0:19:00.0
+on Matt Morehouse.
+
+0:19:00.0 --> 0:19:03.3
+Matt, you posted to Delving Bitcoin a copy of the
+
+0:19:03.3 --> 0:19:06.8
+disclosure that you made on your blog of a critical
+
+0:19:06.8 --> 0:19:10.0
+vulnerability in older versions of Eclair.
+
+0:19:10.0 --> 0:19:13.0
+I think it was 0.11 and below.
+
+0:19:13.0 --> 0:19:16.0
+What did you find and how did you find it?
+
+0:19:16.0 --> 0:19:19.0
+Yep. It's 0.11.0 and below.
+
+0:19:19.0 --> 0:19:24.4
+And basically, Eclair would fail to extract a pre-image
+
+0:19:24.4 --> 0:19:27.0
+from an on-chain transaction.
+
+0:19:27.0 --> 0:19:30.4
+And as a result, they wouldn't be able to claim the
+
+0:19:30.4 --> 0:19:35.0
+corresponding HTLC from the upstream node and they would
+
+0:19:35.0 --> 0:19:38.0
+end up losing the full value of that HTLC.
+
+0:19:38.0 --> 0:19:44.0
+So this is a risk to losing your funds.
+
+0:19:44.0 --> 0:19:48.7
+And so you definitely want to be upgrading to the 0.12.0 or
+
+0:19:48.7 --> 0:19:49.0
+newer.
+
+0:19:49.0 --> 0:19:53.0
+There's also 0.13.0 that came out recently.
+
+0:19:53.0 --> 0:20:00.6
+And so basically, the way this vulnerability works is in
+
+0:20:00.6 --> 0:20:05.6
+Lightning, payments are routed across the network with a
+
+0:20:05.6 --> 0:20:10.0
+chain of hash time lock contracts or HTLCs.
+
+0:20:10.0 --> 0:20:13.9
+And so this chain will propagate starting from the sender
+
+0:20:13.9 --> 0:20:18.2
+of the payment and it will get passed to the next node in
+
+0:20:18.2 --> 0:20:21.7
+the chain, who will set up an HTLC with the next node and
+
+0:20:21.7 --> 0:20:24.0
+so on until it gets to the receiver.
+
+0:20:24.0 --> 0:20:28.8
+And then once the receiver has their HTLC set up, then they
+
+0:20:28.8 --> 0:20:33.5
+reveal the pre-image to that HTLC, which unlocks the funds
+
+0:20:33.5 --> 0:20:37.0
+and allows them to be paid by the node before then.
+
+0:20:37.0 --> 0:20:41.7
+But then this pre-image propagates backwards to the sending
+
+0:20:41.7 --> 0:20:42.0
+node.
+
+0:20:42.0 --> 0:20:45.2
+So each node in turn will pass the pre-image to the node
+
+0:20:45.2 --> 0:20:49.0
+before them to unlock their funds from the upstream HTLC.
+
+0:20:50.0 --> 0:20:53.3
+Once this pre-image makes its way all the way back to the
+
+0:20:53.3 --> 0:20:57.8
+sender, then the entire payment is complete and the sender
+
+0:20:57.8 --> 0:20:59.0
+has their proof.
+
+0:20:59.0 --> 0:21:02.0
+The pre-image is their proof that they made the payment.
+
+0:21:02.0 --> 0:21:06.0
+And normally this all happens off-chain.
+
+0:21:06.0 --> 0:21:10.7
+So these nodes are just sending pre-images directly to each
+
+0:21:10.7 --> 0:21:15.0
+other and negotiating updates to their channel state.
+
+0:21:15.0 --> 0:21:20.1
+But if any channel on that chain ends up being forced
+
+0:21:20.1 --> 0:21:24.9
+closed before the HTLC is resolved, then these contracts
+
+0:21:24.9 --> 0:21:27.0
+get resolved on-chain.
+
+0:21:27.0 --> 0:21:30.0
+And this is why it's very important that every Lightning
+
+0:21:30.0 --> 0:21:33.3
+node is monitoring the blockchain so that they can
+
+0:21:33.3 --> 0:21:38.0
+recognize when these HTLCs get settled in an on-chain
+
+0:21:38.0 --> 0:21:40.0
+transaction.
+
+0:21:40.0 --> 0:21:43.7
+They can extract the pre-image and claim their upstream
+
+0:21:43.7 --> 0:21:45.0
+funds using it.
+
+0:21:45.0 --> 0:21:50.8
+And this is where Eclair had a big problem where in certain
+
+0:21:50.8 --> 0:21:54.9
+edge cases, they wouldn't actually notice or they wouldn't
+
+0:21:54.9 --> 0:21:57.0
+correctly identify these pre-images.
+
+0:21:57.0 --> 0:22:02.0
+And so they could end up losing these HTLCs.
+
+0:22:02.0 --> 0:22:06.7
+And it's a little subtle, a little subtle how this
+
+0:22:06.7 --> 0:22:11.4
+vulnerability existed, but kind of a simple way to explain
+
+0:22:11.4 --> 0:22:16.0
+it is there's multiple states in a Lightning channel.
+
+0:22:16.0 --> 0:22:19.5
+So you have your local node state, which is your commitment
+
+0:22:19.5 --> 0:22:23.0
+transaction that may have a certain number of HTLCs on it.
+
+0:22:23.0 --> 0:22:26.5
+And then there's the remote state that may have slightly
+
+0:22:26.5 --> 0:22:30.6
+different HTLCs just because you haven't synced your states
+
+0:22:30.6 --> 0:22:31.0
+yet.
+
+0:22:31.0 --> 0:22:38.9
+So during the process of updating the state, there's always
+
+0:22:38.9 --> 0:22:44.4
+this asynchronous aspect to it where the commitments, the
+
+0:22:44.4 --> 0:22:46.4
+local and the remote commitments can get a little bit out
+
+0:22:46.4 --> 0:22:47.0
+of sync.
+
+0:22:47.0 --> 0:22:51.1
+And so Eclair would only look at HTLCs that were in its
+
+0:22:51.1 --> 0:22:54.0
+local commitment transaction.
+
+0:22:54.0 --> 0:22:58.9
+And so when they saw anything that looked like a pre-image
+
+0:22:58.9 --> 0:23:03.7
+on-chain, they would say, "Do I know an HTLC that this pre-
+
+0:23:03.7 --> 0:23:06.0
+image would satisfy?"
+
+0:23:06.0 --> 0:23:09.5
+And so they would look at their local commitment and they'd
+
+0:23:09.5 --> 0:23:14.0
+be like, "No, this pre-image doesn't matter to me."
+
+0:23:14.0 --> 0:23:15.0
+And then ignore it.
+
+0:23:16.0 --> 0:23:19.0
+But if that pre-image was in their channel counterparty's
+
+0:23:19.0 --> 0:23:22.7
+commitment transaction and not theirs, then that actually
+
+0:23:22.7 --> 0:23:25.0
+was an important pre-image that they would ignore.
+
+0:23:26.0 --> 0:23:31.1
+And so an attacker could do this on purpose where they
+
+0:23:31.1 --> 0:23:36.6
+would create a certain state so that their commitment
+
+0:23:36.6 --> 0:23:41.0
+transaction would have an extra HTLC that Eclair would not.
+
+0:23:42.0 --> 0:23:44.0
+And then they would be able to steal that HTLC whenever
+
+0:23:44.0 --> 0:23:45.0
+they wanted.
+
+0:23:46.0 --> 0:23:47.0
+So that's the vulnerability.
+
+0:23:47.0 --> 0:23:52.0
+And again, it's important to update to the 0.12.0 or newer.
+
+0:23:52.0 --> 0:23:57.0
+So basically, as the HTLC is built up and sent through the
+
+0:23:57.0 --> 0:24:00.0
+network, all the commitment transactions get updated.
+
+0:24:01.0 --> 0:24:05.0
+And as it's being rolled back, there is this intermediate
+
+0:24:05.0 --> 0:24:08.8
+state where one side has already given up on the old
+
+0:24:08.8 --> 0:24:11.0
+channel state, but the other one hasn't yet.
+
+0:24:12.0 --> 0:24:15.2
+And they, at that point, deleted the HTLCs from their
+
+0:24:15.2 --> 0:24:18.4
+database, but should have kept it until the other side had
+
+0:24:18.4 --> 0:24:21.0
+also rescinded the old commitment transaction.
+
+0:24:21.0 --> 0:24:22.0
+Is that basically it?
+
+0:24:22.0 --> 0:24:26.0
+Yep, that's the general idea.
+
+0:24:26.0 --> 0:24:31.5
+So the, again, it gets a little subtle, but the attacker
+
+0:24:31.5 --> 0:24:36.7
+would basically tell the Eclair node that I want to fail
+
+0:24:36.7 --> 0:24:38.0
+this HTLC.
+
+0:24:39.0 --> 0:24:41.0
+And then the Eclair node would be like, sounds good.
+
+0:24:41.0 --> 0:24:43.0
+And they would delete it from their commitment transaction.
+
+0:24:44.0 --> 0:24:47.4
+But the attacker still hadn't revoked its previous
+
+0:24:47.4 --> 0:24:50.0
+commitment that still had the HTLC.
+
+0:24:51.0 --> 0:24:54.0
+And so then they could broadcast that old one that still
+
+0:24:54.0 --> 0:24:57.0
+had the HTLC and Eclair wouldn't notice, wouldn't notice
+
+0:24:57.0 --> 0:25:00.2
+the pre-image for it and would end up losing the value of
+
+0:25:00.2 --> 0:25:01.0
+that HTLC.
+
+0:25:03.0 --> 0:25:04.0
+That's a really nice catch.
+
+0:25:04.0 --> 0:25:07.0
+Matt, it sounds like you discovered this in just speaking
+
+0:25:07.0 --> 0:25:09.0
+with TBAST, who works on Eclair.
+
+0:25:09.0 --> 0:25:11.7
+You guys were chatting and then this kind of fell out of it
+
+0:25:11.7 --> 0:25:12.0
+.
+
+0:25:12.0 --> 0:25:16.0
+Yeah, this was very lucky, I guess.
+
+0:25:16.0 --> 0:25:22.6
+Bastion and I were talking about the LND excessive failback
+
+0:25:22.6 --> 0:25:27.0
+vulnerability from six months ago.
+
+0:25:28.0 --> 0:25:30.3
+And we were, I was just wanting to make sure that Eclair
+
+0:25:30.3 --> 0:25:32.9
+didn't have a similar vulnerability and that Eclair was
+
+0:25:32.9 --> 0:25:34.0
+handling it right.
+
+0:25:35.0 --> 0:25:37.7
+And while we were discussing that, Bastion basically
+
+0:25:37.7 --> 0:25:42.4
+pointed to this code and said, this is pretty tricky, but I
+
+0:25:42.4 --> 0:25:45.0
+'m pretty sure the comment here is correct.
+
+0:25:45.0 --> 0:25:46.0
+So it should be safe.
+
+0:25:47.0 --> 0:25:50.0
+But if you have time, please look at it.
+
+0:25:50.0 --> 0:25:54.0
+So I looked at it and after thinking for a few minutes, I'm
+
+0:25:54.0 --> 0:25:57.0
+like, this just doesn't look right.
+
+0:25:57.0 --> 0:26:01.1
+And so we discussed some more and found that it was in fact
+
+0:26:01.1 --> 0:26:03.0
+a true vulnerability.
+
+0:26:03.0 --> 0:26:07.1
+And I'm very thankful that Bastion pointed to that code or
+
+0:26:07.1 --> 0:26:09.0
+else I would have never looked at it.
+
+0:26:09.0 --> 0:26:14.0
+It sounds like some of the reaction on the Eclair side is
+
+0:26:14.0 --> 0:26:17.5
+appropriate in that, I think you mentioned this in your
+
+0:26:17.5 --> 0:26:20.6
+write up and I've also maybe seen it elsewhere, that they
+
+0:26:20.6 --> 0:26:23.6
+'re sort of shoring up a lot of their testing and sort of
+
+0:26:23.6 --> 0:26:25.0
+increasing coverage.
+
+0:26:25.0 --> 0:26:28.2
+I know that's something that you've advocated for across
+
+0:26:28.2 --> 0:26:30.0
+implementations previously.
+
+0:26:30.0 --> 0:26:33.7
+Yeah, I've been very happy to hear that they've been taking
+
+0:26:33.7 --> 0:26:35.0
+this seriously.
+
+0:26:35.0 --> 0:26:39.6
+I'd like to see all implementations really doing a similar
+
+0:26:39.6 --> 0:26:40.0
+thing.
+
+0:26:40.0 --> 0:26:45.0
+So basically, after after they fixed this vulnerability,
+
+0:26:45.0 --> 0:26:47.6
+they added a full test suite, not just covering this
+
+0:26:47.6 --> 0:26:51.7
+vulnerability, but looking at all the possible ways they
+
+0:26:51.7 --> 0:26:55.1
+could think of that something weird could happen when you
+
+0:26:55.1 --> 0:26:56.0
+'re handling a force closed.
+
+0:26:56.0 --> 0:26:59.5
+And, you know, trying to make sure the funds are safe in
+
+0:26:59.5 --> 0:27:01.0
+all those scenarios.
+
+0:27:01.0 --> 0:27:07.1
+And Bastion also said that they're now also regularly re-
+
+0:27:07.1 --> 0:27:11.0
+auditing this tricky piece of code.
+
+0:27:11.0 --> 0:27:14.2
+And I think that's very important because many
+
+0:27:14.2 --> 0:27:17.5
+vulnerabilities that I've reported in the past and other
+
+0:27:17.5 --> 0:27:20.0
+implementations are in a similar area of code.
+
+0:27:20.0 --> 0:27:23.0
+And this is very important piece of code to get right.
+
+0:27:23.0 --> 0:27:27.1
+And so I really think it's setting a pretty good example
+
+0:27:27.1 --> 0:27:32.2
+that I'd like all implementations to consider regularly aud
+
+0:27:32.2 --> 0:27:37.0
+iting, you know, thoroughly testing and especially these
+
+0:27:37.0 --> 0:27:39.0
+very important pieces of code.
+
+0:27:39.0 --> 0:27:41.0
+Well, great find, Matt.
+
+0:27:41.0 --> 0:27:43.0
+Murch, I don't know if you have any other questions.
+
+0:27:43.0 --> 0:27:44.0
+No?
+
+0:27:44.0 --> 0:27:45.0
+All right.
+
+0:27:45.0 --> 0:27:47.0
+Well, thanks for joining us, Matt.
+
+0:27:47.0 --> 0:27:50.0
+Great work as always.
+
+0:27:50.0 --> 0:27:54.9
+Always fortunate to not have to worry about the Lightning
+
+0:27:54.9 --> 0:27:57.0
+implementation stuff.
+
+0:27:57.0 --> 0:28:00.0
+You're finding lots of vulnerabilities.
+
+0:28:00.0 --> 0:28:03.5
+It's a blessing and a curse that you're joining the show so
+
+0:28:03.5 --> 0:28:04.0
+much.
+
+0:28:04.0 --> 0:28:07.0
+Obviously, it's great that you're talking about this work,
+
+0:28:07.0 --> 0:28:09.7
+but it's a little bit unfortunate that these keep happening
+
+0:28:09.7 --> 0:28:10.0
+.
+
+0:28:10.0 --> 0:28:13.6
+But hopefully folks take the route that Eclair's taking
+
+0:28:13.6 --> 0:28:16.0
+here and are shoring up their testing.
+
+0:28:16.0 --> 0:28:18.0
+And we have you on less and less, Matt.
+
+0:28:18.0 --> 0:28:19.0
+Yeah, that would be great.
+
+0:28:19.0 --> 0:28:21.0
+I hope I don't have to keep coming out all the time.
+
+0:28:21.0 --> 0:28:22.0
+All right.
+
+0:28:22.0 --> 0:28:23.0
+Thanks for joining us, Matt.
+
+0:28:23.0 --> 0:28:24.0
+Have a good rest of your day.
+
+0:28:24.0 --> 0:28:25.0
+Thanks.
+
+0:28:25.0 --> 0:28:26.0
+See ya.
+
+0:28:26.0 --> 0:28:29.7
+We're moving to our monthly segment from the Stack Exchange
+
+0:28:29.7 --> 0:28:30.0
+.
+
+0:28:30.0 --> 0:28:34.7
+We have a dozen questions this week after I think a light
+
+0:28:34.7 --> 0:28:38.0
+week, the month or the month prior.
+
+0:28:38.0 --> 0:28:41.0
+There's a bunch of questions around Op Return.
+
+0:28:41.0 --> 0:28:44.1
+A lot of these were the same person, but I do think they're
+
+0:28:44.1 --> 0:28:49.0
+topics that are actively being discussed in the community.
+
+0:28:49.0 --> 0:28:53.1
+So it might make sense to just do, I'll do a quick framing
+
+0:28:53.1 --> 0:28:55.0
+of the, how we got here.
+
+0:28:55.0 --> 0:28:57.6
+And then some of these are going to be philosophical and
+
+0:28:57.6 --> 0:29:00.0
+some of these are going to be more in the weeds.
+
+0:29:00.0 --> 0:29:02.1
+But I think having maybe a big picture for the audience
+
+0:29:02.1 --> 0:29:03.0
+might be helpful.
+
+0:29:03.0 --> 0:29:09.2
+So as a reminder, in 2014, Op Return was sort of designated
+
+0:29:09.2 --> 0:29:13.3
+a less abusive place to put arbitrary data compared to what
+
+0:29:13.3 --> 0:29:15.0
+people were putting elsewhere.
+
+0:29:15.0 --> 0:29:20.0
+So that was designated, hey, put your stuff here.
+
+0:29:20.0 --> 0:29:24.1
+Since Bitcoin has arbitrary scripting capabilities, that
+
+0:29:24.1 --> 0:29:27.1
+means there's essentially an infinite number of schemes or
+
+0:29:27.1 --> 0:29:30.0
+ways that people can put arbitrary data into it.
+
+0:29:30.0 --> 0:29:33.5
+So designating sort of this Op Return was sort of a way to
+
+0:29:33.5 --> 0:29:36.0
+say, okay, just do it over here.
+
+0:29:36.0 --> 0:29:40.0
+Lo and behold, in 2023, one of those other of the infinite
+
+0:29:40.0 --> 0:29:43.6
+schemes that could be contrived was contrived and rolled
+
+0:29:43.6 --> 0:29:45.0
+out and got popular.
+
+0:29:45.0 --> 0:29:47.0
+That would be inscriptions.
+
+0:29:47.0 --> 0:29:51.7
+And since that scheme used witness data, it was both
+
+0:29:51.7 --> 0:29:56.0
+cheaper and had higher capacity than Op Return.
+
+0:29:56.0 --> 0:30:01.2
+So with inscriptions both available and popular, the
+
+0:30:01.2 --> 0:30:05.0
+existing 80 byte default limit in Bitcoin Core for Op
+
+0:30:05.0 --> 0:30:08.0
+Return was, let's say, outdated.
+
+0:30:08.0 --> 0:30:09.0
+But maybe not just outdated.
+
+0:30:09.0 --> 0:30:13.1
+It was actually creating the exact malincentive it set out
+
+0:30:13.1 --> 0:30:19.6
+to avoid since the limit incentivized then the use of fake
+
+0:30:19.6 --> 0:30:22.0
+public keys or other more harmful methods for storing data,
+
+0:30:22.0 --> 0:30:26.3
+which was especially true for the range of data between 80
+
+0:30:26.3 --> 0:30:28.0
+bytes and 143 bytes.
+
+0:30:28.0 --> 0:30:29.0
+I think that's right, Merch.
+
+0:30:29.0 --> 0:30:31.0
+I think you've done research on this.
+
+0:30:31.0 --> 0:30:34.7
+For larger than 143 byte sizes, inscriptions is actually
+
+0:30:34.7 --> 0:30:38.6
+cheaper if your goal is strictly to get arbitrary data into
+
+0:30:38.6 --> 0:30:40.0
+Bitcoin somehow.
+
+0:30:40.0 --> 0:30:46.4
+And for the 80 to 143 byte range, people where you just got
+
+0:30:46.4 --> 0:30:49.6
+to be used fake public keys as a way to bridge that gap in
+
+0:30:49.6 --> 0:30:52.0
+that range from the 80 to 143.
+
+0:30:52.0 --> 0:30:56.6
+So becoming aware of that malincentive through discussions
+
+0:30:56.6 --> 0:31:00.0
+with protocol working around that Op Return limit.
+
+0:31:00.0 --> 0:31:03.8
+Core developers have now raised the Op Return limit to
+
+0:31:03.8 --> 0:31:06.0
+eliminate that malincentive.
+
+0:31:06.0 --> 0:31:09.9
+And the following questions jump into the details around
+
+0:31:09.9 --> 0:31:15.0
+that change, including why not 143, why not 160, et cetera.
+
+0:31:15.0 --> 0:31:17.0
+So we'll jump into the first one here.
+
+0:31:17.0 --> 0:31:20.0
+Merch, anything else that you think would be background?
+
+0:31:20.0 --> 0:31:21.0
+Okay.
+
+0:31:21.0 --> 0:31:22.0
+Okay.
+
+0:31:22.0 --> 0:31:23.0
+First question.
+
+0:31:23.0 --> 0:31:26.8
+Implications of Op Return changes in upcoming Bitcoin Core
+
+0:31:26.8 --> 0:31:28.0
+version 30.
+
+0:31:28.0 --> 0:31:33.0
+And Peter Wola answered this one.
+
+0:31:33.0 --> 0:31:37.7
+First echoed the sentiment of the person asking the
+
+0:31:37.7 --> 0:31:41.4
+question, agreeing that, quote, Bitcoin is money, not a
+
+0:31:41.4 --> 0:31:45.8
+storing database, and strictly only monetary data should be
+
+0:31:45.8 --> 0:31:48.0
+on the blockchain, unquote.
+
+0:31:48.0 --> 0:31:52.7
+He went on to point out the folly of relying on on-chain
+
+0:31:52.7 --> 0:31:56.8
+storage for data, including examples of him trying to
+
+0:31:56.8 --> 0:32:00.0
+convince others historically not to do such things.
+
+0:32:00.0 --> 0:32:03.7
+He then points out that little can be done if people choose
+
+0:32:03.7 --> 0:32:07.6
+to do it and miners who are driven by economic incentives
+
+0:32:07.6 --> 0:32:09.0
+choose to include it.
+
+0:32:09.0 --> 0:32:11.3
+He also points out that, quote, data can also be on the
+
+0:32:11.3 --> 0:32:14.0
+other side of the data, quote, data can always be disguised
+
+0:32:14.0 --> 0:32:16.6
+as payments, making attempts to stop or even discourage a
+
+0:32:16.6 --> 0:32:19.2
+cat-and-mouse game, which at best pushes those who pay for
+
+0:32:19.2 --> 0:32:22.0
+those use cases to slightly less efficient techniques.
+
+0:32:22.0 --> 0:32:25.7
+He also points out that given enough economic demand for
+
+0:32:25.7 --> 0:32:29.8
+data storage, nothing prevents submitting transactions
+
+0:32:29.8 --> 0:32:32.0
+directly to willing miners.
+
+0:32:32.0 --> 0:32:44.0
+He then goes on to ask, quote, unquote.
+
+0:32:44.0 --> 0:32:47.2
+If effective, the same mechanism could be used to block
+
+0:32:47.2 --> 0:32:51.0
+undesirable payments while providing a censorship-resistant
+
+0:32:51.0 --> 0:32:54.5
+payment system was the very thing that Bitcoin was designed
+
+0:32:54.5 --> 0:32:56.0
+to enable, unquote.
+
+0:32:56.0 --> 0:32:59.5
+He then gets into commenting on how filtering these kinds
+
+0:32:59.5 --> 0:33:03.0
+of transactions is harmful for mining centralization.
+
+0:33:03.0 --> 0:33:04.0
+He referenced earlier the out-of-band payment.
+
+0:33:04.0 --> 0:33:10.4
+So if the network at large is restrictive to certain types
+
+0:33:10.4 --> 0:33:15.7
+of valid transactions that both the person wanting to
+
+0:33:15.7 --> 0:33:19.2
+transact and buy block space for and the person selling the
+
+0:33:19.2 --> 0:33:23.1
+block space, the miner, if the marketplace, if you will, or
+
+0:33:23.1 --> 0:33:27.1
+the network where all of these transactions are routed is
+
+0:33:27.1 --> 0:33:31.0
+too restrictive, then if with enough motivation, folks will
+
+0:33:31.0 --> 0:33:32.0
+go out of band.
+
+0:33:32.0 --> 0:33:35.5
+And that is things like Slipstream that came out around the
+
+0:33:35.5 --> 0:33:38.8
+same time as the discussion of putting in, I think, an
+
+0:33:38.8 --> 0:33:41.0
+additional photo for inscriptions.
+
+0:33:41.0 --> 0:33:42.0
+It came out.
+
+0:33:42.0 --> 0:33:43.0
+Slipstream came out after that.
+
+0:33:43.0 --> 0:33:47.9
+I think there's a new consortium similarly to do this for
+
+0:33:47.9 --> 0:33:52.3
+potentially BitBM-based data that they've all agreed that
+
+0:33:52.3 --> 0:33:53.0
+they're going to do this.
+
+0:33:53.0 --> 0:33:58.1
+So there's obviously risk there in that small miners cannot
+
+0:33:58.1 --> 0:34:02.0
+participate in those networks, right?
+
+0:34:02.0 --> 0:34:07.7
+A miner that is number 275th largest miner is not going to
+
+0:34:07.7 --> 0:34:11.0
+be having these out-of-band payments routed through them.
+
+0:34:11.0 --> 0:34:15.0
+So the large miners benefit and the small miners don't.
+
+0:34:15.0 --> 0:34:17.0
+So those were my notes from this first item.
+
+0:34:17.0 --> 0:34:18.0
+There's more in there.
+
+0:34:18.0 --> 0:34:19.0
+I thought he did a great write-up.
+
+0:34:19.0 --> 0:34:20.0
+I think people should read it.
+
+0:34:20.0 --> 0:34:21.0
+Mersh?
+
+0:34:21.0 --> 0:34:25.7
+I think I want to double down on why is it harmful for
+
+0:34:25.7 --> 0:34:28.0
+mining decentralization.
+
+0:34:28.0 --> 0:34:33.0
+Let's say there's a couple mining pools, big mining
+
+0:34:33.0 --> 0:34:41.4
+operations that accept large up returns and some new scheme
+
+0:34:41.4 --> 0:34:45.4
+starts up that creates a lot of these large up return
+
+0:34:45.4 --> 0:34:49.5
+transactions that then compete to get only in the block
+
+0:34:49.5 --> 0:34:51.0
+space of those two miners.
+
+0:34:51.0 --> 0:34:54.0
+Let's say those two miners have together 30%.
+
+0:34:54.0 --> 0:35:00.3
+So we get sort of a two-tiered queue for getting into
+
+0:35:00.3 --> 0:35:05.1
+blocks where these large up returns from the scheme are
+
+0:35:05.1 --> 0:35:09.4
+bidding on 30% of the hash rate on the block space of those
+
+0:35:09.4 --> 0:35:13.0
+two miners that include them and see them and everybody
+
+0:35:13.0 --> 0:35:14.0
+else doesn't see them.
+
+0:35:14.0 --> 0:35:18.9
+And that might very quickly if they outbid each other and
+
+0:35:18.9 --> 0:35:24.7
+there's huge demand for it lead to these two mining pools
+
+0:35:24.7 --> 0:35:30.4
+earning several bitcoins more per block in additional fees
+
+0:35:30.4 --> 0:35:33.0
+that other miners just don't see.
+
+0:35:33.0 --> 0:35:40.2
+So if this state were to persist or even for a relatively
+
+0:35:40.2 --> 0:35:45.8
+short time, they would just have more revenue that they can
+
+0:35:45.8 --> 0:35:51.0
+create or convert into more hash rate and thus get a bigger
+
+0:35:51.0 --> 0:35:55.0
+share of the hash rate from this behavior.
+
+0:35:55.0 --> 0:35:59.7
+So if these filters are chipped in the sense that, or if
+
+0:35:59.7 --> 0:36:04.7
+these mempool policies are already being ignored by part of
+
+0:36:04.7 --> 0:36:08.5
+the hash rate and we see very little resistance to when
+
+0:36:08.5 --> 0:36:14.4
+those transactions are being sent, does this a real, does
+
+0:36:14.4 --> 0:36:19.8
+this a likely scenario or not likely, does this an outcome
+
+0:36:19.8 --> 0:36:22.0
+if that scenario comes to pass?
+
+0:36:22.0 --> 0:36:25.0
+And that's not great.
+
+0:36:25.0 --> 0:36:29.9
+And Murch, would you say with the way that the halvings
+
+0:36:29.9 --> 0:36:35.2
+take place that as the subsidy is lowered that transaction
+
+0:36:35.2 --> 0:36:40.4
+selection is going to be more important in the mining space
+
+0:36:40.4 --> 0:36:41.0
+?
+
+0:36:41.0 --> 0:36:44.0
+And so thus having access to higher fee and paying
+
+0:36:44.0 --> 0:36:47.6
+transactions, if you're taking a long term view of Bitcoin
+
+0:36:47.6 --> 0:36:50.8
+is something that we would want to minimize now, but
+
+0:36:50.8 --> 0:36:53.0
+especially for in the future.
+
+0:36:53.0 --> 0:36:54.0
+Yes and no.
+
+0:36:54.0 --> 0:37:01.1
+So first, no, because right now, if blocks are fairly,
+
+0:37:01.1 --> 0:37:06.0
+block spaces, fairly low demanded.
+
+0:37:06.0 --> 0:37:09.6
+We see a lot of blocks recently that have fee rates that
+
+0:37:09.6 --> 0:37:14.4
+are below the previous minimum fee rate, like a third of a
+
+0:37:14.4 --> 0:37:16.0
+set per V byte.
+
+0:37:16.0 --> 0:37:21.9
+And at that fee rates, the fees are a fraction of a percent
+
+0:37:21.9 --> 0:37:25.0
+of the total block reward.
+
+0:37:25.0 --> 0:37:31.1
+And by miners taking this cut in minimum fee recently for
+
+0:37:31.1 --> 0:37:38.4
+unfathomable reasons, they essentially staved off this time
+
+0:37:38.4 --> 0:37:43.2
+when the block reward will consist more of transaction fees
+
+0:37:43.2 --> 0:37:48.0
+rather than just subsidy by another 10 years or so.
+
+0:37:48.0 --> 0:37:58.4
+So if and when these lower fee rates become the new active
+
+0:37:58.4 --> 0:38:01.8
+minimum, they will again be a tiny little portion of the
+
+0:38:01.8 --> 0:38:03.0
+overall block reward.
+
+0:38:03.0 --> 0:38:07.9
+So yes, over time, obviously the block subsidy will
+
+0:38:07.9 --> 0:38:10.0
+continue halving.
+
+0:38:10.0 --> 0:38:15.6
+And if the minimum fee rate remains stable, eventually full
+
+0:38:15.6 --> 0:38:21.0
+blocks will earn more reward in fees than in subsidy.
+
+0:38:21.0 --> 0:38:25.1
+But if miners continue to accept lower fee rates, that
+
+0:38:25.1 --> 0:38:26.0
+might never come to pass.
+
+0:38:26.0 --> 0:38:27.0
+Sure.
+
+0:38:27.0 --> 0:38:31.2
+But if what you were saying previously was that there's
+
+0:38:31.2 --> 0:38:34.9
+risk to out of band payments or some people are saying
+
+0:38:34.9 --> 0:38:38.7
+private mem pools, if there's a risk now to that, isn't the
+
+0:38:38.7 --> 0:38:41.9
+risk only greater when that is a larger percentage of
+
+0:38:41.9 --> 0:38:43.0
+potential revenues?
+
+0:38:43.0 --> 0:38:44.0
+Yes, sure.
+
+0:38:44.0 --> 0:38:45.0
+Yes, sure.
+
+0:38:45.0 --> 0:38:51.7
+I mean, we saw the first blocks where the transaction fees
+
+0:38:51.7 --> 0:38:58.4
+were higher than the subsidy in, I believe that was, was
+
+0:38:58.4 --> 0:39:02.0
+that the first time last year in April?
+
+0:39:02.0 --> 0:39:03.0
+I think so.
+
+0:39:03.0 --> 0:39:04.0
+I think so.
+
+0:39:04.0 --> 0:39:05.0
+Yeah.
+
+0:39:05.0 --> 0:39:06.0
+Yeah.
+
+0:39:06.0 --> 0:39:07.0
+That first block of the new epoch.
+
+0:39:07.0 --> 0:39:11.0
+I think we saw huge transaction fees around Segwit, but
+
+0:39:11.0 --> 0:39:15.1
+they were on the order of 10 Bitcoin and the subsidy was
+
+0:39:15.1 --> 0:39:16.0
+higher then.
+
+0:39:16.0 --> 0:39:19.5
+So, yeah, we've now seen blocks for the first time where
+
+0:39:19.5 --> 0:39:23.6
+the transaction fees contributed more to the reward than
+
+0:39:23.6 --> 0:39:25.0
+the subsidy.
+
+0:39:25.0 --> 0:39:30.1
+And with the subsidy shrinking, if miners, sorry, if the
+
+0:39:30.1 --> 0:39:35.2
+network chooses to bid to that level again, obviously as
+
+0:39:35.2 --> 0:39:40.0
+subsidy goes down, fees will take an even bigger relative
+
+0:39:40.0 --> 0:39:42.0
+proportion of the reward.
+
+0:39:42.0 --> 0:39:45.8
+But with the minimum fee rate going down, the incremental
+
+0:39:45.8 --> 0:39:48.0
+relay fee rate also went down.
+
+0:39:48.0 --> 0:39:51.2
+So I think the burstiness of fee rates was also
+
+0:39:51.2 --> 0:39:55.0
+significantly reduced by the recent fee rate cut.
+
+0:39:55.0 --> 0:40:00.0
+So, I don't know, might be a little further off again.
+
+0:40:00.0 --> 0:40:03.1
+I don't remember if we touch on this later, but I'll bring
+
+0:40:03.1 --> 0:40:04.0
+it up here.
+
+0:40:04.0 --> 0:40:09.4
+Merch, I've seen people say, hey, you know, Bitcoin Core
+
+0:40:09.4 --> 0:40:14.8
+developers are uncapping this because they think people are
+
+0:40:14.8 --> 0:40:20.0
+going to use that instead of the inscription scheme.
+
+0:40:20.0 --> 0:40:24.0
+And I don't think that that's true, right?
+
+0:40:24.0 --> 0:40:26.8
+I think in some cases we mentioned that range of bytes and
+
+0:40:26.8 --> 0:40:29.5
+maybe there's something a little bit more and maybe some
+
+0:40:29.5 --> 0:40:32.4
+protocols required to be in the output as opposed to the
+
+0:40:32.4 --> 0:40:34.0
+input or in witness data.
+
+0:40:34.0 --> 0:40:40.0
+But I don't think the stance of core developers is that,
+
+0:40:40.0 --> 0:40:43.5
+hey, uncap this, put it here, even though it's more
+
+0:40:43.5 --> 0:40:47.0
+expensive and there's less capacity, right?
+
+0:40:47.0 --> 0:40:48.0
+That's not an anticipation.
+
+0:40:48.0 --> 0:40:53.0
+I would say that charitably that's a misunderstanding.
+
+0:40:53.0 --> 0:40:57.7
+But I think that it's also been brought up much more often
+
+0:40:57.7 --> 0:41:01.0
+than a misunderstanding would be.
+
+0:41:01.0 --> 0:41:06.7
+I think the motivation was very explicitly that for people
+
+0:41:06.7 --> 0:41:10.9
+that want to put data into outputs, it would be overall
+
+0:41:10.9 --> 0:41:15.3
+preferable if they put it into up return outputs, then into
+
+0:41:15.3 --> 0:41:16.0
+payment outputs.
+
+0:41:16.0 --> 0:41:20.1
+As we discussed already, inscriptions are cheaper for
+
+0:41:20.1 --> 0:41:22.0
+larger data payloads.
+
+0:41:22.0 --> 0:41:29.6
+And it's somewhere in the range to 143 or 160 bytes or so
+
+0:41:29.6 --> 0:41:33.8
+where up return is cheaper or similarly expensive as ins
+
+0:41:33.8 --> 0:41:35.0
+criptions.
+
+0:41:35.0 --> 0:41:37.0
+And then you save a second transaction.
+
+0:41:37.0 --> 0:41:39.8
+So it might be attractive around that or even a little
+
+0:41:39.8 --> 0:41:41.0
+higher than that.
+
+0:41:41.0 --> 0:41:47.4
+So it doesn't seem likely at all to me that people that
+
+0:41:47.4 --> 0:41:53.6
+have already built tooling for inscriptions and that are
+
+0:41:53.6 --> 0:41:58.5
+happy with the inscription mechanism would retool in order
+
+0:41:58.5 --> 0:42:02.7
+to use a more expensive mechanism for putting data payloads
+
+0:42:02.7 --> 0:42:03.0
+.
+
+0:42:03.0 --> 0:42:07.8
+So I find that the expectation that people would use up
+
+0:42:07.8 --> 0:42:13.0
+return over inscriptions is completely misplaced.
+
+0:42:13.0 --> 0:42:15.0
+Moving to the second question, which we sort of touched on.
+
+0:42:15.0 --> 0:42:18.3
+If up return relay limits are ineffective, why remove the
+
+0:42:18.3 --> 0:42:21.8
+safeguard instead of keeping it as a default discouragement
+
+0:42:21.8 --> 0:42:22.0
+?
+
+0:42:22.0 --> 0:42:23.0
+And this is what I referred to.
+
+0:42:23.0 --> 0:42:26.0
+And this is what I referred to earlier as a malincentive.
+
+0:42:26.0 --> 0:42:28.0
+Antoine answered this one.
+
+0:42:28.0 --> 0:42:35.3
+So basically pointing out what we mentioned before, which
+
+0:42:35.3 --> 0:42:38.8
+is right now, if you wanted to put 150 bytes of arbitrary
+
+0:42:38.8 --> 0:42:41.9
+data and you wanted it to be standard, you could do it in
+
+0:42:41.9 --> 0:42:43.0
+inscriptions.
+
+0:42:43.0 --> 0:42:47.6
+But some of these layer two protocols are putting them in
+
+0:42:47.6 --> 0:42:48.0
+outputs.
+
+0:42:48.0 --> 0:42:51.4
+And what folks were doing or planning to do is, OK, I'll
+
+0:42:51.4 --> 0:42:53.0
+use the 80 bytes in the upper turn.
+
+0:42:53.0 --> 0:42:56.2
+And then I'll add, you know, fake pub key or fake address
+
+0:42:56.2 --> 0:42:58.0
+to encode a little bit more.
+
+0:42:58.0 --> 0:43:02.8
+And maybe I need one or two more fake addresses to encode
+
+0:43:02.8 --> 0:43:04.0
+that data.
+
+0:43:04.0 --> 0:43:09.6
+And so it was more wasteful to do that than just bumping
+
+0:43:09.6 --> 0:43:13.6
+the limit, the upper turn limit so that it's in an unspend
+
+0:43:13.6 --> 0:43:19.0
+able output as opposed to something that is maybe spendable.
+
+0:43:19.0 --> 0:43:20.0
+Is that right, Merch?
+
+0:43:20.0 --> 0:43:21.0
+Sure.
+
+0:43:21.0 --> 0:43:25.0
+Was there anything else that you wanted to explore?
+
+0:43:25.0 --> 0:43:28.0
+No, not on that one.
+
+0:43:28.0 --> 0:43:29.0
+Next question.
+
+0:43:29.0 --> 0:43:32.9
+What are the worst case stress scenarios from uncapped op
+
+0:43:32.9 --> 0:43:36.0
+returns in Bitcoin Core version 30?
+
+0:43:36.0 --> 0:43:38.9
+I didn't prepare all of these, but this person is
+
+0:43:38.9 --> 0:43:43.8
+essentially asking about all op return blocks, mudding, mem
+
+0:43:43.8 --> 0:43:50.0
+pool flooding, propagation considerations and storage growth
+
+0:43:50.0 --> 0:43:51.0
+and then fee market impact.
+
+0:43:51.0 --> 0:43:55.0
+Sort of taking the, like what happens in the extreme?
+
+0:43:55.0 --> 0:43:57.0
+What if the block is all op returns?
+
+0:43:57.0 --> 0:44:00.6
+Although there's some maybe incorrect assumptions in these
+
+0:44:00.6 --> 0:44:03.4
+questions like filling an entire four megabyte block
+
+0:44:03.4 --> 0:44:07.2
+without returns, which can't do because it's only one meg
+
+0:44:07.2 --> 0:44:09.0
+abyte because op returns in the output.
+
+0:44:09.0 --> 0:44:14.9
+But both Peter, Wola and Wojtek answered each of these five
+
+0:44:14.9 --> 0:44:18.0
+hypothetical questions point by point.
+
+0:44:18.0 --> 0:44:22.2
+I think it's probably if you're curious about this, just
+
+0:44:22.2 --> 0:44:25.0
+jump into the answers that they both gave.
+
+0:44:25.0 --> 0:44:29.1
+I think I, we, those are points that I've been seeing a lot
+
+0:44:29.1 --> 0:44:31.0
+on various social media.
+
+0:44:31.0 --> 0:44:33.0
+So why don't we just jump into them?
+
+0:44:33.0 --> 0:44:37.7
+So op returns cannot amount up to four megabytes because
+
+0:44:37.7 --> 0:44:40.0
+output data is not witness discounted.
+
+0:44:40.0 --> 0:44:45.6
+So if you write data to outputs, the old limit, the block
+
+0:44:45.6 --> 0:44:50.2
+size limit applies, and you can at most write one megabyte
+
+0:44:50.2 --> 0:44:51.0
+of data.
+
+0:44:51.0 --> 0:44:55.1
+So four megabyte blocks due to up return are not literally
+
+0:44:55.1 --> 0:44:57.0
+not possible there.
+
+0:44:57.0 --> 0:44:58.0
+They would be consensus invalid.
+
+0:44:58.0 --> 0:45:04.1
+If you submit transactions to the mempool sending around
+
+0:45:04.1 --> 0:45:08.0
+bigger transactions is at best more efficient.
+
+0:45:08.0 --> 0:45:15.6
+So yes, they'll take more memory in your RAM because they
+
+0:45:15.6 --> 0:45:17.0
+'re bigger.
+
+0:45:17.0 --> 0:45:23.0
+But the overhead of announcing them to peers, the overall
+
+0:45:23.0 --> 0:45:28.7
+additional bandwidth for the metadata and so forth, all is
+
+0:45:28.7 --> 0:45:32.0
+less than multiple transactions that are smaller.
+
+0:45:32.0 --> 0:45:36.6
+And this is also Peter Wolle answering this, who is working
+
+0:45:36.6 --> 0:45:40.0
+on like restructuring some of the mempool.
+
+0:45:40.0 --> 0:45:41.0
+So he's very familiar with that.
+
+0:45:41.0 --> 0:45:44.7
+And Merch, maybe to point out, yes, these opera turns are
+
+0:45:44.7 --> 0:45:48.0
+bigger and they take up more RAM in your machine.
+
+0:45:48.0 --> 0:45:52.1
+But at the same time, there's still size limitations on the
+
+0:45:52.1 --> 0:45:53.0
+mempool.
+
+0:45:53.0 --> 0:45:54.0
+Correct.
+
+0:45:54.0 --> 0:45:57.8
+So that's not a concern in terms of consuming more node
+
+0:45:57.8 --> 0:45:59.0
+resources.
+
+0:45:59.0 --> 0:46:00.0
+Right.
+
+0:46:00.0 --> 0:46:07.0
+So the block size limit remains in place, or I should
+
+0:46:07.0 --> 0:46:07.0
+rather say the block weight limit remains in place.
+
+0:46:07.0 --> 0:46:11.7
+And the standardness weight limit for transactions also
+
+0:46:11.7 --> 0:46:13.0
+remains in place.
+
+0:46:13.0 --> 0:46:17.7
+So while the up return limit is no longer smaller than the
+
+0:46:17.7 --> 0:46:22.0
+transaction weight limit, the transaction weight limit is
+
+0:46:22.0 --> 0:46:23.0
+unchanged.
+
+0:46:23.0 --> 0:46:27.7
+And therefore you can literally not, or Bitcoin core nodes
+
+0:46:27.7 --> 0:46:31.7
+in the default configuration will not accept transactions
+
+0:46:31.7 --> 0:46:34.0
+bigger than 100 kilovbytes.
+
+0:46:34.0 --> 0:46:41.0
+So no, you cannot send full mempool, sorry, full block up
+
+0:46:41.0 --> 0:46:45.0
+return sized, sorry, full block sized up return outputs.
+
+0:46:45.0 --> 0:46:46.0
+That won't work.
+
+0:46:46.0 --> 0:46:47.0
+We will not accept them.
+
+0:46:47.0 --> 0:46:49.0
+We will reject those.
+
+0:46:49.0 --> 0:46:53.0
+Of course, miners can still include them directly.
+
+0:46:53.0 --> 0:46:54.0
+Their consensus valid.
+
+0:46:54.0 --> 0:46:58.0
+So the out of band thing still works just like before.
+
+0:46:58.0 --> 0:47:00.0
+Did you want to continue with number three here?
+
+0:47:00.0 --> 0:47:05.4
+The propagation asymmetry could sustain multi, or could
+
+0:47:05.4 --> 0:47:09.0
+sustain megabyte heavy blocks widen propagation gaps.
+
+0:47:09.0 --> 0:47:14.4
+I mean, if a miner accepts a one megabyte up return and
+
+0:47:14.4 --> 0:47:17.7
+puts it in a block, nobody will have seen that on the
+
+0:47:17.7 --> 0:47:22.0
+network just as before this policy change.
+
+0:47:22.0 --> 0:47:28.6
+If, uh, miners accept up return outputs that are up to 100
+
+0:47:28.6 --> 0:47:33.9
+kilobytes, they will have propagated on the open network
+
+0:47:33.9 --> 0:47:36.0
+and hopefully nodes have them before.
+
+0:47:36.0 --> 0:47:39.2
+So the block will propagate very quickly because the
+
+0:47:39.2 --> 0:47:42.5
+compact block announcement with the recipe, how to recomp
+
+0:47:42.5 --> 0:47:48.0
+ile the block from the list of transactions will be tiny and
+
+0:47:48.0 --> 0:47:50.0
+the transactions will be pre validated.
+
+0:47:50.0 --> 0:47:54.0
+And it will be very quick and easy to validate that block.
+
+0:47:54.0 --> 0:47:57.7
+And then the next point here from this extreme scenario
+
+0:47:57.7 --> 0:48:00.0
+list is about storage growth.
+
+0:48:00.0 --> 0:48:03.6
+Um, I think the, the person asking the question, I think as
+
+0:48:03.6 --> 0:48:06.6
+Murch pointed out was misunderstood by saying that you
+
+0:48:06.6 --> 0:48:09.0
+could have a four megabyte block of upper turns.
+
+0:48:09.0 --> 0:48:13.0
+Um, and so actually a block full of upper turns.
+
+0:48:13.0 --> 0:48:15.0
+Um, and so actually a block full of upper turns would be
+
+0:48:15.0 --> 0:48:17.4
+better in terms of disc growth because it would only be one
+
+0:48:17.4 --> 0:48:20.6
+megabyte, which I'm pretty sure is smaller than the average
+
+0:48:20.6 --> 0:48:24.0
+block these days, even with low demand for block space.
+
+0:48:24.0 --> 0:48:29.0
+Um, so that I think is a non concerning item.
+
+0:48:29.0 --> 0:48:30.0
+Correct.
+
+0:48:30.0 --> 0:48:30.0
+Correct.
+
+0:48:30.0 --> 0:48:35.0
+So, um, we have about 54,000 blocks per year.
+
+0:48:35.0 --> 0:48:39.8
+Uh, and if they're full of up returns, that means we'll
+
+0:48:39.8 --> 0:48:45.0
+have less than 54 gigabytes of blockchain growth per year.
+
+0:48:45.0 --> 0:48:48.7
+Uh, currently we see about 80 gigabytes of blockchain
+
+0:48:48.7 --> 0:48:52.6
+growth per year with the current mix of transactions on the
+
+0:48:52.6 --> 0:48:53.0
+chain.
+
+0:48:53.0 --> 0:48:56.4
+So if it were all full of upper turns, the blockchain
+
+0:48:56.4 --> 0:49:00.0
+actually would grow more slowly than it does today.
+
+0:49:00.0 --> 0:49:03.8
+And then the last extreme scenario here is around what they
+
+0:49:03.8 --> 0:49:06.0
+'ve titled fee market impact.
+
+0:49:06.0 --> 0:49:09.3
+But in their elaboration of that, they mentioned fee
+
+0:49:09.3 --> 0:49:12.9
+estimation being stress tested for non-financial block
+
+0:49:12.9 --> 0:49:14.0
+space usage.
+
+0:49:14.0 --> 0:49:16.0
+I would guess the answer is yes.
+
+0:49:16.0 --> 0:49:19.9
+We had spam attack essentially for two years starting in
+
+0:49:19.9 --> 0:49:21.0
+2023.
+
+0:49:21.0 --> 0:49:24.0
+Well, fee estimation doesn't make much sense.
+
+0:49:24.0 --> 0:49:29.2
+Um, obviously the fee market is impacted in terms of these
+
+0:49:29.2 --> 0:49:34.3
+non financial transactions competing with, from a fee rate
+
+0:49:34.3 --> 0:49:38.8
+perspective, arbitrary data transactions, which can result
+
+0:49:38.8 --> 0:49:40.0
+in, you know, fee rate spikes.
+
+0:49:40.0 --> 0:49:44.2
+Like we've seen the last few years, especially around the
+
+0:49:44.2 --> 0:49:45.0
+epoch.
+
+0:49:45.0 --> 0:49:48.0
+Um, uh, anything else to add there, Merge?
+
+0:49:48.0 --> 0:49:51.0
+Well, if we just, okay.
+
+0:49:51.0 --> 0:49:52.0
+Okay.
+
+0:49:52.0 --> 0:49:56.7
+So obviously people want, um, data transactions to be
+
+0:49:56.7 --> 0:50:01.0
+treated differently, but under the assumption that we just
+
+0:50:01.0 --> 0:50:04.5
+look at what we accept in blocks and the fee rate just
+
+0:50:04.5 --> 0:50:05.0
+applies.
+
+0:50:05.0 --> 0:50:08.0
+It's just more demand for block space.
+
+0:50:08.0 --> 0:50:12.1
+And if people purchase the block space for more money, they
+
+0:50:12.1 --> 0:50:14.0
+'ll get into a block.
+
+0:50:14.0 --> 0:50:17.5
+And so if there's more demand for block space, the fee
+
+0:50:17.5 --> 0:50:20.9
+rates will be higher, whether that's payment transactions
+
+0:50:20.9 --> 0:50:22.0
+or data transactions.
+
+0:50:22.0 --> 0:50:26.7
+I think the mechanisms are slight, uh, sorry, are, are
+
+0:50:26.7 --> 0:50:32.0
+basically not different at all with the slight difference.
+
+0:50:32.0 --> 0:50:35.5
+The slight difference, of course, that people might be more
+
+0:50:35.5 --> 0:50:38.0
+upset for bidding against a use case.
+
+0:50:38.0 --> 0:50:39.0
+They don't agree with.
+
+0:50:39.0 --> 0:50:44.2
+Next question on opera turns is if opera turn needed more
+
+0:50:44.2 --> 0:50:45.0
+room.
+
+0:50:45.0 --> 0:50:50.2
+Why was the 80 by cap removed instead of being raised to
+
+0:50:50.2 --> 0:50:52.0
+160 bytes?
+
+0:50:52.0 --> 0:50:56.2
+Merge, I think we touched on this earlier, but there is
+
+0:50:56.2 --> 0:50:59.6
+that mal incentive, at least strictly from a data
+
+0:50:59.6 --> 0:51:03.0
+perspective between 80 and whatever, let's call it 160
+
+0:51:03.0 --> 0:51:06.0
+where it's like, okay, there is a bad incentive there.
+
+0:51:06.0 --> 0:51:10.3
+And I think people are maybe more amenable to something
+
+0:51:10.3 --> 0:51:11.0
+like that.
+
+0:51:11.0 --> 0:51:16.6
+Whereas once you get to 161 and above, let alone uncapped,
+
+0:51:16.6 --> 0:51:20.0
+people are a little bit confused about that.
+
+0:51:21.0 --> 0:51:25.7
+I'll give Ava and Antoine's answers and then maybe you can
+
+0:51:25.7 --> 0:51:27.0
+comment as well.
+
+0:51:27.0 --> 0:51:32.0
+So Ava and Antoine gave three reasons for going above the
+
+0:51:32.0 --> 0:51:36.0
+160 default, um, as a default.
+
+0:51:36.0 --> 0:51:40.0
+Uh, one was an aversion to continually setting the cap.
+
+0:51:40.0 --> 0:51:43.8
+So for example, if there's some new zero knowledge proof,
+
+0:51:43.8 --> 0:51:47.0
+et cetera, whatever that is 165 bytes.
+
+0:51:47.0 --> 0:51:52.5
+Now we have a, uh, internal civil war every time some new
+
+0:51:52.5 --> 0:51:57.2
+protocol comes out with something that is seemingly, um, a
+
+0:51:57.2 --> 0:52:00.0
+valid proof that needs a little bit more data.
+
+0:52:00.0 --> 0:52:03.6
+And not wanting to have that is that fight every few years
+
+0:52:03.6 --> 0:52:07.0
+is potentially desirable, which was one point.
+
+0:52:07.0 --> 0:52:11.6
+The second point was that existing large miners are already
+
+0:52:11.6 --> 0:52:17.0
+bypassing the cap, um, and, and allowing things beyond 160.
+
+0:52:17.0 --> 0:52:21.3
+And so that gets into Merch's sort of, um, can, you know,
+
+0:52:21.3 --> 0:52:24.7
+should all miners be able to compete small miners included
+
+0:52:24.7 --> 0:52:29.6
+with a 200 byte op return transaction, or should that be,
+
+0:52:29.6 --> 0:52:32.0
+uh, only something that large miners get.
+
+0:52:32.0 --> 0:52:35.6
+And then the last, last point from Antoine here was
+
+0:52:35.6 --> 0:52:39.6
+pointing out risks of not anticipating future on-chain
+
+0:52:39.6 --> 0:52:43.7
+activity, which also goes back to what a point I made
+
+0:52:43.7 --> 0:52:47.5
+earlier in the show with Daniela, which is policy is slow
+
+0:52:47.5 --> 0:52:49.0
+to change.
+
+0:52:49.0 --> 0:52:55.4
+So you even see with this subset of the network, you know,
+
+0:52:55.4 --> 0:53:00.4
+one Satoshi per fee by being the minimum, we see this flood
+
+0:53:00.4 --> 0:53:01.0
+of transactions.
+
+0:53:01.0 --> 0:53:04.0
+You see compact blocks having an issue.
+
+0:53:04.0 --> 0:53:06.0
+29.1 gets rolled out.
+
+0:53:06.0 --> 0:53:09.7
+You say adoption is now at 12%, but it's been a month,
+
+0:53:09.7 --> 0:53:10.0
+right?
+
+0:53:10.0 --> 0:53:12.0
+So policy is slow to adapt.
+
+0:53:12.0 --> 0:53:14.7
+So if you're not, I think Antoine's point is if you're not
+
+0:53:14.7 --> 0:53:18.2
+anticipating future on-chain activity, or at least there's
+
+0:53:18.2 --> 0:53:21.0
+risks of, of restricting that.
+
+0:53:21.0 --> 0:53:23.0
+Um, what are your thoughts on these three, Merch?
+
+0:53:23.0 --> 0:53:28.0
+Let me first off disagree on the policy adjusts slowly.
+
+0:53:28.0 --> 0:53:33.3
+I was actually caught off guard how quickly the, uh,
+
+0:53:33.3 --> 0:53:37.0
+minimum fee rate, um, changed.
+
+0:53:37.0 --> 0:53:41.7
+So, um, clearly there had been a bunch of nodes on the
+
+0:53:41.7 --> 0:53:43.9
+network for a long time that were accepting transactions
+
+0:53:43.9 --> 0:53:46.0
+with lower fee rates.
+
+0:53:46.0 --> 0:53:54.1
+Uh, it took only a couple of weeks for those transactions
+
+0:53:54.1 --> 0:53:59.0
+to propagate relatively well.
+
+0:53:59.0 --> 0:54:03.7
+Now, uh, we probably had some manual preferential peering
+
+0:54:03.7 --> 0:54:06.0
+on the network at that point.
+
+0:54:06.0 --> 0:54:09.9
+I saw some people discuss lists of nodes that were
+
+0:54:09.9 --> 0:54:14.4
+accepting low fee rate transactions and how to manually
+
+0:54:14.4 --> 0:54:19.2
+connect and make a connected component in the network, uh,
+
+0:54:19.2 --> 0:54:20.0
+among those nodes.
+
+0:54:20.0 --> 0:54:25.0
+So with a very low count of preferentially peering nodes,
+
+0:54:25.0 --> 0:54:27.0
+it works very quickly.
+
+0:54:27.0 --> 0:54:32.1
+And then also, um, it was already a configuration option in
+
+0:54:32.1 --> 0:54:33.0
+nodes.
+
+0:54:33.0 --> 0:54:35.9
+So whoever wanted to participate could simply restart their
+
+0:54:35.9 --> 0:54:39.0
+node with the different configuration and adopt it.
+
+0:54:39.0 --> 0:54:43.7
+And with just a few percent points of adoption, this, uh,
+
+0:54:43.7 --> 0:54:49.0
+prior, um, 12 year gentleman agreement was broken.
+
+0:54:49.0 --> 0:54:53.2
+And now we have for something like 40% of all transactions
+
+0:54:53.2 --> 0:54:56.0
+are below the previous minimum fee rate.
+
+0:54:56.0 --> 0:55:01.8
+So I think what is extremely slow to, to come into play is
+
+0:55:01.8 --> 0:55:05.0
+new restrictive policies.
+
+0:55:05.0 --> 0:55:10.0
+I don't think that's actually possible to adopt a fee rate,
+
+0:55:10.0 --> 0:55:14.2
+sorry, not fee rate, just a general mempool policy that is
+
+0:55:14.2 --> 0:55:19.0
+more restrictive than, um, prior policies when there is
+
+0:55:19.0 --> 0:55:20.0
+already an established use case.
+
+0:55:20.0 --> 0:55:23.9
+It works to introduce one that, uh, where there's no demand
+
+0:55:23.9 --> 0:55:25.0
+to break it.
+
+0:55:25.0 --> 0:55:28.0
+Uh, we've just done so again.
+
+0:55:28.0 --> 0:55:34.0
+Um, but I don't think that for example, introducing a fee,
+
+0:55:34.0 --> 0:55:38.9
+sorry, I keep saying fee rate policy, a policy that will
+
+0:55:38.9 --> 0:55:45.4
+restrict behavior that senders and miners are, uh, already
+
+0:55:45.4 --> 0:55:47.0
+using on the network.
+
+0:55:47.0 --> 0:55:48.0
+I don't think that that will work.
+
+0:55:48.0 --> 0:55:49.0
+I don't think that that will work.
+
+0:55:49.0 --> 0:55:52.2
+They'll just spin up nodes to run with the policy that
+
+0:55:52.2 --> 0:55:54.0
+supports their use case.
+
+0:55:54.0 --> 0:55:58.2
+And on the other hand, to remove a policy or circumvent it,
+
+0:55:58.2 --> 0:56:02.4
+it apparently only takes a few percent points of node
+
+0:56:02.4 --> 0:56:04.0
+adoption or some preferential period.
+
+0:56:04.0 --> 0:56:11.0
+And, uh, uh, so, uh, soft pushback on, um, uh, it's slow.
+
+0:56:11.0 --> 0:56:14.3
+Well, I think, I think it's fair, but I think it depends on
+
+0:56:14.3 --> 0:56:18.0
+, I guess, how you define the policy being rolled out.
+
+0:56:18.0 --> 0:56:22.2
+Uh, the fact that a few Libra relay nodes preferentially pe
+
+0:56:22.2 --> 0:56:25.0
+ered and, and miners accepted it.
+
+0:56:25.0 --> 0:56:27.0
+Yes, the transactions got in.
+
+0:56:27.0 --> 0:56:28.0
+Sorry, sorry.
+
+0:56:28.0 --> 0:56:29.0
+Let me jump in.
+
+0:56:29.0 --> 0:56:34.0
+Libra relay did not propagate low fee rate transactions.
+
+0:56:34.0 --> 0:56:35.0
+Bitcoin core did not.
+
+0:56:35.0 --> 0:56:36.0
+And knots did not.
+
+0:56:36.0 --> 0:56:40.7
+This was exclusively people that manually set a lower limit
+
+0:56:40.7 --> 0:56:41.0
+.
+
+0:56:41.0 --> 0:56:42.0
+Okay.
+
+0:56:42.0 --> 0:56:45.5
+So, say the point, the point's the same, uh, that, that,
+
+0:56:45.5 --> 0:56:48.7
+that, that some, uh, tolerant minority, I think is Adam
+
+0:56:48.7 --> 0:56:51.0
+back calls them, uh, can set it.
+
+0:56:52.0 --> 0:56:52.0
+Yes.
+
+0:56:52.0 --> 0:56:54.0
+The transactions get in.
+
+0:56:54.0 --> 0:56:56.6
+I guess the question is, is it, or is that what we're
+
+0:56:56.6 --> 0:57:00.0
+saying is like, uh, the network has adopted that policy.
+
+0:57:00.0 --> 0:57:03.5
+Um, I, I, maybe if that's a definition, then I would agree
+
+0:57:03.5 --> 0:57:07.0
+with you, but I would also say that if, you know, if there
+
+0:57:07.0 --> 0:57:10.5
+'s smaller, um, miners or people doing fee estimation and
+
+0:57:10.5 --> 0:57:13.4
+they don't have an accurate picture of the mem, you know,
+
+0:57:13.4 --> 0:57:16.4
+the mempool because of these, like, did it really roll out
+
+0:57:16.4 --> 0:57:17.0
+for them?
+
+0:57:17.0 --> 0:57:20.0
+You know, I, I don't know yet, but yeah, a point taken.
+
+0:57:20.0 --> 0:57:21.0
+Right.
+
+0:57:21.0 --> 0:57:29.0
+So I, I think, um, to, to sort of.
+
+0:57:30.0 --> 0:57:35.1
+Um, we, we, we recently had a demonstration of a network
+
+0:57:35.1 --> 0:57:40.7
+wide policy change that I think was very organic, which was
+
+0:57:40.7 --> 0:57:43.0
+the, uh, full RBF adoption.
+
+0:57:43.0 --> 0:57:47.0
+Mempool full RBF was first pushed back on.
+
+0:57:47.0 --> 0:57:50.0
+It clearly was broken on the network.
+
+0:57:50.0 --> 0:57:54.1
+It started happening and then it was adopted by Bitcoin
+
+0:57:54.1 --> 0:57:55.0
+core.
+
+0:57:55.0 --> 0:57:58.0
+Um, I think there was.
+
+0:57:58.0 --> 0:58:01.1
+There was a lot less discussion about it because it had
+
+0:58:01.1 --> 0:58:03.0
+been clearly demonstrated.
+
+0:58:03.0 --> 0:58:08.5
+And after participating in this debate for a long while, uh
+
+0:58:08.5 --> 0:58:10.0
+, I would say.
+
+0:58:10.0 --> 0:58:16.0
+That the arguments here for the, the operaturn scenario, I
+
+0:58:16.0 --> 0:58:18.0
+think are solid.
+
+0:58:18.0 --> 0:58:24.2
+Um, the, uh, I, I don't anticipate that there will be
+
+0:58:24.2 --> 0:58:30.6
+suddenly huge operaturn outputs because there's essentially
+
+0:58:30.6 --> 0:58:32.0
+nothing new happening here on the network.
+
+0:58:32.0 --> 0:58:34.0
+Inscriptions could already do it.
+
+0:58:34.0 --> 0:58:38.7
+Whatever people are doing there is not significantly more
+
+0:58:38.7 --> 0:58:41.0
+interesting to do as operaturns.
+
+0:58:41.0 --> 0:58:46.4
+But, uh, I, um, maybe we are skipping ahead to the
+
+0:58:46.4 --> 0:58:51.0
+conclusion of this process too quickly.
+
+0:58:51.0 --> 0:58:56.0
+And that, uh, was probably a strategic error.
+
+0:58:56.0 --> 0:58:57.0
+Um.
+
+0:58:57.0 --> 0:58:58.0
+Yeah.
+
+0:58:58.0 --> 0:59:00.0
+I've seen, I've seen something like that.
+
+0:59:00.0 --> 0:59:03.2
+That brought up is like, why not, why not do it full, full
+
+0:59:03.2 --> 0:59:04.0
+RBF style?
+
+0:59:04.0 --> 0:59:05.0
+Right.
+
+0:59:05.0 --> 0:59:06.0
+As opposed to.
+
+0:59:06.0 --> 0:59:10.7
+So I, uh, in hindsight, if I could go back and do it again,
+
+0:59:10.7 --> 0:59:14.0
+probably setting at a lower limit first.
+
+0:59:14.0 --> 0:59:15.0
+And then if that.
+
+0:59:15.0 --> 0:59:16.0
+Yeah.
+
+0:59:16.0 --> 0:59:17.0
+Yeah.
+
+0:59:17.0 --> 0:59:18.0
+Yeah.
+
+0:59:18.0 --> 0:59:19.0
+Yeah.
+
+0:59:19.0 --> 0:59:20.0
+Yeah.
+
+0:59:20.0 --> 0:59:21.0
+Yeah.
+
+0:59:21.0 --> 0:59:22.0
+Yeah.
+
+0:59:22.0 --> 0:59:24.5
+Anyway, I, a lot of ink has been spilled over this and I, I
+
+0:59:24.5 --> 0:59:27.0
+think now that we've already taken all the abuse.
+
+0:59:27.0 --> 0:59:28.0
+For it, we might as well stick to it.
+
+0:59:28.0 --> 0:59:30.0
+Next question from the stack exchange, also on operaturn.
+
+0:59:30.0 --> 0:59:34.3
+Um, if arbitrary data is inevitable, does removing operat
+
+0:59:34.3 --> 0:59:38.3
+urn limits shift demand towards the stack of the stack of
+
+0:59:38.3 --> 0:59:42.0
+the stack of the stack of the stack of the stack?
+
+0:59:42.0 --> 0:59:49.6
+I think that's a lot of the stack of the stack of the stack
+
+0:59:49.6 --> 0:59:58.0
+of the stack, but I think that's the most important thing.
+
+0:59:58.0 --> 0:59:59.6
+I think that's a misconception that the limits being lifted
+
+0:59:59.6 --> 1:00:01.0
+are going to encourage anything going out.
+
+1:00:01.0 --> 1:00:09.8
+It's going to actually encourage the less harmful
+
+1:00:09.8 --> 1:00:13.0
+alternatives.
+
+1:00:13.0 --> 1:00:14.0
+So I think that's maybe.
+
+1:00:14.0 --> 1:00:16.0
+This is exactly opposite of what.
+
+1:00:16.0 --> 1:00:17.0
+Right.
+
+1:00:17.0 --> 1:00:18.0
+Right.
+
+1:00:18.0 --> 1:00:19.0
+Yeah, exactly.
+
+1:00:19.0 --> 1:00:20.0
+Um, next question.
+
+1:00:20.0 --> 1:00:24.2
+If operaturn uncapping doesn't increase the UTXO set, how
+
+1:00:24.2 --> 1:00:27.6
+does it still contribute to blockchain bloat and central
+
+1:00:27.6 --> 1:00:29.0
+ization pressures?
+
+1:00:29.0 --> 1:00:33.7
+Um, and then the answer from Ava here gets into some of the
+
+1:00:33.7 --> 1:00:38.3
+, in how in a future of increased usage of operaturns, how
+
+1:00:38.3 --> 1:00:43.0
+does that affect resource utilization of Bitcoin nodes?
+
+1:00:43.0 --> 1:00:45.4
+And we sort of touched that on that earlier when Murch went
+
+1:00:45.4 --> 1:00:48.0
+through those five points from the extreme scenario.
+
+1:00:48.0 --> 1:00:51.0
+Um, but basically less usage, right, Murch?
+
+1:00:51.0 --> 1:00:54.9
+To steel man the concern, I think the most salient point
+
+1:00:54.9 --> 1:00:59.4
+would be someone comes up with some scheme where data is
+
+1:00:59.4 --> 1:01:05.1
+pushed in an operaturn and it needs a different output, a
+
+1:01:05.1 --> 1:01:09.0
+payment output to transport some sort of state out of it.
+
+1:01:09.0 --> 1:01:16.6
+Sort of like runes or, or BRC 20s do where in BRC 20, it
+
+1:01:16.6 --> 1:01:20.5
+provides the recipient of, of a mint.
+
+1:01:21.0 --> 1:01:26.0
+And in runes, the runes are attached to other outputs.
+
+1:01:26.0 --> 1:01:28.9
+They're defined in the operaturn output, but then
+
+1:01:28.9 --> 1:01:31.0
+transported by payment output.
+
+1:01:31.0 --> 1:01:35.7
+So the, to steel man this concern, the biggest concern
+
+1:01:35.7 --> 1:01:38.6
+would be someone does something where in operaturn, they
+
+1:01:38.6 --> 1:01:43.0
+define, um, some colored coin scheme or whatever.
+
+1:01:43.0 --> 1:01:47.7
+And then need additional payment outputs to transport the
+
+1:01:47.7 --> 1:01:48.0
+product.
+
+1:01:48.0 --> 1:01:54.0
+And that would increase, uh, UTXO in, uh, creation.
+
+1:01:54.0 --> 1:02:01.6
+But operaturn itself is not added to the UTXO set and makes
+
+1:02:01.6 --> 1:02:04.0
+the blockchain grow slower.
+
+1:02:04.0 --> 1:02:07.2
+And, uh, if they're propagated on the network, reduces
+
+1:02:07.2 --> 1:02:09.0
+centralization pressures.
+
+1:02:09.0 --> 1:02:11.0
+So I think that's a zero out of three.
+
+1:02:11.0 --> 1:02:14.9
+How does uncapping operaturn impact long-term fee market
+
+1:02:14.9 --> 1:02:17.0
+quality and security budget?
+
+1:02:17.0 --> 1:02:21.0
+Eva answered this one with a series.
+
+1:02:21.0 --> 1:02:23.9
+It was actually a series of questions that Eva answered
+
+1:02:23.9 --> 1:02:29.0
+about hypothetical operaturn usage and its impact on future
+
+1:02:29.0 --> 1:02:31.0
+Bitcoin mining revenues.
+
+1:02:31.0 --> 1:02:34.2
+This is maybe something that I've heard people talk about
+
+1:02:34.2 --> 1:02:37.2
+as well, which I think is incorrect that Bitcoin core
+
+1:02:37.2 --> 1:02:41.3
+developers, merge correct me if I'm wrong, think that, hey,
+
+1:02:41.3 --> 1:02:43.0
+this is, you know, great.
+
+1:02:43.0 --> 1:02:46.9
+You know, we, we want to solve the, the security budget any
+
+1:02:46.9 --> 1:02:51.4
+way possible, including, you know, making Bitcoin a file
+
+1:02:51.4 --> 1:02:54.0
+storage system or some such thing.
+
+1:02:54.0 --> 1:02:57.9
+Um, I don't know if you've picked up on it yet, but I
+
+1:02:57.9 --> 1:03:02.5
+couldn't care less for all of the, the monkey picture stuff
+
+1:03:02.5 --> 1:03:03.0
+.
+
+1:03:03.0 --> 1:03:09.9
+But, uh, essentially we're adopting a neutrality stance
+
+1:03:09.9 --> 1:03:13.0
+where what pays stays.
+
+1:03:13.0 --> 1:03:17.7
+Um, I think that most core developers would consider this,
+
+1:03:17.7 --> 1:03:22.1
+uh, spammy behavior to be a nuisance more than, uh, an
+
+1:03:22.1 --> 1:03:25.0
+attack or like an actual problem.
+
+1:03:25.0 --> 1:03:30.0
+So potentially if a lot of people start using operaturn for
+
+1:03:30.0 --> 1:03:34.7
+something, it might increase demand for block space
+
+1:03:34.7 --> 1:03:38.8
+temporarily probably because every time before when operat
+
+1:03:38.8 --> 1:03:42.0
+urn got a lot more use, it tapered off within months.
+
+1:03:42.0 --> 1:03:44.0
+Because it's very expensive.
+
+1:03:44.0 --> 1:03:49.8
+And, um, that, I, I do not perceive this to be a building
+
+1:03:49.8 --> 1:03:53.0
+block for a long-term strategy.
+
+1:03:53.0 --> 1:03:54.0
+If.
+
+1:03:54.0 --> 1:03:55.0
+To increase blocks based demand.
+
+1:03:55.0 --> 1:03:58.0
+I think it is a, it is.
+
+1:03:58.0 --> 1:04:01.0
+All of our arguments have been laid out.
+
+1:04:01.0 --> 1:04:06.2
+I think the argument is merely, it is more benign than data
+
+1:04:06.2 --> 1:04:11.0
+in payment outputs and it's less expense expense.
+
+1:04:11.0 --> 1:04:11.0
+Sorry.
+
+1:04:11.0 --> 1:04:13.0
+It is more expensive than inscriptions.
+
+1:04:13.0 --> 1:04:14.0
+So.
+
+1:04:14.0 --> 1:04:15.0
+It's just.
+
+1:04:15.0 --> 1:04:16.0
+Not.
+
+1:04:16.0 --> 1:04:16.0
+It's just.
+
+1:04:16.0 --> 1:04:17.0
+Not.
+
+1:04:17.0 --> 1:04:18.0
+A big issue.
+
+1:04:18.0 --> 1:04:21.5
+And it's probably not going to significantly affect the
+
+1:04:21.5 --> 1:04:23.0
+block space market.
+
+1:04:23.0 --> 1:04:27.0
+And if it does, it'll create smaller blocks.
+
+1:04:27.0 --> 1:04:31.7
+And potentially a little more, um, competition for a block
+
+1:04:31.7 --> 1:04:34.0
+space temporarily, which I mean.
+
+1:04:34.0 --> 1:04:37.8
+Next question is around assurances that the blockchain will
+
+1:04:37.8 --> 1:04:41.8
+not suffer from illegal content with a hundred kilobyte
+
+1:04:41.8 --> 1:04:43.0
+operaturns.
+
+1:04:43.0 --> 1:04:48.2
+And user JB 55 answered this providing several examples of
+
+1:04:48.2 --> 1:04:53.2
+potential encoding schemes for data, um, that isn't cont
+
+1:04:53.2 --> 1:04:56.0
+iguous data in a hundred K op return.
+
+1:04:56.0 --> 1:04:57.0
+Concluding.
+
+1:04:57.0 --> 1:04:58.9
+So no, in general, you can't really stop these kinds of
+
+1:04:58.9 --> 1:05:01.0
+things in a censorship resistant decentralized network.
+
+1:05:01.0 --> 1:05:02.0
+Unquote.
+
+1:05:02.0 --> 1:05:05.6
+I would, I guess, add that if this question is assuming
+
+1:05:05.6 --> 1:05:09.6
+that Bitcoin core version 30 is adding the feature of
+
+1:05:09.6 --> 1:05:14.6
+having the ability to have a hundred K op kilobyte operat
+
+1:05:14.6 --> 1:05:16.0
+urn that that is incorrect.
+
+1:05:16.0 --> 1:05:18.0
+Those are obviously already possible.
+
+1:05:18.0 --> 1:05:22.7
+Um, and so the risks that this person is afraid of can
+
+1:05:22.7 --> 1:05:24.0
+happen today.
+
+1:05:24.0 --> 1:05:27.6
+What analysis shows operaturn uncapping won't harm block
+
+1:05:27.6 --> 1:05:30.0
+propagation or, or orphan risk?
+
+1:05:30.0 --> 1:05:34.7
+Ava also answered this one and pointed out that there's not
+
+1:05:34.7 --> 1:05:38.8
+exactly a data set or a study showing, uh, isolating our
+
+1:05:38.8 --> 1:05:43.5
+large operaturns specifically, but there have been previous
+
+1:05:43.5 --> 1:05:47.0
+analyses of compact blocks and previous analyses of stale
+
+1:05:47.0 --> 1:05:47.0
+blocks.
+
+1:05:47.0 --> 1:05:51.7
+And there's no reason to expect the behavior to change
+
+1:05:51.7 --> 1:05:55.0
+differently with including large operaturns.
+
+1:05:55.0 --> 1:05:56.0
+All right.
+
+1:05:56.0 --> 1:05:58.0
+That was it for operaturns.
+
+1:05:58.0 --> 1:06:00.9
+Merch, do you have anything else to say about operaturns
+
+1:06:00.9 --> 1:06:03.0
+before we move on to other topics?
+
+1:06:03.0 --> 1:06:06.2
+I'm going to say something very unpopular, but I can not
+
+1:06:06.2 --> 1:06:11.0
+wait for Bitcoin core 30.0 to come out so we can move on.
+
+1:06:11.0 --> 1:06:14.2
+Where does Bitcoin core keep the XOR obfuscation keys for
+
+1:06:14.2 --> 1:06:17.0
+both block data files and level DB indexes?
+
+1:06:17.0 --> 1:06:19.0
+I think we had a similar question last month, but not quite
+
+1:06:19.0 --> 1:06:20.0
+the same.
+
+1:06:20.0 --> 1:06:23.0
+Boy tech pointed where the chain state key is located
+
+1:06:23.0 --> 1:06:30.0
+within level DB under specific key and also the, uh, XOR
+
+1:06:30.0 --> 1:06:34.0
+dot that file for the block data obfuscation.
+
+1:06:34.0 --> 1:06:39.4
+How robust is one parent, one child transaction relay in
+
+1:06:39.4 --> 1:06:40.0
+Bitcoin core 28.0.
+
+1:06:40.0 --> 1:06:46.0
+And Gloria actually answered this question since I think it
+
+1:06:46.0 --> 1:06:50.2
+was her, her reference to non robustness that spurred the
+
+1:06:50.2 --> 1:06:51.0
+question.
+
+1:06:51.0 --> 1:06:53.4
+Initially, she clarified that the non robustness that she
+
+1:06:53.4 --> 1:06:56.7
+referred to in the original opportunistic one parent, one
+
+1:06:56.7 --> 1:06:59.0
+child relay pull request meant quote,
+
+1:06:59.0 --> 1:07:02.7
+"not guaranteed to work particularly in the presence of
+
+1:07:02.7 --> 1:07:06.6
+adversaries or when volume is really high so we miss things
+
+1:07:06.6 --> 1:07:07.0
+."
+
+1:07:08.0 --> 1:07:12.1
+I mean, in a way that's, um, maybe a term we could have
+
+1:07:12.1 --> 1:07:17.1
+used more in the whole evaluation of the statement do
+
+1:07:17.1 --> 1:07:18.0
+filters work?
+
+1:07:18.0 --> 1:07:24.1
+Because, um, with a few percent points of nodes relaying
+
+1:07:24.1 --> 1:07:28.7
+something, it relays non robustly, it's not guaranteed to
+
+1:07:28.7 --> 1:07:29.0
+work.
+
+1:07:29.0 --> 1:07:30.0
+You can't rely on it.
+
+1:07:30.0 --> 1:07:33.1
+You also probably can't rely on it being included in the
+
+1:07:33.1 --> 1:07:34.0
+next block.
+
+1:07:34.0 --> 1:07:38.6
+But with just a few percent of the nodes relaying non
+
+1:07:38.6 --> 1:07:41.0
+robustly, it works pretty decently.
+
+1:07:41.0 --> 1:07:44.5
+If you have a little time to wait or if you're willing to
+
+1:07:44.5 --> 1:07:49.0
+connect to a single other node that you know accepts it or
+
+1:07:49.0 --> 1:07:52.7
+you just turn through peers for a while until you get a
+
+1:07:52.7 --> 1:07:56.4
+peer that takes it or you submit it through an API directly
+
+1:07:56.4 --> 1:07:57.0
+to a miner,
+
+1:07:57.0 --> 1:08:00.1
+it does work and it gets into a block eventually non robust
+
+1:08:00.1 --> 1:08:03.0
+ly and certainly not the next block guaranteed.
+
+1:08:04.0 --> 1:08:09.7
+Um, so in a way, uh, the, the big distinction is, are you
+
+1:08:09.7 --> 1:08:14.4
+just trying to get into any block sometime this week or are
+
+1:08:14.4 --> 1:08:18.0
+you trying to be in the next block reliably?
+
+1:08:18.0 --> 1:08:24.0
+So if you are, for example, designing a protocol, a
+
+1:08:24.0 --> 1:08:27.2
+secondary protocol where you rely on transactions getting
+
+1:08:27.2 --> 1:08:32.0
+confirmed, you would not be able to rely on this mechanism
+
+1:08:32.0 --> 1:08:33.0
+to guarantee that the, uh,
+
+1:08:33.0 --> 1:08:39.0
+the, the, um, CPFP package, uh, propagates on a network,
+
+1:08:39.0 --> 1:08:40.0
+but.
+
+1:08:40.0 --> 1:08:45.5
+It works if there's nobody trying to stop it and the stars
+
+1:08:45.5 --> 1:08:47.0
+align, right.
+
+1:08:47.0 --> 1:08:51.0
+And it's also been made more robust since 28.
+
+1:08:51.0 --> 1:08:55.7
+So in 28, it was just, um, when we noticed that a
+
+1:08:55.7 --> 1:09:00.8
+transaction was rejected due to fee and there was a child
+
+1:09:00.8 --> 1:09:06.2
+that, um, came in that was spending that previously for low
+
+1:09:06.2 --> 1:09:09.2
+fee rate rejected transaction, we would try them as a
+
+1:09:09.2 --> 1:09:10.0
+package.
+
+1:09:10.0 --> 1:09:14.0
+And in absence of adversity, this would just work.
+
+1:09:14.0 --> 1:09:19.7
+But, uh, uh, then we also improved the design for orphanage
+
+1:09:19.7 --> 1:09:20.0
+.
+
+1:09:20.0 --> 1:09:24.1
+And I, I'm generous with the, uh, Gloria did all the heavy
+
+1:09:24.1 --> 1:09:25.0
+lifting here.
+
+1:09:25.0 --> 1:09:34.4
+Uh, uh, uh, by, uh, by making the limits apply to specific
+
+1:09:34.4 --> 1:09:36.0
+peers.
+
+1:09:36.0 --> 1:09:38.6
+So if one peer started turning your orphanage, they would
+
+1:09:38.6 --> 1:09:41.0
+only turn out themselves instead of everyone.
+
+1:09:41.0 --> 1:09:45.8
+Um, and, um, now with the ephemeral anchor design and, uh,
+
+1:09:45.8 --> 1:09:50.4
+the track transaction design, there is a solid mechanism
+
+1:09:50.4 --> 1:09:52.0
+that robustly.
+
+1:09:52.0 --> 1:09:56.2
+Um, and, uh, uh, transports commitment transactions with
+
+1:09:56.2 --> 1:09:59.0
+zero fee and, uh, a, a fee carrying child.
+
+1:09:59.0 --> 1:10:01.8
+So we're now seeing that the lightning developers are
+
+1:10:01.8 --> 1:10:04.0
+moving towards adopting the scheme.
+
+1:10:04.0 --> 1:10:08.1
+And this, for example, resolves, or very specifically resol
+
+1:10:08.1 --> 1:10:11.8
+ves a lot of the issues around channels closing down due to
+
+1:10:11.8 --> 1:10:15.7
+fee rate spikes, because when commitment transactions do
+
+1:10:15.7 --> 1:10:19.1
+not need a channel reserve and do not need to have fees
+
+1:10:19.1 --> 1:10:21.0
+that are high enough.
+
+1:10:21.0 --> 1:10:27.1
+To make it into the mempool because they can always be, uh,
+
+1:10:27.1 --> 1:10:31.4
+propagated at the time that one of the parties wants to
+
+1:10:31.4 --> 1:10:34.4
+close the channel unilaterally by attaching fees to the
+
+1:10:34.4 --> 1:10:35.0
+child.
+
+1:10:35.0 --> 1:10:38.0
+This makes lightning a lot more robust.
+
+1:10:38.0 --> 1:10:39.0
+Last question from the SAC exchange.
+
+1:10:39.0 --> 1:10:42.3
+How can I allow get block template to include sub one sat
+
+1:10:42.3 --> 1:10:44.0
+per V by transactions?
+
+1:10:44.0 --> 1:10:46.8
+The person asking this question, inertia also answered
+
+1:10:46.8 --> 1:10:48.0
+their own question.
+
+1:10:48.0 --> 1:10:54.0
+They had initially set min relay TX fee, um, to 0.1 sat per
+
+1:10:54.0 --> 1:10:55.0
+V byte.
+
+1:10:55.0 --> 1:10:57.8
+I mean, I was wondering, Hey, why, why, when I'm trying to
+
+1:10:57.8 --> 1:11:01.2
+build a block template, aren't I seeing any subset fee
+
+1:11:01.2 --> 1:11:02.0
+rates?
+
+1:11:02.0 --> 1:11:06.8
+And the answer was they needed to also set block min TX fee
+
+1:11:06.8 --> 1:11:09.0
+in their conf as well.
+
+1:11:09.0 --> 1:11:10.0
+And then they were able to see that.
+
+1:11:10.0 --> 1:11:13.7
+Merch, I think that's why when there was the PR that we
+
+1:11:13.7 --> 1:11:17.6
+covered previously that lowered the min relay TX fee that
+
+1:11:17.6 --> 1:11:21.0
+it also relayed block min TX fee.
+
+1:11:21.0 --> 1:11:22.0
+Is that right?
+
+1:11:22.0 --> 1:11:23.0
+Yes, that is correct.
+
+1:11:23.0 --> 1:11:28.0
+So, uh, there's a bunch of different configuration options
+
+1:11:28.0 --> 1:11:31.0
+that, um, apply to fee rates in different contexts.
+
+1:11:31.0 --> 1:11:35.7
+Uh, very closely tied together are min relay TX fee and
+
+1:11:35.7 --> 1:11:41.0
+incremental relay TX fee, which both, uh, provide.
+
+1:11:41.0 --> 1:11:48.0
+One aspect of the fee rate for sending data.
+
+1:11:48.0 --> 1:11:51.5
+Uh, in the context of, uh, in the context of replacement or
+
+1:11:51.5 --> 1:11:53.0
+initial transaction.
+
+1:11:53.0 --> 1:11:56.3
+And then there is a separate configuration option for what
+
+1:11:56.3 --> 1:11:59.0
+you want to include into a block template.
+
+1:11:59.0 --> 1:12:01.8
+So if you're a minor that wants to have all the
+
+1:12:01.8 --> 1:12:06.0
+transactions that are currently being considered by miners,
+
+1:12:06.0 --> 1:12:09.0
+you should probably have a low minimum fee rate.
+
+1:12:09.0 --> 1:12:12.2
+But if you don't want to include low fee rate transactions
+
+1:12:12.2 --> 1:12:15.4
+yourself, you could set a higher block min TX fee to make
+
+1:12:15.4 --> 1:12:18.0
+your block template not include those.
+
+1:12:18.0 --> 1:12:22.7
+Or if you want to mine everything that is in your mempool
+
+1:12:22.7 --> 1:12:27.8
+or consider anything for your block template, you'd set a
+
+1:12:27.8 --> 1:12:32.0
+very low block min TX fee, uh, maybe even lower than the
+
+1:12:32.0 --> 1:12:35.0
+incremental and min relay TX fee.
+
+1:12:35.0 --> 1:12:38.1
+And then you would get all of these in your block template
+
+1:12:38.1 --> 1:12:40.0
+as they are in your mempool.
+
+1:12:40.0 --> 1:12:45.3
+Um, there's also the opposite, um, to send transactions
+
+1:12:45.3 --> 1:12:48.0
+that use lower fee rates.
+
+1:12:48.0 --> 1:12:50.0
+There's a separate configuration option.
+
+1:12:50.0 --> 1:12:52.0
+I think it's min TX fee.
+
+1:12:52.0 --> 1:12:56.2
+And that is a wallet configuration option, which is what
+
+1:12:56.2 --> 1:13:00.1
+the minimum fee rate is that your wallet will use to build
+
+1:13:00.1 --> 1:13:01.0
+transactions.
+
+1:13:01.0 --> 1:13:02.0
+Releases and release candidates.
+
+1:13:02.0 --> 1:13:06.7
+We just have one Bitcoin core version 30 release candidate
+
+1:13:06.7 --> 1:13:10.0
+one, which is actually release candidate two is out now.
+
+1:13:10.0 --> 1:13:13.0
+FYI, if you're testing on RC one, check out RC two.
+
+1:13:13.0 --> 1:13:18.3
+Also this week, we referenced the release candidate testing
+
+1:13:18.3 --> 1:13:22.0
+guide, which Jan B put out, which is great.
+
+1:13:22.0 --> 1:13:24.7
+If you're looking to test something, that's at least a
+
+1:13:24.7 --> 1:13:27.3
+place to start pointing at certain features and how you
+
+1:13:27.3 --> 1:13:28.0
+might test those.
+
+1:13:28.0 --> 1:13:31.5
+Obviously you want to deviate from the guide, you know, a
+
+1:13:31.5 --> 1:13:33.9
+little bit to test some different things and test your
+
+1:13:33.9 --> 1:13:35.0
+current setup and how you run things.
+
+1:13:35.0 --> 1:13:36.0
+But it's nice.
+
+1:13:36.0 --> 1:13:38.0
+We have that testing guide out there.
+
+1:13:38.0 --> 1:13:42.4
+If you're curious what's in version 30 merch did a great
+
+1:13:42.4 --> 1:13:46.5
+recap last week covering that and mercy were also on Pete R
+
+1:13:46.5 --> 1:13:47.0
+izzo's show.
+
+1:13:47.0 --> 1:13:51.7
+I think supply shock talking about version 30 stuff as well
+
+1:13:51.7 --> 1:13:52.0
+.
+
+1:13:52.0 --> 1:13:56.3
+So we'll point listeners to those two pieces of content to
+
+1:13:56.3 --> 1:13:57.0
+get more.
+
+1:13:57.0 --> 1:13:58.0
+Yep.
+
+1:13:58.0 --> 1:14:00.0
+Notable code and documentation changes.
+
+1:14:00.0 --> 1:14:04.7
+So I'm not sure if folks are aware, but Gustavo has been
+
+1:14:04.7 --> 1:14:09.1
+authoring this section for I don't know how long now, at
+
+1:14:09.1 --> 1:14:11.0
+least six months, maybe longer.
+
+1:14:11.0 --> 1:14:15.0
+And we haven't had him on to talk about his work.
+
+1:14:15.0 --> 1:14:18.0
+And so he authored this and he's going to walk us through
+
+1:14:18.0 --> 1:14:19.0
+these today.
+
+1:14:20.0 --> 1:14:23.2
+Gustavo, do you want to say anything about anything else
+
+1:14:23.2 --> 1:14:26.0
+about what you've been up to so folks know who you are?
+
+1:14:27.0 --> 1:14:28.0
+Yeah, certainly.
+
+1:14:28.0 --> 1:14:30.0
+So actually, it's been a bit.
+
+1:14:30.0 --> 1:14:33.7
+It's been since May that I started the past May, so more
+
+1:14:33.7 --> 1:14:35.0
+than a year now.
+
+1:14:35.0 --> 1:14:39.7
+But it's I mean, this is a great opportunity to learn, you
+
+1:14:39.7 --> 1:14:43.1
+know, as like I just there's always an infinite amount of
+
+1:14:43.1 --> 1:14:46.0
+things to learn when you dig into these topics.
+
+1:14:47.0 --> 1:14:49.0
+And and it's very humbling.
+
+1:14:49.0 --> 1:14:52.0
+But but yeah, I am very happy to do this.
+
+1:14:52.0 --> 1:14:53.0
+I am.
+
+1:14:53.0 --> 1:14:57.4
+I've been working on the Bitcoin space for a bit like seven
+
+1:14:57.4 --> 1:14:58.0
+years now.
+
+1:14:58.0 --> 1:15:02.7
+I mostly as a startup founder right now, I have my own
+
+1:15:02.7 --> 1:15:06.7
+startup in Mexico called Swapiro, which allows you to like
+
+1:15:06.7 --> 1:15:11.4
+pay convert like Bitcoin lightning to pesos in a bank
+
+1:15:11.4 --> 1:15:12.0
+account.
+
+1:15:12.0 --> 1:15:15.6
+So it's a very easy way to pay for daily expenses as a Bit
+
+1:15:15.6 --> 1:15:17.0
+coiner in Mexico.
+
+1:15:18.0 --> 1:15:20.7
+But I also write this this news, this part of the
+
+1:15:20.7 --> 1:15:22.0
+newsletter.
+
+1:15:22.0 --> 1:15:27.0
+So, yeah, I can get started on on each topic.
+
+1:15:27.0 --> 1:15:33.0
+So the first one, Bitcoin Core 333333.
+
+1:15:34.0 --> 1:15:39.0
+This is about a new startup warning message that happens
+
+1:15:39.0 --> 1:15:44.3
+when your node setting on DB cache exceeds a cap derived
+
+1:15:44.3 --> 1:15:46.0
+from your RAM.
+
+1:15:46.0 --> 1:15:51.2
+So, for example, this this is a common setting that people
+
+1:15:51.2 --> 1:15:56.7
+will configure to speed up their initial initial bandwidth
+
+1:15:56.7 --> 1:15:58.0
+download.
+
+1:15:58.0 --> 1:16:02.7
+So, but however, it's there's a point where it like just
+
+1:16:02.7 --> 1:16:06.0
+increasing it doesn't have any effect.
+
+1:16:06.0 --> 1:16:06.0
+Right.
+
+1:16:06.0 --> 1:16:09.5
+So if like say you have three gigabytes of RAM, but you
+
+1:16:09.5 --> 1:16:13.0
+increase the setting to higher than three gigabytes, it
+
+1:16:13.0 --> 1:16:14.0
+will not have an effect.
+
+1:16:14.0 --> 1:16:17.6
+And actually it will have a problem effect where it can
+
+1:16:17.6 --> 1:16:21.0
+create out of memory errors, having swapping.
+
+1:16:21.0 --> 1:16:24.0
+It can even like shut down your machine.
+
+1:16:24.0 --> 1:16:29.3
+So a new warning message is added on this pull request so
+
+1:16:29.3 --> 1:16:34.2
+that you are one when you're when when exceeds the advice
+
+1:16:34.2 --> 1:16:36.0
+or limit that you should have.
+
+1:16:36.0 --> 1:16:40.6
+So, for example, for less than two gigabytes, the threshold
+
+1:16:40.6 --> 1:16:43.0
+is set as 450 megabytes.
+
+1:16:43.0 --> 1:16:48.0
+Otherwise, the threshold is 75% of total RAM.
+
+1:16:48.0 --> 1:16:53.5
+Comes this follows up a change in September 24, where a
+
+1:16:53.5 --> 1:16:58.0
+year ago where the 16 gigabyte limit for this setting was
+
+1:16:58.0 --> 1:16:59.0
+removed.
+
+1:16:59.0 --> 1:17:03.7
+So even if you have a very powerful system, you should be
+
+1:17:03.7 --> 1:17:08.0
+aware that this DB cache, putting this setting too high can
+
+1:17:08.0 --> 1:17:11.0
+create out of memory errors or heavy swapping.
+
+1:17:11.0 --> 1:17:14.8
+So this is a good this is good for no runners that maybe
+
+1:17:14.8 --> 1:17:19.0
+don't understand this feature as much as initially when I
+
+1:17:19.0 --> 1:17:23.0
+started running a node, I didn't really get it.
+
+1:17:23.0 --> 1:17:25.0
+I thought you could just increase it to the max.
+
+1:17:25.0 --> 1:17:27.0
+So this is good for those people.
+
+1:17:27.0 --> 1:17:31.0
+Mike, Murch, any comments on that, Pjar?
+
+1:17:31.0 --> 1:17:35.0
+Yeah, maybe let's just very briefly explain swapping.
+
+1:17:35.0 --> 1:17:38.5
+So when you write to your memory, that is usually data that
+
+1:17:38.5 --> 1:17:42.8
+you are trying to keep sort of in the short term memory of
+
+1:17:42.8 --> 1:17:44.0
+your node.
+
+1:17:44.0 --> 1:17:45.0
+So it should be very accessible.
+
+1:17:45.0 --> 1:17:46.0
+So it should be very accessible.
+
+1:17:46.0 --> 1:17:50.7
+And when you try to write more to your memory than you have
+
+1:17:50.7 --> 1:17:54.3
+, and you have a swap configured, it will be written to disk
+
+1:17:54.3 --> 1:17:55.0
+instead.
+
+1:17:55.0 --> 1:18:02.0
+So writing to disk is, I think, 10 to 100 times slower than
+
+1:18:02.0 --> 1:18:07.0
+reading, sorry, reading from disk than reading from memory.
+
+1:18:07.0 --> 1:18:10.8
+So when you do something that is very memory intensive and
+
+1:18:10.8 --> 1:18:14.8
+you keep writing and reading from the disk, it will slow
+
+1:18:14.8 --> 1:18:17.0
+down your computer to crawl.
+
+1:18:17.0 --> 1:18:21.7
+So you don't want to exceed your available memory in order
+
+1:18:21.7 --> 1:18:23.0
+to stay faster.
+
+1:18:23.0 --> 1:18:26.7
+So even if you allow a smaller amount of memory, it will be
+
+1:18:26.7 --> 1:18:31.1
+significantly faster than overshooting and getting into sw
+
+1:18:31.1 --> 1:18:32.0
+apping.
+
+1:18:32.0 --> 1:18:34.0
+Totally. Thank you. Thank you for that.
+
+1:18:34.0 --> 1:18:36.0
+So we're moving on to the next one.
+
+1:18:36.0 --> 1:18:39.0
+Bitcoin Core 28, 592.
+
+1:18:39.0 --> 1:18:44.7
+This increases the per-peer transaction relate rate from 7
+
+1:18:44.7 --> 1:18:47.0
+to 14 for inbound peers.
+
+1:18:47.0 --> 1:18:52.7
+And it's 2.5 times higher for outbound peers, which is 35
+
+1:18:52.7 --> 1:18:54.0
+transactions per second.
+
+1:18:54.0 --> 1:18:58.0
+So this is something that I had no idea existed.
+
+1:18:58.0 --> 1:19:02.7
+A Bitcoin Core node has a limit on how many transactions it
+
+1:19:02.7 --> 1:19:04.0
+relays per second.
+
+1:19:04.0 --> 1:19:09.3
+It used to be 4 for inbound peers and 2.5 times higher for
+
+1:19:09.3 --> 1:19:11.0
+outbound peers.
+
+1:19:11.0 --> 1:19:13.0
+And now it's been doubled.
+
+1:19:13.0 --> 1:19:17.0
+So, I mean, this is the reason why this change has been
+
+1:19:17.0 --> 1:19:19.9
+done is due to an increase of presence of smaller
+
+1:19:19.9 --> 1:19:22.0
+transactions on the network.
+
+1:19:22.0 --> 1:19:28.1
+This is probably related to just optimization with Taproot,
+
+1:19:28.1 --> 1:19:31.9
+but also probably related to like the one parent, one child
+
+1:19:31.9 --> 1:19:35.0
+outputs, like new ephemeral anchor outputs.
+
+1:19:35.0 --> 1:19:38.9
+So, or different sorts of transactions that just have, take
+
+1:19:38.9 --> 1:19:40.0
+smaller size.
+
+1:19:40.0 --> 1:19:43.0
+So you can just broadcast more a second.
+
+1:19:43.0 --> 1:19:46.7
+The reason why the outbound peers rate is higher, is 2.5
+
+1:19:46.7 --> 1:19:49.7
+times higher than for inbound peers, is because these are
+
+1:19:49.7 --> 1:19:53.0
+peers that you have, as a node, have selectively chosen.
+
+1:19:53.0 --> 1:19:57.7
+So you prioritize these peers instead of the inbound
+
+1:19:57.7 --> 1:20:02.1
+connections that you haven't chosen and can be also way
+
+1:20:02.1 --> 1:20:05.7
+more, the quantity of inbound peers can be way higher than
+
+1:20:05.7 --> 1:20:07.0
+of outbound peers.
+
+1:20:07.0 --> 1:20:08.0
+So, yeah.
+
+1:20:08.0 --> 1:20:11.7
+So this maybe merge or Mike, you want to add something here
+
+1:20:11.7 --> 1:20:12.0
+?
+
+1:20:12.0 --> 1:20:13.0
+Yeah.
+
+1:20:13.0 --> 1:20:17.7
+So the seven transaction per second figure comes from a
+
+1:20:17.7 --> 1:20:21.5
+very old estimate of how many transactions the Bitcoin
+
+1:20:21.5 --> 1:20:23.0
+network can sustain in total.
+
+1:20:23.0 --> 1:20:29.0
+This is basically just the then average size of
+
+1:20:29.0 --> 1:20:35.0
+transactions used to divide the available block space.
+
+1:20:35.0 --> 1:20:40.0
+And we shouldn't, being able to forward significantly more
+
+1:20:40.0 --> 1:20:45.0
+transactions than can fit into blocks would make it easy to
+
+1:20:45.0 --> 1:20:50.0
+have distributed DOS attacks on the network where you just
+
+1:20:50.0 --> 1:20:54.0
+create and replace a ton of transactions and then flood
+
+1:20:54.0 --> 1:20:57.5
+them around the network, just wasting all the bandwidth of
+
+1:20:57.5 --> 1:20:58.0
+nodes.
+
+1:20:58.0 --> 1:21:02.9
+So we don't announce more than basically what can fit into
+
+1:21:02.9 --> 1:21:08.0
+blocks with a little bit of a margin to our peers.
+
+1:21:08.0 --> 1:21:12.0
+And while we have transactions queued up to be announced to
+
+1:21:12.0 --> 1:21:15.0
+our peers, if we receive other transactions that have
+
+1:21:15.0 --> 1:21:19.1
+higher fee rates, we will resort that and we will first
+
+1:21:19.1 --> 1:21:22.0
+announce the most attractive transactions to our peers.
+
+1:21:22.0 --> 1:21:27.0
+So we sort of have this little bit of back pressure.
+
+1:21:27.0 --> 1:21:30.4
+If too much stuff gets announced, we will announce the
+
+1:21:30.4 --> 1:21:34.7
+transactions that probably will be included first in blocks
+
+1:21:34.7 --> 1:21:37.0
+before other transactions.
+
+1:21:37.0 --> 1:21:44.0
+And for context, there was a problem around, I think it was
+
+1:21:44.0 --> 1:21:47.7
+around the halving when there was a lot of blocks based
+
+1:21:47.7 --> 1:21:52.0
+demand and fee rates increased very significantly, where
+
+1:21:52.0 --> 1:21:56.5
+more transactions were being sent and replaced than we
+
+1:21:56.5 --> 1:22:00.0
+could broadcast with this limit in place.
+
+1:22:00.0 --> 1:22:05.0
+And then the queues grew faster than we could flush them.
+
+1:22:05.0 --> 1:22:09.6
+And that actually caused nodes to slow down because they
+
+1:22:09.6 --> 1:22:14.0
+had so many transactions queued up that they kept sorting
+
+1:22:14.0 --> 1:22:16.0
+for what to announce next.
+
+1:22:16.0 --> 1:22:22.0
+So this is just sort of pushing up the back pressure limit
+
+1:22:22.0 --> 1:22:26.2
+in order to always be able to flush this cache faster than
+
+1:22:26.2 --> 1:22:27.0
+we receive.
+
+1:22:27.0 --> 1:22:30.0
+Makes a little sense.
+
+1:22:30.0 --> 1:22:31.0
+Thanks for the extra context.
+
+1:22:31.0 --> 1:22:38.0
+Well, moving on, Eclair 3171 removes payment wave ratios.
+
+1:22:38.0 --> 1:22:41.7
+So this was a pathfinding method that assumes uniformity in
+
+1:22:41.7 --> 1:22:45.7
+channel balances and replaces it with a newly introduced
+
+1:22:45.7 --> 1:22:48.3
+probabilistic approach based on past payment attempt
+
+1:22:48.3 --> 1:22:49.0
+history.
+
+1:22:49.0 --> 1:22:53.9
+So this previous method that was used for pathfinding
+
+1:22:53.9 --> 1:23:00.0
+basically assumes that all channels have the same capacity.
+
+1:23:00.0 --> 1:23:02.0
+They have the same age.
+
+1:23:02.0 --> 1:23:04.0
+They have the same CLTV.
+
+1:23:04.0 --> 1:23:10.4
+So you could adjust the settings on your previous config in
+
+1:23:10.4 --> 1:23:15.7
+Eclair so that you could make, let's say, the channel age
+
+1:23:15.7 --> 1:23:18.0
+more important than the channel capacity.
+
+1:23:18.0 --> 1:23:22.7
+So you could adjust these ratios, but they would still be
+
+1:23:22.7 --> 1:23:25.0
+uniform across channels.
+
+1:23:25.0 --> 1:23:27.0
+So this was a simpler model.
+
+1:23:27.0 --> 1:23:30.3
+It was probably cheaper to reason about, but it was blind
+
+1:23:30.3 --> 1:23:33.0
+to the real world liquidity and outcomes.
+
+1:23:33.0 --> 1:23:39.7
+So in newsletter 371, we covered that this new method was
+
+1:23:39.7 --> 1:23:46.4
+introduced that instead of assuming that all channels work
+
+1:23:46.4 --> 1:23:49.0
+similarly or have similar age and capacity,
+
+1:23:49.0 --> 1:23:54.4
+instead you introduce a new option called use pass relay
+
+1:23:54.4 --> 1:23:58.4
+data that when set to true, it uses a probabilistic
+
+1:23:58.4 --> 1:24:01.4
+approach based on past payment attempt history to improve
+
+1:24:01.4 --> 1:24:02.0
+past finding.
+
+1:24:02.0 --> 1:24:09.2
+So it looks up when you try to use this path, what did it
+
+1:24:09.2 --> 1:24:12.0
+fail yet or did it succeed?
+
+1:24:12.0 --> 1:24:15.0
+And what amount were you trying to route?
+
+1:24:15.0 --> 1:24:19.8
+And it will then take that data from past payment attempts
+
+1:24:19.8 --> 1:24:22.0
+or past success attempts.
+
+1:24:22.0 --> 1:24:26.7
+And it will use that method to pathfind instead of the
+
+1:24:26.7 --> 1:24:28.0
+previous one.
+
+1:24:28.0 --> 1:24:33.0
+And I believe that they've removed now this old method
+
+1:24:33.0 --> 1:24:38.7
+because the new one has been way more successful at proving
+
+1:24:38.7 --> 1:24:41.0
+, at giving results.
+
+1:24:41.0 --> 1:24:45.7
+So, so I, however, this does not mean that the newly
+
+1:24:45.7 --> 1:24:52.1
+introduced approach is set on default, is set on true by
+
+1:24:52.1 --> 1:24:53.0
+default.
+
+1:24:53.0 --> 1:24:56.2
+This is maybe something that, that confused me a bit
+
+1:24:56.2 --> 1:25:00.6
+because if you're removing the previous method, but you're
+
+1:25:00.6 --> 1:25:04.4
+not setting the new method by default, maybe here I missed
+
+1:25:04.4 --> 1:25:05.0
+the gap.
+
+1:25:05.0 --> 1:25:09.7
+But from what I understand, they're just moving slowly on
+
+1:25:09.7 --> 1:25:14.1
+this and they're not setting it to default so yet, but
+
+1:25:14.1 --> 1:25:17.0
+probably will at some point.
+
+1:25:17.0 --> 1:25:18.0
+Any, any thoughts?
+
+1:25:18.0 --> 1:25:19.0
+Merch, Mike?
+
+1:25:19.0 --> 1:25:22.2
+I think we've seen similar PRs and other Lightning
+
+1:25:22.2 --> 1:25:26.6
+implementations recently in terms of optimizing or changing
+
+1:25:26.6 --> 1:25:28.0
+their, their algorithms.
+
+1:25:28.0 --> 1:25:29.0
+So yeah, seems like a great change.
+
+1:25:29.0 --> 1:25:33.7
+I think one point, the uniform distribution, I think was
+
+1:25:33.7 --> 1:25:38.0
+referring to how the funds in the channel are located.
+
+1:25:38.0 --> 1:25:41.5
+So if you see, you, you always know the total capacity of a
+
+1:25:41.5 --> 1:25:45.0
+channel, but you don't know on what side the balance is.
+
+1:25:45.0 --> 1:25:48.1
+And what Eclair used to do was that it assumed that they
+
+1:25:48.1 --> 1:25:50.0
+were 50/50 split.
+
+1:25:50.0 --> 1:25:55.0
+So they would be able to send about 50% of the capacity
+
+1:25:55.0 --> 1:25:57.0
+through a channel.
+
+1:25:57.0 --> 1:26:01.6
+And I think that's where the, the previous uniform ratio
+
+1:26:01.6 --> 1:26:03.0
+was referring to.
+
+1:26:03.0 --> 1:26:09.0
+So now it's, we, I think we discussed this a little bit
+
+1:26:09.0 --> 1:26:12.0
+with Bastien last week or two weeks ago.
+
+1:26:12.0 --> 1:26:16.7
+Um, but when you route a lot of payments through the
+
+1:26:16.7 --> 1:26:21.7
+network, you will notice whether a payment went through or
+
+1:26:21.7 --> 1:26:22.0
+not.
+
+1:26:22.0 --> 1:26:25.5
+So when a payment goes through, you know, that at least
+
+1:26:25.5 --> 1:26:28.4
+this amount of money was available on that side of the
+
+1:26:28.4 --> 1:26:29.0
+channel.
+
+1:26:29.0 --> 1:26:31.7
+And when it doesn't go through, you learn a new upper bound
+
+1:26:31.7 --> 1:26:32.0
+.
+
+1:26:32.0 --> 1:26:36.7
+So, uh, this seems to be connected to, to that, uh,
+
+1:26:36.7 --> 1:26:37.0
+research.
+
+1:26:37.0 --> 1:26:40.8
+Uh, that makes total sense. Thank you. Thank you for the
+
+1:26:40.8 --> 1:26:42.0
+extra context there.
+
+1:26:42.0 --> 1:26:46.0
+Uh, so follow up 30 Eclair, 3175.
+
+1:26:46.0 --> 1:26:48.0
+Uh, this one's fairly simple.
+
+1:26:48.0 --> 1:26:53.8
+Uh, now both 12 offers that have present fields, but are
+
+1:26:53.8 --> 1:26:55.0
+empty.
+
+1:26:55.0 --> 1:26:58.0
+There are these, these both 12 offers are now rejected
+
+1:26:58.0 --> 1:27:00.0
+because they're unpayable.
+
+1:27:00.0 --> 1:27:02.0
+Uh, and what are these fields?
+
+1:27:02.0 --> 1:27:05.8
+So the fields that are present, but empty and are now
+
+1:27:05.8 --> 1:27:11.2
+rejected are offer chains, offer paths, invoice paths, and
+
+1:27:11.2 --> 1:27:12.0
+invoice blended pay.
+
+1:27:12.0 --> 1:27:17.0
+Uh, so from what I understand, what offer chains is, is a,
+
+1:27:17.0 --> 1:27:21.0
+it just tells you which network this is part of.
+
+1:27:21.0 --> 1:27:25.6
+So if it's the main net network or test net or signet
+
+1:27:25.6 --> 1:27:26.0
+network.
+
+1:27:26.0 --> 1:27:31.0
+Uh, so these are, I believe this is a mandatory field.
+
+1:27:31.0 --> 1:27:33.0
+However, offer paths.
+
+1:27:33.0 --> 1:27:36.0
+The next one, I believe this is an optional field.
+
+1:27:36.0 --> 1:27:40.6
+Where you, the blinded reply paths is bottle bundled in the
+
+1:27:40.6 --> 1:27:41.0
+offer.
+
+1:27:41.0 --> 1:27:44.0
+Uh, instead of the invoice.
+
+1:27:44.0 --> 1:27:46.5
+And that would be the next field, which is mandatory
+
+1:27:46.5 --> 1:27:48.0
+invoice paths.
+
+1:27:48.0 --> 1:27:50.9
+Uh, where the blinded payment paths is bundled in the
+
+1:27:50.9 --> 1:27:52.0
+invoice itself.
+
+1:27:52.0 --> 1:27:54.0
+And finally, the invoice.
+
+1:27:54.0 --> 1:27:59.2
+Blinded pay is the TLV section that carries the, uh, pay
+
+1:27:59.2 --> 1:28:01.0
+info for those payment paths.
+
+1:28:01.0 --> 1:28:05.7
+So the parameters the payer needs to compute, uh, the, the
+
+1:28:05.7 --> 1:28:07.0
+blinded routes.
+
+1:28:07.0 --> 1:28:09.0
+So maybe I, I'm not sure I understand the difference
+
+1:28:09.0 --> 1:28:10.0
+between the last two.
+
+1:28:10.0 --> 1:28:14.0
+Uh, but the point here is that Eclair now rejects.
+
+1:28:14.0 --> 1:28:16.0
+These offers because they're unpayable.
+
+1:28:16.0 --> 1:28:20.2
+Uh, when they have fields, when, even if the, these fields
+
+1:28:20.2 --> 1:28:22.0
+are present, but they're just empty.
+
+1:28:22.0 --> 1:28:27.2
+Uh, instead, uh, you should just, uh, fill these, these
+
+1:28:27.2 --> 1:28:28.0
+fields.
+
+1:28:28.0 --> 1:28:30.0
+Uh, any, any thoughts here?
+
+1:28:30.0 --> 1:28:31.0
+All good.
+
+1:28:31.0 --> 1:28:33.0
+I, I, I'm not sure.
+
+1:28:33.0 --> 1:28:38.0
+I, I haven't dug too deeply into that, but, uh, it sounds
+
+1:28:38.0 --> 1:28:39.0
+to me that.
+
+1:28:39.0 --> 1:28:44.0
+If these fields are optional, they have to not be present.
+
+1:28:44.0 --> 1:28:47.0
+Then the, uh, offer is acceptable.
+
+1:28:47.0 --> 1:28:50.0
+Or if they are present, they have to have data, but empty,
+
+1:28:50.0 --> 1:28:52.0
+they are no longer acceptable.
+
+1:28:52.0 --> 1:29:00.0
+So, um, this would be, for example, the, the case when, um,
+
+1:29:00.0 --> 1:29:03.0
+well, that's just an add on.
+
+1:29:03.0 --> 1:29:04.0
+I think that's all.
+
+1:29:04.0 --> 1:29:05.0
+Right.
+
+1:29:05.0 --> 1:29:06.0
+Totally.
+
+1:29:06.0 --> 1:29:07.0
+Totally.
+
+1:29:07.0 --> 1:29:09.0
+I just, I just wasn't sure because.
+
+1:29:09.0 --> 1:29:13.7
+I've seen some implementations make both 12 offers without
+
+1:29:13.7 --> 1:29:16.0
+like blinded paths possible and others.
+
+1:29:16.0 --> 1:29:19.0
+Where the blind path is mandatory.
+
+1:29:19.0 --> 1:29:23.7
+So I'm not sure if we clear like, although they're like,
+
+1:29:23.7 --> 1:29:26.0
+theoretically it, these fields aren't maybe.
+
+1:29:26.0 --> 1:29:27.0
+Just.
+
+1:29:27.0 --> 1:29:29.8
+Like optional in theoretically, maybe in the clear
+
+1:29:29.8 --> 1:29:32.8
+themselves in that implementation itself, they're mandatory
+
+1:29:32.8 --> 1:29:33.0
+.
+
+1:29:33.0 --> 1:29:33.0
+Right.
+
+1:29:33.0 --> 1:29:34.0
+Right.
+
+1:29:34.0 --> 1:29:36.5
+And that's, that's maybe where, where I wasn't, I wasn't
+
+1:29:36.5 --> 1:29:37.0
+sure.
+
+1:29:37.0 --> 1:29:40.0
+The next one, LDK 44064.
+
+1:29:40.0 --> 1:29:46.2
+Dates the signature verification logic to ensure that if a
+
+1:29:46.2 --> 1:29:51.0
+pays pub key is present, the signature is verified against
+
+1:29:51.0 --> 1:29:51.0
+it.
+
+1:29:51.0 --> 1:29:55.3
+Otherwise, if the pays pub key is not present in the, in
+
+1:29:55.3 --> 1:30:01.2
+the, in the invoice, in the bolt 11 invoice, then it can be
+
+1:30:01.2 --> 1:30:06.1
+extracted from the signature with either a highest or
+
+1:30:06.1 --> 1:30:07.0
+lowest signature.
+
+1:30:07.0 --> 1:30:12.8
+So this is similar to something we covered in 371 for a
+
+1:30:12.8 --> 1:30:18.0
+clear, uh, and it's based on the proposed bolts.
+
+1:30:18.0 --> 1:30:22.0
+Uh, the specification update on that pull request.
+
+1:30:22.0 --> 1:30:26.7
+Uh, and it basically just allows you to extract the pub key
+
+1:30:26.7 --> 1:30:32.0
+from the invoice with either a highest or lowest signature.
+
+1:30:32.0 --> 1:30:35.6
+That is the, the important point made here and something
+
+1:30:35.6 --> 1:30:39.0
+that was covered for Eclair two newsletters ago.
+
+1:30:39.0 --> 1:30:41.0
+Anything to add, uh, here guys.
+
+1:30:41.0 --> 1:30:42.0
+Yeah.
+
+1:30:42.0 --> 1:30:46.1
+I would, uh, encourage folks if they're curious to go back
+
+1:30:46.1 --> 1:30:49.0
+to that podcast where we had TBAST on.
+
+1:30:49.0 --> 1:30:50.0
+It was Eclair 3163.
+
+1:30:50.0 --> 1:30:53.0
+I just pulled it up and I introduced it as a very boring
+
+1:30:53.0 --> 1:30:56.0
+item that we shouldn't waste TBAST time with.
+
+1:30:56.0 --> 1:30:58.0
+Um, but actually was quite interesting.
+
+1:30:58.0 --> 1:31:01.1
+So we had a discussion, um, with him and actually Jonas
+
+1:31:01.1 --> 1:31:03.0
+Nick about this exact item.
+
+1:31:03.0 --> 1:31:04.0
+So check it out.
+
+1:31:04.0 --> 1:31:05.0
+Right.
+
+1:31:05.0 --> 1:31:06.0
+Thank you for adding that.
+
+1:31:06.0 --> 1:31:09.0
+Uh, next one, LDK 4067.
+
+1:31:09.0 --> 1:31:12.2
+This one is actually one of the most interesting ones, in
+
+1:31:12.2 --> 1:31:18.0
+my opinion, uh, support for spending, uh, pay to anchor,
+
+1:31:18.0 --> 1:31:21.7
+a formal anchor outputs, uh, from zero fee commitment
+
+1:31:21.7 --> 1:31:23.0
+transactions.
+
+1:31:23.0 --> 1:31:25.0
+So a support for that is added.
+
+1:31:25.0 --> 1:31:28.5
+It ensures that channel peers can claim their funds back on
+
+1:31:28.5 --> 1:31:29.0
+chain.
+
+1:31:29.0 --> 1:31:35.4
+So, uh, this actually falls up newsletter 371 where LDK's
+
+1:31:35.4 --> 1:31:39.0
+implementation of zero fee commitment channel was started.
+
+1:31:39.0 --> 1:31:43.7
+And this allows, uh, well, the 371 covered the
+
+1:31:43.7 --> 1:31:46.0
+implementation of the channels.
+
+1:31:46.0 --> 1:31:51.1
+And now this newsletter covers the PR that adds support for
+
+1:31:51.1 --> 1:31:55.7
+spending those pay to anchor outputs, uh, back and to claim
+
+1:31:55.7 --> 1:31:57.0
+them back on chain.
+
+1:31:57.0 --> 1:32:01.7
+So very cool to see that, uh, we're finally seeing the, the
+
+1:32:01.7 --> 1:32:04.8
+implementation of, uh, a formal anchor on, uh, on a
+
+1:32:04.8 --> 1:32:07.0
+lightning implementation.
+
+1:32:07.0 --> 1:32:09.8
+And, uh, I imagine this is just the beginning of this
+
+1:32:09.8 --> 1:32:11.0
+implementation.
+
+1:32:11.0 --> 1:32:15.2
+Uh, there will be follow up PRs that will add on top of
+
+1:32:15.2 --> 1:32:16.0
+this.
+
+1:32:16.0 --> 1:32:18.0
+Anything to add here, guys?
+
+1:32:18.0 --> 1:32:19.0
+Yeah, this is another one.
+
+1:32:19.0 --> 1:32:23.7
+Jump back to 371 with TBAST where we actually covered the
+
+1:32:23.7 --> 1:32:24.0
+LTK PR.
+
+1:32:25.0 --> 1:32:28.7
+But TBAST actually wrote the spec for that PR
+
+1:32:28.7 --> 1:32:31.0
+implementation.
+
+1:32:31.0 --> 1:32:34.2
+So he gets into that and this PR this week is a follow up
+
+1:32:34.2 --> 1:32:35.0
+on that.
+
+1:32:35.0 --> 1:32:37.6
+So if you want to hear it straight from the spec author's
+
+1:32:37.6 --> 1:32:39.0
+mouth, check that out.
+
+1:32:40.0 --> 1:32:41.0
+Nice.
+
+1:32:41.0 --> 1:32:42.0
+Really cool.
+
+1:32:42.0 --> 1:32:45.0
+Uh, so the next two, well, the next one, 40,
+
+1:32:45.0 --> 1:32:51.0
+46, 46 LDK again, uh, it's related to async payments.
+
+1:32:51.0 --> 1:32:52.0
+This one enables.
+
+1:32:52.0 --> 1:32:56.7
+And, uh, not an online sender to send async, async payments
+
+1:32:56.7 --> 1:32:57.0
+.
+
+1:32:57.0 --> 1:33:00.2
+So now we're, we're getting to the sender side
+
+1:33:00.2 --> 1:33:04.6
+implementation for async payments, uh, asynchronous
+
+1:33:04.6 --> 1:33:05.0
+payments.
+
+1:33:05.0 --> 1:33:09.7
+So, um, how it works is the sender sets a flag in the
+
+1:33:09.7 --> 1:33:14.0
+update at a Chelsea message to indicate to the LSP.
+
+1:33:14.0 --> 1:33:17.7
+And then we're getting to the LSP that the HGLC should be
+
+1:33:17.7 --> 1:33:20.0
+held by him until the recipient comes back online.
+
+1:33:20.0 --> 1:33:24.1
+Uh, and then when the recipient comes back online, uh, and
+
+1:33:24.1 --> 1:33:26.0
+then when the recipient comes back online, he sends a
+
+1:33:26.0 --> 1:33:30.2
+release held HGLC on your message to the LSP to claim the
+
+1:33:30.2 --> 1:33:31.0
+payment.
+
+1:33:31.0 --> 1:33:37.9
+Uh, so this follows previous, uh, PRs were like the server
+
+1:33:37.9 --> 1:33:43.0
+side logic for receiving async payments was implemented.
+
+1:33:43.0 --> 1:33:45.2
+Uh, and also the client side logic for receiving was
+
+1:33:45.2 --> 1:33:46.0
+implemented.
+
+1:33:46.0 --> 1:33:50.0
+We're now getting to the sender side logic, uh, for that.
+
+1:33:50.0 --> 1:33:53.5
+Uh, and, uh, when, let's say when you're in this
+
+1:33:53.5 --> 1:33:57.7
+asynchronous payments flow, the reason why here it assumes
+
+1:33:57.7 --> 1:34:04.0
+that the note is offline is because, um, first the sender,
+
+1:34:04.0 --> 1:34:08.0
+the, the sender will request an invoice from the LSP.
+
+1:34:08.0 --> 1:34:13.1
+And the LSP will request the invoice from the recipient
+
+1:34:13.1 --> 1:34:14.0
+node.
+
+1:34:14.0 --> 1:34:19.5
+And if it doesn't get a response, uh, the invoice itself to
+
+1:34:19.5 --> 1:34:21.0
+the sender.
+
+1:34:21.0 --> 1:34:25.9
+And thus the sender then knows, uh, that this is the flow
+
+1:34:25.9 --> 1:34:29.0
+where the recipient is offline.
+
+1:34:29.0 --> 1:34:31.0
+And that's what this flow is about.
+
+1:34:31.0 --> 1:34:35.7
+Uh, so a lot of different nuances in these different flows
+
+1:34:35.7 --> 1:34:37.0
+considering all options.
+
+1:34:37.0 --> 1:34:41.4
+Uh, but yeah, this was, uh, this, I think we're getting to
+
+1:34:41.4 --> 1:34:46.0
+a point near where async payments are coming online on LDK,
+
+1:34:46.0 --> 1:34:48.0
+but this has been a long development.
+
+1:34:48.0 --> 1:34:51.1
+Uh, we've been covering this for, for months already, uh,
+
+1:34:51.1 --> 1:34:54.0
+but it's cool to finally see it, uh, coming ahead.
+
+1:34:54.0 --> 1:34:55.0
+Any, any thoughts here?
+
+1:34:56.0 --> 1:34:57.0
+Yeah, that's very exciting.
+
+1:34:58.0 --> 1:35:04.0
+I wanted to follow up from the previous bolt 12, uh, 3175.
+
+1:35:05.0 --> 1:35:06.0
+I was incorrect.
+
+1:35:07.0 --> 1:35:10.0
+And blinded paths are mandatory in both 12 offers.
+
+1:35:10.0 --> 1:35:13.0
+You must provide at least one blinded path.
+
+1:35:13.0 --> 1:35:18.0
+So rejecting, uh, offers in which the blinded path field is
+
+1:35:18.0 --> 1:35:22.7
+present, but empty is just more strictly enforcing the spec
+
+1:35:22.7 --> 1:35:23.0
+.
+
+1:35:23.0 --> 1:35:24.0
+Makes sense.
+
+1:35:24.0 --> 1:35:27.0
+Thank you for, for adding that, uh, correction.
+
+1:35:27.0 --> 1:35:30.0
+So moving on LDK 4083.
+
+1:35:31.0 --> 1:35:35.5
+Uh, this is a, a depreciation of an endpoint called pay for
+
+1:35:35.5 --> 1:35:38.0
+offer from human readable name.
+
+1:35:38.0 --> 1:35:42.7
+And the reason why this is removed is because a duplicate
+
+1:35:42.7 --> 1:35:43.0
+exists.
+
+1:35:44.0 --> 1:35:46.0
+Called pay for offer from HRN.
+
+1:35:46.0 --> 1:35:52.0
+So almost the same, uh, thing, but, uh, spelled a bit, uh,
+
+1:35:52.0 --> 1:35:56.0
+one with the acronym, the other one in full spelling.
+
+1:35:56.0 --> 1:36:00.7
+Uh, so the wallets are encouraged to use, uh, a rust crate
+
+1:36:00.7 --> 1:36:04.0
+called Bitcoin payment instructions.
+
+1:36:04.0 --> 1:36:07.8
+And this allows them to parse and resolve all payment
+
+1:36:07.8 --> 1:36:12.0
+instructions, not just BIP 353 HRNs.
+
+1:36:13.0 --> 1:36:16.7
+Uh, and once like a wallet has resolved the payment
+
+1:36:16.7 --> 1:36:22.3
+instruction and to know that this is a BIP 353 HRN, then
+
+1:36:22.3 --> 1:36:27.5
+they're encouraged to use the endpoint that is kept pay for
+
+1:36:27.5 --> 1:36:31.5
+offer from HRN instead of the one that was removed because
+
+1:36:31.5 --> 1:36:33.0
+it was a duplicate.
+
+1:36:33.0 --> 1:36:37.2
+Uh, so here just, uh, probably this reduces confusion for,
+
+1:36:37.2 --> 1:36:40.0
+for developers that are implementing LDK.
+
+1:36:40.0 --> 1:36:44.7
+Uh, and it also just simplifies and, uh, and just provides
+
+1:36:44.7 --> 1:36:48.0
+a cleaner interface to, to developers.
+
+1:36:48.0 --> 1:36:52.8
+I also want to jump in and state here, BIP 353, which, uh,
+
+1:36:52.8 --> 1:36:57.2
+defines these, uh, human readable names for lightning and
+
+1:36:57.2 --> 1:37:01.0
+also on-chain payments that are stored in DNS.
+
+1:37:02.0 --> 1:37:04.0
+Uh, has been recently updated.
+
+1:37:04.0 --> 1:37:06.0
+It's been moved to proposed.
+
+1:37:06.0 --> 1:37:10.7
+Uh, if you, it's been also, I think implemented by at least
+
+1:37:10.7 --> 1:37:15.0
+four different wallets and other software projects.
+
+1:37:15.0 --> 1:37:19.0
+So if you're interested in this, uh, check it out.
+
+1:37:19.0 --> 1:37:21.0
+There's more test vectors on it now.
+
+1:37:21.0 --> 1:37:22.0
+It's proposed.
+
+1:37:22.0 --> 1:37:24.0
+It might move to final soon.
+
+1:37:24.0 --> 1:37:28.0
+Uh, if it gets more adoption and, uh, feels fine.
+
+1:37:28.0 --> 1:37:28.0
+Yeah.
+
+1:37:28.0 --> 1:37:31.0
+We, I mean, I, I just want to add a comment here that like,
+
+1:37:31.0 --> 1:37:35.0
+we're very, I'm very hopeful for this, for this development
+
+1:37:35.0 --> 1:37:39.0
+because like, it seems to me that the lightning industry or
+
+1:37:39.0 --> 1:37:43.2
+the, the lightning users have converged to using, uh, cust
+
+1:37:43.2 --> 1:37:44.0
+odial wallets with.
+
+1:37:44.0 --> 1:37:46.8
+It's with lightning addresses because they just, they look
+
+1:37:46.8 --> 1:37:49.0
+like email addresses and they're static.
+
+1:37:49.0 --> 1:37:54.0
+Uh, but both wealth and BIP 353, uh, human readable names.
+
+1:37:54.0 --> 1:37:57.8
+It's basically offers the same user experience, but from a
+
+1:37:57.8 --> 1:38:01.7
+non custodial, uh, endpoint and from a more private, uh,
+
+1:38:01.7 --> 1:38:03.0
+view as well.
+
+1:38:03.0 --> 1:38:04.0
+Right.
+
+1:38:04.0 --> 1:38:07.5
+So I, I believe Phoenix already has this, uh, and a few
+
+1:38:07.5 --> 1:38:11.6
+other wallets, but it's, uh, um, adoption is increasing and
+
+1:38:11.6 --> 1:38:15.9
+, and we, I'm hopeful that we'll see a conversion towards
+
+1:38:15.9 --> 1:38:20.1
+this self custodial model instead of the, the previous cust
+
+1:38:20.1 --> 1:38:21.0
+odial lightning address model.
+
+1:38:21.0 --> 1:38:26.0
+Uh, moving on with L and D 10, uh, 189.
+
+1:38:26.0 --> 1:38:32.1
+Here, the sweeper system is updated to properly recognize
+
+1:38:32.1 --> 1:38:38.0
+an error code related to the minimum relay fee not met.
+
+1:38:38.0 --> 1:38:43.0
+So the sweeper system is what L and D uses to claim back
+
+1:38:43.0 --> 1:38:49.0
+funds on chain, uh, often on forced close transactions.
+
+1:38:49.0 --> 1:38:53.6
+And to broadcast this transaction, uh, while there are many
+
+1:38:53.6 --> 1:38:57.3
+checks, uh, that like the sweeper has to, to, to, to go,
+
+1:38:57.3 --> 1:39:00.0
+this transaction has to go through.
+
+1:39:00.0 --> 1:39:04.7
+And for example, if it means an error code, such as the
+
+1:39:04.7 --> 1:39:08.8
+real, this transaction is pays a fee too low under the
+
+1:39:08.8 --> 1:39:10.0
+relay fee.
+
+1:39:10.0 --> 1:39:14.1
+Well, it should retried the transaction, increase the fee
+
+1:39:14.1 --> 1:39:17.8
+and retried a transaction, uh, until the broadcast is
+
+1:39:17.8 --> 1:39:19.0
+successful.
+
+1:39:19.0 --> 1:39:23.7
+But here there was a failure where the minimum relay fee
+
+1:39:23.7 --> 1:39:26.0
+error was not recognized.
+
+1:39:26.0 --> 1:39:30.7
+Uh, recognized thus the transaction was never retried and
+
+1:39:30.7 --> 1:39:33.0
+it was never broadcasted.
+
+1:39:33.0 --> 1:39:37.7
+So users would find themselves with transactions that were
+
+1:39:37.7 --> 1:39:39.0
+never broadcasted.
+
+1:39:39.0 --> 1:39:43.0
+And because of this, uh, mismatch on the error recognition.
+
+1:39:43.0 --> 1:39:49.1
+Um, so this PR also improves weight estimation by
+
+1:39:49.1 --> 1:39:53.2
+accounting for a possible extra change output, which is
+
+1:39:53.2 --> 1:39:56.0
+particularly relevant for taproot overlay channels.
+
+1:39:56.0 --> 1:39:58.0
+That are used for taproot assets.
+
+1:39:58.0 --> 1:40:00.0
+So this was the initial mistake, right?
+
+1:40:00.0 --> 1:40:06.4
+The, the fee was probably, uh, uh, in, excuse me, the fee
+
+1:40:06.4 --> 1:40:11.7
+was mistakenly, uh, accounted and it was too low because
+
+1:40:11.7 --> 1:40:14.0
+one change output was not considered.
+
+1:40:14.0 --> 1:40:17.2
+And because the fee was too low and because the weight was
+
+1:40:17.2 --> 1:40:20.0
+probably, it was incorrectly accounted.
+
+1:40:20.0 --> 1:40:24.0
+Then it didn't achieve the minimum relay fee required.
+
+1:40:24.0 --> 1:40:27.0
+And then that error code was mismatched.
+
+1:40:27.0 --> 1:40:30.0
+So the fee wasn't bumped and it wasn't retried.
+
+1:40:30.0 --> 1:40:34.1
+So this PR fixes both the weight estimation by accounting
+
+1:40:34.1 --> 1:40:37.0
+for an extra, uh, change output.
+
+1:40:37.0 --> 1:40:41.8
+And also if it came to fail again, because it didn't meet
+
+1:40:41.8 --> 1:40:44.0
+the minimum relay fee.
+
+1:40:44.0 --> 1:40:48.9
+Well, this PR also fixes so that it will be, the error code
+
+1:40:48.9 --> 1:40:51.0
+will be matched and the transaction will be fee bumped.
+
+1:40:51.0 --> 1:40:55.0
+And we tried until it is successfully broadcasted.
+
+1:40:55.0 --> 1:40:59.0
+Um, this was particularly important for people that were
+
+1:40:59.0 --> 1:41:02.0
+using, uh, the overlay channels for taproot assets.
+
+1:41:02.0 --> 1:41:04.0
+Any extra here?
+
+1:41:04.0 --> 1:41:05.0
+Nope.
+
+1:41:05.0 --> 1:41:06.0
+Cool.
+
+1:41:06.0 --> 1:41:12.0
+Uh, and finally the last, uh, code change we have here, or
+
+1:41:12.0 --> 1:41:12.0
+doc, at least, uh, or documentation change.
+
+1:41:12.0 --> 1:41:19.0
+It's, uh, on BIP, uh, 1963.
+
+1:41:19.0 --> 1:41:26.6
+So the, the pull request, 1963 for BIP, once 57 and BIP 158
+
+1:41:26.6 --> 1:41:27.0
+.
+
+1:41:27.0 --> 1:41:30.0
+These are the, the Bitcoin improvement proposals that
+
+1:41:30.0 --> 1:41:32.0
+specify compact block filters.
+
+1:41:32.0 --> 1:41:36.1
+They've now been, their status has been updated from draft
+
+1:41:36.1 --> 1:41:40.4
+to final because they've been deployed in Bitcoin core and
+
+1:41:40.4 --> 1:41:41.0
+other software since at least,
+
+1:41:41.0 --> 1:41:42.0
+2020.
+
+1:41:42.0 --> 1:41:43.0
+Well, I.
+
+1:41:43.0 --> 1:41:46.0
+Let me jump in briefly.
+
+1:41:46.0 --> 1:41:49.0
+They're not the compact block filters, the client side
+
+1:41:49.0 --> 1:41:50.0
+block filters.
+
+1:41:50.0 --> 1:41:53.7
+Uh, so there's two, uh, things here that have similar names
+
+1:41:53.7 --> 1:41:54.0
+.
+
+1:41:54.0 --> 1:41:58.8
+The compact blocks are, um, the mechanism by which we more
+
+1:41:58.8 --> 1:42:03.0
+quickly announced blocks across the network on layer one.
+
+1:42:03.0 --> 1:42:06.8
+And the client side block filters are a way to, uh, find
+
+1:42:06.8 --> 1:42:10.0
+out whether there is relevant transactions in your.
+
+1:42:10.0 --> 1:42:15.0
+In your, in a new block for, um, uh, like clients.
+
+1:42:15.0 --> 1:42:18.9
+Uh, they, they basically get an inventory of a block, a
+
+1:42:18.9 --> 1:42:22.8
+table of contents that they can quickly search to find out
+
+1:42:22.8 --> 1:42:27.3
+whether inputs or outputs, uh, relate to whatever is in
+
+1:42:27.3 --> 1:42:28.0
+there.
+
+1:42:28.0 --> 1:42:29.0
+Right.
+
+1:42:29.0 --> 1:42:29.0
+Thank you.
+
+1:42:29.0 --> 1:42:30.0
+Thank you for making that clear difference.
+
+1:42:30.0 --> 1:42:33.5
+I guess the confusion here comes from, uh, the topic
+
+1:42:33.5 --> 1:42:38.0
+section on Bitcoin optic where one is called compact block
+
+1:42:38.0 --> 1:42:38.0
+relay.
+
+1:42:38.0 --> 1:42:41.0
+And the other ones called compact block filters.
+
+1:42:41.0 --> 1:42:43.9
+But to avoid that confusion, let's use the client side
+
+1:42:43.9 --> 1:42:47.0
+block filters, uh, name instead.
+
+1:42:47.0 --> 1:42:50.1
+I just wanted to add that I worked at wasabi wallets for,
+
+1:42:50.1 --> 1:42:53.0
+for a little while, uh, before it, it was shut down.
+
+1:42:53.0 --> 1:42:56.0
+And, uh, I, I mean, I was always a fan of, of this, uh,
+
+1:42:56.0 --> 1:42:57.0
+technology.
+
+1:42:57.0 --> 1:43:00.0
+I feel like people often will mischaracterize.
+
+1:43:00.0 --> 1:43:03.3
+The need for running a node with privacy when instead you
+
+1:43:03.3 --> 1:43:06.8
+could just use a wallet that, that implements client side
+
+1:43:06.8 --> 1:43:08.0
+block filters.
+
+1:43:08.0 --> 1:43:11.5
+So, well, I mean, I'm happy to see that this is now, uh,
+
+1:43:11.5 --> 1:43:15.1
+consider a final BIP, uh, as it has been widely implemented
+
+1:43:15.1 --> 1:43:16.0
+already.
+
+1:43:16.0 --> 1:43:20.3
+So yeah, this completes this section for this week, uh,
+
+1:43:20.3 --> 1:43:21.0
+this week.
+
+1:43:21.0 --> 1:43:22.0
+Thank you guys.
+
+1:43:22.0 --> 1:43:23.0
+Sorry.
+
+1:43:23.0 --> 1:43:24.0
+I, I, I should correct myself.
+
+1:43:24.0 --> 1:43:27.0
+I, uh, didn't mean to say that you're wrong.
+
+1:43:27.0 --> 1:43:32.0
+The titles of BIP 157 are clients had block filters, uh, as
+
+1:43:32.0 --> 1:43:37.4
+one 57 and compact block filters for light clients is one
+
+1:43:37.4 --> 1:43:38.0
+58.
+
+1:43:38.0 --> 1:43:41.8
+So you are correct in the term, but I like to distinguish
+
+1:43:41.8 --> 1:43:45.6
+them a little, or I, I just wanted to point out that there
+
+1:43:45.6 --> 1:43:48.0
+'s two things that are named very closely.
+
+1:43:48.0 --> 1:43:51.2
+Cause we've been talking about both of them in this, uh,
+
+1:43:51.2 --> 1:43:52.0
+episode.
+
+1:43:52.0 --> 1:43:53.0
+Totally.
+
+1:43:53.0 --> 1:43:55.0
+Thank you for specifying that.
+
+1:43:55.0 --> 1:43:57.0
+So that, that completes my part.
+
+1:43:57.0 --> 1:43:58.0
+Thank you guys.
+
+1:43:58.0 --> 1:43:59.0
+Gustavo.
+
+1:43:59.0 --> 1:44:00.0
+Awesome.
+
+1:44:00.0 --> 1:44:02.4
+Thank you for, for joining us and, and hanging on through
+
+1:44:02.4 --> 1:44:05.4
+the rest of the newsletter and, and going through these and
+
+1:44:05.4 --> 1:44:08.0
+also for authoring these each.
+
+1:44:08.0 --> 1:44:09.0
+week.
+
+1:44:09.0 --> 1:44:09.0
+So we appreciate that.
+
+1:44:09.0 --> 1:44:11.5
+Maybe we'll, maybe we'll have you on in the future to do
+
+1:44:11.5 --> 1:44:13.0
+some more of these with us.
+
+1:44:13.0 --> 1:44:14.0
+If you're up for it.
+
+1:44:14.0 --> 1:44:15.0
+For sure.
+
+1:44:15.0 --> 1:44:16.0
+I'm, I'm up.
+
+1:44:16.0 --> 1:44:17.0
+Thank you guys.
+
+1:44:17.0 --> 1:44:19.4
+We also want to thank Daniela and Matt for joining us
+
+1:44:19.4 --> 1:44:21.0
+earlier for the news segment.
+
+1:44:21.0 --> 1:44:25.1
+And thanks always to my cohost, Merch for cohosting and for
+
+1:44:25.1 --> 1:44:27.0
+you all for listening.
+
+1:44:27.0 --> 1:44:29.0
+We'll hear you next week.
+
+1:44:29.0 --> 1:44:30.0
+Hear you so much.
+
+1:44:30.0 --> 1:44:30.0
+Yeah.
+
+1:44:30.0 --> 1:44:30.4
+you soon?

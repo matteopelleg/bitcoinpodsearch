@@ -1,0 +1,2996 @@
+0:00:00.0 --> 0:00:04.2
+Welcome, everyone. This is our first deep dive that we're
+
+0:00:04.2 --> 0:00:08.2
+going to do with Optech. We have Z-Man
+
+0:00:08.2 --> 0:00:12.4
+and his Superscalar proposal, along with primary author of
+
+0:00:12.4 --> 0:00:15.1
+the Optech newsletter, Dave Harding,
+
+0:00:15.5 --> 0:00:18.7
+who are going to do some back and forth deep dive on Supers
+
+0:00:18.7 --> 0:00:20.0
+calar, what it is,
+
+0:00:20.2 --> 0:00:22.9
+what we're trying to achieve here. And this is the first
+
+0:00:22.9 --> 0:00:25.8
+time we've done that. And so I hope you
+
+0:00:25.8 --> 0:00:30.0
+all enjoy this discussion. I'll turn over the questions to
+
+0:00:30.0 --> 0:00:32.5
+Dave. Dave, do you want to frame
+
+0:00:32.5 --> 0:00:35.8
+up how you normally do some research for the newsletter?
+
+0:00:35.8 --> 0:00:38.2
+And then we can kind of get into the
+
+0:00:38.2 --> 0:00:42.7
+intricacies of the proposal. Yeah. So normally I just read
+
+0:00:42.7 --> 0:00:44.5
+the proposals on the mailing list or the
+
+0:00:44.5 --> 0:00:47.6
+forum or wherever they're posted and do my own research.
+
+0:00:47.6 --> 0:00:49.8
+And I write a summary for the newsletter
+
+0:00:49.8 --> 0:00:53.9
+and then we publish. And then Mike invites the expert or
+
+0:00:53.9 --> 0:00:56.3
+experts to come on our podcast,
+
+0:00:56.4 --> 0:01:00.6
+our regular recap podcast. And he interviews them there.
+
+0:01:00.6 --> 0:01:03.7
+But every once in a while we get a proposal
+
+0:01:03.7 --> 0:01:07.5
+that is quite complicated or has got lots of details. And
+
+0:01:07.5 --> 0:01:10.5
+it takes me a lot of time to research it. So
+
+0:01:10.5 --> 0:01:15.5
+one of our friends, Anthony Towns, suggested that we do a
+
+0:01:15.5 --> 0:01:19.1
+sort of a pre-cap, a pre-recap where I talk to
+
+0:01:19.1 --> 0:01:21.6
+the expert directly and try to learn about the proposal
+
+0:01:21.6 --> 0:01:23.7
+from them. I ask them my questions directly
+
+0:01:23.7 --> 0:01:26.3
+rather than researching it and thinking about it myself. So
+
+0:01:26.3 --> 0:01:30.4
+that's where we're at. Z-Man has posted a,
+
+0:01:30.4 --> 0:01:36.2
+sorry about the cat, has posted a complicated proposal to
+
+0:01:36.2 --> 0:01:41.0
+the forum and I've gone through it and I tried to read it.
+
+0:01:41.7 --> 0:01:45.9
+And we're here to learn more about it. And then I'll write
+
+0:01:45.9 --> 0:01:48.4
+it up for the newsletter. So give that a try.
+
+0:01:49.4 --> 0:01:54.0
+I think maybe the next step is, Z, if you want to give a
+
+0:01:54.0 --> 0:01:55.6
+high-level overview of the proposal.
+
+0:01:56.7 --> 0:02:02.4
+Okay. So the high-level overview is that this is multiple
+
+0:02:02.4 --> 0:02:05.2
+Decker-Wattenhofer factories
+
+0:02:05.2 --> 0:02:10.1
+hosting many smaller Decker-Wattenhofer factories in a tree
+
+0:02:10.1 --> 0:02:15.0
+structure. So this tree structure exists
+
+0:02:15.0 --> 0:02:20.0
+so that at some level near the leaves, we have these tiny
+
+0:02:20.0 --> 0:02:24.1
+channel factories with a small number of clients
+
+0:02:24.1 --> 0:02:31.7
+and we are able to quickly reallocate liquidity towards any
+
+0:02:31.7 --> 0:02:34.6
+of those small number of clients
+
+0:02:34.6 --> 0:02:38.8
+without having to wake up all the clients in this tree. So
+
+0:02:38.8 --> 0:02:41.6
+because we have smaller number of clients here,
+
+0:02:41.6 --> 0:02:44.7
+we only need to wake up a smaller subset of clients in
+
+0:02:44.7 --> 0:02:48.6
+order to move liquidity between those two amount of clients
+
+0:02:48.6 --> 0:02:48.6
+.
+
+0:02:48.6 --> 0:02:53.2
+If necessary, if for example, we really, really need, you
+
+0:02:53.2 --> 0:02:57.0
+know, a lot of liquidity in a particular leaf of this tree,
+
+0:02:57.0 --> 0:03:01.6
+then we can try to wake up a larger subset of this, of
+
+0:03:01.6 --> 0:03:06.8
+these clients in order to move liquidity from one leaf to
+
+0:03:06.8 --> 0:03:07.0
+another leaf.
+
+0:03:07.0 --> 0:03:12.1
+We can go up a level in this tree near to the root. So the
+
+0:03:12.1 --> 0:03:15.4
+other part of this is that this tree has a timeout.
+
+0:03:15.4 --> 0:03:18.2
+So this is similar to a timeout tree where it has a
+
+0:03:18.2 --> 0:03:23.9
+lifetime. Now, towards the reason why it has a lifetime is
+
+0:03:23.9 --> 0:03:25.9
+that it allows the LSP to
+
+0:03:25.9 --> 0:03:35.5
+periodically reap all of the funding output without having
+
+0:03:35.5 --> 0:03:37.3
+to individually close any of the smaller outputs, each of
+
+0:03:37.3 --> 0:03:38.3
+the, any part of the tree.
+
+0:03:38.3 --> 0:03:44.6
+So we have a cadence here that we can periodically change
+
+0:03:44.6 --> 0:03:49.1
+this tree in order to, for example, add new members or
+
+0:03:49.1 --> 0:03:52.8
+remove members or remove clients from this tree.
+
+0:03:52.8 --> 0:03:56.7
+So those are the two core parts of this. These are the two
+
+0:03:56.7 --> 0:03:59.9
+things that I kind of mashed together in order to make Sup
+
+0:03:59.9 --> 0:04:00.8
+erscaler.
+
+0:04:00.8 --> 0:04:05.5
+Now we can go into deeper details into this, or we can, you
+
+0:04:05.5 --> 0:04:09.7
+know, try to focus more on this, the mashup of these two
+
+0:04:09.7 --> 0:04:10.2
+mechanisms.
+
+0:04:10.9 --> 0:04:15.2
+I'll ask a quick question. How important is the ability to
+
+0:04:15.2 --> 0:04:18.8
+quickly reallocate the liquidity?
+
+0:04:18.8 --> 0:04:24.4
+So I'm looking at this construction here and, you know, the
+
+0:04:24.4 --> 0:04:28.8
+, the timeout tree makes perfect sense to minimize the
+
+0:04:28.8 --> 0:04:30.6
+amount of data that goes on chain.
+
+0:04:30.6 --> 0:04:33.2
+At least in the ideal circumstance, right?
+
+0:04:33.2 --> 0:04:33.6
+Yes.
+
+0:04:33.6 --> 0:04:38.3
+And at the leaves of the tree, you have just regular LN
+
+0:04:38.3 --> 0:04:42.6
+penalty channels. I think you call them Poon Dryger
+
+0:04:42.6 --> 0:04:43.3
+channels.
+
+0:04:43.3 --> 0:04:43.9
+Yes.
+
+0:04:43.9 --> 0:04:48.2
+Um, and so like that's an established technology. Obviously
+
+0:04:48.2 --> 0:04:50.9
+we can just take the code that we already have for LN
+
+0:04:50.9 --> 0:04:52.1
+penalty.
+
+0:04:52.1 --> 0:04:54.8
+And timeout trees is a pretty simple construction. You have
+
+0:04:54.8 --> 0:04:59.0
+timeout sig trees here. So, uh, we're just, it's just a, an
+
+0:04:59.0 --> 0:05:03.3
+NMN multi stake and you just got everybody to sign, uh, you
+
+0:05:03.3 --> 0:05:05.6
+know, in a particular, the transactions in a particular
+
+0:05:05.6 --> 0:05:06.0
+order.
+
+0:05:06.0 --> 0:05:08.7
+So again, that's a pretty well established technology. It's
+
+0:05:08.7 --> 0:05:12.7
+pretty simple, but then in the middle, you have the duplex
+
+0:05:12.7 --> 0:05:17.0
+micro payment channels, um, the Decker Wattenhofer channels
+
+0:05:17.0 --> 0:05:17.3
+.
+
+0:05:17.3 --> 0:05:20.9
+Um, and that's something that's, you know, it was proposed
+
+0:05:20.9 --> 0:05:24.7
+a long time ago, like 2014, I think, but I don't know that
+
+0:05:24.7 --> 0:05:28.1
+it's ever been implemented. It's kind of a new thing.
+
+0:05:28.5 --> 0:05:32.4
+And it's main purpose, as I understand is to allow this
+
+0:05:32.4 --> 0:05:36.4
+fast, uh, reallocation of liquidity. So the liquidity can
+
+0:05:36.4 --> 0:05:39.0
+be reallocated off chain. There's no need to wait for just
+
+0:05:39.0 --> 0:05:40.0
+in time channel.
+
+0:05:40.0 --> 0:05:43.5
+So it's obviously it's a benefit, but is it worth the extra
+
+0:05:43.5 --> 0:05:45.6
+complexity? I was just wondering if you could go into a
+
+0:05:45.6 --> 0:05:48.2
+little detail about your thinking there, you know, how do
+
+0:05:48.2 --> 0:05:53.2
+we justify the complexity, the extra steps here versus just
+
+0:05:53.2 --> 0:05:56.7
+a pure timeout tree with LN penalty at the leaves?
+
+0:05:57.6 --> 0:06:02.1
+Okay. So the big problem with just using a timeout tree is
+
+0:06:02.1 --> 0:06:06.5
+that you cannot, you know, uh, you cannot really buy
+
+0:06:06.5 --> 0:06:08.8
+additional liquidity dynamically.
+
+0:06:09.2 --> 0:06:12.3
+So you have to wait or you have to join another tree in
+
+0:06:12.3 --> 0:06:15.1
+order to gain additional liquidity.
+
+0:06:15.1 --> 0:06:18.8
+Like for example, let's say halfway through this timeout
+
+0:06:18.8 --> 0:06:22.5
+trees, uh, time, uh, this timeout trees lifetime, you find
+
+0:06:22.5 --> 0:06:25.3
+that you are lacking inbound liquidity.
+
+0:06:25.6 --> 0:06:28.8
+Then you need to buy, you need to join a different timeout
+
+0:06:28.8 --> 0:06:32.5
+tree, you know, perhaps one that's going to be established
+
+0:06:32.5 --> 0:06:36.7
+soon and then get another channel on that.
+
+0:06:36.7 --> 0:06:41.2
+And then similarly, you need to keep doing that to buy more
+
+0:06:41.2 --> 0:06:42.3
+liquidity.
+
+0:06:42.6 --> 0:06:45.7
+And then when you, when the timeout, when your current time
+
+0:06:45.7 --> 0:06:49.3
+out tree dies, when it's lifetime ends, you need to move
+
+0:06:49.3 --> 0:06:51.2
+that capacity or different tree.
+
+0:06:51.3 --> 0:06:54.5
+Now you're still got, you know, you've still got, you know,
+
+0:06:54.5 --> 0:06:57.3
+you've still got two channels on two separate trees that
+
+0:06:57.3 --> 0:06:58.4
+you are managing.
+
+0:06:58.9 --> 0:07:03.5
+And another issue here is that the timeout trees, because,
+
+0:07:03.5 --> 0:07:08.7
+you know, like I can't make a timeout tree for every block.
+
+0:07:08.7 --> 0:07:11.4
+Like an LSP can't afford to make a timeout tree at every
+
+0:07:11.4 --> 0:07:11.9
+block.
+
+0:07:12.0 --> 0:07:15.5
+So maybe once a day is fine, but once 144 times a day, it's
+
+0:07:15.5 --> 0:07:18.3
+like two orders of magnitude more expensive.
+
+0:07:18.3 --> 0:07:18.8
+Right.
+
+0:07:19.2 --> 0:07:24.7
+So in order to buy liquidity in a timeout tree sense, you
+
+0:07:24.7 --> 0:07:30.1
+need to actually wait around for the daily period when the
+
+0:07:30.1 --> 0:07:33.5
+LSP creates a new timeout tree.
+
+0:07:34.2 --> 0:07:36.8
+So that's even worse than a JIT channel.
+
+0:07:37.0 --> 0:07:40.3
+Now we can always fall back to just using a JIT channel
+
+0:07:40.3 --> 0:07:44.4
+when we're, when we do something like this, but it makes
+
+0:07:44.4 --> 0:07:48.6
+sense, I think, to at least make an effort to try to see if
+
+0:07:48.6 --> 0:07:52.6
+we can do it without having to create a JIT channel.
+
+0:07:53.0 --> 0:07:56.8
+Like we always have this JIT channel mechanism as a fall
+
+0:07:56.8 --> 0:07:57.5
+back.
+
+0:07:57.5 --> 0:08:01.7
+So our hope here with this mechanism is that we are able to
+
+0:08:01.7 --> 0:08:06.5
+do an off-chain liquidity reallocation without having to
+
+0:08:06.5 --> 0:08:08.6
+touch the blockchain at all.
+
+0:08:09.5 --> 0:08:09.6
+Okay.
+
+0:08:09.8 --> 0:08:14.6
+So the reason for that is that we cannot, the LSP or rather
+
+0:08:14.6 --> 0:08:19.2
+nobody can control the on-chain fee rates easily.
+
+0:08:19.6 --> 0:08:19.9
+Right.
+
+0:08:20.4 --> 0:08:22.1
+We could go up.
+
+0:08:22.1 --> 0:08:23.0
+It could go down.
+
+0:08:23.1 --> 0:08:23.9
+It could spike.
+
+0:08:24.1 --> 0:08:25.1
+It could drop.
+
+0:08:25.1 --> 0:08:29.0
+So in order to be more consistent, to provide a more
+
+0:08:29.0 --> 0:08:33.3
+consistent fee to our clients, it's easier for us if our
+
+0:08:33.3 --> 0:08:36.7
+first step is to try to do this off-chain.
+
+0:08:36.9 --> 0:08:40.0
+And if that fails, then we fall back to on-chain.
+
+0:08:40.5 --> 0:08:43.7
+Now, our hope here is that this fallback of doing a JIT
+
+0:08:43.7 --> 0:08:47.4
+channel on-chain is rare enough that even if it happens
+
+0:08:47.4 --> 0:08:51.6
+during a fee spike, we can swallow this, you know, this
+
+0:08:51.6 --> 0:08:53.7
+additional cost.
+
+0:08:53.7 --> 0:08:56.9
+And we're still going to present to the user, hey, each
+
+0:08:56.9 --> 0:09:00.0
+month you need to pay us this constant fee without having
+
+0:09:00.0 --> 0:09:05.3
+to, you know, you know, because we can mitigate some of
+
+0:09:05.3 --> 0:09:09.6
+those risks by using, for example, on-chain fee rate
+
+0:09:09.6 --> 0:09:10.5
+futures.
+
+0:09:11.0 --> 0:09:32.8
+We can't keep our risk from on-chain fee rates spiking low.
+
+0:09:32.8 --> 0:09:34.8
+That makes sense.
+
+0:09:34.8 --> 0:09:35.3
+That makes sense.
+
+0:09:35.4 --> 0:09:35.7
+Thank you.
+
+0:09:36.1 --> 0:09:38.8
+I just want to push on that point just a little bit more.
+
+0:09:39.3 --> 0:09:44.3
+Just two things is, one, why can't the LSP just overload
+
+0:09:44.3 --> 0:09:49.8
+the individual channels with liquidity at the start?
+
+0:09:51.0 --> 0:09:51.6
+Pardon me.
+
+0:09:52.4 --> 0:09:54.8
+If you're taking, if you're the LSP and you're taking on
+
+0:09:54.8 --> 0:09:58.0
+Mike as a client, why can't you take the leaf channel with
+
+0:09:58.0 --> 0:10:02.2
+him and just open it with an extra, you know, 100,000 sats
+
+0:10:02.2 --> 0:10:03.9
+of liquidity for him?
+
+0:10:04.5 --> 0:10:05.0
+Yeah.
+
+0:10:05.0 --> 0:10:08.5
+Rather than have to have to have to rearrange it between
+
+0:10:08.5 --> 0:10:09.8
+clients later on.
+
+0:10:10.5 --> 0:10:15.2
+And also, if we expect this construction to be popular,
+
+0:10:15.2 --> 0:10:20.5
+wouldn't we expect there to be at least one LSP every block
+
+0:10:20.5 --> 0:10:23.4
+opening a new timeout tree?
+
+0:10:23.4 --> 0:10:28.2
+You know, we can fit about 3,000 transactions of moderate
+
+0:10:28.2 --> 0:10:29.5
+size in a block.
+
+0:10:30.7 --> 0:10:34.9
+So, expecting one new timeout tree to be opened 144 times a
+
+0:10:34.9 --> 0:10:39.6
+day, not necessarily by the same LSP, but by an LSP that
+
+0:10:39.6 --> 0:10:43.6
+accepts any client, wouldn't that be a reasonable
+
+0:10:43.6 --> 0:10:45.3
+expectation?
+
+0:10:45.3 --> 0:10:50.3
+You know, so we could have, you know, if Mike needed extra
+
+0:10:50.3 --> 0:10:55.6
+liquidity, couldn't he just, you know, go to wherever these
+
+0:10:55.6 --> 0:11:00.6
+LSP's are listed, you know, have his software parse a list
+
+0:11:00.6 --> 0:11:04.7
+of open LSP's, see who's opening a new timeout tree in the
+
+0:11:04.7 --> 0:11:08.4
+next block, and then just, you know, do that.
+
+0:11:08.4 --> 0:11:13.3
+Just do a just-in-time payment receive into a new timeout
+
+0:11:13.3 --> 0:11:14.1
+tree.
+
+0:11:15.3 --> 0:11:16.9
+Yeah, that certainly can be done.
+
+0:11:17.2 --> 0:11:20.5
+So, the question is, are we going to, like, wait for a
+
+0:11:20.5 --> 0:11:24.3
+bunch of LSP's to make that happen, or can we, like, start
+
+0:11:24.3 --> 0:11:27.7
+with something that one LSP can do right now?
+
+0:11:28.0 --> 0:11:29.6
+Like, how do we get there from here?
+
+0:11:30.2 --> 0:11:31.1
+That makes sense.
+
+0:11:31.1 --> 0:11:34.9
+I was just concerned about the complexity here of the Dupl
+
+0:11:34.9 --> 0:11:39.2
+ass Microfairment channels, and now in the later design, the
+
+0:11:39.2 --> 0:11:41.5
+Pseudo-Spillman channels.
+
+0:11:42.6 --> 0:11:47.2
+I was wondering if it would just be a really easy step to
+
+0:11:47.2 --> 0:11:51.5
+just do timeout trees plus existing LN penalty.
+
+0:11:51.6 --> 0:11:54.0
+It seemed like that would be a pretty easy addition to
+
+0:11:54.0 --> 0:11:57.7
+something like LDK or even Core Lightning, even Eclare.
+
+0:11:58.8 --> 0:12:03.3
+And then you would get the benefit of scalability in the
+
+0:12:03.3 --> 0:12:07.3
+happy case where no extra liquidity was needed.
+
+0:12:07.6 --> 0:12:11.4
+And then from there, you could build up to a design that
+
+0:12:11.4 --> 0:12:15.5
+minimized the number of additional on-chain operations for
+
+0:12:15.5 --> 0:12:17.4
+liquidity movements.
+
+0:12:19.0 --> 0:12:22.7
+Yeah, that's actually one of the first designs for Supers
+
+0:12:22.7 --> 0:12:26.5
+calar, which is just, you know, timeout trees, and we just l
+
+0:12:26.5 --> 0:12:27.5
+ather them.
+
+0:12:27.9 --> 0:12:29.8
+Like, every day we make a new timeout tree.
+
+0:12:30.3 --> 0:12:35.1
+And, you know, if you have a lot of different LSPs, then
+
+0:12:35.1 --> 0:12:39.6
+certainly a client can just switch to whichever LSP is
+
+0:12:39.6 --> 0:12:44.8
+providing them with a new timeout tree right now, soon.
+
+0:12:45.5 --> 0:12:46.8
+You know, for the next block.
+
+0:12:47.4 --> 0:12:50.3
+But, yeah, that's the rub.
+
+0:12:50.6 --> 0:12:54.4
+We need to kind of coordinate across LSPs to, like, hey, if
+
+0:12:54.4 --> 0:12:58.6
+there are multiple LSPs on this block, and then on the next
+
+0:12:58.6 --> 0:13:03.2
+block, none of those LSPs are opening a new timeout tree.
+
+0:13:03.5 --> 0:13:06.7
+Let's, you know, do we need to cooperate across all of
+
+0:13:06.7 --> 0:13:07.7
+those LSPs?
+
+0:13:08.0 --> 0:13:10.6
+And what are we going to use to cooperate across them?
+
+0:13:10.7 --> 0:13:14.4
+Or do we need a separate blockchain for this cooperation,
+
+0:13:14.4 --> 0:13:15.1
+right?
+
+0:13:15.1 --> 0:13:20.4
+So, again, all of this is about what can a single LSP do by
+
+0:13:20.4 --> 0:13:26.0
+itself without having to create a federation of, you know,
+
+0:13:26.0 --> 0:13:30.7
+of service providers for this service, okay?
+
+0:13:31.1 --> 0:13:36.4
+Because the more number of corporations or big, you know,
+
+0:13:36.4 --> 0:13:41.5
+whales that need to, you know, get into this, then the
+
+0:13:41.5 --> 0:13:45.7
+harder this will be to actually implement.
+
+0:13:45.7 --> 0:13:48.4
+And, I mean, the coding would be simpler compared to the
+
+0:13:48.4 --> 0:13:51.1
+coordination of all the people that would be needed.
+
+0:13:51.6 --> 0:13:52.5
+That makes sense.
+
+0:13:52.7 --> 0:13:57.8
+It sounds to me what you're describing is if we want people
+
+0:13:57.8 --> 0:14:02.7
+to be using, to be able to use just-in-time additions to
+
+0:14:02.7 --> 0:14:05.8
+new factories, we're basically going to need a new gossip
+
+0:14:05.8 --> 0:14:06.3
+protocol.
+
+0:14:06.4 --> 0:14:10.0
+We're going to need, you know, more, a whole bunch of more
+
+0:14:10.0 --> 0:14:11.3
+infrastructure.
+
+0:14:11.7 --> 0:14:16.3
+Whereas what you're describing, someone like Eclair, who,
+
+0:14:16.3 --> 0:14:20.1
+you know, they write the software and they also provide an
+
+0:14:20.1 --> 0:14:23.2
+LSP, they could just go out and do this and provide a high-
+
+0:14:23.2 --> 0:14:26.0
+quality service to their clients as soon as they have the
+
+0:14:26.0 --> 0:14:27.1
+code finished.
+
+0:14:27.4 --> 0:14:27.8
+Yes.
+
+0:14:28.2 --> 0:14:28.6
+Okay.
+
+0:14:28.6 --> 0:14:28.6
+Okay.
+
+0:14:28.8 --> 0:14:33.6
+That's a really helpful way of framing it for me because I
+
+0:14:33.6 --> 0:14:38.4
+was thinking about it more in the sense of, you know, a
+
+0:14:38.4 --> 0:14:43.7
+peer-to-peer protocol and what people could get ultimately
+
+0:14:43.7 --> 0:14:45.3
+from a thing.
+
+0:14:45.5 --> 0:14:47.5
+So, obviously, we can go both, right?
+
+0:14:47.7 --> 0:14:48.8
+You know, like you said-
+
+0:14:48.8 --> 0:14:51.6
+We can certainly move that towards that direction in the
+
+0:14:51.6 --> 0:14:52.2
+future.
+
+0:14:52.7 --> 0:14:56.5
+But we need to start somewhere now, right?
+
+0:14:56.7 --> 0:15:00.7
+And as much as possible, you know, we need to be able to
+
+0:15:00.7 --> 0:15:05.7
+start with, you know, just an LSP and some bunch of clients
+
+0:15:05.7 --> 0:15:09.7
+without having to have a lot of different LSPs just to make
+
+0:15:09.7 --> 0:15:11.2
+this happen.
+
+0:15:11.8 --> 0:15:12.2
+Okay.
+
+0:15:12.2 --> 0:15:12.8
+That makes sense.
+
+0:15:13.1 --> 0:15:15.3
+Did you want to talk a little bit more about the design?
+
+0:15:15.4 --> 0:15:16.8
+And then I'll think of some more questions.
+
+0:15:17.8 --> 0:15:18.2
+Okay.
+
+0:15:18.4 --> 0:15:22.6
+So, one of the issues that we've been thinking of is how do
+
+0:15:22.6 --> 0:15:26.2
+you ensure that unilateral exit is possible?
+
+0:15:26.6 --> 0:15:30.6
+Like, in the worst case, your client starts out as a no-co
+
+0:15:30.6 --> 0:15:33.7
+iner who has absolutely no Bitcoins.
+
+0:15:34.7 --> 0:15:39.3
+And in many of our planned, you know, ways to pay for fees
+
+0:15:39.3 --> 0:15:44.3
+for off-chain unilateral exit, we are going to use ex
+
+0:15:44.3 --> 0:15:46.1
+ogenous fees.
+
+0:15:46.1 --> 0:15:50.7
+What this means is that each of our transactions at our off
+
+0:15:50.7 --> 0:15:55.2
+-chain will actually have a P2A output that you can anchor
+
+0:15:55.2 --> 0:15:55.8
+to.
+
+0:15:55.9 --> 0:16:03.2
+And then you can have a separate UTXO that pays for the off
+
+0:16:03.2 --> 0:16:06.6
+-chain transactions.
+
+0:16:06.6 --> 0:16:10.5
+And you need to create a child transaction that pays for
+
+0:16:10.5 --> 0:16:13.0
+those off-chain transactions.
+
+0:16:13.0 --> 0:16:19.2
+But if your client started out as a no-coiner, all of their
+
+0:16:19.2 --> 0:16:22.7
+funds are in this mechanism.
+
+0:16:22.7 --> 0:16:25.1
+And they don't have an external UTXO that they can use to
+
+0:16:25.1 --> 0:16:26.6
+pay for those unilateral exit.
+
+0:16:27.2 --> 0:16:30.8
+So, again, we can take advantage of the asymmetry of the L
+
+0:16:30.8 --> 0:16:32.3
+SP versus the client.
+
+0:16:32.3 --> 0:16:35.5
+We assume that the LSP is a big corporation.
+
+0:16:35.5 --> 0:16:36.6
+It's a big whale.
+
+0:16:36.6 --> 0:16:41.9
+It has bunches, lots of UTXOs that are fairly large that it
+
+0:16:41.9 --> 0:16:45.3
+can use to pay on-chain fees with.
+
+0:16:45.3 --> 0:16:46.7
+It's a large entity.
+
+0:16:46.7 --> 0:16:50.8
+And it can go negotiate with the miners to get on-chain fee
+
+0:16:50.8 --> 0:16:57.6
+rate futures in order to smoothen out its risk with the mem
+
+0:16:57.6 --> 0:17:00.9
+pool fee rates.
+
+0:17:01.3 --> 0:17:01.8
+Okay.
+
+0:17:02.3 --> 0:17:06.9
+So, now what we do then is to invert the timeout trees
+
+0:17:06.9 --> 0:17:09.3
+default timeout default.
+
+0:17:09.8 --> 0:17:13.6
+So, in the typical design for timeout trees, the default
+
+0:17:13.6 --> 0:17:17.4
+condition is that the LSP can get all of the funds.
+
+0:17:18.0 --> 0:17:18.2
+Okay.
+
+0:17:18.3 --> 0:17:22.6
+So, the expectation is that the client has to proactively
+
+0:17:22.6 --> 0:17:24.5
+exit this mechanism.
+
+0:17:24.9 --> 0:17:27.7
+So, for example, it asks the LSP, hey, can you swap my
+
+0:17:27.7 --> 0:17:29.5
+funds here to an on-chain fund?
+
+0:17:29.5 --> 0:17:33.2
+Or can you swap my funds here to that new timeout tree that
+
+0:17:33.2 --> 0:17:35.1
+you're going to make soon?
+
+0:17:35.8 --> 0:17:38.9
+But if the LSP does not cooperate in that case, then the
+
+0:17:38.9 --> 0:17:42.1
+client has to do the unilateral exit itself.
+
+0:17:42.4 --> 0:17:44.9
+And, again, like I pointed out, if the client started out
+
+0:17:44.9 --> 0:17:47.9
+as a no-coiner, all of its funds are inside this mechanism.
+
+0:17:48.3 --> 0:17:51.3
+And the default case would be that the LSP on timeout will
+
+0:17:51.3 --> 0:17:55.2
+be able to claw back all those funds, which is a bad look
+
+0:17:55.2 --> 0:17:57.5
+for new no-coiners, right?
+
+0:17:57.5 --> 0:18:03.7
+So, we invert this so that instead of the LSP being able to
+
+0:18:03.7 --> 0:18:09.1
+get the funds back on the timeout, the funds are redistrib
+
+0:18:09.1 --> 0:18:10.6
+uted to the clients.
+
+0:18:11.0 --> 0:18:14.8
+So, let's say I have two clients and one has a 10-millibit
+
+0:18:14.8 --> 0:18:18.3
+coin capacity channel, another has a 20-millibitcoin
+
+0:18:18.3 --> 0:18:19.8
+capacity channel.
+
+0:18:20.1 --> 0:18:24.2
+Then my total funding output is 30-millibitcoins.
+
+0:18:24.7 --> 0:18:28.4
+So, what I have is that I have an unlock time transaction
+
+0:18:28.4 --> 0:18:32.6
+that spends this funding output and distributes the 10-mill
+
+0:18:32.6 --> 0:18:36.8
+ibitcoins to client A and 20-millibitcoins to client B.
+
+0:18:37.4 --> 0:18:41.9
+Like, it gives it to them, you know, outright.
+
+0:18:42.5 --> 0:18:44.7
+So, it doesn't matter what their balance is in the channel.
+
+0:18:44.8 --> 0:18:46.8
+They're going to get those entire funds.
+
+0:18:47.4 --> 0:18:50.8
+Now, if there's a reserve, like, for example, if the LSP is
+
+0:18:50.8 --> 0:18:54.8
+always required to provide a reserve or while, you know,
+
+0:18:54.8 --> 0:18:57.3
+the client does not require a reserve so that the client
+
+0:18:57.3 --> 0:19:00.7
+can go down to zero, but the LSP cannot go down to zero,
+
+0:19:01.7 --> 0:19:05.9
+then the LSP always has something that it can lose in this
+
+0:19:05.9 --> 0:19:07.1
+mechanism.
+
+0:19:07.7 --> 0:19:11.4
+And because of that, the LSP is now the one that must unil
+
+0:19:11.4 --> 0:19:15.0
+aterally exit before the timeout period.
+
+0:19:15.2 --> 0:19:19.0
+And it wants to be able to coordinate or to cooperate with
+
+0:19:19.0 --> 0:19:23.0
+the clients so that, hey, if you don't have any funds in
+
+0:19:23.0 --> 0:19:24.9
+this mechanism anyway,
+
+0:19:24.9 --> 0:19:28.8
+maybe you can give me control of those funds instead so
+
+0:19:28.8 --> 0:19:32.5
+that I don't need to publish a unilateral exit.
+
+0:19:32.6 --> 0:19:34.4
+I can just, you know, claim all the funds.
+
+0:19:34.8 --> 0:19:37.2
+So, this is the inversion of timeout defaults.
+
+0:19:37.4 --> 0:19:42.1
+So, this now puts the onus of unilateral exit on the LSP.
+
+0:19:42.6 --> 0:19:46.1
+So, for example, if a client finds, hey, I'm trying to send
+
+0:19:46.1 --> 0:19:49.2
+out my funds to, you know, dubious website,
+
+0:19:49.2 --> 0:19:53.4
+and then the LSP keeps blocking this all sense to that,
+
+0:19:53.4 --> 0:19:56.5
+then it can just wait out this time period.
+
+0:19:56.5 --> 0:19:59.0
+And, you know, hey, say, screw you.
+
+0:19:59.1 --> 0:20:00.1
+You're not letting me send.
+
+0:20:00.4 --> 0:20:02.5
+So, just waits out those time period.
+
+0:20:02.8 --> 0:20:06.6
+And the LSP has to publish the path towards that channel.
+
+0:20:06.8 --> 0:20:11.2
+And then the client can now recover its funds.
+
+0:20:12.4 --> 0:20:12.8
+Okay.
+
+0:20:12.8 --> 0:20:15.6
+So, I guess my question with that, and it's kind of a minor
+
+0:20:15.6 --> 0:20:18.5
+detail, it's one of those things that, you know, we would
+
+0:20:18.5 --> 0:20:19.6
+hope would work out in practice.
+
+0:20:19.7 --> 0:20:25.2
+But does the LSP have to be worried about competitor LSPs,
+
+0:20:25.2 --> 0:20:30.4
+you know, pretending to be clients of it and forcing it to
+
+0:20:30.4 --> 0:20:32.7
+do unilateral closes?
+
+0:20:33.2 --> 0:20:37.9
+So, you know, again, if you're an LSP and I'm also an LSP,
+
+0:20:37.9 --> 0:20:40.8
+I pretend to be a client of yours.
+
+0:20:42.2 --> 0:20:46.8
+I get a channel in your factory and then I just don't do
+
+0:20:46.8 --> 0:20:48.2
+anything.
+
+0:20:48.7 --> 0:20:51.4
+And now you're forced to unilaterally close.
+
+0:20:51.6 --> 0:20:55.1
+You're forced to put that leaf of mine and all the
+
+0:20:55.1 --> 0:20:58.5
+intermediate necessary nodes on chain.
+
+0:20:58.6 --> 0:21:02.5
+So, you have to pay a significant amount of on chain fees
+
+0:21:02.5 --> 0:21:04.3
+because of my actions.
+
+0:21:04.7 --> 0:21:08.8
+And that's more on chain fees than you would probably make
+
+0:21:08.8 --> 0:21:10.7
+from an honest user.
+
+0:21:10.7 --> 0:21:15.5
+Because honest users in a design that didn't have the LSP
+
+0:21:15.5 --> 0:21:20.4
+being responsible for the on chain costs would be able to
+
+0:21:20.4 --> 0:21:21.8
+charge less.
+
+0:21:22.5 --> 0:21:25.7
+So, is there like a, trust isn't quite the right issue
+
+0:21:25.7 --> 0:21:29.2
+there, but it's one of these issues of like identity where
+
+0:21:29.2 --> 0:21:32.8
+if there's a cost to the LSP from an evil competitor, they
+
+0:21:32.8 --> 0:21:36.8
+have to either charge clients more or they have to screen
+
+0:21:36.8 --> 0:21:37.6
+clients.
+
+0:21:37.8 --> 0:21:41.3
+And so, they need to know some sort of KYC stuff.
+
+0:21:41.9 --> 0:21:44.4
+Yeah, that's one of the drawbacks of this inversion of time
+
+0:21:44.4 --> 0:21:45.2
+out default.
+
+0:21:46.9 --> 0:21:50.3
+But again, the alternative is that, you know, if the client
+
+0:21:50.3 --> 0:21:53.6
+starts out as an old coiner, then, you know, they can't
+
+0:21:53.6 --> 0:21:55.1
+really pay exogenous fees.
+
+0:21:55.1 --> 0:21:58.8
+And we don't have any good ways to use endogenous fees
+
+0:21:58.8 --> 0:22:02.7
+without, you know, greatly increasing the number of
+
+0:22:02.7 --> 0:22:05.5
+transactions that you need to sign.
+
+0:22:06.1 --> 0:22:09.9
+Like what we could do is that you could create multiple
+
+0:22:09.9 --> 0:22:14.0
+transaction trees and multiple versions of those
+
+0:22:14.0 --> 0:22:16.0
+transaction trees.
+
+0:22:16.0 --> 0:22:21.2
+And if I, and you provide to each client a signature or the
+
+0:22:21.2 --> 0:22:26.7
+signatures so that it will always, you know, eventually
+
+0:22:26.7 --> 0:22:30.0
+credit from the client's funds.
+
+0:22:30.7 --> 0:22:34.8
+And that's possible to do, but it's going to require a lot
+
+0:22:34.8 --> 0:22:39.7
+of storage on clients because all of the possible paths
+
+0:22:39.7 --> 0:22:41.5
+need to be handled.
+
+0:22:41.5 --> 0:22:44.7
+Like, okay, what happens if the client is the only one that
+
+0:22:44.7 --> 0:22:45.2
+exits?
+
+0:22:45.5 --> 0:22:50.4
+What happens if another client exits first and they share a
+
+0:22:50.4 --> 0:22:55.6
+route or they share up to this part of the tree, right?
+
+0:22:55.7 --> 0:22:59.5
+So, all of those combinations need to be handled or need to
+
+0:22:59.5 --> 0:23:03.4
+be additional transactions that need to be signed for.
+
+0:23:03.6 --> 0:23:06.8
+And because there are a number of different transactions
+
+0:23:06.8 --> 0:23:10.2
+that need to be fulfilled, then it means that the channel
+
+0:23:10.2 --> 0:23:13.2
+itself will have multiple funding outpoints.
+
+0:23:13.6 --> 0:23:17.0
+And we'll be signing, we need to be signing multiple
+
+0:23:17.0 --> 0:23:18.7
+versions of those.
+
+0:23:20.0 --> 0:23:22.7
+Yeah, I mean, I understand there's a challenge.
+
+0:23:23.5 --> 0:23:27.0
+It seems to me with pay to anchor though, anybody can fee
+
+0:23:27.0 --> 0:23:30.8
+pump the output that you want to put on chain.
+
+0:23:30.8 --> 0:23:38.4
+So, if the client had some means of paying somebody to fee
+
+0:23:38.4 --> 0:23:42.3
+bump, they could do that.
+
+0:23:42.4 --> 0:23:44.7
+Now, I remember thinking about this before.
+
+0:23:45.1 --> 0:23:49.7
+I don't think it's easy to do that trustless, especially if
+
+0:23:49.7 --> 0:23:55.0
+you already have a CSV locked output from that leaf channel
+
+0:23:55.0 --> 0:23:57.8
+that's going on chain.
+
+0:23:58.6 --> 0:24:01.4
+So, if it's hard to do trustless, like, you know, again,
+
+0:24:01.4 --> 0:24:02.9
+there's trade-offs there.
+
+0:24:04.9 --> 0:24:06.7
+So, yeah, I just wanted to ask about that design decision,
+
+0:24:06.7 --> 0:24:09.8
+whether it was something you had considered and you
+
+0:24:09.8 --> 0:24:12.7
+obviously you have and it's a trade-off.
+
+0:24:13.1 --> 0:24:13.3
+Yes.
+
+0:24:13.7 --> 0:24:17.2
+The problem here is that you can't really trustlessly ask
+
+0:24:17.2 --> 0:24:20.3
+someone else to pay for the unilateral exit.
+
+0:24:20.8 --> 0:24:24.8
+So, for example, in the worst case, the client has no other
+
+0:24:24.8 --> 0:24:25.4
+LSP.
+
+0:24:25.6 --> 0:24:26.7
+It only has that LSP.
+
+0:24:27.1 --> 0:24:30.6
+All of its bitcoins are in, you know, a channel with that L
+
+0:24:30.6 --> 0:24:31.1
+SP.
+
+0:24:31.9 --> 0:24:35.8
+So, and the LSP is not giving it service.
+
+0:24:36.3 --> 0:24:40.2
+So, like, the client says, oh, here's an HLC and the LSP
+
+0:24:40.2 --> 0:24:44.8
+never, you know, forwards that HLC because for some reason.
+
+0:24:44.9 --> 0:24:45.4
+So, whatever.
+
+0:24:45.7 --> 0:24:47.4
+It hits that client or whatever.
+
+0:24:48.1 --> 0:24:50.6
+Then you can't really pay.
+
+0:24:50.8 --> 0:24:53.6
+This client can't really pay anybody else for the un
+
+0:24:53.6 --> 0:24:57.4
+ilateral exit because, precisely because, you know, the LSP
+
+0:24:57.4 --> 0:24:58.9
+is refusing all service.
+
+0:25:00.9 --> 0:25:04.3
+Yeah, I think that if the – in the channel, in the LEAF
+
+0:25:04.3 --> 0:25:08.2
+channel, if you had an unencumbered output, like a small,
+
+0:25:08.2 --> 0:25:13.5
+relatively small unencumbered output, then it could just co
+
+0:25:13.5 --> 0:25:20.6
+-sign a transaction with somebody bumping the P2As.
+
+0:25:20.6 --> 0:25:25.2
+That would give them control over those funds as soon as
+
+0:25:25.2 --> 0:25:27.7
+the P2A bump confirmed.
+
+0:25:28.9 --> 0:25:31.4
+I, you know, I'm sure these are all things that will be
+
+0:25:31.4 --> 0:25:34.7
+considered as this goes to implementation.
+
+0:25:35.0 --> 0:25:39.2
+It doesn't really work for the timeout tree itself because
+
+0:25:39.2 --> 0:25:43.9
+those – like, for example, at the root node, all of the
+
+0:25:43.9 --> 0:25:46.3
+clients need to have an output.
+
+0:25:46.8 --> 0:25:47.4
+Right.
+
+0:25:47.5 --> 0:25:47.8
+Right.
+
+0:25:47.8 --> 0:25:48.3
+That makes sense.
+
+0:25:48.3 --> 0:25:50.7
+Well, that makes it even larger.
+
+0:25:51.4 --> 0:25:54.5
+And that means unilateral exit even more expensive.
+
+0:25:54.9 --> 0:25:55.3
+Right.
+
+0:25:56.4 --> 0:25:57.2
+And –
+
+0:25:57.2 --> 0:25:59.1
+So, yeah, I've thought of that also.
+
+0:25:59.9 --> 0:26:01.4
+So, there's something similar to that.
+
+0:26:01.4 --> 0:26:05.3
+But, yeah, it's one of the reasons why P2A is such an
+
+0:26:05.3 --> 0:26:08.0
+important new technology here.
+
+0:26:09.2 --> 0:26:13.2
+Like, we were discussing before about side pools, and I
+
+0:26:13.2 --> 0:26:17.0
+kind of stopped that because I realized that you needed
+
+0:26:17.0 --> 0:26:20.8
+anchor outputs for each of our participants in the side
+
+0:26:20.8 --> 0:26:21.5
+pool.
+
+0:26:21.5 --> 0:26:22.5
+And that really sucked.
+
+0:26:22.5 --> 0:26:22.5
+And it just didn't work out well.
+
+0:26:22.5 --> 0:26:26.0
+And it just didn't work out well because especially with De
+
+0:26:26.0 --> 0:26:29.4
+cker Wattenhofer, you have multiple layers and you have
+
+0:26:29.4 --> 0:26:31.2
+multiple transactions.
+
+0:26:31.2 --> 0:26:35.4
+And each of them has an output that needs to be – that can
+
+0:26:35.4 --> 0:26:40.1
+be unilaterally controlled by each of the participants.
+
+0:26:40.1 --> 0:26:44.1
+But with P2A, that's why I kind of stopped, you know, doing
+
+0:26:44.1 --> 0:26:45.5
+side pool stuff.
+
+0:26:45.5 --> 0:26:49.1
+And I kind of stopped thinking about Decker Wattenhofer for
+
+0:26:49.1 --> 0:26:52.0
+a while because that – it just didn't work out.
+
+0:26:52.0 --> 0:26:55.9
+But with P2A, it's now a lot more feasible because you only
+
+0:26:55.9 --> 0:26:59.6
+– you need – no matter how many participants there are, you
+
+0:26:59.6 --> 0:27:02.1
+only need the single P2A output.
+
+0:27:02.6 --> 0:27:03.8
+So, that's the advantage here.
+
+0:27:05.0 --> 0:27:08.7
+It keeps the unilateral exit cost down.
+
+0:27:09.8 --> 0:27:10.4
+Yeah, yeah.
+
+0:27:10.8 --> 0:27:13.9
+Talking about Decker Wattenhofer, one of the disadvantages
+
+0:27:13.9 --> 0:27:17.4
+of it, which you obviously described in your post, is that
+
+0:27:17.4 --> 0:27:20.8
+it has a very limited number of state transactions.
+
+0:27:21.8 --> 0:27:25.7
+You have to be kind of heavy on chain by chaining
+
+0:27:25.7 --> 0:27:31.0
+transactions, putting one transaction after another.
+
+0:27:31.5 --> 0:27:34.4
+I was wondering if you considered – since Decker Wattenho
+
+0:27:34.4 --> 0:27:37.6
+fer has never been implemented, so it would be all fresh
+
+0:27:37.6 --> 0:27:38.7
+code anyway.
+
+0:27:38.7 --> 0:27:42.5
+If you consider something like John Law's tunable penalty
+
+0:27:42.5 --> 0:27:46.4
+protocol, which allows, you know, an infinite number of
+
+0:27:46.4 --> 0:27:50.6
+state transactions, doesn't require any consensus changes,
+
+0:27:50.6 --> 0:27:51.5
+and is also –
+
+0:27:51.5 --> 0:27:55.0
+So, just fine for having multiple parties.
+
+0:27:55.1 --> 0:27:57.9
+Obviously, that's why you need Decker Wattenhofer because L
+
+0:27:57.9 --> 0:28:00.4
+N penalty itself doesn't do multiple parties.
+
+0:28:01.1 --> 0:28:03.7
+But Duplex payment channels does, and so does tunable
+
+0:28:03.7 --> 0:28:04.9
+penalty protocols.
+
+0:28:05.0 --> 0:28:06.3
+So, I was wondering if that was something that you had
+
+0:28:06.3 --> 0:28:06.8
+considered.
+
+0:28:08.8 --> 0:28:11.7
+As I understand it, the tunable penalties requires
+
+0:28:11.7 --> 0:28:16.9
+additional UTXOs outside of the mechanism, right?
+
+0:28:17.7 --> 0:28:18.7
+They can be off-chain.
+
+0:28:18.7 --> 0:28:18.7
+They can be off-chain.
+
+0:28:18.7 --> 0:28:19.7
+They can be off-chain.
+
+0:28:19.7 --> 0:28:19.7
+They can be off-chain.
+
+0:28:19.7 --> 0:28:23.4
+So, you can have the funding transaction create the
+
+0:28:23.4 --> 0:28:26.2
+additional outputs that you need.
+
+0:28:26.2 --> 0:28:28.5
+You need one additional output per party.
+
+0:28:28.5 --> 0:28:31.9
+So, you can have the funding transaction that goes on-chain
+
+0:28:31.9 --> 0:28:34.8
+, which would be the root of the timeout tree in your
+
+0:28:34.8 --> 0:28:35.4
+protocol.
+
+0:28:35.4 --> 0:28:41.0
+It can create each one of the individual's penalty outputs.
+
+0:28:41.0 --> 0:28:46.0
+And if they're able to use a tunable penalty mechanism to
+
+0:28:46.0 --> 0:28:50.0
+keep everything off-chain, to keep the rest of the state
+
+0:28:50.0 --> 0:28:52.7
+off-chain, to just float it into the next rollover in the
+
+0:28:52.7 --> 0:28:56.2
+ladder, then those outputs would never be created.
+
+0:28:56.5 --> 0:28:58.5
+How many outputs do you need?
+
+0:28:58.5 --> 0:28:59.5
+You need one.
+
+0:28:59.5 --> 0:29:05.6
+For each user, you need a minimum of one penalty output.
+
+0:29:06.3 --> 0:29:08.4
+Each user plus one for the LSP.
+
+0:29:10.1 --> 0:29:16.1
+And then you need all of your regular funding transactions
+
+0:29:16.1 --> 0:29:19.4
+for the leaf channels.
+
+0:29:19.6 --> 0:29:20.8
+Again, that can all be off-chain.
+
+0:29:21.6 --> 0:29:26.4
+Yeah, but again, like I pointed out, if you have like…
+
+0:29:26.5 --> 0:29:30.7
+If you use like before P2A, at the root of the tree, you'd
+
+0:29:30.7 --> 0:29:33.8
+need one anchor output for each client.
+
+0:29:34.1 --> 0:29:35.8
+And that doesn't work, right?
+
+0:29:35.8 --> 0:29:38.1
+It makes the unilateral exit more expensive.
+
+0:29:39.1 --> 0:29:44.3
+You can make it in a tree so that the one output per client
+
+0:29:44.3 --> 0:29:51.2
+, the penalty output would only be on a per-client basis.
+
+0:29:51.5 --> 0:29:54.6
+So if you have, you know, eight users and only one of them
+
+0:29:54.6 --> 0:29:57.5
+wants to exit, you only need to put whether two or four
+
+0:29:57.5 --> 0:30:00.8
+transactions on-chain depending on how you design it.
+
+0:30:01.4 --> 0:30:04.9
+Yeah, but do you need outputs for each client on the root
+
+0:30:04.9 --> 0:30:06.3
+transaction?
+
+0:30:07.9 --> 0:30:09.5
+No, I don't see why you would.
+
+0:30:09.7 --> 0:30:10.7
+You would need an output.
+
+0:30:10.8 --> 0:30:14.2
+You would probably need an output there for the LSP that
+
+0:30:14.2 --> 0:30:15.2
+would allow…
+
+0:30:15.2 --> 0:30:19.8
+If it made an invalid state later on in the tree, it would
+
+0:30:19.8 --> 0:30:24.2
+invalidate its ability to spend and allow claiming the
+
+0:30:24.2 --> 0:30:25.1
+penalty.
+
+0:30:25.5 --> 0:30:28.6
+But for the clients, it would just be one and it could be
+
+0:30:28.6 --> 0:30:29.9
+on the leaf node.
+
+0:30:30.7 --> 0:30:32.7
+Yeah, but how do you reach the leaf node?
+
+0:30:34.4 --> 0:30:35.9
+You just…
+
+0:30:35.9 --> 0:30:39.6
+I don't know.
+
+0:30:39.6 --> 0:30:40.7
+I'll have to think about that.
+
+0:30:40.9 --> 0:30:44.7
+I will think about that and post to the delving thread.
+
+0:30:45.1 --> 0:30:49.1
+Yeah, because again, what we currently have is one parent,
+
+0:30:49.1 --> 0:30:51.8
+one child package relay for P2A.
+
+0:30:51.8 --> 0:30:55.3
+So how do we pay the ultimate…
+
+0:30:55.3 --> 0:31:00.1
+Well, for that, you can just use P2A to get…
+
+0:31:00.1 --> 0:31:04.7
+How does the client ensure that it reaches to the leaf?
+
+0:31:06.4 --> 0:31:08.4
+You're saying if it doesn't have funds elsewhere?
+
+0:31:09.0 --> 0:31:09.2
+Yeah.
+
+0:31:09.8 --> 0:31:10.2
+But that's…
+
+0:31:10.2 --> 0:31:12.4
+I mean, you have the same problem with the Decker-Wadenho
+
+0:31:12.4 --> 0:31:12.8
+fer.
+
+0:31:13.3 --> 0:31:13.4
+Yeah.
+
+0:31:13.7 --> 0:31:16.8
+Again, with the timeout trees, you can invert the…
+
+0:31:17.8 --> 0:31:20.2
+Yeah, but you can also invert the tunable penalty protocol.
+
+0:31:20.2 --> 0:31:23.1
+I'm just saying it's a tutable penalty protocol is an
+
+0:31:23.1 --> 0:31:25.7
+alternative to both the Decker-Wadenhofer
+
+0:31:25.7 --> 0:31:28.3
+and I think also the Pseudo-Spillman.
+
+0:31:29.5 --> 0:31:31.2
+And its advantage there…
+
+0:31:31.8 --> 0:31:34.4
+I mean, the costs are basically the same, I believe.
+
+0:31:35.3 --> 0:31:39.4
+Its advantage is that it allows an infinite number of state
+
+0:31:39.4 --> 0:31:43.9
+transitions for just one on-chain transaction.
+
+0:31:44.0 --> 0:31:48.0
+You don't have to chain anything except for making a tree.
+
+0:31:48.0 --> 0:31:50.6
+Obviously, a tree is a bunch of chains.
+
+0:31:51.2 --> 0:31:58.1
+But you don't have to have multiple Decker-Wadenhofer
+
+0:31:58.1 --> 0:32:02.3
+states or instances stacked on top of each other.
+
+0:32:02.6 --> 0:32:05.0
+You can just have a single tunable penalty protocol.
+
+0:32:06.0 --> 0:32:09.7
+So, for example, if you have a nested factory of tunable
+
+0:32:09.7 --> 0:32:12.1
+penalty inside the tunable penalty,
+
+0:32:12.7 --> 0:32:16.2
+would you need separate outputs, you know, control outputs
+
+0:32:16.2 --> 0:32:17.0
+for each one?
+
+0:32:17.2 --> 0:32:19.9
+Or could they share a control output if they are nested?
+
+0:32:22.6 --> 0:32:24.6
+So, they can kind of share.
+
+0:32:25.6 --> 0:32:29.4
+I think the LSP could share, but you would want an
+
+0:32:29.4 --> 0:32:32.8
+individual one for each client.
+
+0:32:35.8 --> 0:32:37.5
+Yeah, no, actually, you could share.
+
+0:32:37.6 --> 0:32:41.3
+I think in his latest paper, which I think we covered in
+
+0:32:41.3 --> 0:32:48.3
+Newsletter 270, he described – he had a state diagram.
+
+0:32:48.6 --> 0:32:51.1
+I'm trying to remember it, but I believe he only had one
+
+0:32:51.1 --> 0:32:52.9
+penalty output for everything.
+
+0:32:52.9 --> 0:32:59.1
+Because the penalty output only gets used or can only be
+
+0:32:59.1 --> 0:33:05.3
+confiscated by other users if it fails, if the person fails
+
+0:33:05.3 --> 0:33:05.3
+.
+
+0:33:05.4 --> 0:33:08.0
+If they fail at any point, they lose the penalty output.
+
+0:33:09.5 --> 0:33:10.8
+And then they can't make any other – they can't publish
+
+0:33:10.8 --> 0:33:13.8
+anything else on chain if they lose their penalty.
+
+0:33:13.9 --> 0:33:17.7
+So, I think you only need one penalty per user per factory.
+
+0:33:18.7 --> 0:33:19.0
+Okay.
+
+0:33:19.1 --> 0:33:24.0
+So, even if we have nested, you know, state transactions,
+
+0:33:24.0 --> 0:33:25.5
+this is fine?
+
+0:33:25.8 --> 0:33:26.1
+Yes.
+
+0:33:26.3 --> 0:33:27.3
+I believe so.
+
+0:33:27.3 --> 0:33:31.2
+But I know his latest paper, or second to his latest paper,
+
+0:33:31.2 --> 0:33:34.9
+the one that does the fully factory optimized watchtower
+
+0:33:34.9 --> 0:33:39.8
+free design – say that five times fast – that one has
+
+0:33:39.8 --> 0:33:43.5
+diagrams in it that show the control transactions.
+
+0:33:43.7 --> 0:33:46.4
+So, I think you just – we just forget that paper and look
+
+0:33:46.4 --> 0:33:49.2
+at it, and you'll know if I'm right or wrong really quickly
+
+0:33:49.2 --> 0:33:49.6
+.
+
+0:33:49.7 --> 0:33:52.1
+But for the purpose of this discussion, like we're getting
+
+0:33:52.1 --> 0:33:53.4
+really into the weeds here.
+
+0:33:54.0 --> 0:33:57.4
+I do think that it might be a good alternative to Decker-W
+
+0:33:57.4 --> 0:33:58.6
+attenhofer.
+
+0:33:59.3 --> 0:34:02.0
+Obviously, you know, whatever you build, you want to build.
+
+0:34:05.3 --> 0:34:07.0
+What else do we have to cover here?
+
+0:34:07.3 --> 0:34:07.8
+Let's see.
+
+0:34:07.9 --> 0:34:10.7
+Because a lot of the disadvantages of Decker-Wattenhofer
+
+0:34:10.7 --> 0:34:13.2
+are kind of canceled out by the fact that you have a time
+
+0:34:13.2 --> 0:34:14.0
+out tree.
+
+0:34:14.7 --> 0:34:17.0
+Like, if you have a tree structure, you need to layer this
+
+0:34:17.0 --> 0:34:17.6
+anyway.
+
+0:34:20.4 --> 0:34:20.9
+Yeah.
+
+0:34:21.0 --> 0:34:24.8
+I think I really liked John Law's hierarchical channels
+
+0:34:24.8 --> 0:34:29.0
+protocol, which it does a lot of the same stuff that you're
+
+0:34:29.0 --> 0:34:33.0
+doing here with having multiple clients near the leaf for
+
+0:34:33.0 --> 0:34:35.5
+the rebalancing operations.
+
+0:34:35.5 --> 0:34:41.0
+But in his hierarchical protocol, instead of having the
+
+0:34:41.0 --> 0:34:46.1
+leaf channels be, you know, A and L and B and L and then L
+
+0:34:46.1 --> 0:34:51.4
+by itself single SIG for liquidity, he just threw them all
+
+0:34:51.4 --> 0:34:56.3
+into A, B, and L and then had a subchannel, a hierarchical
+
+0:34:56.3 --> 0:35:00.3
+subchannel of that that was – I'm saying this wrong.
+
+0:35:00.3 --> 0:35:02.8
+It actually combined multiple LSPs.
+
+0:35:03.3 --> 0:35:07.0
+So it would be A with L1 and L2.
+
+0:35:08.4 --> 0:35:10.5
+And I guess that doesn't really fit into your paradigm here
+
+0:35:10.5 --> 0:35:13.9
+where you're trying to get something that's really easy for
+
+0:35:13.9 --> 0:35:16.7
+a single LSP to build up by itself really fast.
+
+0:35:17.5 --> 0:35:22.1
+But I did like the hierarchical channels for the ability of
+
+0:35:22.1 --> 0:35:26.7
+multiple LSPs to cooperate on liquidity, providing that to
+
+0:35:26.7 --> 0:35:29.6
+the client off-chain instantly.
+
+0:35:31.0 --> 0:35:35.7
+And I think maybe instead of having two separate LSPs, the
+
+0:35:35.7 --> 0:35:40.4
+way you could do that is having the same LSP with different
+
+0:35:40.4 --> 0:35:44.7
+contracts and different versions of the latter.
+
+0:35:44.9 --> 0:35:48.9
+So you have the same LSPs with the contract that currently
+
+0:35:48.9 --> 0:35:53.0
+has 30 days left on it cooperating with the version of
+
+0:35:53.0 --> 0:35:57.2
+itself that has the contract with 29 days left of it.
+
+0:35:57.2 --> 0:36:00.5
+And it can move liquidity between those within the hierarch
+
+0:36:00.5 --> 0:36:03.8
+ical channels and deliver them to Alice when she needs it.
+
+0:36:05.3 --> 0:36:08.9
+Yeah, but in the end, it's just one LSP.
+
+0:36:09.4 --> 0:36:10.5
+It is just one LSP.
+
+0:36:10.6 --> 0:36:10.8
+Yeah.
+
+0:36:10.9 --> 0:36:12.7
+So I take that back.
+
+0:36:12.7 --> 0:36:14.7
+All I just said, that was dumb.
+
+0:36:14.7 --> 0:36:15.3
+I apologize.
+
+0:36:15.9 --> 0:36:18.9
+You really do need separate LSPs to manage your liquidity.
+
+0:36:19.3 --> 0:36:19.6
+Yes.
+
+0:36:19.6 --> 0:36:24.4
+And that is outside of the paradigm you're focused on here.
+
+0:36:24.8 --> 0:36:25.0
+Yeah.
+
+0:36:27.5 --> 0:36:28.4
+Let's see.
+
+0:36:28.6 --> 0:36:30.0
+What else is here?
+
+0:36:30.1 --> 0:36:31.0
+Let me check my notes.
+
+0:36:32.5 --> 0:36:32.9
+Anyway.
+
+0:36:33.5 --> 0:36:34.2
+Yeah, go ahead.
+
+0:36:34.2 --> 0:36:34.7
+Okay.
+
+0:36:34.9 --> 0:36:36.7
+So more on that point.
+
+0:36:37.2 --> 0:36:41.8
+The fact that Decker-Wattenhofer practically requires a,
+
+0:36:41.8 --> 0:36:45.5
+what do you call this, practically requires nesting in
+
+0:36:45.5 --> 0:36:48.8
+order to increase a number of states is not much of an
+
+0:36:48.8 --> 0:36:52.6
+issue because with timeout trees, you do need nesting.
+
+0:36:52.9 --> 0:36:54.9
+Like a tree is a nested structure, right?
+
+0:36:55.8 --> 0:36:59.5
+And another point is that the LSP does not have an infinite
+
+0:36:59.5 --> 0:37:00.6
+amount of funds.
+
+0:37:00.9 --> 0:37:04.6
+So at some point in the leaves, it's going to have some
+
+0:37:04.6 --> 0:37:08.6
+limited amount of, you know, LSP-only funds that it can
+
+0:37:08.6 --> 0:37:10.6
+sell to those clients.
+
+0:37:11.3 --> 0:37:15.9
+So it doesn't have that much impact if the Decker-Wattenho
+
+0:37:15.9 --> 0:37:19.5
+fer only has a limited number of updates.
+
+0:37:20.1 --> 0:37:24.6
+It will only use those updates to actually change liquidity
+
+0:37:24.6 --> 0:37:25.9
+allocations.
+
+0:37:26.1 --> 0:37:29.4
+We're still using Pundrija for the effectively infinite
+
+0:37:29.4 --> 0:37:32.0
+number of updates for all the payments.
+
+0:37:32.9 --> 0:37:36.8
+So the fact that the number of updates is smaller is not as
+
+0:37:36.8 --> 0:37:38.6
+much of an impact.
+
+0:37:38.6 --> 0:37:43.6
+The big impact actually is with the fact that you have n-
+
+0:37:43.6 --> 0:37:48.9
+sequence and those n-sequences, you know, add up and every
+
+0:37:48.9 --> 0:37:54.0
+HTLC that goes to the client needs to have this additional
+
+0:37:54.0 --> 0:37:58.3
+n-sequence, this maximum n-sequence added onto it.
+
+0:37:58.4 --> 0:38:02.5
+And that also increases everything that, you know, feeds
+
+0:38:02.5 --> 0:38:05.3
+from the public network to the client.
+
+0:38:06.1 --> 0:38:09.3
+So for example, if this total CSV is seven days, then, you
+
+0:38:09.3 --> 0:38:13.2
+know, the public network needs to have seven plus one days
+
+0:38:13.2 --> 0:38:16.9
+into the LSP before it can reach the client or something
+
+0:38:16.9 --> 0:38:18.0
+like that.
+
+0:38:18.3 --> 0:38:21.5
+So that's the big impact here of Decker-Wattenhofer.
+
+0:38:22.1 --> 0:38:25.8
+We don't really need that many state changes.
+
+0:38:26.2 --> 0:38:29.5
+We don't really, we're not that impacted with the fact that
+
+0:38:29.5 --> 0:38:33.3
+we need to nest this because, well, it's a tree anyway.
+
+0:38:33.4 --> 0:38:34.4
+You need to nest it.
+
+0:38:35.4 --> 0:38:35.5
+All right.
+
+0:38:35.6 --> 0:38:36.8
+That's a, that's a really good point.
+
+0:38:36.9 --> 0:38:39.0
+I, um, I hadn't thought of that.
+
+0:38:39.1 --> 0:38:41.6
+I, I did think I was going to ask you about that.
+
+0:38:41.7 --> 0:38:46.4
+What are the, um, what, what does the relative lock times
+
+0:38:46.4 --> 0:38:50.6
+of the Decker-Wattenhofer impose on the client?
+
+0:38:50.6 --> 0:38:53.0
+And so you're saying you don't need too many state
+
+0:38:53.0 --> 0:38:56.0
+transactions, state, state transitions from the Decker-W
+
+0:38:56.0 --> 0:38:56.9
+attenhofer.
+
+0:38:57.8 --> 0:39:01.9
+Um, so you, I guess you don't need more than a few days
+
+0:39:01.9 --> 0:39:03.1
+worth of, uh,
+
+0:39:03.1 --> 0:39:04.4
+Maybe a few or so.
+
+0:39:04.9 --> 0:39:05.1
+Yeah.
+
+0:39:05.4 --> 0:39:06.3
+A week or so.
+
+0:39:06.4 --> 0:39:06.7
+Okay.
+
+0:39:07.2 --> 0:39:08.4
+Um, but that's, that's pretty big, right?
+
+0:39:08.5 --> 0:39:12.2
+Right now our CLTV max is two weeks, I think.
+
+0:39:12.6 --> 0:39:12.8
+Yeah.
+
+0:39:13.0 --> 0:39:14.6
+In the, in the, in the bolt spec.
+
+0:39:15.2 --> 0:39:17.4
+Um, so half of that is gone.
+
+0:39:17.4 --> 0:39:19.7
+Now, on the other hand, these people will be using an LSP.
+
+0:39:19.9 --> 0:39:22.6
+So hopefully they'll be very well connected and won't need
+
+0:39:22.6 --> 0:39:23.4
+a lot of hops.
+
+0:39:23.7 --> 0:39:25.6
+So it, it works out at a week.
+
+0:39:25.8 --> 0:39:28.5
+Um, I would think that would be an advantage again of the
+
+0:39:28.5 --> 0:39:30.9
+tunable penalty protocol because it doesn't use.
+
+0:39:30.9 --> 0:39:32.8
+That would certainly be an advantage of it.
+
+0:39:32.9 --> 0:39:35.2
+If we can figure out, if we can, you know,
+
+0:39:35.2 --> 0:39:38.1
+do it in this kind of timeout tree protocol.
+
+0:39:38.1 --> 0:39:42.6
+And if we can, uh, use the inversion of timeout defaults.
+
+0:39:43.6 --> 0:39:44.0
+Okay.
+
+0:39:44.0 --> 0:39:51.8
+Um, I think that's the end of my prepared questions.
+
+0:39:51.8 --> 0:39:54.8
+Uh, is there anything else you wanted to cover from your,
+
+0:39:54.8 --> 0:39:57.2
+uh, your post that you wanted to talk about?
+
+0:39:58.2 --> 0:39:59.1
+Um, okay.
+
+0:39:59.2 --> 0:40:00.2
+That you think is interesting?
+
+0:40:00.5 --> 0:40:00.7
+Yeah.
+
+0:40:00.8 --> 0:40:01.0
+Okay.
+
+0:40:01.0 --> 0:40:04.1
+So one of the interesting things here that I haven't
+
+0:40:04.1 --> 0:40:06.8
+actually written out yet is that the LSP.
+
+0:40:07.6 --> 0:40:08.8
+So this is not a symmetric protocol.
+
+0:40:08.8 --> 0:40:09.8
+So this is not a symmetric protocol.
+
+0:40:09.8 --> 0:40:11.5
+This is not a peer-to-peer protocol.
+
+0:40:11.5 --> 0:40:14.2
+The LSP is different from the clients.
+
+0:40:14.2 --> 0:40:18.9
+We are assuming that the clients here are, uh, small end
+
+0:40:18.9 --> 0:40:19.9
+users.
+
+0:40:19.9 --> 0:40:22.8
+And we're assuming that the LSP is a big whale at the
+
+0:40:22.8 --> 0:40:23.5
+minimum.
+
+0:40:23.5 --> 0:40:26.9
+And it's probably a corporation that can, you know, hold a
+
+0:40:26.9 --> 0:40:28.3
+lot of funds together.
+
+0:40:28.3 --> 0:40:32.9
+So one of the things here is that the LSP can actually be a
+
+0:40:32.9 --> 0:40:36.4
+bit, can actually provide these services.
+
+0:40:36.8 --> 0:40:40.4
+It can, one of those things that I've been mentioning also
+
+0:40:40.4 --> 0:40:44.3
+is that it can negotiate on-chain fee rate futures with
+
+0:40:44.3 --> 0:40:45.0
+miners.
+
+0:40:45.5 --> 0:40:48.4
+And the effect of this is that because it is negotiating on
+
+0:40:48.4 --> 0:40:51.0
+-chain fee rate futures from the miners,
+
+0:40:51.0 --> 0:40:57.0
+it can experience a somewhat flapper, uh, fee rates on the
+
+0:40:57.0 --> 0:40:58.2
+mempool.
+
+0:40:58.3 --> 0:41:01.2
+So if there's a spike, it doesn't see that spike much
+
+0:41:01.2 --> 0:41:04.6
+because it's going to earn money from that spike at the
+
+0:41:04.6 --> 0:41:05.3
+cost of,
+
+0:41:05.3 --> 0:41:08.4
+if things are, you know, always low, then it's constantly
+
+0:41:08.4 --> 0:41:11.5
+paying to the miners to support the miners for the on-chain
+
+0:41:11.5 --> 0:41:12.7
+fee rate futures.
+
+0:41:13.4 --> 0:41:17.5
+And this is one of the things that can be done at scale by
+
+0:41:17.5 --> 0:41:20.6
+an LSP on behalf of its clients.
+
+0:41:21.1 --> 0:41:24.4
+So it's one of those things that helps, you know, it's, it
+
+0:41:24.4 --> 0:41:27.4
+'s an economy of scale that is possible with this,
+
+0:41:27.6 --> 0:41:30.4
+that is not otherwise possible if you are just talking
+
+0:41:30.4 --> 0:41:32.2
+about peer-to-peer networks.
+
+0:41:32.5 --> 0:41:36.4
+And at the same time, we are still enforcing that the
+
+0:41:36.4 --> 0:41:41.2
+client always has keys all the way to the root of the tree.
+
+0:41:42.0 --> 0:41:46.1
+So it will always be able to say, Hey, you know, I need to
+
+0:41:46.1 --> 0:41:50.7
+see that all of these transactions or whatever do not make
+
+0:41:50.7 --> 0:41:51.8
+me lose my money.
+
+0:41:52.3 --> 0:41:55.5
+And I can do, I can enforce that by simply refusing to sign
+
+0:41:55.5 --> 0:41:58.0
+a transaction that makes me lose my money.
+
+0:41:58.0 --> 0:41:58.5
+Right.
+
+0:41:58.5 --> 0:42:02.0
+So that's, so it's still your keys, your coins.
+
+0:42:02.0 --> 0:42:06.8
+And this is like something I want to, you know, say is
+
+0:42:06.8 --> 0:42:12.0
+different compared to stuff like Spark or the CLArc or BitV
+
+0:42:12.0 --> 0:42:13.3
+M bridges,
+
+0:42:13.3 --> 0:42:17.8
+because all of those kind of require you to trust a bunch
+
+0:42:17.8 --> 0:42:19.1
+of entities.
+
+0:42:19.4 --> 0:42:21.5
+And those entities might be multiple.
+
+0:42:22.1 --> 0:42:25.2
+And that means, you know, it can't be done by just one LSP.
+
+0:42:25.2 --> 0:42:28.4
+It needs to be, you need to have some consortium or fed
+
+0:42:28.4 --> 0:42:31.8
+eration or something that you need to start up first in
+
+0:42:31.8 --> 0:42:33.9
+order to actually make this practical.
+
+0:42:34.5 --> 0:42:37.9
+And I look at, you know, Bitcoin's liquid and I say, why
+
+0:42:37.9 --> 0:42:40.3
+aren't you just using liquid then?
+
+0:42:40.6 --> 0:42:40.8
+Right.
+
+0:42:41.2 --> 0:42:44.9
+So, you know, so the advantage here again is that we can
+
+0:42:44.9 --> 0:42:49.3
+start this on Bitcoin without using liquid all by ourselves
+
+0:42:49.3 --> 0:42:50.8
+as a single LSP.
+
+0:42:51.2 --> 0:42:53.7
+You don't need to form a consortium because if you need to
+
+0:42:53.7 --> 0:42:56.7
+form a consortium that, you know, Blockstream already did
+
+0:42:56.7 --> 0:42:57.1
+that.
+
+0:42:57.4 --> 0:43:00.3
+So why don't you just use Blockstream's federation?
+
+0:43:01.6 --> 0:43:02.5
+Right, right.
+
+0:43:02.5 --> 0:43:06.2
+I did appreciate that about your design is that it's what I
+
+0:43:06.2 --> 0:43:11.9
+call trustless, that, you know, each person doesn't have to
+
+0:43:11.9 --> 0:43:15.4
+depend on anybody else for correct operation of the
+
+0:43:15.4 --> 0:43:19.4
+protocol, you know, up to the level of hoping everybody
+
+0:43:19.4 --> 0:43:20.6
+keeps running full nodes.
+
+0:43:22.0 --> 0:43:26.9
+And that is a problem that I feel exists in things like Bit
+
+0:43:26.9 --> 0:43:31.7
+VM where you need somebody to run the code and audit the
+
+0:43:31.7 --> 0:43:32.6
+code.
+
+0:43:32.7 --> 0:43:36.3
+And then I think you mentioned this in your thread.
+
+0:43:37.1 --> 0:43:39.7
+Everybody would need to have a penalty output in a BitVM
+
+0:43:39.7 --> 0:43:42.7
+thing in order to be compensated for failure of the
+
+0:43:42.7 --> 0:43:43.6
+protocol.
+
+0:43:45.5 --> 0:43:47.5
+And that just becomes impractical.
+
+0:43:47.5 --> 0:43:52.3
+Yeah, like it's not much different from just you having one
+
+0:43:52.3 --> 0:43:54.8
+channel per client on chain.
+
+0:43:56.2 --> 0:43:57.3
+Right, right.
+
+0:43:58.1 --> 0:43:58.8
+Yeah.
+
+0:44:01.0 --> 0:44:03.3
+Again, I don't I don't think I have any additional
+
+0:44:03.3 --> 0:44:04.6
+questions.
+
+0:44:04.8 --> 0:44:06.7
+Mike, did you have any questions, comments?
+
+0:44:07.5 --> 0:44:11.4
+When we spoke with roast beef last week, we touched on
+
+0:44:11.4 --> 0:44:12.9
+Super Scaler briefly.
+
+0:44:12.9 --> 0:44:16.6
+And there was and you alluded to some of the comparisons
+
+0:44:16.6 --> 0:44:17.8
+here with ARK.
+
+0:44:17.8 --> 0:44:22.9
+How would how would you further compare and contrast Super
+
+0:44:22.9 --> 0:44:24.5
+Scaler and ARK?
+
+0:44:24.9 --> 0:44:29.2
+Because as I understand it and as I understand it, ideally,
+
+0:44:29.2 --> 0:44:33.8
+you would have a single ARK service provider that provides
+
+0:44:33.8 --> 0:44:35.1
+a ARK service.
+
+0:44:35.8 --> 0:44:37.6
+And there will be multiple senders.
+
+0:44:37.6 --> 0:44:45.2
+However, OK, without a blockchain consensus change, you
+
+0:44:45.2 --> 0:44:50.8
+need to use the covenantless ARK variant.
+
+0:44:51.4 --> 0:44:55.9
+And that's either you trust that the senders are honest or
+
+0:44:55.9 --> 0:44:59.3
+you trust or you just have everybody sign.
+
+0:44:59.8 --> 0:45:03.3
+And if everybody signs, then you need then that's like
+
+0:45:03.3 --> 0:45:07.3
+there's going to be the uptime problem where if even just
+
+0:45:07.3 --> 0:45:10.9
+one of you is offline, then it's everything is tall and you
+
+0:45:10.9 --> 0:45:12.6
+need to do a unilateral exit.
+
+0:45:12.6 --> 0:45:18.2
+So, you know, in the sense that if you're yeah, if we can
+
+0:45:18.2 --> 0:45:23.6
+have the post covenants changes needed for ARK to break
+
+0:45:23.6 --> 0:45:28.7
+those limitations, then ARK would be better.
+
+0:45:28.9 --> 0:45:30.2
+But until then.
+
+0:45:30.6 --> 0:45:34.8
+So if I if I can dive in, what I understand to be the case
+
+0:45:34.8 --> 0:45:39.6
+is that for ARK, everybody needs to sign for every state
+
+0:45:39.6 --> 0:45:41.6
+update for Super Scaler.
+
+0:45:42.1 --> 0:45:44.3
+Everybody needs to sign at the start.
+
+0:45:44.9 --> 0:45:45.1
+Yes.
+
+0:45:45.1 --> 0:45:47.9
+Everybody needs to sign if they're going to move funds to a
+
+0:45:47.9 --> 0:45:48.6
+new thing.
+
+0:45:49.0 --> 0:45:53.0
+But the only critical point for everybody to sign is at the
+
+0:45:53.0 --> 0:45:53.7
+start.
+
+0:45:54.0 --> 0:45:54.2
+Yes.
+
+0:45:54.2 --> 0:45:56.5
+Everything else can happen off chain.
+
+0:45:56.7 --> 0:45:59.8
+And at the start, you know, because it's only a one time
+
+0:45:59.8 --> 0:46:03.4
+operation, if somebody says that they want to join and is
+
+0:46:03.4 --> 0:46:06.6
+uncooperative, it should be hopefully a pretty quick and
+
+0:46:06.6 --> 0:46:09.4
+easy process to just kick them out of the thing and create
+
+0:46:09.4 --> 0:46:12.5
+an alternative transaction and get the remaining people to
+
+0:46:12.5 --> 0:46:13.1
+sign.
+
+0:46:13.2 --> 0:46:15.8
+It still has scalability problems.
+
+0:46:15.8 --> 0:46:18.7
+Like, I think that's, you know, we've seen coin joins,
+
+0:46:18.7 --> 0:46:20.8
+which is basically the same thing.
+
+0:46:20.9 --> 0:46:24.1
+We've seen coin joins involving hundreds of people, but we
+
+0:46:24.1 --> 0:46:27.5
+don't see coin joins involving thousands of people, even if
+
+0:46:27.5 --> 0:46:30.6
+we could relay transactions that big, just because it's
+
+0:46:30.6 --> 0:46:34.0
+really hard, you know, for people's computers to stay on or
+
+0:46:34.0 --> 0:46:35.8
+people just to be around.
+
+0:46:35.8 --> 0:46:39.7
+A thousand people, you know, requires a lot of uptime, even
+
+0:46:39.7 --> 0:46:43.0
+for a short, short period to get people to sign.
+
+0:46:43.2 --> 0:46:48.0
+So there are, you know, without consensus changes, I think
+
+0:46:48.0 --> 0:46:52.2
+Superscalar is probably limited to maybe a few hundred
+
+0:46:52.2 --> 0:46:55.3
+users in a particular timeout tree.
+
+0:46:55.5 --> 0:46:55.8
+Yes.
+
+0:46:56.6 --> 0:46:57.0
+Yeah.
+
+0:46:57.5 --> 0:47:00.0
+But that's better than ARC right now, which, like I said,
+
+0:47:00.0 --> 0:47:03.2
+requires, as I understand it, the original version of ARC,
+
+0:47:03.2 --> 0:47:06.2
+I know they have a new version, I haven't used this in like
+
+0:47:06.2 --> 0:47:08.8
+BitVM stuff, so I haven't looked at it too closely.
+
+0:47:09.1 --> 0:47:12.1
+But the original version of ARC for the non-consensus
+
+0:47:12.1 --> 0:47:15.3
+change version required everybody to sign for every state
+
+0:47:15.3 --> 0:47:16.0
+update.
+
+0:47:16.1 --> 0:47:18.0
+So you had to be online all the time.
+
+0:47:18.1 --> 0:47:20.0
+You had to be part of a group that was online all the time.
+
+0:47:20.3 --> 0:47:23.4
+So I think that's limited to maybe 10 people.
+
+0:47:23.6 --> 0:47:27.3
+And even then, it's probably going to have to go on chain
+
+0:47:27.3 --> 0:47:28.3
+pretty often.
+
+0:47:28.9 --> 0:47:32.1
+So I do think the Superscalar is a lot superior in that
+
+0:47:32.1 --> 0:47:32.8
+sense.
+
+0:47:33.2 --> 0:47:33.4
+Yeah.
+
+0:47:33.5 --> 0:47:36.3
+So one of the things also that you can consider is that,
+
+0:47:36.3 --> 0:47:39.5
+you know, you could always redesign ARC to just accept K of
+
+0:47:39.5 --> 0:47:40.3
+N, right?
+
+0:47:40.9 --> 0:47:42.9
+You know, barring consensus changes.
+
+0:47:44.3 --> 0:47:45.0
+Can you?
+
+0:47:45.2 --> 0:47:47.4
+I mean, and keep all the funds secure?
+
+0:47:48.0 --> 0:47:49.3
+I think it should be doable.
+
+0:47:49.9 --> 0:47:53.0
+Like, what other thing, like, it's one of the degradations
+
+0:47:53.0 --> 0:47:56.1
+that you can use with Covenantless ARC is that only the
+
+0:47:56.1 --> 0:47:58.0
+senders need to be signing.
+
+0:47:58.3 --> 0:48:03.6
+So what happens is that everybody else trusts that the ASP
+
+0:48:03.6 --> 0:48:08.7
+is actually making sure that everything is okay.
+
+0:48:09.1 --> 0:48:12.9
+So basically, everyone else is in a K of N, and we have a
+
+0:48:12.9 --> 0:48:14.5
+one of on of the ASP.
+
+0:48:15.1 --> 0:48:16.5
+Yeah, but that's not trustless.
+
+0:48:17.0 --> 0:48:18.1
+Yeah, but that's not trustless.
+
+0:48:18.2 --> 0:48:18.4
+Yeah.
+
+0:48:18.9 --> 0:48:21.5
+But it's something that can be done by ARC.
+
+0:48:22.1 --> 0:48:24.6
+Yeah, and, you know, I would argue that basically that's
+
+0:48:24.6 --> 0:48:27.6
+one of the things that you can always do with BitVM and et
+
+0:48:27.6 --> 0:48:28.3
+cetera.
+
+0:48:28.8 --> 0:48:32.6
+Like, okay, you need a consortium of people who you kind of
+
+0:48:32.6 --> 0:48:33.4
+trust.
+
+0:48:34.6 --> 0:48:36.3
+And they have to be big and trustworthy.
+
+0:48:36.5 --> 0:48:38.6
+And then you can go look at Liquid and why not just use
+
+0:48:38.6 --> 0:48:39.1
+Liquid?
+
+0:48:40.7 --> 0:48:41.8
+Any other questions, Mike?
+
+0:48:43.1 --> 0:48:44.1
+Yeah, I had a question.
+
+0:48:44.1 --> 0:48:48.6
+Did I glean correctly from the delving thread that there is
+
+0:48:48.6 --> 0:48:51.0
+a working prototype of this?
+
+0:48:51.5 --> 0:48:52.7
+Nope, there's no prototype.
+
+0:48:53.5 --> 0:48:56.7
+Like, before I wrote that thread, it was like it was just
+
+0:48:56.7 --> 0:49:00.4
+something I had in my mind for a couple weeks or so at best
+
+0:49:00.4 --> 0:49:00.8
+.
+
+0:49:01.6 --> 0:49:02.8
+So no time to code this.
+
+0:49:02.9 --> 0:49:05.9
+This was like, you know, something that was, hey, this is a
+
+0:49:05.9 --> 0:49:06.7
+neat idea.
+
+0:49:06.8 --> 0:49:09.4
+You can mash Decker, Watt, and Hoffa with timeout trees.
+
+0:49:10.0 --> 0:49:12.5
+What do you think is the implementation difficulty?
+
+0:49:12.5 --> 0:49:15.6
+Again, obviously, we can reuse the existing LMP penalty.
+
+0:49:15.8 --> 0:49:16.1
+Yeah, go ahead.
+
+0:49:16.5 --> 0:49:16.8
+No, no.
+
+0:49:16.8 --> 0:49:20.1
+Because one of the things that you need to do is that you
+
+0:49:20.1 --> 0:49:23.9
+need to be able to receive a channel to a different funding
+
+0:49:23.9 --> 0:49:24.6
+output.
+
+0:49:25.4 --> 0:49:30.9
+So we do need some kind of protocol changes at the protocol
+
+0:49:30.9 --> 0:49:32.0
+layer.
+
+0:49:32.5 --> 0:49:37.0
+So what I'm planning to propose is that we have some kind
+
+0:49:37.0 --> 0:49:41.7
+of pluggable factory concept where, okay, we're going to
+
+0:49:41.7 --> 0:49:45.9
+use an Open V1 message to create this channel.
+
+0:49:46.3 --> 0:49:48.7
+And then we're going to add a TLV that says, hey, this is
+
+0:49:48.7 --> 0:49:50.3
+the protocol that we are using.
+
+0:49:50.4 --> 0:49:53.5
+And this is an identifier that specifies which instance of
+
+0:49:53.5 --> 0:49:55.8
+this protocol we are actually using.
+
+0:49:55.8 --> 0:50:00.7
+And then afterwards, you can say, okay, at the factory
+
+0:50:00.7 --> 0:50:05.7
+layer, we did some messaging and we now need to change the
+
+0:50:05.7 --> 0:50:08.9
+funding output of this channel.
+
+0:50:09.3 --> 0:50:14.5
+And the thing is, while we're signing off on the new state
+
+0:50:14.5 --> 0:50:19.2
+of the factory, we need to maintain the channel state for
+
+0:50:19.2 --> 0:50:22.0
+both the old state and the new state.
+
+0:50:22.0 --> 0:50:24.4
+And that's actually very similar to splicing.
+
+0:50:24.9 --> 0:50:28.2
+And we can share the code for splicing there, actually.
+
+0:50:29.0 --> 0:50:32.4
+However, we do need separate messages for this because spl
+
+0:50:32.4 --> 0:50:36.5
+icing assumes that you are building up a transaction using
+
+0:50:36.5 --> 0:50:41.7
+the funding transaction thing, add TX in, add TX out thing.
+
+0:50:41.7 --> 0:50:47.9
+And in our case, the factory has specific rules on how this
+
+0:50:47.9 --> 0:50:51.7
+transaction gets constructed.
+
+0:50:52.3 --> 0:50:57.8
+And that's going to be different from splicing in that way.
+
+0:50:58.4 --> 0:51:00.5
+So that's one of the difficulties here.
+
+0:51:00.5 --> 0:51:04.2
+Another difficulty here is, again, as a fallback, if you
+
+0:51:04.2 --> 0:51:07.8
+can't wake up enough of the clients to move liquidity from
+
+0:51:07.8 --> 0:51:11.7
+one of them to another, then the LSP still needs to do a J
+
+0:51:11.7 --> 0:51:13.5
+IT channel on chain.
+
+0:51:13.9 --> 0:51:17.2
+And that means that the client then will need to maintain
+
+0:51:17.2 --> 0:51:20.6
+two channels, a JIT channel on chain and a channel inside
+
+0:51:20.6 --> 0:51:21.9
+the superscalar.
+
+0:51:21.9 --> 0:51:25.9
+Now, we have to consider also, what if you have an HLC that
+
+0:51:25.9 --> 0:51:29.6
+comes in and is too large to fit into either of these two
+
+0:51:29.6 --> 0:51:33.9
+channels, but the individual capacities, if you sum it up,
+
+0:51:33.9 --> 0:51:35.0
+can fit.
+
+0:51:35.0 --> 0:51:40.3
+So maybe what we could do is, like, we could do local
+
+0:51:40.3 --> 0:51:46.3
+multipath in that case where, okay, so the LSP receives a
+
+0:51:46.3 --> 0:51:47.7
+large HLC.
+
+0:51:48.2 --> 0:51:51.1
+It looks at the total capacity of the client and it can fit
+
+0:51:51.1 --> 0:51:54.5
+, but the individual channels that the client has are not
+
+0:51:54.5 --> 0:51:55.6
+going to fit.
+
+0:51:55.6 --> 0:52:01.7
+So it has to split that HLC across those two channels.
+
+0:52:02.2 --> 0:52:04.9
+And we still need to build that protocol because, well, L&D
+
+0:52:04.9 --> 0:52:07.9
+was talking about this, like, seven years ago, but as far
+
+0:52:07.9 --> 0:52:11.2
+as I know, they haven't published any protocol for this.
+
+0:52:12.1 --> 0:52:15.0
+I think we actually had a guest on maybe about a year ago
+
+0:52:15.0 --> 0:52:19.3
+who actually had software who did that opportunistically
+
+0:52:19.3 --> 0:52:21.2
+for privacy reasons.
+
+0:52:21.2 --> 0:52:23.3
+So I think that there is code out there.
+
+0:52:23.3 --> 0:52:25.9
+I don't know that it's widely used or how great it is, but
+
+0:52:25.9 --> 0:52:28.3
+I think it's being, you know, it's out there.
+
+0:52:29.2 --> 0:52:31.3
+Yeah, that would be good if we could do that.
+
+0:52:32.9 --> 0:52:33.3
+Okay.
+
+0:52:33.4 --> 0:52:35.5
+Well, I'm out of questions.
+
+0:52:35.6 --> 0:52:37.5
+It looks like Mike is good.
+
+0:52:38.9 --> 0:52:39.2
+I don't know.
+
+0:52:39.3 --> 0:52:42.0
+Z, you want to say some final words to wrap up?
+
+0:52:43.1 --> 0:52:44.0
+Superscalar is awesome.
+
+0:52:47.1 --> 0:52:51.4
+So we'll have a link to the Superscalar delving thread for
+
+0:52:51.4 --> 0:52:55.2
+folks as a call to action to review and opine on some of
+
+0:52:55.2 --> 0:52:56.3
+the details.
+
+0:52:57.1 --> 0:52:59.7
+And, yeah, Zman, thanks for joining us.
+
+0:53:00.3 --> 0:53:00.5
+Okay.
+
+0:53:01.1 --> 0:53:01.7
+Yes, thank you.
+
+0:53:02.2 --> 0:53:02.5
+Okay.

@@ -1,0 +1,3866 @@
+0:00:00.0 --> 0:00:03.5
+Welcome everyone to Bitcoin Optech newsletter number 369
+
+0:00:03.5 --> 0:00:04.0
+recap.
+
+0:00:04.7 --> 0:00:07.0
+Today we're going to be talking about the Bitcoin Fuzz
+
+0:00:07.0 --> 0:00:09.8
+Project, Garbled Locks for Bitcoin,
+
+0:00:10.4 --> 0:00:13.2
+and we have stack exchange questions touching on quantum,
+
+0:00:13.2 --> 0:00:15.6
+obfuscating data on disk, and other
+
+0:00:15.6 --> 0:00:20.0
+topics. Merch and I are joined this week by Bruno, soon to
+
+0:00:20.0 --> 0:00:22.7
+be here, but Liam's with us now. Liam,
+
+0:00:22.7 --> 0:00:26.0
+you want to give a quick introduction for folks? Sure, yeah
+
+0:00:26.0 --> 0:00:30.1
+. I recently published this paper
+
+0:00:30.1 --> 0:00:36.4
+called Glock, Garbled Locks on Bitcoin, that it's kind of
+
+0:00:36.4 --> 0:00:40.3
+like evolution of the BBM style protocols
+
+0:00:40.3 --> 0:00:44.4
+that replaces a lot of on-chain complexity with this crypt
+
+0:00:44.4 --> 0:00:47.0
+ographic primitive called the Garbled
+
+0:00:47.0 --> 0:00:51.8
+Circuit. And it's got a cool name. Yeah. Well, let's just
+
+0:00:51.8 --> 0:00:54.4
+jump right into it. So for folks
+
+0:00:54.4 --> 0:00:57.0
+following along, it's the second news item in the
+
+0:00:57.0 --> 0:00:59.3
+newsletter, which is Garbled Locks for
+
+0:00:59.3 --> 0:01:02.8
+Accountable Computing Contracts. And Liam, you posted this
+
+0:01:02.8 --> 0:01:04.9
+paper to the Bitcoin dev mailing list,
+
+0:01:04.9 --> 0:01:09.7
+and you introduced Garbled Locks, which is a twist on gar
+
+0:01:09.7 --> 0:01:13.1
+bled circuits. And at Uptech,
+
+0:01:13.1 --> 0:01:18.0
+we've been referring to this in our topics as categorized
+
+0:01:18.0 --> 0:01:21.1
+as accountable computing contracts,
+
+0:01:21.1 --> 0:01:24.2
+including things like BitVM. And we've spoken a bit about
+
+0:01:24.2 --> 0:01:26.5
+some of the related projects in previous
+
+0:01:26.5 --> 0:01:30.3
+shows. But I think it would be helpful for you, given this
+
+0:01:30.3 --> 0:01:33.1
+set of topics can be easily lost on folks,
+
+0:01:33.1 --> 0:01:36.0
+including myself. Maybe you can help us understand, like,
+
+0:01:36.0 --> 0:01:37.9
+what is the big picture? What are we trying to
+
+0:01:37.9 --> 0:01:41.2
+achieve here? And like, and what are these optimistic smart
+
+0:01:41.2 --> 0:01:43.7
+contract verifications? And how can it be used?
+
+0:01:43.7 --> 0:01:46.5
+And I think we can like zoom in from there, because I think
+
+0:01:46.5 --> 0:01:48.3
+, at least for me, sometimes these things get
+
+0:01:48.3 --> 0:01:50.5
+jumbled up, and there's a new version every so often,
+
+0:01:50.5 --> 0:01:52.4
+thanks to you guys doing all this research,
+
+0:01:52.4 --> 0:01:54.8
+but maybe you can kind of hone it in on for us. So we know
+
+0:01:54.8 --> 0:01:56.1
+what we're looking at.
+
+0:01:56.9 --> 0:02:02.7
+Yeah, for sure. So, as people may know, probably know,
+
+0:02:02.7 --> 0:02:07.8
+Bitcoin script is fairly limited in what it's possible to
+
+0:02:07.8 --> 0:02:08.8
+verify.
+
+0:02:09.6 --> 0:02:13.7
+So, where in, you know, with a more powerful scripting
+
+0:02:13.7 --> 0:02:17.6
+system, you might be able to sort of directly verify a zero
+
+0:02:17.6 --> 0:02:19.5
+-knowledge proof on chain.
+
+0:02:21.3 --> 0:02:24.4
+In Bitcoin, you cannot. We don't have zero-knowledge proof
+
+0:02:24.4 --> 0:02:27.0
+systems that are simple enough to verify within the
+
+0:02:27.0 --> 0:02:28.5
+constraints of Bitcoin script.
+
+0:02:28.5 --> 0:02:33.6
+So, I would attribute this to like, sort of Bit.dm and
+
+0:02:33.6 --> 0:02:38.9
+Robin Linus introduced this alternative paradigm where,
+
+0:02:40.2 --> 0:02:43.5
+instead of having a sort of smart contract or a script that
+
+0:02:43.5 --> 0:02:47.6
+'s verified directly by the L1,
+
+0:02:48.0 --> 0:02:52.9
+you have a kind of a script that's optimistically executed,
+
+0:02:52.9 --> 0:02:55.3
+meaning we assume that it is run correctly,
+
+0:02:55.9 --> 0:02:58.8
+and then it's possible for another party to provide a fraud
+
+0:02:58.8 --> 0:02:59.5
+proof.
+
+0:02:59.5 --> 0:03:03.3
+They can prove that the computation was run incorrectly.
+
+0:03:03.8 --> 0:03:07.4
+So, this kind of asymmetry between the complexity of
+
+0:03:07.4 --> 0:03:11.1
+proving something was run correctly versus something was
+
+0:03:11.1 --> 0:03:11.9
+run incorrectly,
+
+0:03:12.4 --> 0:03:17.2
+opens up a lot of possibilities. And, uh, the one, one sort
+
+0:03:17.2 --> 0:03:20.7
+of style of this is Bit.dm and then another one is, is
+
+0:03:20.7 --> 0:03:21.9
+block or, uh,
+
+0:03:21.9 --> 0:03:24.6
+these garbled circuit based protocols. So, you can prove
+
+0:03:24.6 --> 0:03:28.1
+that something was run incorrectly more efficiently than
+
+0:03:28.1 --> 0:03:30.3
+you can, uh, you know, check it directly.
+
+0:03:30.3 --> 0:03:35.2
+Now, I hear these things in the context of like bridges and
+
+0:03:35.2 --> 0:03:39.0
+locking coins and then unlocking them on some higher layer
+
+0:03:39.0 --> 0:03:40.7
+or side chain or something.
+
+0:03:40.7 --> 0:03:43.3
+Is that the sort of the canonical use case or are there
+
+0:03:43.3 --> 0:03:44.3
+other use cases?
+
+0:03:44.3 --> 0:03:48.4
+Yeah. I mean, in some sense, the bridge use case kind of
+
+0:03:48.4 --> 0:03:51.9
+encapsulates everything else generically.
+
+0:03:51.9 --> 0:03:54.8
+You can sort of bridge to any environment where you could
+
+0:03:54.8 --> 0:03:56.3
+do any subset of things.
+
+0:03:56.9 --> 0:04:00.9
+Um, due to the like limitations of the way the tech works
+
+0:04:00.9 --> 0:04:03.5
+now, there are other interesting use cases.
+
+0:04:03.5 --> 0:04:08.6
+So, in a bridge you have to, uh, because of the lack of co
+
+0:04:08.6 --> 0:04:14.0
+venants, use a pre-signing kind of federation to sign all of
+
+0:04:14.0 --> 0:04:17.5
+the transactions for the block or Bit.dm game.
+
+0:04:18.1 --> 0:04:21.9
+Um, but in other applications, this might not be necessary.
+
+0:04:21.9 --> 0:04:24.8
+So, for example, if you were doing a lending protocol and
+
+0:04:24.8 --> 0:04:27.9
+it was just between a designated, uh, borrower and lender,
+
+0:04:28.5 --> 0:04:31.4
+you wouldn't need a separate pre-signing committee. You,
+
+0:04:31.4 --> 0:04:33.5
+you could just have the borrower and lender co-sign
+
+0:04:33.5 --> 0:04:34.4
+everything themselves.
+
+0:04:35.0 --> 0:04:38.4
+So like in kind of narrow cases where all the parties are
+
+0:04:38.4 --> 0:04:41.4
+known in advance, you can do a little bit better than a
+
+0:04:41.4 --> 0:04:42.9
+bridge security.
+
+0:04:42.9 --> 0:04:45.2
+Um, but I would say the bridge is sort of the, the
+
+0:04:45.2 --> 0:04:47.9
+application everybody has in mind when they're working on
+
+0:04:47.9 --> 0:04:48.8
+this stuff or.
+
+0:04:49.1 --> 0:04:52.6
+Okay. That's helpful for my, my high level questions. Maybe
+
+0:04:52.6 --> 0:04:55.7
+you want to dig into some of the interesting tech work that
+
+0:04:55.7 --> 0:04:57.7
+you guys have been working on, or maybe Merch has a
+
+0:04:57.7 --> 0:04:58.5
+question as well.
+
+0:04:58.5 --> 0:05:03.7
+I mean, um, maybe to, to put it in to context a little
+
+0:05:03.7 --> 0:05:09.5
+further. Um, so generally on Bitcoin, we like to do our
+
+0:05:09.5 --> 0:05:13.0
+smart contracts in a way that we only prove that they've
+
+0:05:13.0 --> 0:05:17.3
+been run correctly. We don't compute them on chain. Uh, so
+
+0:05:17.3 --> 0:05:22.4
+Glock is one of these approaches where you put out all of
+
+0:05:22.4 --> 0:05:24.3
+the complexity off chain.
+
+0:05:24.3 --> 0:05:28.4
+And you simply can prove that something was run incorrectly
+
+0:05:28.4 --> 0:05:33.8
+. So how much data footprint do we still have? I saw that it
+
+0:05:33.8 --> 0:05:37.6
+was a huge improvement. Uh, the fraud proof is only a
+
+0:05:37.6 --> 0:05:43.0
+single signature now, which you, uh, described as a 550 X,
+
+0:05:43.0 --> 0:05:48.9
+uh, smaller or previously it was 550 X bigger, uh, the
+
+0:05:48.9 --> 0:05:53.1
+fraud proof. Um, but how big is the setup?
+
+0:05:53.2 --> 0:05:54.7
+What's what's the other part of it?
+
+0:05:55.7 --> 0:05:58.7
+Uh, yeah, there's a bunch of different components. And when
+
+0:05:58.7 --> 0:06:01.9
+you really start to dig into the system of the schemes,
+
+0:06:01.9 --> 0:06:04.0
+like when you, when you want to make something, things
+
+0:06:04.0 --> 0:06:08.2
+become more complicated, but just focusing on Glock, um, it
+
+0:06:08.2 --> 0:06:13.5
+'s a, you have to sort of, well, a Lamport sign, essentially
+
+0:06:13.5 --> 0:06:14.7
+a proof, a snark.
+
+0:06:15.3 --> 0:06:17.5
+And, uh, you have to, uh, you have to provide a fraud proof
+
+0:06:17.5 --> 0:06:23.0
+. So in the case of BIM, um, Lamport signing the snark, you
+
+0:06:23.0 --> 0:06:27.8
+also have to Lamport sign, um, like intermediate states of
+
+0:06:27.8 --> 0:06:30.4
+the computation, which is where a lot of the savings comes
+
+0:06:30.4 --> 0:06:30.7
+from.
+
+0:06:30.7 --> 0:06:34.2
+And, uh, uh, and, uh, and in order to provide the fraud
+
+0:06:34.2 --> 0:06:38.2
+proof, you give this like big blob of, uh, Bitcoin spirit.
+
+0:06:38.2 --> 0:06:42.2
+So I don't have the numbers on hand.
+
+0:06:42.2 --> 0:06:46.1
+Uh, cause they're a bit like sensitive to the precise way
+
+0:06:46.1 --> 0:06:50.5
+you instantiate the scheme, but you can think of a Lamport
+
+0:06:50.5 --> 0:06:54.0
+signature. Like we, uh, uh, we propose in the paper, a
+
+0:06:54.0 --> 0:06:58.6
+variant of Lamport signatures that uses adapter signatures.
+
+0:06:58.6 --> 0:07:02.4
+That I think it's kind of neat and it saves a lot over what
+
+0:07:02.4 --> 0:07:06.6
+people were using previously, but I, I, it's like tens of
+
+0:07:06.6 --> 0:07:10.6
+kilobytes probably to like sign a proof, um, depending on
+
+0:07:10.6 --> 0:07:14.8
+like the specifics and then, um, yeah, the fraud proof, it
+
+0:07:14.8 --> 0:07:16.8
+becomes a signature.
+
+0:07:16.8 --> 0:07:19.4
+So you're replacing like in that case, four megabytes with
+
+0:07:19.4 --> 0:07:23.0
+64 bytes. And if you count all of that, I, I, I don't have
+
+0:07:23.0 --> 0:07:26.2
+the calculation on hand, but then there's a bunch of other
+
+0:07:26.2 --> 0:07:27.6
+additional costs.
+
+0:07:27.6 --> 0:07:32.4
+Um, so you have to pre-sign these transaction graphs, um,
+
+0:07:32.4 --> 0:07:36.2
+because all of these protocols, Glock or BitVM, um, have
+
+0:07:36.2 --> 0:07:40.2
+kind of like multi-step games that are, are carried out
+
+0:07:40.2 --> 0:07:43.8
+between like a, uh, sort of, at least in case of Glock, it
+
+0:07:43.8 --> 0:07:46.5
+'d be like a garbler and an evaluator or a prover and a ver
+
+0:07:46.5 --> 0:07:46.7
+ifier.
+
+0:07:46.7 --> 0:07:48.7
+Um, and, uh, that cost.
+
+0:07:48.7 --> 0:07:49.7
+Yeah.
+
+0:07:49.7 --> 0:07:50.7
+I don't know.
+
+0:07:50.7 --> 0:07:54.6
+I don't have it on hand, but I mean, in, in my opinion, it
+
+0:07:54.6 --> 0:07:58.1
+'s manageable, but it's not like something you should just
+
+0:07:58.1 --> 0:07:58.7
+ignore.
+
+0:07:58.7 --> 0:08:02.6
+So if you're saying that one part is in the tens of kilob
+
+0:08:02.6 --> 0:08:07.0
+ytes and then there is multiple other parts and it's, it's
+
+0:08:07.0 --> 0:08:11.4
+probably on the range of around a 10th of a block, at least
+
+0:08:11.4 --> 0:08:13.1
+to, to do one of these.
+
+0:08:15.0 --> 0:08:17.0
+Um, yeah.
+
+0:08:17.0 --> 0:08:18.0
+Oh, okay.
+
+0:08:18.0 --> 0:08:18.0
+Okay.
+
+0:08:18.0 --> 0:08:18.0
+I see.
+
+0:08:18.0 --> 0:08:19.0
+I see.
+
+0:08:19.0 --> 0:08:19.0
+I see.
+
+0:08:19.0 --> 0:08:22.0
+So the pre-signing stuff is all off chain.
+
+0:08:22.0 --> 0:08:25.0
+That's, um, that doesn't incur on chain costs.
+
+0:08:25.0 --> 0:08:28.2
+The, so I think the question is really sort of about the
+
+0:08:28.2 --> 0:08:31.5
+bridge, like how, how much data do you actually put on
+
+0:08:31.5 --> 0:08:34.0
+chain if you're going to do a bridge.
+
+0:08:34.0 --> 0:08:37.2
+And this depends in the case of Glock on the number of
+
+0:08:37.2 --> 0:08:39.0
+watchtowers you have.
+
+0:08:39.0 --> 0:08:42.0
+So there's a bunch of like, well, I'll say it like this.
+
+0:08:42.0 --> 0:08:46.8
+Um, when you make a bridge, you are providing a proof of
+
+0:08:46.8 --> 0:08:48.0
+some things.
+
+0:08:48.0 --> 0:08:51.7
+Um, so the proof has two parts in the proof itself and the
+
+0:08:51.7 --> 0:08:55.7
+public inputs to the proof, meaning like what you're making
+
+0:08:55.7 --> 0:08:57.0
+a proof about.
+
+0:08:57.0 --> 0:09:02.2
+Um, in BitVM, we can do permissionless challenging for the
+
+0:09:02.2 --> 0:09:04.0
+validity of the proof.
+
+0:09:04.0 --> 0:09:06.0
+So the proof itself, we can check.
+
+0:09:06.0 --> 0:09:09.0
+It's just like a syntactic property of the proof.
+
+0:09:09.0 --> 0:09:11.4
+Whether the public inputs are correct is a more complicated
+
+0:09:11.4 --> 0:09:12.0
+question.
+
+0:09:12.0 --> 0:09:14.9
+And right now, the only way we know how to do this is with
+
+0:09:14.9 --> 0:09:17.0
+a permission set of challengers.
+
+0:09:17.0 --> 0:09:21.2
+So in Glock, we have a permission set of challengers for
+
+0:09:21.2 --> 0:09:22.0
+both.
+
+0:09:22.0 --> 0:09:24.0
+We have a permission set of challengers for the public
+
+0:09:24.0 --> 0:09:25.0
+inputs to the proof.
+
+0:09:25.0 --> 0:09:28.1
+And we have a public or a permission set of challengers for
+
+0:09:28.1 --> 0:09:30.0
+like to prove validity itself.
+
+0:09:30.0 --> 0:09:35.3
+The total on chain cost scales with the number of, um, what
+
+0:09:35.3 --> 0:09:39.0
+we call watchtowers, people who are eligible to challenge
+
+0:09:39.0 --> 0:09:42.0
+for the validity of the proof and the public inputs.
+
+0:09:42.0 --> 0:09:46.0
+So I think your estimate is like roughly correct.
+
+0:09:46.0 --> 0:09:50.0
+It's like a hundred ish like kilobytes.
+
+0:09:50.0 --> 0:09:55.0
+Um, because we have like say 16 watchtowers and like say 10
+
+0:09:55.0 --> 0:09:57.0
+ish kilobytes per watchtower.
+
+0:09:57.0 --> 0:10:00.0
+Is there each lamp or signing of proof?
+
+0:10:00.0 --> 0:10:02.7
+So in the worst case, this would be the on chain costs
+
+0:10:02.7 --> 0:10:05.0
+because the fraud proof is negligible.
+
+0:10:05.0 --> 0:10:06.0
+It's just one signature.
+
+0:10:06.0 --> 0:10:08.0
+Um, but I don't know.
+
+0:10:08.0 --> 0:10:11.2
+I mean, it's also maybe worth emphasizing that like, this
+
+0:10:11.2 --> 0:10:14.0
+is in the like, so so-called unhappy path.
+
+0:10:14.0 --> 0:10:18.1
+Like, uh, this, this only happens in the case that the,
+
+0:10:18.1 --> 0:10:21.0
+some party is behaving maliciously.
+
+0:10:21.0 --> 0:10:23.8
+And, uh, empirically this tends not to be the case, these
+
+0:10:23.8 --> 0:10:25.0
+types of systems.
+
+0:10:25.0 --> 0:10:26.0
+So, but yeah.
+
+0:10:26.0 --> 0:10:27.0
+All right.
+
+0:10:27.0 --> 0:10:28.0
+Sorry for the big tangent.
+
+0:10:28.0 --> 0:10:30.0
+You did.
+
+0:10:30.0 --> 0:10:34.8
+You want to dive into more details of, um, the, how it
+
+0:10:34.8 --> 0:10:38.0
+works and, uh, whatever Mike asked.
+
+0:10:38.0 --> 0:10:39.0
+Um, sorry.
+
+0:10:39.0 --> 0:10:40.0
+Uh, I don't know.
+
+0:10:40.0 --> 0:10:41.0
+I think it's fun.
+
+0:10:41.0 --> 0:10:48.6
+Um, the, so the, like the big BM two style of protocol, um,
+
+0:10:48.6 --> 0:10:52.0
+and as well as Glock, we, we
+
+0:10:52.0 --> 0:10:55.2
+like make this observation that snarks are the universal
+
+0:10:55.2 --> 0:10:57.0
+verification primitive.
+
+0:10:57.0 --> 0:10:59.7
+So it's sufficient to be able to verify a snark to be able
+
+0:10:59.7 --> 0:11:01.0
+to verify anything.
+
+0:11:01.0 --> 0:11:04.6
+And so, uh, Glock in particular is very, very tightly
+
+0:11:04.6 --> 0:11:07.0
+coupled with a particular snark.
+
+0:11:07.0 --> 0:11:10.3
+Um, so snark that we use is a variant of this snark called
+
+0:11:10.3 --> 0:11:11.0
+Perry.
+
+0:11:11.0 --> 0:11:15.1
+And our variant is actually smaller than Perry and is the
+
+0:11:15.1 --> 0:11:17.0
+smallest known snark, uh, which
+
+0:11:17.0 --> 0:11:18.0
+is kind of cool.
+
+0:11:18.0 --> 0:11:20.0
+Like an interesting theoretical development.
+
+0:11:20.0 --> 0:11:27.0
+Um, and, uh, um, so we have this snark and we then instant
+
+0:11:27.0 --> 0:11:30.0
+iate it in what is a so-called
+
+0:11:30.0 --> 0:11:32.0
+designated verifier paradigm.
+
+0:11:32.0 --> 0:11:34.6
+So normal snarks can be verified by anyone, but the
+
+0:11:34.6 --> 0:11:36.0
+designated verifier.
+
+0:11:36.0 --> 0:11:40.0
+Snark can only be verified by a designated verifier.
+
+0:11:40.0 --> 0:11:44.0
+Uh, in the concretely, this means there's like some secret
+
+0:11:44.0 --> 0:11:46.0
+information that the verifier
+
+0:11:46.0 --> 0:11:48.0
+has to know in order to verify the snark.
+
+0:11:48.0 --> 0:11:53.1
+And this allows us to get rid of pairings, um, which Perry
+
+0:11:53.1 --> 0:11:55.0
+and Groth and the sort of snarks
+
+0:11:55.0 --> 0:11:58.0
+people might've heard of all require pairings.
+
+0:11:58.0 --> 0:11:59.0
+Because we can get rid of pairings.
+
+0:11:59.0 --> 0:12:04.0
+We can simplify the verifier circuit, um, quite a bit.
+
+0:12:04.0 --> 0:12:08.4
+So there's a parallel effort by the BIM Alliance to do a
+
+0:12:08.4 --> 0:12:10.0
+garbled circuit for Groth.
+
+0:12:10.0 --> 0:12:13.9
+And, uh, this is, uh, this is ongoing, uh, but at the, at
+
+0:12:13.9 --> 0:12:16.0
+the moment is, is quite a bit larger,
+
+0:12:16.0 --> 0:12:19.0
+like several orders of magnitude more expensive than Glock.
+
+0:12:19.0 --> 0:12:22.0
+Um, in part because they require pairings.
+
+0:12:22.0 --> 0:12:24.0
+And so we get rid of pairings.
+
+0:12:24.0 --> 0:12:28.0
+And we're also able to use, um, a different type of curve
+
+0:12:28.0 --> 0:12:30.0
+that does not pairing friendly,
+
+0:12:30.0 --> 0:12:35.0
+that arithmetizes better into a kind of garbled circuit.
+
+0:12:35.0 --> 0:12:38.9
+So you could kind of imagine like by kind of fiddling with
+
+0:12:38.9 --> 0:12:42.0
+the parameters, we make all the pieces fit together better.
+
+0:12:42.0 --> 0:12:44.3
+And like, by making the pieces fit together better, you
+
+0:12:44.3 --> 0:12:48.0
+have like maybe four or five levels of abstraction.
+
+0:12:48.0 --> 0:12:51.9
+And so you save, you know, a factor of 10 at each level and
+
+0:12:51.9 --> 0:12:54.0
+it multiplies up pretty fast.
+
+0:12:54.0 --> 0:12:57.0
+And, uh, I would encourage people if, if.
+
+0:12:57.0 --> 0:12:59.0
+Sorry to come in briefly.
+
+0:12:59.0 --> 0:13:00.0
+Yeah.
+
+0:13:00.0 --> 0:13:06.0
+Uh, you, you said Grug is the, uh, alternative approach.
+
+0:13:06.0 --> 0:13:08.0
+I don't think I'm familiar.
+
+0:13:08.0 --> 0:13:11.2
+Could you maybe elaborate in one or two sentences what that
+
+0:13:11.2 --> 0:13:12.0
+'s about?
+
+0:13:12.0 --> 0:13:13.0
+Oh, sure.
+
+0:13:13.0 --> 0:13:14.0
+Yeah.
+
+0:13:14.0 --> 0:13:17.3
+So, um, Jeremy Rubin has this note on Delbreg, which
+
+0:13:17.3 --> 0:13:21.0
+introduced the garbled circuits kind of paradigm.
+
+0:13:21.0 --> 0:13:25.7
+Um, and there's this problem in garbled circuits generally
+
+0:13:25.7 --> 0:13:29.0
+where, um, the garbler, the person who produces the garbled
+
+0:13:29.0 --> 0:13:31.0
+circuit might be malicious.
+
+0:13:31.0 --> 0:13:34.0
+So I am malicious garbler might give you a malformed gar
+
+0:13:34.0 --> 0:13:37.7
+bling table so that when you try to evaluate it, you just
+
+0:13:37.7 --> 0:13:38.0
+fail.
+
+0:13:38.0 --> 0:13:40.3
+And in order for the protocol to be secure, you must
+
+0:13:40.3 --> 0:13:41.0
+succeed.
+
+0:13:41.0 --> 0:13:44.0
+So we have to make the protocol maliciously secure.
+
+0:13:44.0 --> 0:13:46.0
+Um, there are a few ways to do this.
+
+0:13:46.0 --> 0:13:48.0
+And one of them is Grug.
+
+0:13:48.0 --> 0:13:51.8
+And the way Grug works is inside a garbled circuit, you
+
+0:13:51.8 --> 0:13:54.0
+have a bunch of logic gates.
+
+0:13:54.0 --> 0:13:57.2
+And, uh, if the circuit is malformed, then one of these
+
+0:13:57.2 --> 0:13:59.0
+gates has to be malformed.
+
+0:13:59.0 --> 0:14:02.9
+And so Grug uses a, like sort of Bitcoin script basically
+
+0:14:02.9 --> 0:14:08.2
+in a kind of, you know, similar way to BitVM2 to slash for
+
+0:14:08.2 --> 0:14:09.0
+malformed gates.
+
+0:14:09.0 --> 0:14:12.4
+So if there's a, if there's a bad gate, you can slash for
+
+0:14:12.4 --> 0:14:13.0
+that.
+
+0:14:13.0 --> 0:14:18.3
+Um, the cost of this is that, um, the worst case slashing
+
+0:14:18.3 --> 0:14:24.0
+complexity goes from a single signature to, you know, tens
+
+0:14:24.0 --> 0:14:26.0
+of kilobytes of Bitcoin script.
+
+0:14:26.0 --> 0:14:30.0
+Um, so like ideally we would be able to avoid this.
+
+0:14:30.0 --> 0:14:33.3
+Unfortunately, previous approaches, it was not feasible to,
+
+0:14:33.3 --> 0:14:34.0
+to do that.
+
+0:14:34.0 --> 0:14:37.2
+The other two approaches just worth mentioning for, for
+
+0:14:37.2 --> 0:14:41.0
+malicious security are, um, uh, snarks.
+
+0:14:41.0 --> 0:14:43.7
+Like you can just run a proof that you construct the gar
+
+0:14:43.7 --> 0:14:47.5
+bling table correctly, but this is too expensive for all of
+
+0:14:47.5 --> 0:14:49.0
+the current approaches.
+
+0:14:49.0 --> 0:14:52.0
+And, uh, then the other one is, is called cut and choose,
+
+0:14:52.0 --> 0:14:54.0
+um, which is what we use for Glock.
+
+0:14:54.0 --> 0:14:59.0
+And the kind of heuristic here is like you, the garbler gar
+
+0:14:59.0 --> 0:15:01.0
+ble, like N times.
+
+0:15:01.0 --> 0:15:04.0
+And then me, the evaluator, I'm like open half of them.
+
+0:15:04.0 --> 0:15:07.0
+And if I detect any faults, then you're cheating.
+
+0:15:07.0 --> 0:15:10.8
+And if I don't detect any faults, then as long as one of
+
+0:15:10.8 --> 0:15:13.0
+the remaining ones is valid, I can succeed.
+
+0:15:13.0 --> 0:15:16.5
+Um, so, so kind of like you cut a sandwich in half and then
+
+0:15:16.5 --> 0:15:19.0
+I get to pick your half or something.
+
+0:15:19.0 --> 0:15:20.0
+Yeah.
+
+0:15:20.0 --> 0:15:21.0
+Yeah.
+
+0:15:21.0 --> 0:15:22.0
+Okay.
+
+0:15:22.0 --> 0:15:27.0
+Let me try to, to break it down a little simpler, uh, in
+
+0:15:27.0 --> 0:15:31.0
+case I, to, to show whether I've, uh, understood it
+
+0:15:31.0 --> 0:15:31.0
+correctly.
+
+0:15:31.0 --> 0:15:36.2
+Uh, the alternative approach previously did not depend on a
+
+0:15:36.2 --> 0:15:41.0
+set of watchtowers or otherwise privileged verifier group.
+
+0:15:41.0 --> 0:15:43.0
+Anyone would be able to challenge.
+
+0:15:43.0 --> 0:15:47.8
+You're basically, um, introducing a group that have
+
+0:15:47.8 --> 0:15:53.4
+privileged information and that is required to verify that
+
+0:15:53.4 --> 0:15:56.6
+the setup was correct, but that allows you to make it magn
+
+0:15:56.6 --> 0:16:00.0
+itudes more efficient because you can get rid of pairings,
+
+0:16:00.0 --> 0:16:04.3
+which is a property of elliptic curves or other crypt
+
+0:16:04.3 --> 0:16:05.0
+ographic.
+
+0:16:05.0 --> 0:16:06.0
+Yeah.
+
+0:16:06.0 --> 0:16:07.0
+Yeah.
+
+0:16:07.0 --> 0:16:08.0
+I think it's only elliptic curves, right?
+
+0:16:08.0 --> 0:16:10.0
+Um, that is not used in Bitcoin usually.
+
+0:16:10.0 --> 0:16:13.5
+And that has cool properties in some ways, but obviously it
+
+0:16:13.5 --> 0:16:15.0
+has other downsides.
+
+0:16:15.0 --> 0:16:22.0
+Uh, and for example, uh, let's not dive into that more.
+
+0:16:22.0 --> 0:16:25.3
+Anyway, you get rid of pairings that makes it much more
+
+0:16:25.3 --> 0:16:29.2
+efficient, but, uh, the trade office, you need a required,
+
+0:16:29.2 --> 0:16:32.0
+you require, uh, information in order to verify.
+
+0:16:32.0 --> 0:16:35.6
+So you have a pre chosen set of verifiers, which we call
+
+0:16:35.6 --> 0:16:39.6
+watchtowers and this makes it much more efficient and that
+
+0:16:39.6 --> 0:16:41.0
+'s pretty cool.
+
+0:16:41.0 --> 0:16:42.0
+Yeah.
+
+0:16:42.0 --> 0:16:43.0
+Yeah.
+
+0:16:43.0 --> 0:16:44.0
+Yeah.
+
+0:16:44.0 --> 0:16:47.3
+I, the one thing I would add, um, I don't, I, this is like
+
+0:16:47.3 --> 0:16:50.7
+a yes and, but the previous system also requires permission
+
+0:16:50.7 --> 0:16:52.0
+ed watchtowers.
+
+0:16:52.0 --> 0:16:55.8
+So because you need permissioned watchtowers to challenge
+
+0:16:55.8 --> 0:17:00.3
+for the public parameters, um, it concretely, this is
+
+0:17:00.3 --> 0:17:03.7
+because like the longest chain rule sort of can't be
+
+0:17:03.7 --> 0:17:05.0
+verified objectively.
+
+0:17:05.0 --> 0:17:07.8
+You need somebody to be able to come in and say, no, I have
+
+0:17:07.8 --> 0:17:09.0
+a heavier chain.
+
+0:17:09.0 --> 0:17:10.0
+Right.
+
+0:17:10.0 --> 0:17:11.0
+Like that.
+
+0:17:11.0 --> 0:17:15.0
+So, um, but the BitVM2 approaches also require this.
+
+0:17:15.0 --> 0:17:19.8
+So I would argue that in fact, both systems have permission
+
+0:17:19.8 --> 0:17:21.0
+ed watchtowers.
+
+0:17:21.0 --> 0:17:22.0
+Right.
+
+0:17:22.0 --> 0:17:25.6
+And the other system, one of the two aspects requires the,
+
+0:17:25.6 --> 0:17:28.0
+the, uh, pre chosen verifiers.
+
+0:17:28.0 --> 0:17:31.3
+You're like, well, if we have pre chosen verifiers anyway,
+
+0:17:31.3 --> 0:17:33.0
+let's just use it for both.
+
+0:17:33.0 --> 0:17:36.6
+That way you get rid of pairings and make it magnitudes
+
+0:17:36.6 --> 0:17:38.0
+more efficient.
+
+0:17:38.0 --> 0:17:39.0
+I get it.
+
+0:17:39.0 --> 0:17:40.0
+I think I get it roughly.
+
+0:17:40.0 --> 0:17:47.2
+Liam, you mentioned there's this new snark, this smallest
+
+0:17:47.2 --> 0:17:48.0
+one.
+
+0:17:48.0 --> 0:17:51.0
+It sounds like there's some novel things going on here.
+
+0:17:51.0 --> 0:17:55.0
+What has the feedback been from the community and also
+
+0:17:55.0 --> 0:17:59.3
+maybe what is the process to vet these or harden these or
+
+0:17:59.3 --> 0:18:01.0
+get more eyes on these?
+
+0:18:01.0 --> 0:18:04.0
+Like maybe talk a little bit about like the next steps
+
+0:18:04.0 --> 0:18:06.0
+after the, after the paper.
+
+0:18:06.0 --> 0:18:07.0
+Yeah.
+
+0:18:07.0 --> 0:18:08.0
+Um, I, I don't know.
+
+0:18:08.0 --> 0:18:12.0
+I mean, I think I've been pretty happy with the feedback.
+
+0:18:12.0 --> 0:18:14.0
+I think, uh, people, people have been nice.
+
+0:18:14.0 --> 0:18:18.2
+Um, there's a lot of interests, which is always really fun
+
+0:18:18.2 --> 0:18:20.0
+for this kind of work.
+
+0:18:20.0 --> 0:18:22.0
+Um, next steps.
+
+0:18:22.0 --> 0:18:25.0
+So we're in the process of implementing it.
+
+0:18:25.0 --> 0:18:26.0
+Um, that's important.
+
+0:18:26.0 --> 0:18:29.0
+Uh, the cryptographic work.
+
+0:18:29.0 --> 0:18:33.8
+Um, I think like there's enough novelty in the paper,
+
+0:18:33.8 --> 0:18:38.7
+probably for a conference submission, um, which is always
+
+0:18:38.7 --> 0:18:40.0
+good to get peer review.
+
+0:18:40.0 --> 0:18:43.0
+Um, I think that, well, I don't know.
+
+0:18:43.0 --> 0:18:47.8
+I mean, I have the, the, the kind of applied cryptography
+
+0:18:47.8 --> 0:18:51.5
+space for snarks and crypto currency type stuff is sort of
+
+0:18:51.5 --> 0:18:52.0
+interesting.
+
+0:18:52.0 --> 0:18:54.5
+Cause often you get even more eyes on something that people
+
+0:18:54.5 --> 0:18:57.0
+care about than you would in a conference submission.
+
+0:18:57.0 --> 0:19:01.9
+But, um, uh, yeah, I think it's certainly not, doesn't hurt
+
+0:19:01.9 --> 0:19:03.0
+to do both.
+
+0:19:03.0 --> 0:19:04.0
+So that's, there's that.
+
+0:19:04.0 --> 0:19:09.2
+And then, um, I dunno, I think this is like, I think of
+
+0:19:09.2 --> 0:19:14.0
+this as like a part of like a longer chain of work.
+
+0:19:14.0 --> 0:19:15.0
+Right.
+
+0:19:15.0 --> 0:19:19.8
+If we look at, um, somewhat comparable efforts, um, music
+
+0:19:19.8 --> 0:19:24.0
+was a paper first and then it had an implementation.
+
+0:19:24.0 --> 0:19:28.0
+Then there was a bug found in the paper.
+
+0:19:28.0 --> 0:19:30.0
+There was a second version of it.
+
+0:19:30.0 --> 0:19:35.3
+Ultimately, um, it took several years to get fully spec'd
+
+0:19:35.3 --> 0:19:36.0
+out.
+
+0:19:36.0 --> 0:19:39.0
+It's still being implemented in Bitcoin core.
+
+0:19:39.0 --> 0:19:41.0
+It's released in some other Bitcoin clients.
+
+0:19:41.0 --> 0:19:46.0
+So if, if this is in process and I'm not saying they're
+
+0:19:46.0 --> 0:19:52.0
+super comparable, but the timeline is in a similar
+
+0:19:52.0 --> 0:19:53.0
+magnitude.
+
+0:19:53.0 --> 0:19:57.9
+And, uh, this is probably a couple of years away or so from
+
+0:19:57.9 --> 0:20:02.6
+a BIP or maybe a year away from a BIP and being implemented
+
+0:20:02.6 --> 0:20:03.0
+.
+
+0:20:03.0 --> 0:20:04.0
+Is that roughly right?
+
+0:20:04.0 --> 0:20:06.0
+What would your gut say?
+
+0:20:06.0 --> 0:20:10.4
+Um, I don't know exactly how this would fit into a, like a
+
+0:20:10.4 --> 0:20:17.3
+BIP, but it's like, uh, yeah, I think to, to be like, I don
+
+0:20:17.3 --> 0:20:18.0
+'t know.
+
+0:20:18.0 --> 0:20:19.0
+I always degrees.
+
+0:20:19.0 --> 0:20:20.0
+Right.
+
+0:20:20.0 --> 0:20:22.0
+But it's fully, fully hard move, so to speak.
+
+0:20:22.0 --> 0:20:23.0
+Yes.
+
+0:20:23.0 --> 0:20:24.0
+Probably at least a year.
+
+0:20:24.0 --> 0:20:25.0
+It's continued work.
+
+0:20:26.0 --> 0:20:29.3
+Um, there, there are a lot of parts, but they're fairly
+
+0:20:29.3 --> 0:20:33.0
+modular, which makes it, I think a bit easier to analyze.
+
+0:20:33.0 --> 0:20:37.8
+Um, and yeah, like the implementation, I mean, it's not
+
+0:20:37.8 --> 0:20:39.0
+even done yet.
+
+0:20:39.0 --> 0:20:41.8
+So we're gonna have the research implementation and then it
+
+0:20:41.8 --> 0:20:44.9
+'ll be like, uh, you know, um, I don't know, uh, uh, uh, uh,
+
+0:20:44.9 --> 0:20:48.0
+uh, uh, uh, production quality type implementation.
+
+0:20:48.0 --> 0:20:50.3
+And then there will be audits of the implementation and
+
+0:20:50.3 --> 0:20:53.0
+like, you know, conference submission of the paper.
+
+0:20:53.0 --> 0:20:56.0
+And so, yeah, I think, I think that's probably right.
+
+0:20:56.0 --> 0:20:59.5
+Uh, it's hard to compare these types of things, but it's
+
+0:20:59.5 --> 0:21:02.0
+probably the right order of magnitude.
+
+0:21:03.0 --> 0:21:06.0
+You, uh, say you don't know how it would fit into a BIP.
+
+0:21:06.0 --> 0:21:09.0
+Uh, you're, why are you saying that?
+
+0:21:09.0 --> 0:21:12.8
+Would you say it's not necessary to specify it because it
+
+0:21:12.8 --> 0:21:15.0
+doesn't require any consensus changes?
+
+0:21:15.0 --> 0:21:18.6
+Or do you think it's far enough from regular Bitcoin script
+
+0:21:18.6 --> 0:21:24.0
+because it's like tying other systems into Bitcoin or, uh,
+
+0:21:24.0 --> 0:21:26.0
+what's the connection to it?
+
+0:21:26.0 --> 0:21:28.0
+Maybe not fitting into a BIP.
+
+0:21:29.0 --> 0:21:31.0
+Keep in mind, this is a BIP maintainer asking this.
+
+0:21:34.0 --> 0:21:35.0
+Um, I don't know.
+
+0:21:35.0 --> 0:21:36.0
+I don't know.
+
+0:21:36.0 --> 0:21:39.0
+I mean, yeah, I guess I would defer to you, but, um, it
+
+0:21:39.0 --> 0:21:42.0
+doesn't touch consensus almost like conspicuously.
+
+0:21:42.0 --> 0:21:46.8
+Like this whole line of work is designed to work around or
+
+0:21:46.8 --> 0:21:52.0
+like accommodate the existing, um, consensus structure.
+
+0:21:52.0 --> 0:21:55.0
+Um, and I don't know.
+
+0:21:55.0 --> 0:21:58.7
+I mean, I also like personally suspect this is probably not
+
+0:21:58.7 --> 0:22:01.0
+the final form that this work will take.
+
+0:22:01.0 --> 0:22:03.0
+Like it's very, very hot.
+
+0:22:03.0 --> 0:22:04.0
+Like it's ongoing.
+
+0:22:04.0 --> 0:22:06.7
+There, there will be more improvements and like, hopefully
+
+0:22:06.7 --> 0:22:10.0
+they sort of build on each other, but I don't know.
+
+0:22:10.0 --> 0:22:11.0
+I'm not sure it's even really ready.
+
+0:22:11.0 --> 0:22:12.0
+Yeah.
+
+0:22:12.0 --> 0:22:13.0
+Yeah.
+
+0:22:13.0 --> 0:22:14.0
+Yeah.
+
+0:22:14.0 --> 0:22:15.0
+Sure.
+
+0:22:15.0 --> 0:22:18.6
+I'm, I mean, I wasn't expecting you to write a BIP next
+
+0:22:18.6 --> 0:22:25.3
+week, but like, um, anyway, this is maybe to a sky in the
+
+0:22:25.3 --> 0:22:26.0
+pie, a pie in the sky.
+
+0:22:26.0 --> 0:22:27.0
+Um, all right.
+
+0:22:27.0 --> 0:22:29.0
+I think that's, that's my questions.
+
+0:22:29.0 --> 0:22:33.0
+Um, Mike or, or Bruno, do you have something else?
+
+0:22:33.0 --> 0:22:34.0
+I had something else.
+
+0:22:34.0 --> 0:22:41.7
+Um, Liam, what is the culture around these different
+
+0:22:41.7 --> 0:22:49.1
+companies and organizations working on similar things like
+
+0:22:49.1 --> 0:22:50.0
+this?
+
+0:22:50.0 --> 0:22:53.0
+Is it, um, cooperative?
+
+0:22:53.0 --> 0:22:57.9
+Like are your, are your peer orgs and, and other, um, you
+
+0:22:57.9 --> 0:23:00.0
+'re at Alpen, right?
+
+0:23:00.0 --> 0:23:02.8
+So are, are the other companies like excited about this and
+
+0:23:02.8 --> 0:23:05.0
+they're going to like do their own version?
+
+0:23:05.0 --> 0:23:08.0
+What is, what's the IP like here?
+
+0:23:08.0 --> 0:23:11.7
+Um, is, you know, culture and, and that like, is everybody
+
+0:23:11.7 --> 0:23:13.0
+working together?
+
+0:23:13.0 --> 0:23:15.0
+Maybe just give us a little bit of a chair.
+
+0:23:15.0 --> 0:23:16.0
+Yeah.
+
+0:23:16.0 --> 0:23:20.0
+Uh, so I would say it's very collaborative.
+
+0:23:20.0 --> 0:23:23.5
+Um, there's this organization called the, so BitVM Alliance
+
+0:23:23.5 --> 0:23:27.5
+, which was working on a collaborative implementation of Bit
+
+0:23:27.5 --> 0:23:28.0
+VM.
+
+0:23:28.0 --> 0:23:31.1
+Um, Alpha was a part of that, Citraya, like a, a bunch of
+
+0:23:31.1 --> 0:23:33.0
+other companies in the space.
+
+0:23:33.0 --> 0:23:35.0
+Um, and it still exists.
+
+0:23:35.0 --> 0:23:39.8
+And prior to Glock, they were working on this, uh, Groth16
+
+0:23:39.8 --> 0:23:42.0
+implementation of garbled circuits.
+
+0:23:43.0 --> 0:23:45.0
+Um, but I don't know.
+
+0:23:45.0 --> 0:23:50.8
+I mean, in terms of IP, I, I'm a, a very like, um, strong
+
+0:23:50.8 --> 0:23:57.0
+believer in like permissive, uh, intellectual property for
+
+0:23:57.0 --> 0:23:57.0
+cryptography.
+
+0:23:57.0 --> 0:23:59.4
+Um, for cryptography, especially, but, uh, things in
+
+0:23:59.4 --> 0:24:00.0
+general.
+
+0:24:00.0 --> 0:24:05.0
+So, um, all of this is, uh, like anybody can use it.
+
+0:24:05.0 --> 0:24:06.0
+Anybody can work on it.
+
+0:24:06.0 --> 0:24:07.0
+Anybody can develop on it.
+
+0:24:07.0 --> 0:24:10.6
+Um, or trying as much as possible to develop in the open,
+
+0:24:10.6 --> 0:24:14.0
+um, or open sourced, uh, as everything should be.
+
+0:24:14.0 --> 0:24:18.0
+Um, and will other people use this?
+
+0:24:18.0 --> 0:24:19.0
+I don't know.
+
+0:24:19.0 --> 0:24:21.2
+So this, this also comes down to like some sort of
+
+0:24:21.2 --> 0:24:23.0
+complicated trade offs questions, right?
+
+0:24:23.0 --> 0:24:26.0
+Like, uh, so I don't know.
+
+0:24:26.0 --> 0:24:29.0
+I don't know if everybody will use this, but I would like
+
+0:24:29.0 --> 0:24:31.0
+to see, I would like to see that.
+
+0:24:31.0 --> 0:24:33.0
+I mean, and I think there's a lot of interest in it.
+
+0:24:33.0 --> 0:24:37.0
+Um, but yeah, I would say good vibes all around.
+
+0:24:38.0 --> 0:24:39.0
+Um, and I think that's a good question.
+
+0:24:39.0 --> 0:24:40.0
+Um, and I think that's a good question.
+
+0:24:40.0 --> 0:24:41.0
+Um, and I think that's a good question.
+
+0:24:41.0 --> 0:24:42.0
+Um, and I think that's a good question.
+
+0:24:42.0 --> 0:24:43.0
+Um, and I think that's a good question.
+
+0:24:43.0 --> 0:24:44.0
+Um, and I think that's a good question.
+
+0:24:44.0 --> 0:24:45.0
+Um, and I think that's a good question.
+
+0:24:45.0 --> 0:24:46.0
+Um, and I think that's a good question.
+
+0:24:46.0 --> 0:24:48.2
+Um, and I think that's a good question for us and answering
+
+0:24:48.2 --> 0:24:49.0
+our questions.
+
+0:24:49.0 --> 0:24:50.0
+Um, thanks for joining.
+
+0:24:50.0 --> 0:24:51.0
+Thank you.
+
+0:24:52.0 --> 0:24:56.8
+Jumping back up to the previous news item update on
+
+0:24:56.8 --> 0:24:59.0
+differential fuzzing of Bitcoin and lightning implement
+
+0:24:59.0 --> 0:24:59.0
+ations.
+
+0:24:59.0 --> 0:25:02.0
+We have another special guest who's arrived.
+
+0:25:02.0 --> 0:25:05.3
+Uh, Bruno, can you introduce yourself briefly and then I'll
+
+0:25:05.3 --> 0:25:07.0
+introduce your news item.
+
+0:25:07.0 --> 0:25:08.0
+Yeah, I'm Bruno.
+
+0:25:08.0 --> 0:25:11.6
+I am Bitcoin core contributor and I'm the creator of this
+
+0:25:11.6 --> 0:25:16.3
+project, Bitcoin fuzz that the differential fuzzing of
+
+0:25:16.3 --> 0:25:17.0
+Bitcoin lightning implementations.
+
+0:25:18.0 --> 0:25:19.0
+Awesome.
+
+0:25:19.0 --> 0:25:22.0
+So specifically this news item that we covered this week
+
+0:25:22.0 --> 0:25:25.6
+was around differential fuzzing across Bitcoin and
+
+0:25:25.6 --> 0:25:28.7
+lightning implementations of the Bitcoin lightning protocol
+
+0:25:28.7 --> 0:25:29.0
+.
+
+0:25:29.0 --> 0:25:34.2
+You Bruno just recently shared some pro progress on Bitcoin
+
+0:25:34.2 --> 0:25:35.0
+fuzz.
+
+0:25:35.0 --> 0:25:38.0
+And some of the results are impressive.
+
+0:25:38.0 --> 0:25:43.0
+Um, over 35 bugs, I think were found across things like BTC
+
+0:25:43.0 --> 0:25:47.3
+D, Rust Bitcoin, Rust manuscript, Mbit, Bitcoin core, core
+
+0:25:47.3 --> 0:25:49.0
+lightning and L and D.
+
+0:25:49.0 --> 0:25:52.9
+If I have those right, maybe, um, we can get into some of
+
+0:25:52.9 --> 0:25:57.0
+those bugs and how they were found, but maybe you can just,
+
+0:25:57.0 --> 0:26:00.4
+you know, remind us what, what is this differential fuzzing
+
+0:26:00.4 --> 0:26:01.0
+technique?
+
+0:26:01.0 --> 0:26:04.9
+Uh, the threshold fuzzing is basically, uh, fitting two or
+
+0:26:04.9 --> 0:26:08.0
+more implementations with the same inputs.
+
+0:26:08.0 --> 0:26:11.5
+And then we can compare the outputs to see if there's
+
+0:26:11.5 --> 0:26:13.0
+something wrong.
+
+0:26:13.0 --> 0:26:17.1
+So basically, for example, Bitcoin core has a manuscript
+
+0:26:17.1 --> 0:26:21.0
+parser and Rust manuscript has a manuscript parser.
+
+0:26:21.0 --> 0:26:24.3
+So we can send the same manuscripts for both implement
+
+0:26:24.3 --> 0:26:27.0
+ations and we can compare the outputs.
+
+0:26:27.0 --> 0:26:28.0
+Like for example, if the.
+
+0:26:28.0 --> 0:26:31.0
+Miniscripts are valid or not valid.
+
+0:26:31.0 --> 0:26:35.2
+So if Bitcoin core says that a manuscript is valid and with
+
+0:26:35.2 --> 0:26:38.6
+the same manuscript, Rust manuscript says, uh, it's not
+
+0:26:38.6 --> 0:26:39.0
+valid.
+
+0:26:39.0 --> 0:26:42.0
+So something is wrong basically.
+
+0:26:42.0 --> 0:26:42.0
+Okay.
+
+0:26:42.0 --> 0:26:43.0
+That makes sense.
+
+0:26:43.0 --> 0:26:46.5
+Um, are you testing, for example, like Bitcoin cores RPC
+
+0:26:46.5 --> 0:26:50.8
+against another node implementation RPC, or are you going,
+
+0:26:50.8 --> 0:26:54.0
+you know, right into the code to, to test it that way?
+
+0:26:54.0 --> 0:26:56.0
+No, we don't test RPC.
+
+0:26:56.0 --> 0:26:59.0
+We, Bitcoin fuzz is more source code level.
+
+0:26:59.0 --> 0:27:02.3
+So we, we more compared to, for example, fuzz a moto fuzz a
+
+0:27:02.3 --> 0:27:04.0
+moto is more high level.
+
+0:27:04.0 --> 0:27:08.1
+So we run Bitcoin nodes and we call RPC or send peer to
+
+0:27:08.1 --> 0:27:13.0
+peer messages and Bitcoin fuzz is more, uh, low level.
+
+0:27:13.0 --> 0:27:14.0
+Uh, I would say.
+
+0:27:14.0 --> 0:27:17.0
+So we basically it's source code level.
+
+0:27:17.0 --> 0:27:20.0
+We call a function from the code of Bitcoin core.
+
+0:27:20.0 --> 0:27:23.4
+We call function from, uh, Rust manuscript or other
+
+0:27:23.4 --> 0:27:26.0
+implementations using wrappers.
+
+0:27:26.0 --> 0:27:27.0
+And yeah.
+
+0:27:27.0 --> 0:27:28.0
+And this is distinct.
+
+0:27:28.0 --> 0:27:31.4
+We we've had you on and folks have may, may remember you or
+
+0:27:31.4 --> 0:27:33.0
+, or think of you as a, you know,
+
+0:27:33.0 --> 0:27:36.0
+or, or think of you as the mutation testing guy.
+
+0:27:36.0 --> 0:27:38.6
+This is, is this completely separate or do you reuse some
+
+0:27:38.6 --> 0:27:42.0
+of the components for each of these approaches or.
+
+0:27:42.0 --> 0:27:43.0
+Yeah.
+
+0:27:43.0 --> 0:27:46.7
+Mutation testing is, is completely different from this,
+
+0:27:46.7 --> 0:27:48.0
+this approach.
+
+0:27:48.0 --> 0:27:51.4
+One of the things that I use, um, differential fuzzing with
+
+0:27:51.4 --> 0:27:56.4
+, uh, mutation testing is when I want to know if a mutation
+
+0:27:56.4 --> 0:27:58.0
+is equivalent or not.
+
+0:27:58.0 --> 0:28:00.0
+So for example, I changed the code.
+
+0:28:00.0 --> 0:28:03.0
+Uh, I, I create a mutator for a code.
+
+0:28:03.0 --> 0:28:04.0
+Uh, I, I create a mutator for a code.
+
+0:28:04.0 --> 0:28:07.0
+Then I realized that, uh, it, it wasn't killed.
+
+0:28:07.0 --> 0:28:12.0
+So, uh, there's no test that killed that mutant.
+
+0:28:12.0 --> 0:28:18.4
+So I, I, I have to, to, to, to, uh, understand if that
+
+0:28:18.4 --> 0:28:21.0
+mutant, uh, should be killed.
+
+0:28:21.0 --> 0:28:24.4
+So we have to improve our, our tests or we can ignore
+
+0:28:24.4 --> 0:28:27.0
+because it's an equivalent mutant.
+
+0:28:27.0 --> 0:28:29.0
+Equivalent mutant is basically.
+
+0:28:30.0 --> 0:28:33.0
+A mutant that has the same behavior that the original code.
+
+0:28:34.0 --> 0:28:36.0
+It's one of the challenges of mutation testing.
+
+0:28:36.0 --> 0:28:40.8
+And one of the way that I found to, to understand if, if a
+
+0:28:40.8 --> 0:28:45.0
+mutant is equivalent or not, is basically running
+
+0:28:45.0 --> 0:28:47.4
+differential fuzzing between the original code and the
+
+0:28:47.4 --> 0:28:48.0
+mutant.
+
+0:28:49.0 --> 0:28:53.8
+So if I run it for one hour and I don't find any, any disc
+
+0:28:53.8 --> 0:28:55.0
+repance.
+
+0:28:55.0 --> 0:28:56.0
+So, okay.
+
+0:28:56.0 --> 0:28:57.0
+It's equivalent.
+
+0:28:57.0 --> 0:28:59.0
+So it's, it's a paper that I work.
+
+0:28:59.0 --> 0:29:01.6
+I work it that basically proves that we can use
+
+0:29:01.6 --> 0:29:06.3
+differential fuzzing for, for this, but there are different
+
+0:29:06.3 --> 0:29:07.0
+parts by the way.
+
+0:29:07.0 --> 0:29:10.8
+Now, what about different versions, like different versions
+
+0:29:10.8 --> 0:29:12.0
+of Bitcoin core?
+
+0:29:12.0 --> 0:29:17.2
+Like, uh, do you do differential fuzzing or, uh, yeah,
+
+0:29:17.2 --> 0:29:21.0
+differential fuzzing across implementation versions?
+
+0:29:21.0 --> 0:29:24.7
+And I guess if you can do that, what about between, you
+
+0:29:24.7 --> 0:29:28.9
+know, pull requests and, you know, the code before that
+
+0:29:28.9 --> 0:29:31.0
+pull request, you know, these sorts of things.
+
+0:29:32.0 --> 0:29:32.0
+Yeah.
+
+0:29:32.0 --> 0:29:32.0
+Yeah.
+
+0:29:32.0 --> 0:29:33.0
+This is great.
+
+0:29:33.0 --> 0:29:35.0
+We, we don't do this, uh, right now.
+
+0:29:35.0 --> 0:29:40.0
+Uh, right now, I think rust Bitcoin does it if I'm not
+
+0:29:40.0 --> 0:29:46.0
+wrong, but, um, now, uh, Bitcoin fuzz has models.
+
+0:29:46.0 --> 0:29:50.0
+So rust Bitcoin, rust miniscreet, Bitcoin core, uh, BTCD.
+
+0:29:50.0 --> 0:29:55.0
+And we build these models based on, uh, commits.
+
+0:29:55.0 --> 0:29:58.0
+So it's not fixed on a specific release.
+
+0:29:58.0 --> 0:30:00.0
+So it's based on commits.
+
+0:30:00.0 --> 0:30:04.0
+So we can build a Bitcoin fuzz using, for example, based on
+
+0:30:04.0 --> 0:30:04.0
+a specific release.
+
+0:30:04.0 --> 0:30:07.1
+So based on a specific PR, because I want to test that PR,
+
+0:30:07.1 --> 0:30:12.3
+but for now, um, we don't have this, we, we, we don't test,
+
+0:30:12.3 --> 0:30:16.5
+um, uh, or we don't have a easy way to, for example, test
+
+0:30:16.5 --> 0:30:19.0
+the same implementation, but different versions.
+
+0:30:19.0 --> 0:30:20.0
+Okay.
+
+0:30:20.0 --> 0:30:21.0
+Makes sense.
+
+0:30:21.0 --> 0:30:24.0
+Um, we referenced some of the accomplishments.
+
+0:30:24.0 --> 0:30:27.6
+I think we should give you a quick opportunity to do a
+
+0:30:27.6 --> 0:30:31.6
+victory lap and maybe highlight a couple, like what are a
+
+0:30:31.6 --> 0:30:34.0
+couple of bugs that you found, uh, doing this?
+
+0:30:34.0 --> 0:30:36.0
+Maybe some, some interesting ones for the audience.
+
+0:30:36.0 --> 0:30:39.0
+Yeah, we, we, we found over 35 bugs.
+
+0:30:39.0 --> 0:30:43.2
+So for example, we found the, um, many implementations
+
+0:30:43.2 --> 0:30:48.4
+using the incorrect type for the piece type value for PSBDs
+
+0:30:48.4 --> 0:30:49.0
+.
+
+0:30:49.0 --> 0:30:53.1
+This is great because we realized that only Bitcoin core
+
+0:30:53.1 --> 0:30:55.0
+was doing this right.
+
+0:30:55.0 --> 0:30:59.8
+So every other implementation was using the wrong type, not
+
+0:30:59.8 --> 0:31:01.0
+following the BIP.
+
+0:31:01.0 --> 0:31:05.9
+So we found the CVE, uh, uh, uh, uh, vulnerability on a
+
+0:31:05.9 --> 0:31:11.3
+Rust manuscript, uh, a panic on a bit CDs, PSBT parser and
+
+0:31:11.3 --> 0:31:14.0
+many other light network bugs.
+
+0:31:14.0 --> 0:31:18.2
+And however, um, we found many bugs, not because of the,
+
+0:31:18.2 --> 0:31:22.8
+the, the differential fuzzing, but only because of the
+
+0:31:22.8 --> 0:31:27.0
+fuzzy, because many implementations in the ecosystem, uh,
+
+0:31:27.0 --> 0:31:29.0
+doesn't have first testing.
+
+0:31:29.0 --> 0:31:33.2
+So for example, we found a panic on a bit CDs, PSBT parser,
+
+0:31:33.2 --> 0:31:37.5
+or we found the CVE on Rust manuscript because of basically
+
+0:31:37.5 --> 0:31:40.0
+fuzz, not because of the differential fuzzing.
+
+0:31:41.0 --> 0:31:47.0
+And, uh, so I wrote in the state of Bitcoin fuzz that, uh,
+
+0:31:47.0 --> 0:31:49.5
+we do differential fuzzing of projects that do not have f
+
+0:31:49.5 --> 0:31:50.0
+uzz testing.
+
+0:31:50.0 --> 0:31:52.0
+And we found bugs with it.
+
+0:31:52.0 --> 0:31:56.8
+And, uh, there are some projects like Rust Bitcoin and Rust
+
+0:31:56.8 --> 0:31:58.0
+manuscript.
+
+0:31:58.0 --> 0:32:02.0
+They have fuzz testing, but this is not enough.
+
+0:32:02.0 --> 0:32:05.0
+When you have fuzz testing, we have to run it continuously.
+
+0:32:05.0 --> 0:32:09.0
+So if you don't run it, of course you won't find any bugs.
+
+0:32:09.0 --> 0:32:13.8
+So you can have many targets, but if you don't run it, yeah
+
+0:32:13.8 --> 0:32:14.0
+.
+
+0:32:14.0 --> 0:32:17.1
+If you don't run them, uh, of course you won't find
+
+0:32:17.1 --> 0:32:18.0
+anything.
+
+0:32:18.0 --> 0:32:19.0
+So yeah.
+
+0:32:19.0 --> 0:32:23.8
+And, um, I, I started the project basically focused on
+
+0:32:23.8 --> 0:32:25.0
+Bitcoin implementations.
+
+0:32:25.0 --> 0:32:30.0
+So I started basically with Bitcoin core, uh, BitCD, Rust
+
+0:32:30.0 --> 0:32:31.0
+Bitcoin.
+
+0:32:31.0 --> 0:32:36.1
+But then, uh, Eric and Morehouse joined the project because
+
+0:32:36.1 --> 0:32:40.4
+they, they, they, they think it's important to have the
+
+0:32:40.4 --> 0:32:43.0
+same work for lightning network implementations.
+
+0:32:43.0 --> 0:32:46.6
+And we found many bugs, uh, across, uh, different lightning
+
+0:32:46.6 --> 0:32:48.0
+implementations.
+
+0:32:48.0 --> 0:32:52.0
+And another thing that, uh, is funny.
+
+0:32:52.0 --> 0:32:55.7
+It's because doing differential fuzzing of bit specific
+
+0:32:55.7 --> 0:32:59.0
+Bitcoin implementations is hard because we don't have a
+
+0:32:59.0 --> 0:33:00.0
+specification.
+
+0:33:00.0 --> 0:33:04.1
+So when we have a crash, for example, between BTC and
+
+0:33:04.1 --> 0:33:08.0
+Bitcoin core, uh, who is wrong, who is correct.
+
+0:33:08.0 --> 0:33:11.6
+So we have it to investigate, but in case of lightning
+
+0:33:11.6 --> 0:33:15.0
+implementations, we have the, the boards.
+
+0:33:15.0 --> 0:33:19.4
+So we can basically compare the, the, uh, uh, compare their
+
+0:33:19.4 --> 0:33:22.0
+, their, their, their behavior.
+
+0:33:22.0 --> 0:33:25.6
+You can, the specification against the behavior and that
+
+0:33:25.6 --> 0:33:27.0
+they all match up.
+
+0:33:27.0 --> 0:33:30.0
+Actually, I have a question about, uh, that.
+
+0:33:30.0 --> 0:33:33.2
+So you, it seems to me that you're mostly focused on
+
+0:33:33.2 --> 0:33:35.0
+differential fuzzing.
+
+0:33:35.0 --> 0:33:42.2
+Um, but, um, how does, how does this, uh, differ from, um,
+
+0:33:42.2 --> 0:33:46.8
+the fuzzing that, for example, Bitcoin core does internally
+
+0:33:46.8 --> 0:33:47.0
+?
+
+0:33:47.0 --> 0:33:52.0
+Uh, so you said you found a bunch of bugs on other projects
+
+0:33:52.0 --> 0:33:54.0
+because they're being fuzzed for the first time.
+
+0:33:54.0 --> 0:33:59.1
+And, and, uh, that's sort of what Bitcoin core does already
+
+0:33:59.1 --> 0:34:01.0
+with the QA assets.
+
+0:34:01.0 --> 0:34:03.2
+So could you highlight maybe the difference between those
+
+0:34:03.2 --> 0:34:04.0
+two approaches?
+
+0:34:04.0 --> 0:34:05.0
+Yeah.
+
+0:34:05.0 --> 0:34:07.8
+For example, the Bitcoin core first testing, uh, is
+
+0:34:07.8 --> 0:34:13.3
+basically, uh, we use, for example, libfuzzer or AFL and,
+
+0:34:13.3 --> 0:34:15.0
+uh, Bitcoin fuzz is not different.
+
+0:34:15.0 --> 0:34:16.0
+It's basically libfuzzer.
+
+0:34:16.0 --> 0:34:19.2
+So we have a PR, uh, to integrate, uh, AFL, but it's
+
+0:34:19.2 --> 0:34:21.0
+basically libfuzzer.
+
+0:34:21.0 --> 0:34:25.0
+So it's same approach of, uh, of Bitcoin core.
+
+0:34:25.0 --> 0:34:28.3
+Uh, but we have this, this comparison between implement
+
+0:34:28.3 --> 0:34:29.0
+ations.
+
+0:34:29.0 --> 0:34:33.0
+So, yeah, but the, the way we create inputs, the way we
+
+0:34:33.0 --> 0:34:33.0
+create inputs, the way we create.
+
+0:34:33.0 --> 0:34:36.0
+The way we have our core pota, it's, it's all similar to
+
+0:34:36.0 --> 0:34:37.0
+Bitcoin core.
+
+0:34:37.0 --> 0:34:40.6
+We use libfuzzer and yeah, we have some custom mutators, uh
+
+0:34:40.6 --> 0:34:44.0
+, for example, for some lightning targets, but yeah.
+
+0:34:44.0 --> 0:34:46.9
+Bitcoin core also, also has some custom mutators for some
+
+0:34:46.9 --> 0:34:48.0
+targets and yeah.
+
+0:34:48.0 --> 0:34:49.0
+It's basically same approach.
+
+0:34:49.0 --> 0:34:53.8
+So would you be able to use some of the inputs from Bitcoin
+
+0:34:53.8 --> 0:34:56.0
+core on other projects?
+
+0:34:56.0 --> 0:34:57.0
+Yeah.
+
+0:34:57.0 --> 0:34:58.0
+Yeah.
+
+0:34:58.0 --> 0:34:59.0
+If the targets are compatible.
+
+0:34:59.0 --> 0:35:00.0
+Yeah.
+
+0:35:00.0 --> 0:35:03.4
+For example, in the case of mini script, uh, and descriptor
+
+0:35:03.4 --> 0:35:08.3
+parsers, the inputs are basically the mini scripts or the
+
+0:35:08.3 --> 0:35:09.0
+descriptors.
+
+0:35:09.0 --> 0:35:14.7
+And I think that, uh, 90% of the bugs that I found for this
+
+0:35:14.7 --> 0:35:19.4
+, this, this things were using, uh, the core pota from
+
+0:35:19.4 --> 0:35:21.0
+Bitcoin core.
+
+0:35:21.0 --> 0:35:23.9
+Uh, because I know that Bitcoin core has a, uh, uh, well
+
+0:35:23.9 --> 0:35:27.4
+maintained it and completed, uh, uh, uh, core pota that we
+
+0:35:27.4 --> 0:35:30.0
+have all the edge cases for this.
+
+0:35:30.0 --> 0:35:31.0
+This, this thing.
+
+0:35:31.0 --> 0:35:34.6
+So I basically ran, uh, started running Bitcoin fuzz using
+
+0:35:34.6 --> 0:35:39.0
+the core pota from, from Bitcoin core for these targets.
+
+0:35:39.0 --> 0:35:41.0
+And we found, uh, many bugs with it.
+
+0:35:42.0 --> 0:35:44.8
+I know we had Matt Morehouse on recently and he was quite
+
+0:35:44.8 --> 0:35:52.4
+adamant about wanting more testing and fuzz testing is
+
+0:35:52.4 --> 0:35:56.0
+specifically in his domain of lightning implementation.
+
+0:35:56.0 --> 0:36:00.0
+So it sounds like you're echoing that sentiment as well.
+
+0:36:00.0 --> 0:36:01.0
+Yeah.
+
+0:36:01.0 --> 0:36:04.2
+I was mentioning that, um, for the Bitcoin protocol, we don
+
+0:36:04.2 --> 0:36:08.0
+'t have a specific, uh, uh, we don't have a specification.
+
+0:36:08.0 --> 0:36:11.7
+Uh, we have a specification for lightning network, the
+
+0:36:11.7 --> 0:36:15.7
+bolts, but we found that sometimes it's the specifications
+
+0:36:15.7 --> 0:36:17.0
+are not clear.
+
+0:36:17.0 --> 0:36:22.6
+So we, we, we found some bugs that we, we, we analyzed and
+
+0:36:22.6 --> 0:36:25.0
+we basically, okay.
+
+0:36:25.0 --> 0:36:28.5
+The, the bolt, uh, doesn't say anything about this specific
+
+0:36:28.5 --> 0:36:29.0
+case.
+
+0:36:29.0 --> 0:36:31.0
+So we have to improve the specification.
+
+0:36:31.0 --> 0:36:35.2
+So this is, this is great because of course we had, we find
+
+0:36:35.2 --> 0:36:39.7
+bugs that implementations should fix, but we also, uh, find
+
+0:36:39.7 --> 0:36:44.0
+things that we, we know that the specification should,
+
+0:36:44.0 --> 0:36:44.0
+should be improved.
+
+0:36:44.0 --> 0:36:49.0
+Wait, so you can fix bugs by fixing the specification.
+
+0:36:49.0 --> 0:36:52.0
+Uh, you don't have to answer that.
+
+0:36:52.0 --> 0:36:55.9
+But yes, obviously sometimes things are under specified and
+
+0:36:55.9 --> 0:36:58.0
+sometimes the code is buggy.
+
+0:36:58.0 --> 0:37:02.0
+Um, this is a meta comment.
+
+0:37:02.0 --> 0:37:05.0
+Um, for example, yeah.
+
+0:37:05.0 --> 0:37:06.0
+Sorry.
+
+0:37:06.0 --> 0:37:09.9
+Uh, or for example, we have to update a bib because we have
+
+0:37:09.9 --> 0:37:12.0
+a target for the address V2.
+
+0:37:12.0 --> 0:37:16.8
+And we realized that we got a crash between Bitcoin core
+
+0:37:16.8 --> 0:37:20.3
+and the rust Bitcoin because Bitcoin core deleted support
+
+0:37:20.3 --> 0:37:21.0
+for Tor V2.
+
+0:37:21.0 --> 0:37:25.8
+But rust mean, rust Bitcoin was skipping support for Tor V2
+
+0:37:25.8 --> 0:37:26.0
+.
+
+0:37:26.0 --> 0:37:32.0
+If you see the bib, bib has, uh, many things about Tor V2.
+
+0:37:32.0 --> 0:37:32.0
+Okay.
+
+0:37:32.0 --> 0:37:35.2
+There is a specification about the field and whatever, but
+
+0:37:35.2 --> 0:37:38.0
+Tor V2 is basically not to use it anymore.
+
+0:37:38.0 --> 0:37:40.0
+So should we delete from the bib?
+
+0:37:40.0 --> 0:37:44.0
+Should we, uh, mark it as, um, not to use it anymore.
+
+0:37:44.0 --> 0:37:47.6
+But then I opened the PR on rust Bitcoin removing the
+
+0:37:47.6 --> 0:37:51.0
+support for Tor V2 and yeah, that's fine.
+
+0:37:51.0 --> 0:37:53.0
+They, it's another example.
+
+0:37:53.0 --> 0:37:57.0
+Couple calls to action here that I can think about.
+
+0:37:57.0 --> 0:38:01.1
+One is actually from the newsletter, right up itself saying
+
+0:38:01.1 --> 0:38:04.0
+developers of Bitcoin projects are encouraged to
+
+0:38:04.0 --> 0:38:07.4
+investigate making their software a supported target for
+
+0:38:07.4 --> 0:38:08.0
+Bitcoin fuzz.
+
+0:38:09.0 --> 0:38:11.0
+So that's my first call to action for the audience.
+
+0:38:12.0 --> 0:38:14.4
+My second one is, and maybe Bruno, you can elaborate on
+
+0:38:14.4 --> 0:38:15.0
+this.
+
+0:38:15.0 --> 0:38:18.4
+The collective of you and others that are working on
+
+0:38:18.4 --> 0:38:21.0
+Bitcoin fuzz and related projects.
+
+0:38:21.0 --> 0:38:25.9
+I assume you're looking for contributors and maybe people
+
+0:38:25.9 --> 0:38:30.4
+to, uh, run some of this or adding testing targets in
+
+0:38:30.4 --> 0:38:32.0
+specific libraries, things like that.
+
+0:38:32.0 --> 0:38:34.5
+Maybe you can, if that's true, maybe you can elaborate on
+
+0:38:34.5 --> 0:38:35.0
+that.
+
+0:38:35.0 --> 0:38:39.1
+So some of our tech enthusiasts, listeners who want to
+
+0:38:39.1 --> 0:38:42.0
+contribute in some way can maybe take a look at this.
+
+0:38:42.0 --> 0:38:45.8
+Yeah, we need more contributors because Bitcoin fuzz is a
+
+0:38:45.8 --> 0:38:47.0
+huge project.
+
+0:38:47.0 --> 0:38:50.3
+And for example, we integrate projects with different
+
+0:38:50.3 --> 0:38:52.0
+programming languages.
+
+0:38:52.0 --> 0:38:56.8
+So of course I'm not an expert on C++ and the rust and
+
+0:38:56.8 --> 0:38:58.0
+Python and Kotlin.
+
+0:38:58.0 --> 0:39:03.0
+And so, but we have to, to deal with this, these languages.
+
+0:39:03.0 --> 0:39:06.0
+So more reviewers would be great.
+
+0:39:07.0 --> 0:39:10.0
+And we need to improve our build system.
+
+0:39:10.0 --> 0:39:12.8
+The way we build the models, we have some conflicts and we
+
+0:39:12.8 --> 0:39:14.0
+should improve it.
+
+0:39:15.0 --> 0:39:19.8
+So, uh, if people want to contribute on this, on this thing
+
+0:39:19.8 --> 0:39:22.0
+would be very, uh, valuable.
+
+0:39:23.0 --> 0:39:27.0
+And we need more targets and more people running it.
+
+0:39:27.0 --> 0:39:28.0
+And yeah.
+
+0:39:28.0 --> 0:39:30.0
+Bruno, anything else you'd say in closing?
+
+0:39:31.0 --> 0:39:32.0
+No, it's fine.
+
+0:39:32.0 --> 0:39:33.0
+Thank you.
+
+0:39:33.0 --> 0:39:34.0
+Thanks for having me.
+
+0:39:34.0 --> 0:39:35.0
+All right.
+
+0:39:35.0 --> 0:39:36.0
+Thank you for your time, Bruno.
+
+0:39:37.0 --> 0:39:38.0
+Thank you.
+
+0:39:38.0 --> 0:39:42.8
+Moving to our monthly segment on the Bitcoin stack exchange
+
+0:39:42.8 --> 0:39:43.0
+.
+
+0:39:43.0 --> 0:39:44.0
+First question.
+
+0:39:44.0 --> 0:39:47.3
+Is it possible to recover a private key from an aggregate
+
+0:39:47.3 --> 0:39:50.0
+public key under strong assumptions?
+
+0:39:50.0 --> 0:39:51.0
+Peter Wola answered this.
+
+0:39:51.0 --> 0:39:52.0
+Peter Wola answered this.
+
+0:39:52.0 --> 0:39:55.1
+He answered it briefly and then went on to explain a bit,
+
+0:39:55.1 --> 0:39:57.0
+but he said, yes, absolutely.
+
+0:39:57.0 --> 0:39:59.0
+Um, and I think, oh, go ahead.
+
+0:39:59.0 --> 0:40:00.0
+Go ahead, Mark.
+
+0:40:00.0 --> 0:40:05.2
+I, I think, um, it's important to explain what he said, of
+
+0:40:05.2 --> 0:40:07.0
+course, too.
+
+0:40:07.0 --> 0:40:11.9
+So, the base assumption of the asker here is if we can
+
+0:40:11.9 --> 0:40:17.4
+calculate private keys from public keys, is music in any
+
+0:40:17.4 --> 0:40:21.7
+way more secure than a single public key to a private key
+
+0:40:21.7 --> 0:40:23.0
+relationship?
+
+0:40:23.0 --> 0:40:28.0
+And, um, to that, Peter says, no, of course not.
+
+0:40:28.0 --> 0:40:31.0
+If you know, if you can calculate private keys from public
+
+0:40:31.0 --> 0:40:33.6
+keys, you can calculate the private key from the aggregate
+
+0:40:33.6 --> 0:40:34.0
+public key.
+
+0:40:34.0 --> 0:40:39.2
+So, um, I think it's, it's important to understand that the
+
+0:40:39.2 --> 0:40:44.7
+strong assumption here is, uh, sec P 256 K1 is already
+
+0:40:44.7 --> 0:40:46.0
+insecure.
+
+0:40:46.0 --> 0:40:49.0
+And then music too is also broken.
+
+0:40:49.0 --> 0:40:50.0
+Yes.
+
+0:40:50.0 --> 0:40:51.0
+Yeah.
+
+0:40:51.0 --> 0:40:55.8
+I, I had that, uh, a quote from him as well that, um, I, I
+
+0:40:55.8 --> 0:40:59.5
+saw him hint at and then get explicitly at the end of his
+
+0:40:59.5 --> 0:41:02.1
+answer on the stack exchange question, which is quote, if
+
+0:41:02.1 --> 0:41:06.1
+you are concerned about the security of sec P 256 K1, for
+
+0:41:06.1 --> 0:41:08.0
+whatever reason, you shouldn't use it at all.
+
+0:41:08.0 --> 0:41:11.5
+No multi-signature scheme aggregated or not is going to
+
+0:41:11.5 --> 0:41:15.2
+save you if the cryptography beneath it all is broken,
+
+0:41:15.2 --> 0:41:16.0
+unquote.
+
+0:41:17.0 --> 0:41:19.0
+Well then, sorry for jumping in so quickly.
+
+0:41:20.0 --> 0:41:21.0
+No, no, no, no.
+
+0:41:21.0 --> 0:41:22.0
+I appreciate that.
+
+0:41:22.0 --> 0:41:24.0
+Um, next question.
+
+0:41:24.0 --> 0:41:27.0
+Are taproot addresses vulnerable to quantum computing?
+
+0:41:27.0 --> 0:41:33.6
+Um, so Hugo, you and merch highlighted, uh, answers here
+
+0:41:33.6 --> 0:41:40.2
+that even if a script path only taproot output exists, they
+
+0:41:40.2 --> 0:41:43.4
+aren't quantum safe partially because there's no such thing
+
+0:41:43.4 --> 0:41:47.0
+as a script path only spending option in taproot.
+
+0:41:47.0 --> 0:41:55.0
+Um, so, um, is that correct so far, Merch?
+
+0:41:55.0 --> 0:41:56.0
+And then we can get into the wrinkle.
+
+0:41:56.0 --> 0:41:57.0
+Yeah.
+
+0:41:57.0 --> 0:41:59.0
+Let me jump in right away.
+
+0:41:59.0 --> 0:42:00.0
+So the.
+
+0:42:00.0 --> 0:42:04.0
+Construction of taproot allows two ways of spending.
+
+0:42:04.0 --> 0:42:09.0
+One is by key path, which basically means I know the, um,
+
+0:42:09.0 --> 0:42:13.0
+private key directly with which I can sign.
+
+0:42:13.0 --> 0:42:17.0
+And therefore I just provide a signature that corresponds
+
+0:42:17.0 --> 0:42:22.0
+to the, uh, internal public key that is tweaked with the,
+
+0:42:22.0 --> 0:42:27.0
+um, with the Merkle root of the, uh, script tree.
+
+0:42:27.0 --> 0:42:28.0
+Sorry.
+
+0:42:28.0 --> 0:42:28.0
+Sorry.
+
+0:42:28.0 --> 0:42:30.0
+I'll say that again.
+
+0:42:30.0 --> 0:42:33.0
+You just sign with the key that, that you've basically
+
+0:42:33.0 --> 0:42:34.0
+committed to.
+
+0:42:34.0 --> 0:42:35.0
+And that works.
+
+0:42:35.0 --> 0:42:38.2
+That's the single sick case or also the music case when
+
+0:42:38.2 --> 0:42:42.0
+multiple people together have an aggregate public key.
+
+0:42:42.0 --> 0:42:48.9
+In the script path case, you show, Hey, wait, there's more
+
+0:42:48.9 --> 0:42:53.0
+here than just the, uh, public key that I committed to.
+
+0:42:53.0 --> 0:42:57.0
+Let me show that there is a script tree here.
+
+0:42:57.0 --> 0:42:59.0
+I'll show you the path to the leaf.
+
+0:42:59.0 --> 0:43:02.4
+I show you the leaf, and then I satisfied the conditions,
+
+0:43:02.4 --> 0:43:05.0
+uh, that are encoded in the script leaf.
+
+0:43:05.0 --> 0:43:09.8
+And now there might be cases in which you want to make it
+
+0:43:09.8 --> 0:43:13.0
+impossible to use the key path.
+
+0:43:13.0 --> 0:43:16.0
+Like if there's only complex conditions under which a UTXO
+
+0:43:16.0 --> 0:43:22.4
+should be spent, you would, um, use a point that there,
+
+0:43:22.4 --> 0:43:28.0
+that there is no known, um, relationship to.
+
+0:43:28.0 --> 0:43:31.3
+And this is called a nums point or nothing up my sleeve
+
+0:43:31.3 --> 0:43:32.0
+point.
+
+0:43:32.0 --> 0:43:38.0
+So if you use a nums point, it can only be spent by script
+
+0:43:38.0 --> 0:43:39.0
+path by you.
+
+0:43:39.0 --> 0:43:42.6
+But now someone has a quantum computer and can do exactly
+
+0:43:42.6 --> 0:43:46.0
+what we were talking about in the last question.
+
+0:43:46.0 --> 0:43:49.0
+Find the private key from a public key.
+
+0:43:49.0 --> 0:43:53.2
+There is a private key to the, uh, tweak public key that
+
+0:43:53.2 --> 0:43:56.0
+was derived from the nums point.
+
+0:43:56.0 --> 0:44:00.0
+Even if there's no private key to the nums point itself,
+
+0:44:00.0 --> 0:44:01.0
+the tweak key does have one.
+
+0:44:01.0 --> 0:44:05.8
+Even if you don't know it, it can be calculated and then
+
+0:44:05.8 --> 0:44:09.0
+you can make a signature and spend from that UTXO.
+
+0:44:09.0 --> 0:44:14.1
+So the funny thing here is if someone created an output
+
+0:44:14.1 --> 0:44:20.0
+with a nums point, which by them is only spendable by using
+
+0:44:20.0 --> 0:44:23.0
+the script path and revealing a leaf and sign satisfying
+
+0:44:23.0 --> 0:44:24.0
+that leaf's conditions.
+
+0:44:24.0 --> 0:44:28.8
+If another person uses a quantum computer to quantum decry
+
+0:44:28.8 --> 0:44:33.6
+pt the private key from the public key and then signs with
+
+0:44:33.6 --> 0:44:40.1
+that, makes a, um, um, uh, key path spend from this, uh,
+
+0:44:40.1 --> 0:44:44.0
+output that is thought to be on the script path spendable.
+
+0:44:44.0 --> 0:44:48.0
+Then the person that created the output in the first place
+
+0:44:48.0 --> 0:44:52.3
+can prove that a quantum description happened because they
+
+0:44:52.3 --> 0:44:56.2
+can show that the output was originally built with the nums
+
+0:44:56.2 --> 0:44:58.0
+key under the hood.
+
+0:44:58.0 --> 0:45:02.0
+So that did, that's the interesting part there.
+
+0:45:02.0 --> 0:45:05.0
+Um, yeah.
+
+0:45:05.0 --> 0:45:06.0
+Yeah.
+
+0:45:06.0 --> 0:45:08.6
+That was the interesting wrinkle that, that I think it was
+
+0:45:08.6 --> 0:45:10.0
+you, Murch, and the answer had pointed out.
+
+0:45:10.0 --> 0:45:15.0
+So we can, we can get proof of, uh, of quantum computing if
+
+0:45:15.0 --> 0:45:19.0
+they choose to point it at some such output.
+
+0:45:20.0 --> 0:45:23.0
+Why can't we set the chain state obfuscation key?
+
+0:45:24.0 --> 0:45:27.2
+Um, Eva Chow explained that the blocks, der obfuscation key
+
+0:45:27.2 --> 0:45:30.0
+and chain state obfuscation are separate.
+
+0:45:30.0 --> 0:45:33.4
+And I believe that the blocks, der key is configurable
+
+0:45:33.4 --> 0:45:36.8
+merge, but the chain state one is derived and thus not
+
+0:45:36.8 --> 0:45:38.0
+configurable.
+
+0:45:38.0 --> 0:45:39.0
+Am I right so far?
+
+0:45:39.0 --> 0:45:41.5
+And then I have probably a few more questions for you after
+
+0:45:41.5 --> 0:45:42.0
+that.
+
+0:45:42.0 --> 0:45:46.1
+Um, the blocks, der obfuscation was added much more
+
+0:45:46.1 --> 0:45:47.0
+recently.
+
+0:45:47.0 --> 0:45:51.0
+So maybe someone, uh, built it with that together.
+
+0:45:51.0 --> 0:45:59.3
+But, uh, the chain state obfuscation is, um, PR 6650, which
+
+0:45:59.3 --> 0:46:01.0
+sounds like 10 years ago, roughly or so.
+
+0:46:01.0 --> 0:46:04.0
+Maybe not 10 years, but very old.
+
+0:46:04.0 --> 0:46:10.0
+Uh, 2015, exactly 10 years, actually September 7th, 2015.
+
+0:46:10.0 --> 0:46:11.0
+Um, yeah.
+
+0:46:11.0 --> 0:46:18.0
+So, um, presumably when people did a similar thing now,
+
+0:46:18.0 --> 0:46:24.0
+they just, uh, thought a little more holistically about it
+
+0:46:24.0 --> 0:46:24.0
+then.
+
+0:46:24.0 --> 0:46:27.0
+And, uh, sorry, what was your question?
+
+0:46:27.0 --> 0:46:32.2
+Oh, well, one of them was the mempool can also be persisted
+
+0:46:32.2 --> 0:46:34.0
+to disk, right?
+
+0:46:34.0 --> 0:46:36.0
+And it also has obfuscation as well.
+
+0:46:36.0 --> 0:46:37.0
+Is that correct?
+
+0:46:37.0 --> 0:46:38.0
+Uh, possibly.
+
+0:46:38.0 --> 0:46:39.0
+I'm not sure actually.
+
+0:46:39.0 --> 0:46:40.0
+Okay.
+
+0:46:40.0 --> 0:46:44.2
+Well, we'll, we'll dog ear that for, for listeners to, to
+
+0:46:44.2 --> 0:46:46.0
+their own homework.
+
+0:46:46.0 --> 0:46:50.0
+Um, there's been a lot of talk of obfuscation these last
+
+0:46:50.0 --> 0:46:51.0
+few days.
+
+0:46:51.0 --> 0:46:55.7
+I think, Murch, if I have it right, the idea is that with
+
+0:46:55.7 --> 0:47:02.2
+operaturn limits being relaxed at the policy layer, that it
+
+0:47:02.2 --> 0:47:06.5
+could be abused to put in illegal content or some such
+
+0:47:06.5 --> 0:47:07.0
+thing.
+
+0:47:07.0 --> 0:47:11.8
+Um, and that the fact that it would be an operaturn would
+
+0:47:11.8 --> 0:47:16.2
+mean that it could be contiguous and potentially not
+
+0:47:16.2 --> 0:47:21.0
+interrupted with separators like data push things.
+
+0:47:21.0 --> 0:47:25.8
+Um, and therefore it is more likely to be targeted by
+
+0:47:25.8 --> 0:47:30.0
+either, uh, antivirus or law enforcement.
+
+0:47:30.0 --> 0:47:33.3
+Um, am I getting the gist of that concern that is on social
+
+0:47:33.3 --> 0:47:34.0
+media?
+
+0:47:34.0 --> 0:47:37.2
+Uh, and then, you know, if not correct me, and then maybe
+
+0:47:37.2 --> 0:47:40.0
+we can talk about if that is true or the response.
+
+0:47:40.0 --> 0:47:47.7
+Um, so the software we're using does not actually read data
+
+0:47:47.7 --> 0:47:53.0
+as any other format than just script.
+
+0:47:53.0 --> 0:47:57.8
+So if someone else puts in data blobs, yes, they would be
+
+0:47:57.8 --> 0:48:02.8
+in the blockchain and potentially something that looks for
+
+0:48:02.8 --> 0:48:06.7
+a specific sequence of bytes would not see them in the obf
+
+0:48:06.7 --> 0:48:09.0
+uscated blocks data.
+
+0:48:09.0 --> 0:48:14.4
+Um, because, um, basically what we do is we create a, a, a
+
+0:48:14.4 --> 0:48:19.4
+byte, uh, byte pattern, and then we X or the entire block
+
+0:48:19.4 --> 0:48:21.0
+content with that.
+
+0:48:21.0 --> 0:48:26.8
+So basically we, we encrypted with a very weak encryption
+
+0:48:26.8 --> 0:48:31.0
+that is a, just, uh, switching around some of the bytes.
+
+0:48:31.0 --> 0:48:34.9
+And it's, uh, you, then when you read the blocks again,
+
+0:48:34.9 --> 0:48:38.7
+your software knows to where to find the key, which is
+
+0:48:38.7 --> 0:48:43.0
+stored in a specific location in the Bitcoin directory
+
+0:48:43.0 --> 0:48:43.0
+itself.
+
+0:48:43.0 --> 0:48:47.0
+And then just applies this mask back on and then, uh, in
+
+0:48:47.0 --> 0:48:50.0
+memory you can, can read it and process it.
+
+0:48:50.0 --> 0:48:54.7
+But Bitcoin core itself doesn't interpret the content of
+
+0:48:54.7 --> 0:48:57.0
+inscriptions or up returns.
+
+0:48:57.0 --> 0:49:00.9
+It doesn't, it wouldn't read out the text of the Genesis
+
+0:49:00.9 --> 0:49:02.0
+block to you.
+
+0:49:02.0 --> 0:49:08.7
+You have to apply second hand, um, processing in order to
+
+0:49:08.7 --> 0:49:14.0
+get this sort of data out of the blockchain.
+
+0:49:14.0 --> 0:49:18.7
+So I, we, we, we already have a bunch of illegal content in
+
+0:49:18.7 --> 0:49:20.0
+the blockchain.
+
+0:49:20.0 --> 0:49:22.0
+This has been a problem before.
+
+0:49:22.0 --> 0:49:27.0
+I believe that it has been, um, previously rejected.
+
+0:49:27.0 --> 0:49:32.0
+Uh, essentially there's no way to, to filter for all of
+
+0:49:32.0 --> 0:49:37.3
+this sort of stuff because you, you don't know what someone
+
+0:49:37.3 --> 0:49:38.0
+might want to put in.
+
+0:49:38.0 --> 0:49:40.6
+So you can't write a filter that searches for it and reject
+
+0:49:40.6 --> 0:49:41.0
+s it.
+
+0:49:41.0 --> 0:49:46.5
+Uh, and, uh, therefore, um, it being committed to by the
+
+0:49:46.5 --> 0:49:51.5
+blockchain and, um, maybe buried a few blocks already
+
+0:49:51.5 --> 0:49:54.0
+before anyone notices what's in there.
+
+0:49:54.0 --> 0:49:59.1
+It seems very, I, I, I just don't think that there's a
+
+0:49:59.1 --> 0:50:01.0
+legal case here.
+
+0:50:01.0 --> 0:50:05.0
+It seems absurd to me.
+
+0:50:05.0 --> 0:50:09.8
+And I don't think that there's a huge difference between it
+
+0:50:09.8 --> 0:50:14.5
+being, um, stored in op return in a way that in a complex
+
+0:50:14.5 --> 0:50:19.0
+data encoding that we don't interpret on the Bitcoin level
+
+0:50:19.0 --> 0:50:24.0
+versus it being stored in an inscription where it's encoded
+
+0:50:24.0 --> 0:50:32.0
+in a complex format that is, um, stored in 520 by chunks.
+
+0:50:32.0 --> 0:50:36.2
+There's just, I, I don't think there's a big distinction
+
+0:50:36.2 --> 0:50:37.0
+here.
+
+0:50:37.0 --> 0:50:42.0
+Um, either way, this is not data that Bitcoin uses.
+
+0:50:42.0 --> 0:50:45.3
+And if someone else wants to get that data out and do
+
+0:50:45.3 --> 0:50:49.0
+something with them, that's another story.
+
+0:50:49.0 --> 0:50:53.8
+Um, so similar to the discussions we've had before about
+
+0:50:53.8 --> 0:50:57.8
+people can come up with whatever, whatever scheme they want
+
+0:50:57.8 --> 0:51:00.0
+to embed data into Bitcoin.
+
+0:51:00.0 --> 0:51:03.6
+Um, and then it's on this sort of separate software, like
+
+0:51:03.6 --> 0:51:07.5
+client software, like whatever the ordinals or inscription
+
+0:51:07.5 --> 0:51:11.8
+software is to like, know what the scheme is and then pull
+
+0:51:11.8 --> 0:51:15.0
+that data out and stitch it together.
+
+0:51:15.0 --> 0:51:18.3
+And then somehow know that it's a JPEG and then it's a JPEG
+
+0:51:18.3 --> 0:51:19.0
+file.
+
+0:51:19.0 --> 0:51:25.0
+Um, that all it has existed exists today.
+
+0:51:25.0 --> 0:51:27.7
+And that all that's changing is that maybe someone's going
+
+0:51:27.7 --> 0:51:31.0
+to come up with a new scheme using Operaturn, which will
+
+0:51:31.0 --> 0:51:37.0
+also require software to find those bytes, organize those
+
+0:51:37.0 --> 0:51:40.4
+bytes, interpret those bytes into whatever scheme that
+
+0:51:40.4 --> 0:51:41.0
+person is using.
+
+0:51:41.0 --> 0:51:42.0
+Right.
+
+0:51:42.0 --> 0:51:45.7
+So it, it seems like, um, you know, it's a different scheme
+
+0:51:45.7 --> 0:51:48.9
+, but it's the exact same thing that we've dealt with
+
+0:51:48.9 --> 0:51:50.0
+previously.
+
+0:51:50.0 --> 0:51:51.0
+Right.
+
+0:51:51.0 --> 0:51:53.0
+Is that, am I interpreting that right?
+
+0:51:53.0 --> 0:51:58.8
+I, well, exact same people might disagree on absolutes here
+
+0:51:58.8 --> 0:52:03.0
+, but it is negligibly different in my opinion.
+
+0:52:03.0 --> 0:52:04.0
+All right.
+
+0:52:04.0 --> 0:52:06.0
+I think we covered that one pretty good.
+
+0:52:06.0 --> 0:52:08.0
+Hot news topic.
+
+0:52:08.0 --> 0:52:09.0
+Next question.
+
+0:52:09.0 --> 0:52:12.0
+Is it possible to revoke a spending branch after a certain
+
+0:52:12.0 --> 0:52:13.0
+block height?
+
+0:52:13.0 --> 0:52:17.1
+And Antoine answered this pointing out that inverse time
+
+0:52:17.1 --> 0:52:21.3
+lots, which are spending conditions that can be revoked
+
+0:52:21.3 --> 0:52:24.0
+based on the height of the blockchain, aren't something
+
+0:52:24.0 --> 0:52:26.0
+that's feasible with Bitcoin's current design.
+
+0:52:26.0 --> 0:52:29.6
+And he goes on to note that maybe that's a good thing that
+
+0:52:29.6 --> 0:52:32.0
+that feature is not available.
+
+0:52:32.0 --> 0:52:36.8
+Merch, what is the canonical reason that that could be a
+
+0:52:36.8 --> 0:52:41.0
+bad thing to have spending conditions revoked?
+
+0:52:41.0 --> 0:52:46.8
+Imagine a transaction that decides the fate of tens of
+
+0:52:46.8 --> 0:52:53.0
+thousands of Bitcoin being locked to expire at a specific
+
+0:52:53.0 --> 0:52:55.0
+block height.
+
+0:52:55.0 --> 0:52:59.8
+And then it is included exactly one block before it's no
+
+0:52:59.8 --> 0:53:02.0
+longer includeable.
+
+0:53:02.0 --> 0:53:10.0
+Suddenly, a reorg has a huge financial incentive to happen.
+
+0:53:10.0 --> 0:53:16.9
+So, there is just a bit of a long-standing approach that
+
+0:53:16.9 --> 0:53:23.9
+people do not want transactions to become invalid after
+
+0:53:23.9 --> 0:53:27.0
+they have been valid.
+
+0:53:27.0 --> 0:53:30.5
+They do have transactions that are only valid after a
+
+0:53:30.5 --> 0:53:33.0
+specific point, like time locks.
+
+0:53:33.0 --> 0:53:40.3
+But the opposite introduces some different scenarios and
+
+0:53:40.3 --> 0:53:44.0
+game theory that make it kind of iffy.
+
+0:53:44.0 --> 0:53:49.1
+How to configure Bitcoin Core for Onion nodes beyond IPv4
+
+0:53:49.1 --> 0:53:50.0
+or IPv6.
+
+0:53:50.0 --> 0:53:53.5
+Peter Wola answered this one as well, clarifying that that
+
+0:53:53.5 --> 0:53:58.3
+Onion config option only affects outbound connections and
+
+0:53:58.3 --> 0:54:01.4
+that inbound Tor setup would still require your node to be
+
+0:54:01.4 --> 0:54:03.0
+reachable over Tor.
+
+0:54:03.0 --> 0:54:07.0
+And he goes on to point out how you might do that as well.
+
+0:54:07.0 --> 0:54:12.0
+I think basically what you would do on Linux is you install
+
+0:54:12.0 --> 0:54:17.4
+Tor and then when you run Bitcoin, it automatically does
+
+0:54:17.4 --> 0:54:19.0
+the things you expect it to do.
+
+0:54:20.0 --> 0:54:21.0
+Releases.
+
+0:54:21.0 --> 0:54:24.7
+We have Bitcoin Core 29.1 Release Candidate 2, which is a
+
+0:54:24.7 --> 0:54:28.0
+new release candidate for Bitcoin Core.
+
+0:54:28.0 --> 0:54:30.0
+This is out and ready for testing.
+
+0:54:30.0 --> 0:54:33.3
+If you're running Bitcoin Core, now would be a great time
+
+0:54:33.3 --> 0:54:36.5
+to test for any regressions or test with your deployment
+
+0:54:36.5 --> 0:54:39.0
+scripts and provide any feedback to the team.
+
+0:54:39.0 --> 0:54:41.0
+Didn't have anything else to add there, Merch.
+
+0:54:41.0 --> 0:54:43.6
+I think we sort of talked about some of the items that were
+
+0:54:43.6 --> 0:54:46.0
+in the first Release Candidate a couple times.
+
+0:54:46.0 --> 0:54:48.0
+I don't know if there's anything new.
+
+0:54:48.0 --> 0:54:52.2
+Well, due to the public interest, I think it's fair to say
+
+0:54:52.2 --> 0:54:58.4
+again, because of the latency that we see in block
+
+0:54:58.4 --> 0:55:05.0
+propagation ever since min relay fee filters have
+
+0:55:05.0 --> 0:55:08.0
+apparently not been broadly enforced anymore.
+
+0:55:08.0 --> 0:55:13.8
+So, the 29.1 release will backport the mempool policy
+
+0:55:13.8 --> 0:55:18.7
+change regarding min relay TX fee and incremental relay TX
+
+0:55:18.7 --> 0:55:19.0
+fee.
+
+0:55:19.0 --> 0:55:24.2
+So, if this is a very important topic to you, upgrading
+
+0:55:24.2 --> 0:55:30.9
+from 29.0 to 29.1, by default, your minimum relay
+
+0:55:30.9 --> 0:55:36.3
+transaction fee rate will be reduced by a factor of 10 to 0
+
+0:55:36.3 --> 0:55:38.0
+.1 sat per V byte.
+
+0:55:38.0 --> 0:55:43.1
+And so, if this is the sort of thing that keeps you awake
+
+0:55:43.1 --> 0:55:49.0
+at night, if you want to upgrade, you totally can upgrade,
+
+0:55:49.0 --> 0:55:53.4
+but you might want to configure your min relay TX fee to
+
+0:55:53.4 --> 0:55:59.3
+your preferred amount because the default changed or will
+
+0:55:59.3 --> 0:56:01.0
+change when it's released.
+
+0:56:01.0 --> 0:56:05.8
+Also, if you run on a 32-bit system, which I don't know if
+
+0:56:05.8 --> 0:56:09.7
+there's that many around still, and you were playing around
+
+0:56:09.7 --> 0:56:15.0
+with your max mempool and db cache, they are now capped
+
+0:56:15.0 --> 0:56:20.1
+because if you set it to high, it'll actually not work on a
+
+0:56:20.1 --> 0:56:22.0
+32-bit system.
+
+0:56:22.0 --> 0:56:26.0
+And that was the interesting ones, I think, that I saw.
+
+0:56:26.0 --> 0:56:27.0
+There's a bunch of bug fixes.
+
+0:56:27.0 --> 0:56:29.0
+There's usually no new features.
+
+0:56:29.0 --> 0:56:33.2
+Well, there are no new features in point releases, but in
+
+0:56:33.2 --> 0:56:40.7
+this case, there is a policy change due to the issues that
+
+0:56:40.7 --> 0:56:43.0
+the policy was creating on the network.
+
+0:56:43.0 --> 0:56:49.3
+network core lightning version 25.09 release candidate four
+
+0:56:49.3 --> 0:56:51.9
+i actually noticed a few hours
+
+0:56:51.9 --> 0:56:55.6
+ago the release for this release candidate was published so
+
+0:56:55.6 --> 0:56:57.6
+you can not just download the release
+
+0:56:57.6 --> 0:57:01.4
+candidate but the full version core lightning now includes
+
+0:57:01.4 --> 0:57:03.8
+bookkeeper and core lightning itself
+
+0:57:03.8 --> 0:57:07.4
+i believe that was a plug-in previously xpay can now pay
+
+0:57:07.4 --> 0:57:10.6
+bit 353 human readable bitcoin payment
+
+0:57:10.6 --> 0:57:14.3
+instructions there is that log viewer tool that we covered
+
+0:57:14.3 --> 0:57:16.9
+previously which i think was a web-based
+
+0:57:16.9 --> 0:57:19.9
+tool to interact with the logs a little bit more user-
+
+0:57:19.9 --> 0:57:22.6
+friendly way there's improvements to package
+
+0:57:22.6 --> 0:57:26.0
+management there are splicing improvements and better inter
+
+0:57:26.0 --> 0:57:28.7
+op with splicing with eclair and there's
+
+0:57:28.7 --> 0:57:31.4
+other features in and improvements please check out the
+
+0:57:31.4 --> 0:57:33.5
+release notes if you're a core lightning
+
+0:57:33.5 --> 0:57:39.8
+notable code and documentation changes bitcoin core 31802
+
+0:57:39.8 --> 0:57:43.9
+which adds bitcoin hyphen node and bitcoin hyphen
+
+0:57:43.9 --> 0:57:48.3
+gui to release binaries for ipc merch just seems like a big
+
+0:57:48.3 --> 0:57:52.5
+one what's going on here so we've talked
+
+0:57:52.5 --> 0:57:56.7
+before about the multi-process um project which has been
+
+0:57:56.7 --> 0:57:58.8
+going on for a very long time
+
+0:57:58.8 --> 0:58:04.8
+and i we've also been talking about stratum v2 of course
+
+0:58:04.8 --> 0:58:09.1
+which will hopefully help miners that
+
+0:58:09.1 --> 0:58:13.2
+participate in mining pools build their own template
+
+0:58:13.2 --> 0:58:18.4
+locally and then work on that template locally and only
+
+0:58:18.4 --> 0:58:22.5
+uh prove to the mining pool operator that they're doing
+
+0:58:22.5 --> 0:58:26.0
+useful work rather than following the template of the
+
+0:58:26.0 --> 0:58:27.2
+mining pool operator
+
+0:58:27.2 --> 0:58:33.7
+so um shorch has been working on this for i think a couple
+
+0:58:33.7 --> 0:58:38.0
+years now to to put support for stratum v2 into bitcoin
+
+0:58:38.0 --> 0:58:38.4
+core
+
+0:58:38.4 --> 0:58:43.5
+uh in uh this this entails that we need to be able to build
+
+0:58:43.5 --> 0:58:47.4
+block templates in bitcoin core and update
+
+0:58:48.3 --> 0:58:52.2
+uh the provided template frequently originally he was
+
+0:58:52.2 --> 0:58:56.2
+trying to put stratum v2 support directly into bitcoin core
+
+0:58:56.2 --> 0:58:56.4
+but
+
+0:58:56.9 --> 0:59:01.8
+that was a very large code change that people felt was
+
+0:59:01.8 --> 0:59:04.8
+maybe a little too big for a feature that only small
+
+0:59:05.3 --> 0:59:09.1
+a small portion of the users would be using so the approach
+
+0:59:09.1 --> 0:59:12.2
+changed over time a little bit to make it
+
+0:59:12.2 --> 0:59:18.1
+into an interface where the mining information can be uh
+
+0:59:18.1 --> 0:59:22.1
+get and then a sidecar that translates it to the stratum v2
+
+0:59:22.1 --> 0:59:30.5
+uh format so this process or this this has been out as a um
+
+0:59:30.5 --> 0:59:35.2
+concept proof i think for a while and one of the
+
+0:59:35.2 --> 0:59:38.8
+one of the big concerns that people are trying to implement
+
+0:59:38.8 --> 0:59:41.3
+stratum v2 support on their end had
+
+0:59:41.9 --> 0:59:45.8
+was that essentially they're running short private um one
+
+0:59:45.8 --> 0:59:52.1
+developer release with the uh stratum v2 support
+
+0:59:52.1 --> 0:59:55.7
+and it would be much nicer if they could instead run
+
+0:59:55.7 --> 1:00:00.0
+bitcoin core vanilla bitcoin core with a command line
+
+1:00:00.0 --> 1:00:05.1
+one option or something to to get that instead so what this
+
+1:00:05.1 --> 1:00:12.2
+code change does is it enables a cmake option
+
+1:00:12.9 --> 1:00:17.0
+called enable ipc by default which means if you build um
+
+1:00:17.0 --> 1:00:24.4
+bitcoin core it will create the two binaries bitcoin node
+
+1:00:24.4 --> 1:00:25.5
+and bitcoin gui
+
+1:00:25.5 --> 1:00:29.7
+which are the multi-process binaries and these binaries
+
+1:00:29.7 --> 1:00:32.4
+talk to each other using something called the
+
+1:00:32.4 --> 1:00:38.6
+inter-process communication ipc and it will also then
+
+1:00:38.6 --> 1:00:44.2
+support this mining ipc and that the sidecar of
+
+1:00:44.2 --> 1:00:48.4
+short is using so this was merged a couple weeks ago this
+
+1:00:48.4 --> 1:00:53.3
+is uh before the feature freeze so it looks or it
+
+1:00:53.3 --> 1:00:58.5
+will be in the 30.0 release and what it will allow is that
+
+1:00:58.5 --> 1:01:03.1
+the people that are working on implementing stratum v2
+
+1:01:03.1 --> 1:01:07.2
+on their end will be able to run the bitcoin core binary
+
+1:01:07.2 --> 1:01:12.4
+and uh uh work against that instead of shore's private
+
+1:01:12.4 --> 1:01:12.8
+branch
+
+1:01:13.9 --> 1:01:16.7
+and i think that's it
+
+1:01:18.9 --> 1:01:24.8
+merch um was this not was this stratum integration not
+
+1:01:24.8 --> 1:01:29.5
+possible with something like the existing rpcs or
+
+1:01:29.5 --> 1:01:32.9
+or other ways to interact with with bitcoin core previously
+
+1:01:32.9 --> 1:01:37.4
+or it was possible but the this is a more
+
+1:01:37.4 --> 1:01:44.1
+performant way to do it i think um the biggest difference
+
+1:01:44.1 --> 1:01:47.8
+is that rpcs are only when you uh pull
+
+1:01:48.9 --> 1:01:54.3
+data like you call it as the data receiver you ask the node
+
+1:01:54.3 --> 1:01:57.5
+give me that data and then it gives you the data back
+
+1:01:57.5 --> 1:02:02.6
+the ipc you can have push notifications so for example the
+
+1:02:02.6 --> 1:02:06.7
+node in this case could be set up to build a new
+
+1:02:06.7 --> 1:02:10.8
+block template after every 30 seconds and to automatically
+
+1:02:10.8 --> 1:02:13.1
+push that data out to the mining ipc
+
+1:02:13.8 --> 1:02:18.9
+and then the sidecar would update the stratum v2 template
+
+1:02:18.9 --> 1:02:22.5
+and push that out to the mining operation
+
+1:02:24.0 --> 1:02:28.4
+okay that makes sense one more follow-up question is there
+
+1:02:28.4 --> 1:02:34.9
+so this will be in the v30 release are these
+
+1:02:34.9 --> 1:02:39.8
+binaries in any way experimental or are there asterisks by
+
+1:02:39.8 --> 1:02:42.4
+these binaries in any way or are these
+
+1:02:43.2 --> 1:02:44.9
+considered production ready
+
+1:02:46.9 --> 1:02:52.4
+um please don't nail me down on this i think that they are
+
+1:02:52.4 --> 1:02:57.2
+considered um pretty mature they've been tested
+
+1:02:58.0 --> 1:03:04.5
+um a lot but the um so usually we like to merge features
+
+1:03:04.5 --> 1:03:08.7
+early in the release cycle uh in this case
+
+1:03:09.7 --> 1:03:14.8
+um um the request came specifically from the people working
+
+1:03:14.8 --> 1:03:17.7
+on stratum v2 that they would prefer to
+
+1:03:18.4 --> 1:03:23.9
+to work against bitcoin core directly uh so yeah they they
+
+1:03:23.9 --> 1:03:30.1
+are not the well you you could have run with the um
+
+1:03:31.4 --> 1:03:37.3
+uh multi-process way of building the binaries before but
+
+1:03:37.3 --> 1:03:41.0
+now in addition to the regular way the binary is
+
+1:03:41.0 --> 1:03:46.4
+built with bitcoin d uh it is now built as two separate bin
+
+1:03:46.4 --> 1:03:49.0
+aries too that can run in their own processes
+
+1:03:49.6 --> 1:03:53.2
+so by default you're not going to use this unless you opt
+
+1:03:53.2 --> 1:03:53.5
+in
+
+1:03:54.9 --> 1:03:57.7
+you don't have to change anything about your setup unless
+
+1:03:57.7 --> 1:04:00.9
+you're specifically interested in this ipc stuff
+
+1:04:02.0 --> 1:04:05.1
+if you want to help testing with multi-process i'm sure
+
+1:04:05.1 --> 1:04:07.3
+that the people working on multi-process would
+
+1:04:07.3 --> 1:04:15.1
+appreciate that a lot um so yeah i i would actually have to
+
+1:04:15.1 --> 1:04:17.3
+go back to my notes and the
+
+1:04:18.7 --> 1:04:23.8
+description of the multi-process overview to to double down
+
+1:04:23.8 --> 1:04:26.5
+on on exactly how how ready this is and
+
+1:04:26.5 --> 1:04:32.4
+everything but i think it's basically fine to to use maybe
+
+1:04:32.4 --> 1:04:35.0
+maybe don't hook up your
+
+1:04:36.4 --> 1:04:39.5
+several billion dollar company to it yet but you know okay
+
+1:04:39.5 --> 1:04:42.5
+yeah that makes sense merge didn't mean to
+
+1:04:42.5 --> 1:04:46.8
+to put you on the spot there i was just curious we can move
+
+1:04:46.8 --> 1:04:51.3
+to ldk 3979 which adds splice out support for
+
+1:04:51.3 --> 1:04:54.7
+ldk so in lightning you can now add funds to an existing
+
+1:04:54.7 --> 1:04:57.3
+channel that would be via a splice in
+
+1:04:58.1 --> 1:05:02.3
+and this was in ldk in their main branch as of last month
+
+1:05:02.3 --> 1:05:05.7
+but with this pr this week ldk users are able to
+
+1:05:05.7 --> 1:05:08.6
+splice funds out of a channel for example if they want
+
+1:05:08.6 --> 1:05:10.9
+those funds on chain for another purpose
+
+1:05:11.5 --> 1:05:16.4
+this is part of ldk's dual funded channels and splicing
+
+1:05:16.4 --> 1:05:20.0
+project tracking issue 1621 on the ldk
+
+1:05:20.0 --> 1:05:23.3
+repository if you want to follow along i think in the in
+
+1:05:23.3 --> 1:05:26.7
+the newsletter we put that this wraps up there
+
+1:05:27.3 --> 1:05:30.3
+the support for splicing there are other items on that dual
+
+1:05:30.3 --> 1:05:33.4
+funded channels and splicing project tracking
+
+1:05:33.4 --> 1:05:35.7
+um there are some items that look like they're still
+
+1:05:35.7 --> 1:05:38.2
+remaining if you're curious about this kind of
+
+1:05:38.2 --> 1:05:42.0
+low level stuff check out that 1621 tracking issue merge um
+
+1:05:42.0 --> 1:05:46.8
+do you know i don't know can i splice out of
+
+1:05:46.8 --> 1:05:51.6
+one channel and in it to an existing channel in with the
+
+1:05:51.6 --> 1:05:55.7
+current tooling um all all at once do you know
+
+1:05:56.9 --> 1:06:00.3
+i think that phoenix can do that i'm not sure if ldk can
+
+1:06:00.3 --> 1:06:04.1
+yet um that was definitely something that the
+
+1:06:04.1 --> 1:06:10.0
+lightning developers talked about that seems like for these
+
+1:06:10.0 --> 1:06:14.5
+lsps and other lightning liquidity folks to be
+
+1:06:14.5 --> 1:06:17.4
+a killer feature so i assume it's coming if it's not here
+
+1:06:17.4 --> 1:06:23.7
+already lnd 10102 titled catch bad gossip
+
+1:06:23.7 --> 1:06:28.5
+peer and fix updates in horizon this prr2 lnd makes two
+
+1:06:28.5 --> 1:06:31.8
+changes one is it starts recording bad peers when
+
+1:06:31.8 --> 1:06:35.9
+they make invalid channel update announcements and there is
+
+1:06:35.9 --> 1:06:38.8
+a scoring and threshold system now in place
+
+1:06:38.8 --> 1:06:43.2
+for that and the second thing is that it also updates lnd
+
+1:06:43.2 --> 1:06:46.1
+um some of their internals to be more robust
+
+1:06:46.1 --> 1:06:51.8
+robust around handling invalid announcements and these
+
+1:06:51.8 --> 1:06:55.4
+changes follow on some other recent prs to lnd that
+
+1:06:55.4 --> 1:06:59.1
+we've covered around lnd's effort to i'll use the word fort
+
+1:06:59.1 --> 1:07:03.6
+ify fortify their handling of gossip to be more resilient
+
+1:07:04.9 --> 1:07:09.7
+last p.i this week rust bitcoin 4907 which introduces
+
+1:07:09.7 --> 1:07:10.1
+script tagging
+
+1:07:10.1 --> 1:07:15.0
+tagging and if i'm understanding this correctly rust
+
+1:07:15.0 --> 1:07:18.1
+bitcoin previously had a generic script i'll use the
+
+1:07:18.1 --> 1:07:23.0
+word data type and after this pr rust bitcoin has types for
+
+1:07:23.0 --> 1:07:25.9
+different types of scripts so instead of
+
+1:07:25.9 --> 1:07:29.0
+that's just that generic script they've pulled out things
+
+1:07:29.0 --> 1:07:32.2
+into categories of scripts including script pub keys
+
+1:07:32.8 --> 1:07:37.8
+scripts uh script sig sorry redeem script witness script
+
+1:07:37.8 --> 1:07:40.7
+and tap script so you can imagine stronger
+
+1:07:40.7 --> 1:07:44.6
+script type being that can be useful in rust bitcoin or
+
+1:07:44.6 --> 1:07:48.5
+client software using rust bitcoin um to have
+
+1:07:48.5 --> 1:07:51.5
+these more specific data types and potentially there's even
+
+1:07:51.5 --> 1:07:53.7
+restrictions on their usage in different
+
+1:07:53.7 --> 1:07:57.8
+parts of the code use well that's it we want to thank our
+
+1:07:57.8 --> 1:08:01.6
+guests for joining for the new segment bruno and
+
+1:08:01.6 --> 1:08:05.6
+liam this week and i want to thank merch for co-hosting as
+
+1:08:05.6 --> 1:08:10.2
+always and for you all for listening cheers cheers

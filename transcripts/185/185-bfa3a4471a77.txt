@@ -1,0 +1,2750 @@
+0:00:00.0 --> 0:00:04.1
+Welcome everyone to Bitcoin Optech newsletter number 336
+
+0:00:04.1 --> 0:00:05.4
+recap on Riverside.
+
+0:00:06.0 --> 0:00:08.3
+Today we're going to be talking about some discussion of
+
+0:00:08.3 --> 0:00:10.2
+mining pools and their use of
+
+0:00:10.2 --> 0:00:14.9
+Coinbase transaction, some contract level time locks in the
+
+0:00:14.9 --> 0:00:17.8
+context of LN Symmetry slash L2,
+
+0:00:18.3 --> 0:00:23.4
+a multi-party L2 scheme with penalties, and our releases
+
+0:00:23.4 --> 0:00:26.2
+and notable code segments.
+
+0:00:26.2 --> 0:00:29.6
+I'm Mike Schmidt, contributor at Optech, and I help run Br
+
+0:00:29.6 --> 0:00:31.4
+ink, funding Bitcoin open source
+
+0:00:31.4 --> 0:00:32.0
+developers.
+
+0:00:32.6 --> 0:00:32.8
+Murch?
+
+0:00:33.2 --> 0:00:34.2
+Hi, I'm Murch.
+
+0:00:34.3 --> 0:00:35.9
+I work at Localhost Research.
+
+0:00:36.7 --> 0:00:37.3
+Congratulations.
+
+0:00:37.7 --> 0:00:38.3
+Is it official?
+
+0:00:39.2 --> 0:00:40.7
+Yep, just started yesterday.
+
+0:00:41.1 --> 0:00:41.7
+That's so cool.
+
+0:00:42.2 --> 0:00:42.8
+Abubakar?
+
+0:00:43.1 --> 0:00:44.6
+Yeah, I'm Abubakar Sadiq.
+
+0:00:44.7 --> 0:00:48.1
+I work at Chainkot Labs on Bitcoin Coast Labs.
+
+0:00:48.4 --> 0:00:49.1
+Instagibs?
+
+0:00:49.3 --> 0:00:51.0
+Hi, Instagibs at Spiral.
+
+0:00:51.2 --> 0:00:52.3
+And Dan?
+
+0:00:52.3 --> 0:00:54.3
+Hey, I'm Dan.
+
+0:00:54.6 --> 0:00:57.3
+I work in an unrelated field, but I'm happy to be here.
+
+0:00:57.6 --> 0:00:59.5
+Thank you all for joining us.
+
+0:00:59.6 --> 0:01:02.6
+For those following along, we're just going to go through
+
+0:01:02.6 --> 0:01:05.0
+newsletter 336 sequentially here,
+
+0:01:05.1 --> 0:01:06.5
+starting with our three news items.
+
+0:01:07.1 --> 0:01:10.5
+First one is titled, Investigating Mining Pool Behavior
+
+0:01:10.5 --> 0:01:12.9
+Before Fixing a Bitcoin Core Bug.
+
+0:01:13.3 --> 0:01:16.8
+Abubakar, you posted to Delving Bitcoin a post titled, An
+
+0:01:16.8 --> 0:01:18.9
+alyzing Mining Pool Behavior to
+
+0:01:18.9 --> 0:01:22.9
+Address Bitcoin Core's Double Coinbase Reservation Issue.
+
+0:01:24.0 --> 0:01:27.8
+Maybe a good place to start is, maybe you can describe what
+
+0:01:27.8 --> 0:01:30.0
+is Bitcoin Core's Double Coinbase
+
+0:01:30.0 --> 0:01:31.3
+Reservation Issue?
+
+0:01:31.6 --> 0:01:32.2
+Yeah, thank you.
+
+0:01:32.3 --> 0:01:35.9
+So the issue is we are reserving space for Coinbase
+
+0:01:35.9 --> 0:01:38.6
+transaction and block headers twice
+
+0:01:38.6 --> 0:01:39.5
+in the cold base.
+
+0:01:39.5 --> 0:01:45.6
+We have a constant default max block width that reduce the
+
+0:01:45.6 --> 0:01:49.5
+4000 weight we need that we want
+
+0:01:49.5 --> 0:01:50.0
+to reserve.
+
+0:01:50.1 --> 0:01:52.5
+And we also do it in block assembler.
+
+0:01:52.5 --> 0:01:59.1
+So that results in Bitcoin Core blocks having less space
+
+0:01:59.1 --> 0:02:01.3
+than intended.
+
+0:02:01.8 --> 0:02:06.8
+Okay, so as part of the mining operations, Bitcoin Core
+
+0:02:06.8 --> 0:02:10.4
+says, hey, we'll take a little bit out
+
+0:02:10.4 --> 0:02:12.3
+of the block space because there's going to be this Coin
+
+0:02:12.3 --> 0:02:13.1
+base transaction.
+
+0:02:13.3 --> 0:02:15.2
+We're not quite sure what you're going to put in it, but we
+
+0:02:15.2 --> 0:02:16.5
+'re going to save some space for
+
+0:02:16.5 --> 0:02:16.9
+that.
+
+0:02:17.4 --> 0:02:21.4
+But the problem with that is that that logic is duplicated.
+
+0:02:21.4 --> 0:02:25.1
+So the reservation, the Coinbase space is reserved.
+
+0:02:25.4 --> 0:02:27.7
+The same amount of space is reserved twice.
+
+0:02:28.0 --> 0:02:28.8
+Is that right?
+
+0:02:29.6 --> 0:02:29.9
+Yes.
+
+0:02:30.3 --> 0:02:30.5
+Okay.
+
+0:02:30.6 --> 0:02:35.1
+And so anyone running default Bitcoin Core, if they filled
+
+0:02:35.1 --> 0:02:37.8
+up that initial reservation slot
+
+0:02:37.8 --> 0:02:41.2
+perfectly, they still would have additional reserve
+
+0:02:41.2 --> 0:02:43.8
+available that is taken out of the potential
+
+0:02:43.8 --> 0:02:46.6
+block space for other transactions.
+
+0:02:46.6 --> 0:02:50.1
+And so really for, I guess, I don't know how long this
+
+0:02:50.1 --> 0:02:52.8
+issue has been around, but essentially
+
+0:02:52.8 --> 0:02:57.0
+miners are underfilling blocks unintentionally due to this
+
+0:02:57.0 --> 0:02:58.7
+double reservation.
+
+0:03:00.3 --> 0:03:01.0
+Yes, exactly.
+
+0:03:01.2 --> 0:03:05.1
+So during the analysis, I noticed that only F2 pool is
+
+0:03:05.1 --> 0:03:08.2
+producing optional block templates.
+
+0:03:09.0 --> 0:03:13.9
+And I think they have been messing around with the mining
+
+0:03:13.9 --> 0:03:16.6
+algorithm in Bitcoin Core.
+
+0:03:16.6 --> 0:03:21.8
+So somehow they fixed that issue in their own software.
+
+0:03:22.3 --> 0:03:25.9
+And all other mining pools are adhering to the same default
+
+0:03:25.9 --> 0:03:27.8
+behavior that we have.
+
+0:03:28.2 --> 0:03:36.7
+And their block is mostly around 3,992,000 units.
+
+0:03:36.7 --> 0:03:37.4
+Okay.
+
+0:03:37.4 --> 0:03:41.8
+So it seems like F2 pool discovered this and is either
+
+0:03:41.8 --> 0:03:44.7
+intentionally or due to some other
+
+0:03:44.7 --> 0:03:48.2
+customizations they've made unintentionally getting around
+
+0:03:48.2 --> 0:03:50.2
+this double reservation issue.
+
+0:03:50.2 --> 0:03:54.7
+Whereas other mining pools seemingly haven't noticed this.
+
+0:03:54.9 --> 0:03:58.7
+There hasn't been issues on the Bitcoin Core GitHub from
+
+0:03:58.7 --> 0:04:01.2
+miners or pools pointing out that
+
+0:04:01.2 --> 0:04:06.0
+their profitability is down due to this extra space being
+
+0:04:06.0 --> 0:04:06.8
+held.
+
+0:04:07.2 --> 0:04:09.3
+So there are no issues by miners.
+
+0:04:09.7 --> 0:04:12.9
+And the issue was discovered by Antoine Riyad, I think,
+
+0:04:12.9 --> 0:04:14.5
+around 2021.
+
+0:04:15.4 --> 0:04:19.6
+I also come across the issue recently while writing a test.
+
+0:04:20.1 --> 0:04:24.6
+So if you want to write a test that you want to fill up the
+
+0:04:24.6 --> 0:04:27.8
+block template, you cannot be able to do so.
+
+0:04:27.8 --> 0:04:33.2
+And it's not documented anyway that we are reserving for
+
+0:04:33.2 --> 0:04:34.7
+this space.
+
+0:04:34.7 --> 0:04:40.0
+So during my observation, I have noticed that the default
+
+0:04:40.0 --> 0:04:44.9
+that we are reserving is 4,000 wet units,
+
+0:04:45.0 --> 0:04:48.4
+but still the resulting block is less than that.
+
+0:04:48.9 --> 0:04:52.8
+So after some more investigation, I found the Antoine Riyad
+
+0:04:52.8 --> 0:04:54.9
+issue and I decided to fix it.
+
+0:04:54.9 --> 0:05:01.0
+Then I think Tarasio was reviewing DPR and he noticed that
+
+0:05:01.0 --> 0:05:06.4
+if we end up removing the double coinbase reservation issue
+
+0:05:06.4 --> 0:05:06.5
+,
+
+0:05:07.2 --> 0:05:12.5
+we might end up harming some miners because he has noticed
+
+0:05:12.5 --> 0:05:16.2
+that Ocean Pool are creating coinbase transaction
+
+0:05:16.2 --> 0:05:20.9
+that is above the 4,000 wet units that I initially proposed
+
+0:05:20.9 --> 0:05:21.1
+.
+
+0:05:21.1 --> 0:05:28.0
+So that's what made me do this research to see how are we
+
+0:05:28.0 --> 0:05:30.9
+going to affect miners.
+
+0:05:30.9 --> 0:05:36.0
+And I discovered that Ocean Pool are basically using same
+
+0:05:36.0 --> 0:05:36.8
+default.
+
+0:05:37.4 --> 0:05:41.4
+And even if we fix it and lower the limit to 4,000 wet
+
+0:05:41.4 --> 0:05:42.1
+units,
+
+0:05:42.7 --> 0:05:46.8
+we are not going to affect them because they are starting
+
+0:05:46.8 --> 0:05:50.1
+up their Bitcoin D with much lower,
+
+0:05:50.8 --> 0:05:53.0
+block max weight option.
+
+0:05:53.0 --> 0:06:00.7
+I think around less than 3,900,000 wet units.
+
+0:06:01.2 --> 0:06:05.8
+But still, there might be some miners, I think, that might
+
+0:06:05.8 --> 0:06:10.4
+be utilizing the 8,000 wet units that we are reserving.
+
+0:06:10.7 --> 0:06:15.9
+So we ended up saying we are going to reserve the default
+
+0:06:15.9 --> 0:06:20.6
+behavior, but enable miners to be able to lower it on their
+
+0:06:20.6 --> 0:06:21.2
+own.
+
+0:06:21.7 --> 0:06:27.8
+So we are introducing another startup option, block reserve
+
+0:06:27.8 --> 0:06:28.5
+weights.
+
+0:06:28.5 --> 0:06:32.2
+With the default still 8,000 wet units, but miners can
+
+0:06:32.2 --> 0:06:34.8
+lower it as they wish or increase it as they wish.
+
+0:06:34.8 --> 0:06:39.0
+So that Ocean Mining Pool are not going to start their
+
+0:06:39.0 --> 0:06:42.3
+Bitcoin D with lower block max weights.
+
+0:06:42.3 --> 0:06:45.3
+Just for them to be able to have a very large Coinbase
+
+0:06:45.3 --> 0:06:48.7
+transaction, they can just pass whatever weight you need
+
+0:06:48.7 --> 0:06:50.4
+that they want to reserve.
+
+0:06:50.4 --> 0:06:52.4
+Okay, that makes sense.
+
+0:06:52.7 --> 0:06:56.8
+Ocean, I know, has prided themselves on where possible
+
+0:06:56.8 --> 0:06:59.8
+paying out miners from the Coinbase.
+
+0:06:59.9 --> 0:07:02.7
+So that's potentially, I guess, a reason that they would
+
+0:07:02.7 --> 0:07:05.7
+want bigger space for the Coinbase transaction if they're
+
+0:07:05.7 --> 0:07:07.0
+doing a lot of payouts.
+
+0:07:07.1 --> 0:07:08.9
+Is there, did you see that in the data?
+
+0:07:08.9 --> 0:07:09.5
+Yeah.
+
+0:07:09.5 --> 0:07:09.6
+Okay.
+
+0:07:09.6 --> 0:07:09.6
+Okay.
+
+0:07:09.6 --> 0:07:10.1
+Okay.
+
+0:07:10.1 --> 0:07:14.4
+And so instead of, instead of the fix being eliminate the
+
+0:07:14.4 --> 0:07:18.3
+duplicate reservation, and then potentially people have
+
+0:07:18.3 --> 0:07:21.6
+issues because they don't have code that can handle the 4,
+
+0:07:21.6 --> 0:07:27.7
+000 max, they're counting on maybe 8,000 max, or some such
+
+0:07:27.7 --> 0:07:28.5
+scheme.
+
+0:07:28.5 --> 0:07:33.9
+You're having the solution be an opt-in to decrease that 8,
+
+0:07:33.9 --> 0:07:36.1
+000 as needed.
+
+0:07:36.1 --> 0:07:37.0
+Do I have that right?
+
+0:07:37.1 --> 0:07:38.3
+Yes, it's opt-in.
+
+0:07:38.8 --> 0:07:42.0
+But by default, you are getting the same previous area.
+
+0:07:42.0 --> 0:07:42.6
+Okay.
+
+0:07:43.0 --> 0:07:47.6
+Optimally, I think it would be nice if a get-block template
+
+0:07:47.6 --> 0:07:52.5
+or the successor for that when we get cluster mempool would
+
+0:07:52.5 --> 0:07:57.1
+take a parameter where a miner can set how big their Coin
+
+0:07:57.1 --> 0:08:01.2
+base transaction is, and it would dynamically build block
+
+0:08:01.2 --> 0:08:04.6
+templates that fit the Coinbase transaction of the miner.
+
+0:08:04.6 --> 0:08:04.9
+Yeah.
+
+0:08:04.9 --> 0:08:07.7
+Because the miners generally have to know the Coinbase
+
+0:08:07.7 --> 0:08:10.5
+transaction before they build the block template.
+
+0:08:10.5 --> 0:08:16.7
+Or they would leave a little allowance for themselves, but
+
+0:08:16.7 --> 0:08:21.3
+they would know how much they want to use.
+
+0:08:21.9 --> 0:08:24.6
+And so if that were part of the RPC, that would make a lot
+
+0:08:24.6 --> 0:08:25.5
+of sense.
+
+0:08:25.9 --> 0:08:27.4
+But this is a great...
+
+0:08:27.4 --> 0:08:30.7
+Reducing the duplicate here is a great pull request as well
+
+0:08:30.7 --> 0:08:30.9
+.
+
+0:08:30.9 --> 0:08:32.4
+Merch, a couple of things there.
+
+0:08:32.5 --> 0:08:33.9
+One, you could...
+
+0:08:33.9 --> 0:08:36.9
+It sounds like you were saying that you could specify how
+
+0:08:36.9 --> 0:08:40.0
+large the Coinbase transaction is, and then the math would
+
+0:08:40.0 --> 0:08:41.1
+just fall from that.
+
+0:08:42.1 --> 0:08:45.1
+Would it also work to just also pass in the Coinbase
+
+0:08:45.1 --> 0:08:48.1
+transaction so you don't even have to worry about
+
+0:08:48.1 --> 0:08:51.4
+calculating that correctly on the mining pool side of
+
+0:08:51.4 --> 0:08:52.3
+things?
+
+0:08:53.1 --> 0:08:56.0
+Well, so the block template has to be known in order to
+
+0:08:56.0 --> 0:08:58.9
+finalize the Coinbase transaction.
+
+0:08:59.0 --> 0:09:01.3
+But generally, miners know how big their Coinbase
+
+0:09:01.3 --> 0:09:02.5
+transaction will be.
+
+0:09:03.1 --> 0:09:08.7
+So the Coinbase transaction in the outputs has to commit to
+
+0:09:08.7 --> 0:09:12.3
+all the witness TX IDs, right?
+
+0:09:12.5 --> 0:09:16.0
+So you can't have the Coinbase transaction finalized until
+
+0:09:16.0 --> 0:09:19.1
+you know what transactions will be in the block.
+
+0:09:19.3 --> 0:09:19.6
+Right, right.
+
+0:09:20.2 --> 0:09:25.5
+Yeah, so it's a little bit of a chicken-egg problem, right?
+
+0:09:25.8 --> 0:09:29.4
+You pick the transactions in order to fill the block up to
+
+0:09:29.4 --> 0:09:31.7
+the point that you can fill it.
+
+0:09:31.7 --> 0:09:35.2
+You have to leave room for the Coinbase transaction.
+
+0:09:35.7 --> 0:09:38.6
+You have to leave room for the block header and the count
+
+0:09:38.6 --> 0:09:39.8
+of transactions,
+
+0:09:40.6 --> 0:09:44.2
+which sort of is not counted to the block header and adds
+
+0:09:44.2 --> 0:09:48.8
+another, I think, one to three bytes, depending on how many
+
+0:09:48.8 --> 0:09:49.0
+.
+
+0:09:50.0 --> 0:09:55.2
+And, yeah, so if you didn't know, well, we always put this
+
+0:09:55.2 --> 0:09:56.8
+message into our input,
+
+0:09:56.8 --> 0:10:02.0
+and there's an extra nonce of that size, and our Coinbase
+
+0:10:02.0 --> 0:10:08.2
+transaction template uses merge mining
+
+0:10:08.2 --> 0:10:13.5
+and the witness commitment and, like, two more outputs or
+
+0:10:13.5 --> 0:10:17.0
+however many this specific mining pool or block template
+
+0:10:17.0 --> 0:10:17.8
+creator uses.
+
+0:10:18.2 --> 0:10:22.8
+You know exactly how big your Coinbase transaction will be,
+
+0:10:22.8 --> 0:10:25.1
+but you don't know the Coinbase transaction yet
+
+0:10:25.1 --> 0:10:27.4
+because you don't know the transactions yet, so you can't
+
+0:10:27.4 --> 0:10:28.8
+construct a witness commitment.
+
+0:10:29.5 --> 0:10:30.5
+That makes sense.
+
+0:10:30.5 --> 0:10:34.7
+Merch, maybe a slight tangent, but you made reference to
+
+0:10:34.7 --> 0:10:38.5
+some thinking being done around cluster mempool
+
+0:10:38.5 --> 0:10:43.1
+and potentially a separate RPC for GitBlock template.
+
+0:10:43.5 --> 0:10:46.2
+Is there anything interesting there that you'd like to
+
+0:10:46.2 --> 0:10:46.8
+share?
+
+0:10:47.2 --> 0:10:48.0
+Thoughts about that?
+
+0:10:48.7 --> 0:10:52.8
+I think people are just a little over GitBlock template
+
+0:10:52.8 --> 0:10:53.6
+itself.
+
+0:10:53.9 --> 0:11:00.0
+It's sort of BIP specified, but it's a little odd in some
+
+0:11:00.0 --> 0:11:00.8
+ways.
+
+0:11:01.2 --> 0:11:04.5
+I think rather than with cluster mempool, which is a drop-
+
+0:11:04.5 --> 0:11:06.7
+in replacement, with stratum v2,
+
+0:11:06.7 --> 0:11:09.8
+there is work now on changing the mining interface and
+
+0:11:09.8 --> 0:11:13.1
+making sure that all the correct RPCs are in place.
+
+0:11:13.4 --> 0:11:18.4
+And I would hope that in the design for the stratum v2 RPCs
+
+0:11:18.4 --> 0:11:21.4
+and being able to hopefully get block templates
+
+0:11:21.4 --> 0:11:24.2
+for stratum v2 out of Bitcoin core, there would be
+
+0:11:24.2 --> 0:11:28.2
+consideration for passing in a Coinbase transaction.
+
+0:11:28.2 --> 0:11:34.3
+Yes, so I propose adding that as a runtime option, but as
+
+0:11:34.3 --> 0:11:37.1
+you have mentioned, it's BIP specified,
+
+0:11:37.4 --> 0:11:39.0
+so doing that can be a bit tricky.
+
+0:11:39.9 --> 0:11:44.1
+And previously with Deblock, the mining interface cannot be
+
+0:11:44.1 --> 0:11:48.0
+able to lower it below 4,000 v2 units
+
+0:11:48.0 --> 0:11:52.7
+because we have a constant that is reducing it from the
+
+0:11:52.7 --> 0:11:56.1
+consensus 4 million v2 units.
+
+0:11:56.1 --> 0:11:58.4
+So this PR is going to enable that.
+
+0:11:59.0 --> 0:12:02.9
+And when we have the mining interface ready, we can just
+
+0:12:02.9 --> 0:12:06.1
+pass whatever weight unit we want for the Coinbase
+
+0:12:06.1 --> 0:12:06.7
+transaction
+
+0:12:06.7 --> 0:12:09.2
+and headers size.
+
+0:12:09.3 --> 0:12:13.2
+So yeah, it will be as you are suggesting much.
+
+0:12:13.2 --> 0:12:16.9
+Abubakar, I think it might be just slightly interesting for
+
+0:12:16.9 --> 0:12:19.8
+the audience to hear about the methodology.
+
+0:12:20.4 --> 0:12:26.8
+I believe that you used the Bitcoin kernel library to pull
+
+0:12:26.8 --> 0:12:28.9
+in block data.
+
+0:12:29.4 --> 0:12:34.4
+And I think you married that analysis with some of the data
+
+0:12:34.4 --> 0:12:37.7
+from B10C on mining pools.
+
+0:12:38.4 --> 0:12:41.6
+I think there's a repository that B10C has out there with
+
+0:12:41.6 --> 0:12:43.0
+some of that information.
+
+0:12:43.2 --> 0:12:45.5
+And you had some scripts that put it together.
+
+0:12:45.8 --> 0:12:47.7
+Do you want to talk a little bit more about that?
+
+0:12:48.4 --> 0:12:48.7
+Yeah.
+
+0:12:48.9 --> 0:12:52.4
+So the methodology is interesting, I think.
+
+0:12:52.4 --> 0:12:55.9
+So Libitcoin kernel is an interesting project that I've
+
+0:12:55.9 --> 0:12:58.4
+been looking forward to mess around with.
+
+0:12:58.5 --> 0:13:02.4
+So previously, if you want to get historic data, like
+
+0:13:02.4 --> 0:13:05.3
+personally, what I used to do is to call the RPC.
+
+0:13:06.0 --> 0:13:09.3
+And get block RPC is a little bit slow.
+
+0:13:09.3 --> 0:13:15.7
+So I experiment with Libitcoin kernel library to read block
+
+0:13:15.7 --> 0:13:17.7
+data from disk.
+
+0:13:17.9 --> 0:13:23.4
+And it's more performance than using the RPC.
+
+0:13:24.0 --> 0:13:30.1
+So yeah, I use open source tools like mining pools from 10
+
+0:13:30.1 --> 0:13:35.2
+BC to match the tax in the Coinbase transaction and know
+
+0:13:35.2 --> 0:13:37.5
+which pool mined the block.
+
+0:13:37.5 --> 0:13:40.4
+I also use a Python wrapper.
+
+0:13:40.6 --> 0:13:43.5
+So I did not use the Libitcoin kernel library directly.
+
+0:13:44.1 --> 0:13:49.0
+I use TKSV Python wrapper because the script that I'm using
+
+0:13:49.0 --> 0:13:53.3
+for my analysis is in Python, so it fits in well.
+
+0:13:53.9 --> 0:13:58.1
+So it's really interesting to experiment with this library
+
+0:13:58.1 --> 0:14:02.2
+at this early stage and do this analysis with it.
+
+0:14:02.2 --> 0:14:02.9
+Very cool.
+
+0:14:02.9 --> 0:14:07.1
+Well, the only other thing I had to note here was that Jay
+
+0:14:07.1 --> 0:14:11.6
+Beddick also posted a reference to this delving discussion
+
+0:14:11.6 --> 0:14:15.5
+on the Bitcoin mining development mailing list.
+
+0:14:16.2 --> 0:14:19.0
+And as I checked this morning, there were no responses to
+
+0:14:19.0 --> 0:14:19.6
+that.
+
+0:14:19.6 --> 0:14:24.2
+So if you are involved in the mining ecosystem and you have
+
+0:14:24.2 --> 0:14:28.8
+an opinion on this discussion and the approach that Abubak
+
+0:14:28.8 --> 0:14:32.9
+ar is looking to take, obviously you can chime in there,
+
+0:14:32.9 --> 0:14:36.0
+chime in on delving and have your voice heard.
+
+0:14:36.3 --> 0:14:38.5
+Abubakar, anything else before we wrap up this news item?
+
+0:14:39.0 --> 0:14:41.7
+No, the PR is still open for review.
+
+0:14:42.0 --> 0:14:44.5
+OX10BC is just looking at it.
+
+0:14:44.5 --> 0:14:49.3
+So as you have said, if there are anyone that is interested
+
+0:14:49.3 --> 0:14:53.3
+in this PR, they should give their feedback.
+
+0:14:53.5 --> 0:14:55.0
+It's very, very welcome.
+
+0:14:55.7 --> 0:14:57.2
+Thanks for joining us, Abubakar.
+
+0:14:57.3 --> 0:14:59.4
+You're welcome to stay on, but we understand if you have
+
+0:14:59.4 --> 0:15:00.3
+other things to do.
+
+0:15:01.4 --> 0:15:02.6
+Thank you for having me.
+
+0:15:02.6 --> 0:15:06.5
+Next news item titled Contract Level Relative Time Locks.
+
+0:15:07.0 --> 0:15:10.0
+Greg, you kicked off this discussion with a delving post
+
+0:15:10.0 --> 0:15:11.5
+where you noted, quote,
+
+0:15:11.9 --> 0:15:14.8
+L2 constructs such as LN symmetry suffer from an issue
+
+0:15:14.8 --> 0:15:18.0
+where every time an update transaction is confirmed on the
+
+0:15:18.0 --> 0:15:21.4
+blockchain, the relative time lock to settle the contract
+
+0:15:21.4 --> 0:15:22.2
+is reset.
+
+0:15:22.2 --> 0:15:26.6
+This causes further funds lockup and further extends HTLC
+
+0:15:26.6 --> 0:15:30.9
+expiry in the LN use case, potentially reducing network
+
+0:15:30.9 --> 0:15:32.7
+utility, unquote.
+
+0:15:33.4 --> 0:15:36.8
+And then you went on to explore the idea of a contract
+
+0:15:36.8 --> 0:15:38.9
+level relative time lock.
+
+0:15:39.0 --> 0:15:42.4
+But maybe before we explore that, you can help elaborate on
+
+0:15:42.4 --> 0:15:45.6
+the problem that I just quoted here so that we can fully
+
+0:15:45.6 --> 0:15:47.7
+wrap our heads around the issue.
+
+0:15:48.1 --> 0:15:48.5
+Yeah.
+
+0:15:49.3 --> 0:15:53.5
+So the core of the issue here is where, well, in the most
+
+0:15:53.5 --> 0:15:58.5
+kind of stark case in the LN symmetry case, you basically
+
+0:15:58.5 --> 0:16:03.1
+have this output that has, can be spent in two different
+
+0:16:03.1 --> 0:16:03.6
+ways.
+
+0:16:03.6 --> 0:16:06.5
+So the current order is in the update path, which is like,
+
+0:16:06.5 --> 0:16:09.3
+hey, you did an older update, here's a newer update.
+
+0:16:09.3 --> 0:16:11.3
+So that can immediately be respend.
+
+0:16:11.9 --> 0:16:14.6
+But you also have the settlement path, which is the
+
+0:16:14.6 --> 0:16:18.5
+security parameter, the time in which the counterparties
+
+0:16:18.5 --> 0:16:22.0
+have to come be online, the liveliest requirement to get
+
+0:16:22.0 --> 0:16:25.4
+their funds back with the correct final state.
+
+0:16:26.8 --> 0:16:30.3
+Ideally, there's this shared delay parameter, and you'd
+
+0:16:30.3 --> 0:16:33.3
+only have to wait this many blocks before taking the
+
+0:16:33.3 --> 0:16:34.6
+settlement path.
+
+0:16:34.8 --> 0:16:39.3
+But there's some issues here where, for example, Alice and
+
+0:16:39.3 --> 0:16:43.7
+Bob are in a channel, and Alice sends an update to Bob, and
+
+0:16:43.7 --> 0:16:48.3
+Bob does not respond with his countersigning to this update
+
+0:16:48.3 --> 0:16:48.7
+.
+
+0:16:49.2 --> 0:16:52.1
+So now Bob has access to a newer state than Alice.
+
+0:16:52.8 --> 0:16:54.8
+Bob goes offline for whatever reason.
+
+0:16:55.3 --> 0:16:57.3
+Alice decides, hey, I need to go down chain.
+
+0:16:57.8 --> 0:17:00.8
+So she broadcasts her, you know, nth state.
+
+0:17:01.4 --> 0:17:05.2
+And then almost, you wait, let's say a shared delay is like
+
+0:17:05.2 --> 0:17:07.5
+a day, so 144 blocks.
+
+0:17:08.2 --> 0:17:12.4
+140 blocks later, Bob comes back online and broadcasts his
+
+0:17:12.4 --> 0:17:15.1
+last state, the n plus one state.
+
+0:17:15.6 --> 0:17:19.0
+This will reset the relative time lock back to 144 more
+
+0:17:19.0 --> 0:17:19.8
+blocks.
+
+0:17:20.0 --> 0:17:25.0
+So effectively, in the Allen symmetry case, where you're
+
+0:17:25.0 --> 0:17:30.1
+not doing unlayered transactions, you have to wait another
+
+0:17:30.1 --> 0:17:35.9
+140 blocks before you can lock in HTLC success or failure.
+
+0:17:35.9 --> 0:17:40.3
+So collecting money or getting your money back from HTLCs.
+
+0:17:40.3 --> 0:17:43.9
+And so this would have an effect, as an example, that if
+
+0:17:43.9 --> 0:17:48.0
+you use this in the Lightning network for security reasons,
+
+0:17:48.0 --> 0:17:51.1
+you'd have to have your HTLC expirers be pretty far in the
+
+0:17:51.1 --> 0:17:54.3
+future, which causes more capital lockup in the primary
+
+0:17:54.3 --> 0:17:55.0
+case.
+
+0:17:55.3 --> 0:17:57.8
+Which is not like the worst thing in the world.
+
+0:17:57.8 --> 0:18:01.2
+But back when I was working on this initially a couple of
+
+0:18:01.2 --> 0:18:04.8
+years ago on symmetry, I thought, oh, you know, you have
+
+0:18:04.8 --> 0:18:05.5
+this.
+
+0:18:06.0 --> 0:18:08.7
+What you want is the smart contract type of relative time
+
+0:18:08.7 --> 0:18:11.7
+lockup of its own, right, just at a smart contract level.
+
+0:18:12.1 --> 0:18:14.5
+But if you have UTX cells in your smart contract refreshing
+
+0:18:14.5 --> 0:18:16.1
+, this seemed to be at odds.
+
+0:18:16.1 --> 0:18:20.2
+So I thought it was kind of impossible at the time because
+
+0:18:20.2 --> 0:18:24.0
+there's no way of enforcing in a reorg safe manner that
+
+0:18:24.0 --> 0:18:28.9
+this, the elapsed blocks, like let's say 140 blocks elapsed
+
+0:18:28.9 --> 0:18:29.4
+.
+
+0:18:29.5 --> 0:18:33.8
+There's no way of requiring Bob to forward that elapsed
+
+0:18:33.8 --> 0:18:38.7
+time into the next step of the update due to reorg safety.
+
+0:18:39.0 --> 0:18:41.2
+Like there's like Bitcoin design principles here that we
+
+0:18:41.2 --> 0:18:42.2
+can't get around.
+
+0:18:42.7 --> 0:18:44.6
+So I said, oh, it's probably impossible.
+
+0:18:44.7 --> 0:18:46.6
+I had discussed with a few people, put it down.
+
+0:18:46.9 --> 0:18:49.6
+But then I was talking to Adamann, like recently, and I was
+
+0:18:49.6 --> 0:18:51.4
+trying to convince him this.
+
+0:18:51.4 --> 0:18:53.1
+And I was like, when I said, I'm like, that doesn't sound
+
+0:18:53.1 --> 0:18:53.5
+right.
+
+0:18:53.6 --> 0:18:54.4
+It doesn't sound impossible.
+
+0:18:55.0 --> 0:18:58.2
+And that's why I revisited the problem two years later.
+
+0:18:58.8 --> 0:19:02.8
+Maybe a sort of orthogonal question.
+
+0:19:04.2 --> 0:19:06.5
+Obviously, the HTLCs have to have a longer time out than
+
+0:19:06.5 --> 0:19:10.4
+the time that it takes to get the transaction on chain.
+
+0:19:10.8 --> 0:19:16.2
+So if the HTLC, let's say, were generally 50 more blocks on
+
+0:19:16.2 --> 0:19:21.0
+top of the channel closure delay and the channel closure
+
+0:19:21.0 --> 0:19:25.0
+delay now needs to account for a duplicate.
+
+0:19:26.3 --> 0:19:32.6
+We'd go from, let's say, 144 plus 50 would be 194 blocks to
+
+0:19:32.6 --> 0:19:33.9
+300.
+
+0:19:34.5 --> 0:19:35.7
+And what is it?
+
+0:19:35.8 --> 0:19:36.4
+44?
+
+0:19:37.3 --> 0:19:37.5
+No.
+
+0:19:38.0 --> 0:19:38.5
+I don't know.
+
+0:19:38.7 --> 0:19:39.6
+348?
+
+0:19:39.7 --> 0:19:39.9
+It's bigger.
+
+0:19:40.4 --> 0:19:40.7
+Something.
+
+0:19:41.0 --> 0:19:41.6
+338.
+
+0:19:41.6 --> 0:19:42.0
+Not a mask.
+
+0:19:42.2 --> 0:19:43.2
+348.
+
+0:19:43.2 --> 0:19:49.2
+So is there maybe because there is symmetry here and we
+
+0:19:49.2 --> 0:19:54.3
+hopefully, whenever we do LN symmetry, we would be using
+
+0:19:54.3 --> 0:19:58.4
+track transactions because the LN symmetry trigger
+
+0:19:58.4 --> 0:20:02.8
+transaction can't have a fee in the first place, at least
+
+0:20:02.8 --> 0:20:03.9
+not an intrinsic fee.
+
+0:20:06.2 --> 0:20:09.9
+Would it perhaps be reasonable to say that due to the
+
+0:20:09.9 --> 0:20:13.9
+transaction itself not having a fee, they are going to be
+
+0:20:13.9 --> 0:20:17.3
+more reliable or faster to confirm than penalty
+
+0:20:17.3 --> 0:20:18.7
+transactions?
+
+0:20:18.9 --> 0:20:21.4
+Or would you say that it's completely interchangeable in
+
+0:20:21.4 --> 0:20:22.2
+that regard?
+
+0:20:22.4 --> 0:20:24.1
+I think it's completely interchangeable, right?
+
+0:20:24.2 --> 0:20:27.5
+We could update penalty channels to be pretty good.
+
+0:20:27.8 --> 0:20:31.1
+There's, I mean, we could just simply update what we have
+
+0:20:31.1 --> 0:20:34.1
+now to do truck and all that nice fee management stuff.
+
+0:20:34.6 --> 0:20:37.4
+The watchtowers would be a little easier with LN symmetry.
+
+0:20:37.7 --> 0:20:40.2
+So maybe there's some hand-weavy arguments there that you
+
+0:20:40.2 --> 0:20:42.7
+could have, you know, easier watchtower time.
+
+0:20:42.9 --> 0:20:44.7
+But that's also a little questionable.
+
+0:20:45.3 --> 0:20:48.9
+I think you're going to find that these all have trade-offs
+
+0:20:48.9 --> 0:20:49.2
+.
+
+0:20:49.4 --> 0:20:52.1
+So this post isn't even, like, necessarily a serious
+
+0:20:52.1 --> 0:20:53.9
+attempt to modify LN symmetry.
+
+0:20:54.7 --> 0:20:56.4
+But it's just a class.
+
+0:20:56.5 --> 0:20:59.2
+I want to distill the idea and see if it was more generally
+
+0:20:59.2 --> 0:21:00.1
+applicable.
+
+0:21:00.3 --> 0:21:02.6
+And it turns out, like, for example, John Law has already
+
+0:21:02.6 --> 0:21:05.2
+implemented a simple version of this, the transaction ID
+
+0:21:05.2 --> 0:21:06.6
+stable version of this.
+
+0:21:06.7 --> 0:21:07.8
+We can get more into that later.
+
+0:21:08.2 --> 0:21:09.8
+Or I'll let Mike drive this.
+
+0:21:09.8 --> 0:21:10.3
+Right.
+
+0:21:10.5 --> 0:21:14.6
+So basically, all of the delays would be the same as
+
+0:21:14.6 --> 0:21:15.7
+expected.
+
+0:21:16.7 --> 0:21:18.4
+We might have better mechanisms.
+
+0:21:18.6 --> 0:21:21.9
+We might be generally able to more reliably send the
+
+0:21:21.9 --> 0:21:25.6
+Lightning transactions due to truck and bringing the fee at
+
+0:21:25.6 --> 0:21:28.6
+the time of publishing the transaction rather than pre-p
+
+0:21:28.6 --> 0:21:29.4
+icking it.
+
+0:21:30.3 --> 0:21:35.7
+But so if we were doing LN symmetry without another, well,
+
+0:21:35.7 --> 0:21:39.5
+we need a protocol change either way.
+
+0:21:39.7 --> 0:21:43.9
+But if we wouldn't get a second protocol change, then we'd
+
+0:21:43.9 --> 0:21:48.1
+basically have to double the HTLC delays, which makes, of
+
+0:21:48.1 --> 0:21:51.5
+course, jamming attacks more effective.
+
+0:21:52.4 --> 0:21:52.5
+Right.
+
+0:21:53.1 --> 0:21:55.5
+So, I mean, there's some anecdotal evidence that in
+
+0:21:55.5 --> 0:21:57.4
+practice it might not matter.
+
+0:21:57.4 --> 0:21:59.7
+But, you know, these are just kind of anecdotes.
+
+0:21:59.8 --> 0:22:00.8
+Markets can change.
+
+0:22:01.5 --> 0:22:02.6
+Adversaries can adapt.
+
+0:22:02.9 --> 0:22:03.5
+It's hard to say.
+
+0:22:04.4 --> 0:22:10.1
+Greg, you brought up a couple related research items.
+
+0:22:10.7 --> 0:22:15.1
+You mentioned the John Law two-level transaction relative
+
+0:22:15.1 --> 0:22:16.3
+time locks.
+
+0:22:17.1 --> 0:22:20.4
+I think there's this coin ID feature from Chia that was
+
+0:22:20.4 --> 0:22:22.1
+discussed as well.
+
+0:22:22.8 --> 0:22:26.3
+I think those were both things that you brought up.
+
+0:22:26.3 --> 0:22:30.7
+But then we had Jeremy, AJ, and a bunch of other people
+
+0:22:30.7 --> 0:22:31.9
+chiming in.
+
+0:22:32.4 --> 0:22:36.5
+How would you, which ones should we be paying attention to?
+
+0:22:36.5 --> 0:22:37.8
+Which ones do you want to highlight here?
+
+0:22:38.2 --> 0:22:41.5
+So, I think we can talk about the TXID stable version of
+
+0:22:41.5 --> 0:22:44.6
+these because that's easier to think about in some ways.
+
+0:22:45.2 --> 0:22:48.8
+So, John Law has, I posted like a diagram, lane diagram
+
+0:22:48.8 --> 0:22:50.5
+kind of thing here.
+
+0:22:50.5 --> 0:22:54.1
+Where basically there's kind of two lanes of the smart
+
+0:22:54.1 --> 0:22:55.1
+contract.
+
+0:22:55.1 --> 0:22:59.0
+One is dealing with the commitment transaction like
+
+0:22:59.0 --> 0:23:01.4
+challenge response period.
+
+0:23:01.4 --> 0:23:04.9
+And the other is dealing with a relative time lock for an
+
+0:23:04.9 --> 0:23:05.6
+HTLC.
+
+0:23:06.1 --> 0:23:08.4
+And these eventually join up later.
+
+0:23:08.6 --> 0:23:11.8
+But you want essentially that the HTLC relative time lock
+
+0:23:11.8 --> 0:23:14.7
+to be enforced without resetting every time a new
+
+0:23:14.7 --> 0:23:16.3
+transaction shows up.
+
+0:23:16.5 --> 0:23:18.9
+Because there's a revocation period for the commitment
+
+0:23:18.9 --> 0:23:19.7
+transaction.
+
+0:23:19.7 --> 0:23:22.6
+And that would, if you had basically like someone makes a
+
+0:23:22.6 --> 0:23:25.9
+claim and then it gets revoked, you know, end blocks later.
+
+0:23:26.0 --> 0:23:29.0
+That would be resetting all these time relative time locks
+
+0:23:29.0 --> 0:23:31.2
+in this multi-party channel setting.
+
+0:23:31.6 --> 0:23:34.0
+So, what you want is two separate relative time locks in
+
+0:23:34.0 --> 0:23:35.3
+two different lanes.
+
+0:23:35.6 --> 0:23:38.5
+And the longest time lock, probably, at least in this
+
+0:23:38.5 --> 0:23:41.3
+example, would be the HTLC relative time lock.
+
+0:23:41.9 --> 0:23:44.1
+So, that's like an example of where if you know the
+
+0:23:44.1 --> 0:23:47.4
+transaction ID ahead of time, you can just simply sign for
+
+0:23:47.4 --> 0:23:48.3
+it, right?
+
+0:23:48.5 --> 0:23:51.4
+You just sign the transaction, you just say, gosh, all, it
+
+0:23:51.4 --> 0:23:52.7
+commits to the prevout.
+
+0:23:53.1 --> 0:23:54.8
+And that's stable, right?
+
+0:23:56.5 --> 0:23:59.5
+Like there's the kind of silly example I gave where you do
+
+0:23:59.5 --> 0:24:02.6
+L2, but you do it all on-chain.
+
+0:24:03.1 --> 0:24:07.1
+So, you just imagine a sequence of inputs and outputs that
+
+0:24:07.1 --> 0:24:10.6
+keep updating the values of the payment channel.
+
+0:24:10.9 --> 0:24:14.0
+But at channel, at unilateral close, every single update
+
+0:24:14.0 --> 0:24:15.9
+has to be put to chain, right?
+
+0:24:17.0 --> 0:24:19.5
+That would be transaction ID stable, and that'd be pretty
+
+0:24:19.5 --> 0:24:20.4
+easy to do.
+
+0:24:20.7 --> 0:24:24.5
+Because from a contract level, relative time lock point of
+
+0:24:24.5 --> 0:24:25.1
+view.
+
+0:24:25.3 --> 0:24:27.3
+Because you know the transaction ID ahead of time, you can
+
+0:24:27.3 --> 0:24:28.1
+just sign for it.
+
+0:24:28.6 --> 0:24:31.4
+An analog would be also, I'll get to more, maybe we'll get
+
+0:24:31.4 --> 0:24:33.8
+to this more later, that's connector outputs.
+
+0:24:33.8 --> 0:24:39.9
+So, things like timeout trees arc use this kind of stable
+
+0:24:39.9 --> 0:24:46.1
+transaction ID paradigm to basically do fair trades,
+
+0:24:46.2 --> 0:24:50.1
+atomic swaps of sorts with these trees.
+
+0:24:50.3 --> 0:24:54.1
+So, if a tree gets unrolled down to a leaf, the leaf has a
+
+0:24:54.1 --> 0:24:59.0
+similar output that gets consumed by the operator of the
+
+0:24:59.0 --> 0:25:01.0
+tree in a prior tree.
+
+0:25:01.0 --> 0:25:05.6
+So, it's a way of swapping these virtual UTXOs with the
+
+0:25:05.6 --> 0:25:09.5
+sender and the previous owner, who is now the sender, and
+
+0:25:09.5 --> 0:25:12.7
+the coordinator, the ASP, or whatever you want to call it.
+
+0:25:14.1 --> 0:25:17.6
+So, that uses something like CTV or, you know, pre-signing
+
+0:25:17.6 --> 0:25:18.5
+everything.
+
+0:25:18.8 --> 0:25:22.4
+And it relies on transaction ID stability to, you know,
+
+0:25:22.4 --> 0:25:25.3
+connect these prevouts to each other.
+
+0:25:25.7 --> 0:25:28.1
+But you could imagine situations where...
+
+0:25:28.1 --> 0:25:29.4
+Oh, is that not a problem?
+
+0:25:29.4 --> 0:25:32.2
+Yeah, maybe just to jump in quickly and give another angle
+
+0:25:32.2 --> 0:25:33.4
+on explaining that.
+
+0:25:34.0 --> 0:25:37.0
+Basically, it enforces that a whole tree is unrolled in
+
+0:25:37.0 --> 0:25:40.7
+order for a specific version of a transaction to be able to
+
+0:25:40.7 --> 0:25:41.5
+be created,
+
+0:25:41.7 --> 0:25:45.6
+because it depends on a leaf in the tree creating this
+
+0:25:45.6 --> 0:25:46.7
+connector.
+
+0:25:47.5 --> 0:25:50.4
+So, it's like an alternative spending path that's only
+
+0:25:50.4 --> 0:25:52.8
+available if a tree got unrolled.
+
+0:25:53.2 --> 0:25:53.5
+Right.
+
+0:25:53.8 --> 0:25:56.9
+It's a way of revoking old stuff to the coordinator so they
+
+0:25:56.9 --> 0:25:57.8
+stay whole.
+
+0:25:58.3 --> 0:26:00.5
+But you could imagine, like, situations where it's not
+
+0:26:00.5 --> 0:26:01.8
+transaction ID stable.
+
+0:26:02.1 --> 0:26:05.8
+So, ArcV2 is a great example of this, where Barack had an
+
+0:26:05.8 --> 0:26:09.9
+idea where I can reclaim some of this liquidity from a tree
+
+0:26:09.9 --> 0:26:11.1
+that has spent outputs,
+
+0:26:11.2 --> 0:26:13.9
+if I have, and then, like, insert hand-waving magic.
+
+0:26:14.5 --> 0:26:18.2
+But this hand-waving magic also invalidates the transaction
+
+0:26:18.2 --> 0:26:19.5
+ID stability.
+
+0:26:19.5 --> 0:26:22.8
+So, it'd be great if we had a more general connector output
+
+0:26:22.8 --> 0:26:23.8
+kind of paradigm.
+
+0:26:24.4 --> 0:26:28.7
+Can you introspect, you know, can you say, this contract
+
+0:26:28.7 --> 0:26:31.6
+resulted in this output being unrolled here?
+
+0:26:31.7 --> 0:26:32.6
+And then, let me spend that.
+
+0:26:32.7 --> 0:26:33.1
+Let's see.
+
+0:26:33.6 --> 0:26:34.8
+The other interesting parts.
+
+0:26:34.9 --> 0:26:35.5
+Let's take a look.
+
+0:26:35.6 --> 0:26:35.9
+Yeah.
+
+0:26:35.9 --> 0:26:39.0
+So, the Chia stuff is kind of interesting, but it's mostly
+
+0:26:39.0 --> 0:26:41.6
+a slight change on how the UTXO model works.
+
+0:26:41.7 --> 0:26:45.0
+They have a UTXO model in Chia, but it's UTXO set or coin
+
+0:26:45.0 --> 0:26:45.7
+set.
+
+0:26:45.7 --> 0:26:48.4
+They call it something else, coin set or something like
+
+0:26:48.4 --> 0:26:51.7
+that, where the transaction ID is simply the parent's
+
+0:26:51.7 --> 0:26:55.4
+transaction ID hashed with the script pub key.
+
+0:26:56.0 --> 0:26:58.9
+And basically, in a Chia transaction, you're not allowed to
+
+0:26:58.9 --> 0:27:00.9
+have duplicate script pub keys.
+
+0:27:01.4 --> 0:27:04.0
+So, you have, like, a unique coin based on the parent
+
+0:27:04.0 --> 0:27:07.0
+transaction ID hashed with the new script pub key.
+
+0:27:07.1 --> 0:27:09.7
+And so, with that information, you can do some slightly
+
+0:27:09.7 --> 0:27:10.8
+more compact tricks.
+
+0:27:12.3 --> 0:27:15.1
+That kind of devolved into a discussion of Ancestry history
+
+0:27:15.1 --> 0:27:17.7
+, Ancestry proofs in the thread.
+
+0:27:17.7 --> 0:27:26.2
+And then, basically, Salvatore and Rot13Maxi discussed
+
+0:27:26.2 --> 0:27:33.2
+basically ways in which you can do Ancestry proofs in
+
+0:27:33.2 --> 0:27:35.0
+Bitcoin.
+
+0:27:35.4 --> 0:27:37.4
+And I'm actually a little not proof.
+
+0:27:37.6 --> 0:27:41.0
+I'm working through the concrete stuff right now.
+
+0:27:41.9 --> 0:27:44.6
+But there's basically a bunch of ways that we could solve
+
+0:27:44.6 --> 0:27:45.1
+this.
+
+0:27:45.2 --> 0:27:47.6
+And the question is, like, first of all, let's assume we
+
+0:27:47.6 --> 0:27:50.2
+have, like, pretty powerful introspection primitives
+
+0:27:50.2 --> 0:27:51.3
+somehow, right?
+
+0:27:51.4 --> 0:27:52.5
+Whatever that is.
+
+0:27:53.2 --> 0:27:56.1
+What are the limits of kind of this Ancestry proof,
+
+0:27:56.1 --> 0:27:59.1
+contract ID proof system would it be?
+
+0:27:59.6 --> 0:28:03.3
+And also, what kind of tooling would best cater to those
+
+0:28:03.3 --> 0:28:04.4
+use cases?
+
+0:28:04.6 --> 0:28:06.9
+And so, that's kind of what I'm looking at now.
+
+0:28:06.9 --> 0:28:13.0
+One of the other people chiming in was Brandon Black, Re
+
+0:28:13.0 --> 0:28:18.3
+ardon Code, who pointed the thread toward some work by
+
+0:28:18.3 --> 0:28:19.6
+Daniel.
+
+0:28:21.5 --> 0:28:22.6
+Yeah, go ahead.
+
+0:28:23.1 --> 0:28:23.5
+So, yeah.
+
+0:28:23.6 --> 0:28:26.1
+I can give a little preview in how this relates.
+
+0:28:26.1 --> 0:28:32.6
+So, you could say, hey, well, if we have a system where the
+
+0:28:32.6 --> 0:28:38.5
+channel partners can only submit an update once, then you
+
+0:28:38.5 --> 0:28:40.6
+could basically get around this issue.
+
+0:28:41.9 --> 0:28:43.0
+There's more to it.
+
+0:28:43.2 --> 0:28:46.3
+But in the multi-party case, at least, you still have this
+
+0:28:46.3 --> 0:28:49.4
+issue with the shared delays kind of, like, stacking on
+
+0:28:49.4 --> 0:28:50.4
+each other.
+
+0:28:51.2 --> 0:28:54.0
+And this piece would hopefully be modular enough that you
+
+0:28:54.0 --> 0:28:56.6
+could graft it into whatever other crazy system you're
+
+0:28:56.6 --> 0:28:57.5
+designing.
+
+0:28:58.1 --> 0:29:01.1
+Or basically, it's if we know how to do this contract-level
+
+0:29:01.1 --> 0:29:04.4
+relative time lock, then you can graft it on any smart
+
+0:29:04.4 --> 0:29:05.8
+contract you want.
+
+0:29:05.8 --> 0:29:09.5
+Well, I think we can continue discussing this as we
+
+0:29:09.5 --> 0:29:13.3
+progress to the next news item, which is related.
+
+0:29:14.7 --> 0:29:20.8
+We made reference, Dan, to you earlier under your Ataman
+
+0:29:20.8 --> 0:29:21.7
+handle.
+
+0:29:21.7 --> 0:29:27.0
+But you posted to Delving as well a post titled Broken,
+
+0:29:27.0 --> 0:29:31.5
+Multiparty L2 With Bounded Settlement.
+
+0:29:32.1 --> 0:29:35.1
+So, it sounds like you were working on implementing LN Symm
+
+0:29:35.1 --> 0:29:35.7
+etry.
+
+0:29:36.0 --> 0:29:39.0
+And perhaps you can elaborate on what Greg outlined and
+
+0:29:39.0 --> 0:29:40.4
+what you uncovered.
+
+0:29:41.3 --> 0:29:42.3
+Sure, I can try.
+
+0:29:43.5 --> 0:29:47.4
+So, this actually was kind of inspired by what Greg was
+
+0:29:47.4 --> 0:29:48.8
+working on.
+
+0:29:48.8 --> 0:29:54.2
+And I was kind of curious if there was another way to bound
+
+0:29:54.2 --> 0:29:56.6
+the settlement time.
+
+0:29:57.1 --> 0:30:00.4
+I actually didn't entirely appreciate specifically what
+
+0:30:00.4 --> 0:30:03.7
+Greg was trying to limit when I started on this.
+
+0:30:04.7 --> 0:30:09.8
+So, he was obviously working on this 2x share delay issue.
+
+0:30:10.9 --> 0:30:14.5
+And I was, my head was elsewhere at how do we prevent
+
+0:30:14.5 --> 0:30:20.9
+someone from really, well, an adversary from publishing old
+
+0:30:20.9 --> 0:30:25.9
+states to the point where, you know, you can time out the
+
+0:30:25.9 --> 0:30:26.5
+HTLCs.
+
+0:30:26.6 --> 0:30:27.1
+Excuse me.
+
+0:30:30.7 --> 0:30:34.1
+And so, that led me down a couple paths that ended up with
+
+0:30:34.1 --> 0:30:41.2
+this system where parties can only update a single time
+
+0:30:41.2 --> 0:30:45.7
+after they've updated, you know, updated the on-chain state
+
+0:30:45.7 --> 0:30:47.2
+of the channel.
+
+0:30:48.6 --> 0:30:52.2
+They're kind of put into a new set where they can't update
+
+0:30:52.2 --> 0:30:53.0
+anymore.
+
+0:30:54.1 --> 0:30:57.2
+And this would prevent the issue.
+
+0:30:57.4 --> 0:31:00.9
+Although, I think multiple people chimed in and kind of
+
+0:31:00.9 --> 0:31:04.7
+said, well, this is poorly motivated because, you know,
+
+0:31:04.7 --> 0:31:08.2
+when you're trying to do this attack, we can see it.
+
+0:31:08.5 --> 0:31:12.9
+We can fee bump our transaction, our updates, and cause the
+
+0:31:12.9 --> 0:31:17.4
+attacker to basically spend much, much more in fees than
+
+0:31:17.4 --> 0:31:19.4
+would be worthwhile.
+
+0:31:20.2 --> 0:31:24.8
+So, this attack really only matters if there's a way to,
+
+0:31:24.8 --> 0:31:29.9
+you know, communicate your update transactions directly to
+
+0:31:29.9 --> 0:31:34.1
+a mining pool or otherwise hide them from your other
+
+0:31:34.1 --> 0:31:36.0
+channel partners.
+
+0:31:36.7 --> 0:31:39.5
+So, it was a little poorly motivated, but I got excited
+
+0:31:39.5 --> 0:31:40.9
+about what I found.
+
+0:31:42.3 --> 0:31:43.9
+So, can I chime in real quick?
+
+0:31:44.3 --> 0:31:47.9
+I do, you know, I don't agree that it's poorly motivated
+
+0:31:47.9 --> 0:31:48.7
+per se.
+
+0:31:49.4 --> 0:31:51.6
+So, the one caveat, right, is that if you have a multi-
+
+0:31:51.6 --> 0:31:55.0
+party channel, I think you still have these delays, right?
+
+0:31:55.4 --> 0:31:57.8
+Like, the shared delay problem still exists.
+
+0:31:58.5 --> 0:31:58.9
+Yeah.
+
+0:31:59.2 --> 0:32:00.8
+It can be reduced by one.
+
+0:32:01.6 --> 0:32:02.1
+Yeah.
+
+0:32:02.4 --> 0:32:03.1
+But only one.
+
+0:32:04.8 --> 0:32:09.0
+So, for a two-party channel, it ends up looking a lot like
+
+0:32:09.0 --> 0:32:13.2
+Daric, and you can actually eliminate that second delay,
+
+0:32:13.2 --> 0:32:14.5
+which is nice.
+
+0:32:15.3 --> 0:32:18.4
+But I think Daric's probably superior anyway.
+
+0:32:20.4 --> 0:32:25.2
+So, but with multi-party, you end up only shaving one delay
+
+0:32:25.2 --> 0:32:30.1
+off of that end-time shared delay issue.
+
+0:32:31.7 --> 0:32:35.2
+And I guess the other notable finding is that I realized I
+
+0:32:35.2 --> 0:32:38.9
+had made some assumptions about the penalty version of this
+
+0:32:38.9 --> 0:32:44.5
+that ended up kind of requiring me to really go back and
+
+0:32:44.5 --> 0:32:47.4
+examine what I was doing.
+
+0:32:49.5 --> 0:32:53.5
+And it turns out that there's a lot more state that I need
+
+0:32:53.5 --> 0:32:57.4
+to be accounting for to support penalty, which just
+
+0:32:57.4 --> 0:33:02.0
+completely blows up the number of transactions that need to
+
+0:33:02.0 --> 0:33:04.9
+be computed for every state update.
+
+0:33:05.6 --> 0:33:09.5
+And I gave some preliminary performance numbers in my
+
+0:33:09.5 --> 0:33:13.6
+original delving post, and it's just considerably worse
+
+0:33:13.6 --> 0:33:14.6
+than that.
+
+0:33:16.3 --> 0:33:18.7
+Which is unfortunate, but I think this was at least a
+
+0:33:18.7 --> 0:33:20.4
+useful exercise.
+
+0:33:21.2 --> 0:33:23.6
+It's my first post on delving, so.
+
+0:33:24.6 --> 0:33:26.8
+Yeah, it does sound like a useful exercise.
+
+0:33:27.6 --> 0:33:32.7
+It sounds to me like you noticed that, especially in
+
+0:33:32.7 --> 0:33:37.9
+combination or in relation to the 2x delay issue,
+
+0:33:38.1 --> 0:33:41.8
+when the victim initiates a channel update and the attacker
+
+0:33:41.8 --> 0:33:45.3
+just leaves them hanging without finalizing that,
+
+0:33:45.3 --> 0:33:48.6
+of course, there has to be a way for both of those
+
+0:33:48.6 --> 0:33:52.9
+transactions, both partners, to be able to close the
+
+0:33:52.9 --> 0:33:54.0
+channel.
+
+0:33:54.2 --> 0:33:58.8
+So in that case, let's say Alice is the victim and Mallory
+
+0:33:58.8 --> 0:34:00.3
+is the attacker.
+
+0:34:00.9 --> 0:34:04.2
+Alice initiates a channel update, for example, to add an HT
+
+0:34:04.2 --> 0:34:04.3
+LC,
+
+0:34:05.3 --> 0:34:10.6
+and therefore gives up on the, or she doesn't have the new
+
+0:34:10.6 --> 0:34:12.0
+state yet.
+
+0:34:12.1 --> 0:34:14.0
+She hasn't given up on the old state yet.
+
+0:34:14.5 --> 0:34:19.3
+Mallory leaves her hanging, can sign by themselves the new
+
+0:34:19.3 --> 0:34:20.1
+state,
+
+0:34:20.1 --> 0:34:22.8
+and therefore has a different state.
+
+0:34:23.2 --> 0:34:29.6
+So when Alice, eventually, after being left hanging, closes
+
+0:34:29.6 --> 0:34:31.1
+with the prior state,
+
+0:34:31.6 --> 0:34:36.8
+Mallory can finalize the state update, use that state to go
+
+0:34:36.8 --> 0:34:38.0
+on chain,
+
+0:34:38.1 --> 0:34:40.8
+and now two updates have been made, and Mallory gets access
+
+0:34:40.8 --> 0:34:42.3
+to Alice's coins, right?
+
+0:34:42.6 --> 0:34:46.3
+That was sort of the issue that was how introducing the
+
+0:34:46.3 --> 0:34:50.1
+penalty is potentially problematic.
+
+0:34:50.9 --> 0:34:52.9
+Yeah, that's exactly right.
+
+0:34:53.2 --> 0:34:58.1
+And so it is possible to counter for that, but it complic
+
+0:34:58.1 --> 0:35:00.4
+ates things significantly.
+
+0:35:00.4 --> 0:35:05.2
+You have to basically introduce new states where, in this
+
+0:35:05.2 --> 0:35:11.0
+case, Alice, you need to have an update and a revocation
+
+0:35:11.0 --> 0:35:13.3
+signing, basically.
+
+0:35:14.0 --> 0:35:20.1
+And you'd have to be able to have an update path where
+
+0:35:20.1 --> 0:35:23.8
+Alice can publish her state.
+
+0:35:23.8 --> 0:35:28.6
+And because she has not signed for the revocation, she's
+
+0:35:28.6 --> 0:35:32.5
+not actually able to be penalized, but she can be updated.
+
+0:35:34.2 --> 0:35:38.3
+And you have this kind of explosion of that state through
+
+0:35:38.3 --> 0:35:42.6
+this entire tree of transactions that I'm already building
+
+0:35:42.6 --> 0:35:44.9
+out for every state update.
+
+0:35:45.3 --> 0:35:48.3
+So it's a significant complexity increase.
+
+0:35:49.6 --> 0:35:51.3
+So I like to think of it.
+
+0:35:51.3 --> 0:35:52.2
+I like the exercise.
+
+0:35:52.7 --> 0:35:55.5
+And I also like to think a little ahead, like, what if we
+
+0:35:55.5 --> 0:35:58.4
+had more powerful transaction primitives?
+
+0:35:58.6 --> 0:35:59.9
+Like, how much better this would get?
+
+0:36:00.3 --> 0:36:01.5
+I suspect a lot.
+
+0:36:02.1 --> 0:36:06.2
+And, you know, maybe the solution is more powerful intros
+
+0:36:06.2 --> 0:36:10.9
+pection primitives gets you to, let's say, like, at least 10
+
+0:36:10.9 --> 0:36:15.0
+-party, you know, 10-party channels or more.
+
+0:36:15.0 --> 0:36:17.8
+And maybe that unlocks something from a liquidity
+
+0:36:17.8 --> 0:36:18.8
+perspective.
+
+0:36:18.8 --> 0:36:22.7
+And you can also basically have this contract level
+
+0:36:22.7 --> 0:36:27.2
+relative time lock, put it all together, and maybe that un
+
+0:36:27.2 --> 0:36:31.9
+locks some liquidity, kind of makes liquidity requirements
+
+0:36:31.9 --> 0:36:36.3
+less enough to unlock some new potential, perhaps.
+
+0:36:36.5 --> 0:36:38.8
+So I think it's worthwhile to think in a kind of a higher
+
+0:36:38.8 --> 0:36:41.5
+level form of how you want to do it in a perfect world.
+
+0:36:41.5 --> 0:36:44.9
+Yeah, I definitely began to appreciate the design of CCV
+
+0:36:44.9 --> 0:36:46.7
+while I was working on this.
+
+0:36:47.2 --> 0:36:50.3
+But I think it allows you to carry state that would
+
+0:36:50.3 --> 0:36:54.1
+basically, you could explicitly track the sets of people
+
+0:36:54.1 --> 0:36:57.8
+who are still, or parties who are still able to update,
+
+0:36:57.8 --> 0:37:01.5
+parties who have updated, and parties who need to be penal
+
+0:37:01.5 --> 0:37:02.1
+ized.
+
+0:37:02.9 --> 0:37:04.5
+And it makes all of this explicit.
+
+0:37:04.7 --> 0:37:08.0
+And I think, well, it's much cleaner, much simpler, too.
+
+0:37:08.7 --> 0:37:11.8
+Yeah, I mean, in a way, it's sort of counter to the idea
+
+0:37:11.8 --> 0:37:15.7
+behind LN symmetry, where you say, oh, if we only had
+
+0:37:15.7 --> 0:37:17.1
+symmetric state,
+
+0:37:17.2 --> 0:37:20.6
+a lot of the state archiving that we have to do would
+
+0:37:20.6 --> 0:37:23.3
+become simpler, because you don't have to hold on to all
+
+0:37:23.3 --> 0:37:25.9
+the previous states, you just have to remember the last one
+
+0:37:25.9 --> 0:37:26.1
+.
+
+0:37:26.7 --> 0:37:28.8
+Previous state is no longer toxic.
+
+0:37:29.2 --> 0:37:32.7
+So now if you introduce the penalty mechanism back into LN
+
+0:37:32.7 --> 0:37:37.0
+symmetry, you sort of get some of the same problems back,
+
+0:37:37.0 --> 0:37:39.4
+which is kind of interesting.
+
+0:37:39.8 --> 0:37:45.2
+And I kind of want to say 10 people in a channel would be
+
+0:37:45.2 --> 0:37:47.6
+awesome, of course.
+
+0:37:48.0 --> 0:37:52.8
+But even if you had a much smaller number of people, if you
+
+0:37:52.8 --> 0:37:58.7
+had three people, a single channel could replace three two-
+
+0:37:58.7 --> 0:38:00.7
+party channels.
+
+0:38:00.9 --> 0:38:05.0
+If you had four people, a single channel could potentially
+
+0:38:05.0 --> 0:38:08.1
+replace six single two-party channels.
+
+0:38:08.9 --> 0:38:13.2
+Because, of course, four people being able to send to any
+
+0:38:13.2 --> 0:38:17.1
+of the other three people would require six two-party
+
+0:38:17.1 --> 0:38:19.1
+channels, usually.
+
+0:38:19.9 --> 0:38:25.5
+So I think 10 as an aspirational number would be amazing.
+
+0:38:26.1 --> 0:38:29.4
+You, of course, probably very quickly run into liveness
+
+0:38:29.4 --> 0:38:32.3
+issues, because just one person being gone means that
+
+0:38:32.3 --> 0:38:34.3
+updating becomes more difficult,
+
+0:38:34.3 --> 0:38:37.3
+or you have to build complex solutions for that.
+
+0:38:37.3 --> 0:38:40.6
+But even if we only get to three or four or maybe five
+
+0:38:40.6 --> 0:38:43.8
+participants in a channel, that could be a good improvement
+
+0:38:43.8 --> 0:38:44.0
+.
+
+0:38:45.0 --> 0:38:48.2
+Also, you could think of using these as a piece in
+
+0:38:48.2 --> 0:38:53.1
+something like Z-Man's Superscaler stack, right?
+
+0:38:53.5 --> 0:38:56.8
+We had something much better than the DW channels, whatever
+
+0:38:56.8 --> 0:38:57.9
+that's called,
+
+0:38:58.5 --> 0:39:01.8
+and without locking up liquidity forever or variable
+
+0:39:01.8 --> 0:39:04.3
+amounts, which I don't like.
+
+0:39:04.3 --> 0:39:05.4
+I don't like that construction.
+
+0:39:05.9 --> 0:39:08.9
+So if you could get something where delays ended up being
+
+0:39:08.9 --> 0:39:12.1
+constant, you know, per level,
+
+0:39:12.8 --> 0:39:16.2
+and decent scaling, we'd be by a sense.
+
+0:39:16.6 --> 0:39:17.4
+I think that's something to look at.
+
+0:39:17.4 --> 0:39:20.7
+Anything else we should explore before we wrap up these
+
+0:39:20.7 --> 0:39:21.6
+newest items?
+
+0:39:22.3 --> 0:39:24.4
+Greg, or Merch, or Adamen?
+
+0:39:24.6 --> 0:39:25.3
+Okay, great.
+
+0:39:25.5 --> 0:39:28.0
+Well, there's a few delving posts that we've referenced.
+
+0:39:28.2 --> 0:39:30.6
+So if you're curious about this, Greg mentioned there's
+
+0:39:30.6 --> 0:39:31.4
+some diagrams.
+
+0:39:32.2 --> 0:39:35.4
+Adamen's write-up is fairly lengthy as well.
+
+0:39:35.5 --> 0:39:37.9
+So there's plenty to jump into.
+
+0:39:38.8 --> 0:39:40.4
+But I think we can wrap those up.
+
+0:39:40.9 --> 0:39:43.1
+Greg and Dan, thank you both for joining.
+
+0:39:43.5 --> 0:39:45.8
+You're free to drop if you have other things to do, or you
+
+0:39:45.8 --> 0:39:49.5
+can come hang out with us for the releases and notable code
+
+0:39:49.5 --> 0:39:49.8
+segments.
+
+0:39:50.2 --> 0:39:50.5
+I'll hang around.
+
+0:39:50.7 --> 0:39:50.9
+Thanks.
+
+0:39:51.1 --> 0:39:51.7
+Thanks for having me.
+
+0:39:52.8 --> 0:39:54.1
+Releases and release candidates.
+
+0:39:54.1 --> 0:39:58.1
+We have Bitcoin Core 28.1, which is a maintenance release
+
+0:39:58.1 --> 0:40:01.1
+that has, by my count, two build system updates, four
+
+0:40:01.1 --> 0:40:05.3
+updates around testing, among other changes and fixes.
+
+0:40:05.8 --> 0:40:10.5
+One peer-to-peer item that we covered in newsletter 335 is
+
+0:40:10.5 --> 0:40:13.4
+that there's a fix in that for as well.
+
+0:40:13.5 --> 0:40:17.2
+That was the fix for running multiple Tor nodes on a single
+
+0:40:17.2 --> 0:40:22.2
+machine, which was Bitcoin Core 31,223 that we talked about
+
+0:40:22.2 --> 0:40:23.5
+in 335.
+
+0:40:24.0 --> 0:40:24.4
+Merch?
+
+0:40:24.9 --> 0:40:26.8
+What else is in here or notable?
+
+0:40:26.8 --> 0:40:31.3
+Yeah, and the port thing with the Tor port, that was the
+
+0:40:31.3 --> 0:40:35.5
+thing that stuck out for me when I looked at the release
+
+0:40:35.5 --> 0:40:36.5
+notes.
+
+0:40:37.3 --> 0:40:40.5
+So I assume that's what you talked about last week.
+
+0:40:40.6 --> 0:40:41.3
+I wasn't here, of course.
+
+0:40:41.6 --> 0:40:42.2
+Okay, cool.
+
+0:40:42.9 --> 0:40:43.6
+Yeah, that's right.
+
+0:40:45.0 --> 0:40:46.9
+BDK 0.30.1.
+
+0:40:47.1 --> 0:40:51.3
+This is a maintenance release for the older series of the B
+
+0:40:51.3 --> 0:40:53.5
+DK library, known as BDK.
+
+0:40:53.8 --> 0:40:58.5
+The release notes point out that the 0x release series, so
+
+0:40:58.5 --> 0:41:01.7
+like the 0.31.1, etc.
+
+0:41:03.0 --> 0:41:06.9
+And thus the BDK library is deprecated moving forward and
+
+0:41:06.9 --> 0:41:12.6
+users should move to the 1.0.0 series based on not BDK
+
+0:41:12.6 --> 0:41:17.0
+library, but the BDK wallet library moving forward.
+
+0:41:17.0 --> 0:41:20.3
+We linked to the migration guide in the newsletter, so
+
+0:41:20.3 --> 0:41:23.5
+please follow that and get on the latest version.
+
+0:41:24.5 --> 0:41:28.1
+Also, I saw in the release notes, quote, the BDK team will
+
+0:41:28.1 --> 0:41:33.5
+continue to publish BDK 0.30.x bug fix releases as needed,
+
+0:41:33.5 --> 0:41:36.0
+but only for a limited time.
+
+0:41:36.7 --> 0:41:37.2
+Unquote.
+
+0:41:37.6 --> 0:41:41.0
+And I also wanted to point out that the migration guide is
+
+0:41:41.0 --> 0:41:44.6
+actually part of the book of BDK, which is a great resource
+
+0:41:44.6 --> 0:41:47.3
+for projects or developers using BDK.
+
+0:41:47.7 --> 0:41:52.5
+And also, we had Steve Myers on last week in podcast 3.35
+
+0:41:52.5 --> 0:41:56.7
+to discuss the BDK wallet 1.0 release last week.
+
+0:41:56.9 --> 0:42:00.8
+So for more information on BDK and the latest, check that
+
+0:42:00.8 --> 0:42:01.4
+out.
+
+0:42:01.5 --> 0:42:04.5
+LDK 0.1.0 beta 1.
+
+0:42:04.5 --> 0:42:07.3
+I think we talked about this one last week, but the release
+
+0:42:07.3 --> 0:42:09.5
+notes are forthcoming, quote unquote.
+
+0:42:10.1 --> 0:42:12.9
+So I did not investigate further.
+
+0:42:13.3 --> 0:42:14.4
+I assume there will be more.
+
+0:42:14.5 --> 0:42:15.0
+We can cover.
+
+0:42:15.6 --> 0:42:15.9
+Merch?
+
+0:42:16.5 --> 0:42:16.8
+Anything?
+
+0:42:17.7 --> 0:42:17.9
+Okay.
+
+0:42:18.7 --> 0:42:21.4
+We have two notable code and documentation changes this
+
+0:42:21.4 --> 0:42:21.9
+week.
+
+0:42:21.9 --> 0:42:26.5
+First one, Bitcoin Core 28,121, which adds additional
+
+0:42:26.5 --> 0:42:29.3
+detail to the test mempool accept RPC.
+
+0:42:29.7 --> 0:42:33.7
+The response from the test mempool accept RPC in the event
+
+0:42:33.7 --> 0:42:37.7
+of an error, test mempool accept is a Bitcoin Core RPC that
+
+0:42:37.7 --> 0:42:41.7
+tests whether a given transaction would be accepted into
+
+0:42:41.7 --> 0:42:45.9
+that node's mempool, but does not actually broadcast it.
+
+0:42:45.9 --> 0:42:49.9
+It's essentially a pre-broadcast validity check, and it's
+
+0:42:49.9 --> 0:42:53.7
+useful for developers to debug transaction construction
+
+0:42:53.7 --> 0:42:57.7
+issues before actually broadcasting the transaction.
+
+0:42:58.4 --> 0:43:03.5
+The RPC had already included a reject reason field in the
+
+0:43:03.5 --> 0:43:08.5
+response, but this PR adds a reject details field with more
+
+0:43:08.5 --> 0:43:12.1
+information, which could be useful for debugging, which is
+
+0:43:12.1 --> 0:43:14.5
+mostly what that RPC is used for anyways.
+
+0:43:14.5 --> 0:43:21.4
+BDK 1592 adds two architectural decision records, ADRs, to
+
+0:43:21.4 --> 0:43:23.7
+the BDK repository.
+
+0:43:24.3 --> 0:43:28.4
+These are the first of potentially more ADRs or decision
+
+0:43:28.4 --> 0:43:32.7
+records that document important decisions made on the BDK
+
+0:43:32.7 --> 0:43:33.8
+project.
+
+0:43:34.1 --> 0:43:36.7
+It's helpful for newer contributors to understand
+
+0:43:36.7 --> 0:43:40.5
+historically why certain architectural decisions were made.
+
+0:43:41.2 --> 0:43:44.8
+There were two included with this PR.
+
+0:43:44.8 --> 0:43:50.8
+The first decision record on why the BDK project decided to
+
+0:43:50.8 --> 0:43:55.5
+remove the persist module from the BDK chain crate.
+
+0:43:55.5 --> 0:43:59.2
+And the second decision record is why the BDK team added a
+
+0:43:59.2 --> 0:44:03.4
+persisted wallet type for more convenient wallet persistent
+
+0:44:03.4 --> 0:44:06.4
+options for storing and loading wallets.
+
+0:44:06.6 --> 0:44:07.6
+And so there's those two.
+
+0:44:07.6 --> 0:44:08.6
+And so there's those two.
+
+0:44:08.6 --> 0:44:14.2
+And there's also a template, which future decisions should
+
+0:44:14.2 --> 0:44:18.0
+be documented using that template.
+
+0:44:18.5 --> 0:44:20.8
+And the template was a format inspired by the Mozilla
+
+0:44:20.8 --> 0:44:21.6
+projects.
+
+0:44:22.5 --> 0:44:24.3
+Unify Rust Library.
+
+0:44:24.5 --> 0:44:27.7
+U-N-I-F-F-I Rust Library.
+
+0:44:28.6 --> 0:44:30.2
+Merch, this seems like a good idea.
+
+0:44:30.5 --> 0:44:35.1
+I'm curious your thoughts on how you compare documenting
+
+0:44:35.1 --> 0:44:39.7
+that tribal knowledge in BDK for newer contributors as to
+
+0:44:39.7 --> 0:44:43.6
+how that tribal knowledge is recorded and percolated in
+
+0:44:43.6 --> 0:44:45.5
+Bitcoin Core currently.
+
+0:44:47.0 --> 0:44:47.3
+Cool.
+
+0:44:47.5 --> 0:44:48.4
+Great question.
+
+0:44:48.6 --> 0:44:52.0
+So we do have a wiki in Bitcoin Core as well.
+
+0:44:52.2 --> 0:44:54.0
+I don't know if many people are aware of that.
+
+0:44:54.0 --> 0:44:58.3
+For example, there's a lot of stuff on the mempool changes
+
+0:44:58.3 --> 0:45:02.7
+in the wiki, I think, especially like documenting how RBF
+
+0:45:02.7 --> 0:45:09.0
+used to work or how it differs from the description of BIP-
+
+0:45:09.0 --> 0:45:10.7
+125.
+
+0:45:11.9 --> 0:45:17.1
+And there's also a few pull requests that have very lengthy
+
+0:45:17.1 --> 0:45:22.5
+descriptions on exactly how things were changed, either in
+
+0:45:22.5 --> 0:45:26.7
+the commit message or directly in the code.
+
+0:45:28.0 --> 0:45:33.1
+For example, Peter wrote some extremely lengthy
+
+0:45:33.1 --> 0:45:38.9
+descriptions on, or maybe that was LipSecP, but for the
+
+0:45:38.9 --> 0:45:45.0
+alligator swift or alligator something stuff that he added
+
+0:45:45.0 --> 0:45:49.2
+to LipSecP, it's like a 10-page description of how the
+
+0:45:49.2 --> 0:45:51.9
+algorithm works and how he arrived there.
+
+0:45:52.3 --> 0:45:56.1
+So a lot of that being directly in the code base is a good
+
+0:45:56.1 --> 0:46:00.1
+place because, of course, it's easy to find again.
+
+0:46:00.8 --> 0:46:03.6
+But, of course, it also makes the files there.
+
+0:46:04.1 --> 0:46:04.3
+Great.
+
+0:46:04.8 --> 0:46:05.7
+That's it for this week.
+
+0:46:05.7 --> 0:46:05.8
+Maybe.
+
+0:46:06.3 --> 0:46:06.7
+Yeah, go ahead.
+
+0:46:06.8 --> 0:46:07.0
+Sorry.
+
+0:46:07.2 --> 0:46:10.6
+We also, of course, have the IRC meetings, which are arch
+
+0:46:10.6 --> 0:46:11.1
+ived.
+
+0:46:11.9 --> 0:46:17.3
+And so whenever people talk in the IRC channel, all of that
+
+0:46:17.3 --> 0:46:23.9
+stuff is searchable, although maybe not compacted very well
+
+0:46:23.9 --> 0:46:24.4
+.
+
+0:46:25.1 --> 0:46:28.4
+Maybe it's up to the AIs to document this.
+
+0:46:28.5 --> 0:46:33.6
+You just ask the AI to give me the rationale behind XYZ.
+
+0:46:34.8 --> 0:46:38.9
+But, yeah, it sounds like it depends much on the PR or the
+
+0:46:38.9 --> 0:46:43.6
+proposal's author to choose to include the rationale and 10
+
+0:46:43.6 --> 0:46:47.6
+-page explanation of the change or if it's a one-line
+
+0:46:47.6 --> 0:46:51.2
+description and you've got to look at the files.
+
+0:46:52.0 --> 0:46:52.2
+Okay.
+
+0:46:52.5 --> 0:46:52.8
+Great.
+
+0:46:53.8 --> 0:46:56.8
+Dan, Greg, Abubakar, thank you all for joining us.
+
+0:46:56.9 --> 0:46:57.7
+Special guest this week.
+
+0:46:57.8 --> 0:46:59.0
+I thought this was a fun one.
+
+0:46:59.4 --> 0:47:00.9
+Merch, good to have you back.
+
+0:47:01.0 --> 0:47:01.9
+Thanks for co-hosting.
+
+0:47:02.2 --> 0:47:03.1
+We'll hear you all next week.
+
+0:47:03.4 --> 0:47:03.6
+Cheers.
+
+0:47:03.6 --> 0:47:03.6
+Cheers.
+
+0:47:04.0 --> 0:47:04.3
+Thanks.
+
+0:47:04.4 --> 0:47:04.5
+Bye.
+
+0:47:04.8 --> 0:47:05.2
+Cheers.
+
+0:47:05.7 --> 0:47:06.0
+Bye.
+
+0:47:06.1 --> 0:47:06.3
+Cheers.

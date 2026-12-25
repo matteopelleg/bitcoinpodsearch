@@ -1,0 +1,5000 @@
+0:00:00.0 --> 0:00:02.9
+Welcome everyone, Bitcoin Optech newsletter number 413
+
+0:00:02.9 --> 0:00:03.4
+recap.
+
+0:00:04.3 --> 0:00:06.8
+Today we're going to talk about some research into using
+
+0:00:06.8 --> 0:00:09.8
+fountain codes that would let prune nodes help sink the
+
+0:00:09.8 --> 0:00:10.3
+chain.
+
+0:00:11.2 --> 0:00:14.6
+We have a couple releases including Bitcoin Core 31.1 and
+
+0:00:14.6 --> 0:00:15.8
+an L&D release.
+
+0:00:16.8 --> 0:00:19.7
+And then we'll jump into some notable code changes and then
+
+0:00:19.7 --> 0:00:24.5
+we'll drill in a little bit on the mining IPC interface and
+
+0:00:24.5 --> 0:00:26.9
+some additional methods for Stratum V2.
+
+0:00:26.9 --> 0:00:30.7
+This week, Murch Gustavo and I are joined by one guest. We
+
+0:00:30.7 --> 0:00:33.3
+'ll let him introduce himself. Shores, who are you?
+
+0:00:35.3 --> 0:00:39.7
+Hello, I'm Shores. I work on Bitcoin Core with a focus on
+
+0:00:39.7 --> 0:00:43.3
+making Stratum V2 possible.
+
+0:00:45.2 --> 0:00:45.8
+Awesome.
+
+0:00:46.0 --> 0:00:46.7
+That's another thanks.
+
+0:00:47.2 --> 0:00:50.0
+Thanks for joining us. We're going to jump out of order so
+
+0:00:50.0 --> 0:00:52.8
+we can get to Shores' item sooner, which is down in the
+
+0:00:52.8 --> 0:00:56.6
+notable code segment, Bitcoin Core 34,020.
+
+0:00:57.7 --> 0:01:01.7
+Mining IPC, fetching mempool transactions by ID.
+
+0:01:02.8 --> 0:01:05.8
+Shores, this PR adds two new methods to the mining IPC
+
+0:01:05.8 --> 0:01:07.0
+interface.
+
+0:01:07.5 --> 0:01:11.2
+I want to get into those, but I also think it would be
+
+0:01:11.2 --> 0:01:13.7
+useful to hear from yourself.
+
+0:01:14.2 --> 0:01:17.7
+Maybe an update over the last several months about what's
+
+0:01:17.7 --> 0:01:21.5
+been going on in Stratum V2 integration, the mining
+
+0:01:21.5 --> 0:01:22.7
+interface.
+
+0:01:23.0 --> 0:01:25.0
+Maybe just it could be high level.
+
+0:01:25.1 --> 0:01:27.3
+It could be we can get technical as well.
+
+0:01:27.3 --> 0:01:30.4
+But I know we're going to jump into like job declaration.
+
+0:01:30.6 --> 0:01:32.9
+Maybe you can kind of give us a lay of the land.
+
+0:01:33.0 --> 0:01:36.7
+What is the maturity level of the mining interface?
+
+0:01:38.9 --> 0:01:39.4
+Yeah.
+
+0:01:39.5 --> 0:01:42.5
+So first, I think it might be useful to explain briefly the
+
+0:01:42.5 --> 0:01:45.6
+difference between the IPC interface and the RPC interface.
+
+0:01:45.7 --> 0:01:47.2
+I don't know if you guys have covered that recently.
+
+0:01:48.2 --> 0:01:52.5
+But Bitcoin Core has had an RPC interface for, you know,
+
+0:01:52.5 --> 0:01:53.0
+decades.
+
+0:01:53.1 --> 0:01:54.0
+Well, a decade.
+
+0:01:55.2 --> 0:01:58.1
+And that's basically, that's mainly sending commands and
+
+0:01:58.1 --> 0:01:59.8
+then getting a bunch of JSON back.
+
+0:02:00.6 --> 0:02:02.9
+And for small commands like, you know, give me the latest
+
+0:02:02.9 --> 0:02:05.4
+transactions of my wallet, that's fine.
+
+0:02:05.9 --> 0:02:08.1
+But if you're asking for a block template, now you have to
+
+0:02:08.1 --> 0:02:11.1
+take four megabytes of transaction and put it into a JSON
+
+0:02:11.1 --> 0:02:11.7
+object.
+
+0:02:12.0 --> 0:02:13.6
+And that's not very efficient.
+
+0:02:14.8 --> 0:02:19.3
+So for this and other reasons, the IPC interface uses
+
+0:02:19.3 --> 0:02:23.8
+something called Captain Proto over a Unix socket.
+
+0:02:24.5 --> 0:02:27.4
+And it's a much more efficient way to put data on the wire
+
+0:02:27.4 --> 0:02:29.3
+in a structured format.
+
+0:02:29.9 --> 0:02:32.4
+So that's useful for mining, but it's going to be useful, I
+
+0:02:32.4 --> 0:02:34.6
+think, for a lot of other tools too.
+
+0:02:34.6 --> 0:02:38.5
+And I'm especially thinking of indexers or like, you know,
+
+0:02:38.5 --> 0:02:40.6
+Electrum server kind of application.
+
+0:02:41.0 --> 0:02:44.4
+So I think in Bitcoin Core, we've been trying IPC for
+
+0:02:44.4 --> 0:02:46.3
+mining specifically.
+
+0:02:47.4 --> 0:02:50.1
+But there are pull requests open to expand it way beyond
+
+0:02:50.1 --> 0:02:50.7
+that.
+
+0:02:50.9 --> 0:02:53.6
+And in fact, historically, it wasn't designed for mining.
+
+0:02:54.0 --> 0:02:56.4
+It's just that that's the first use case that came in.
+
+0:02:57.7 --> 0:02:58.9
+So there's the difference.
+
+0:02:58.9 --> 0:03:03.3
+Can you quickly comment on other potential uses of IPC
+
+0:03:03.3 --> 0:03:04.4
+interfaces?
+
+0:03:04.6 --> 0:03:04.6
+Yes.
+
+0:03:06.9 --> 0:03:09.4
+So historically, the idea was that Bitcoin Core wanted to
+
+0:03:09.4 --> 0:03:13.3
+split and still, I think, wants to split the node,
+
+0:03:13.4 --> 0:03:15.7
+which is just a thing that checks consensus from the wallet
+
+0:03:15.7 --> 0:03:17.9
+, which is, you know, a thing to store your coins,
+
+0:03:18.0 --> 0:03:19.0
+but not everybody uses it.
+
+0:03:19.0 --> 0:03:22.1
+And the GUI, the user interface that's quite user-friendly
+
+0:03:22.1 --> 0:03:24.7
+or, you know, by 1990 standards.
+
+0:03:25.8 --> 0:03:28.2
+But, you know, it does involve lots of dependencies.
+
+0:03:28.2 --> 0:03:30.2
+And again, it's not all users that want it.
+
+0:03:30.3 --> 0:03:33.2
+So the idea would be if one of these things has a bug or
+
+0:03:33.2 --> 0:03:36.1
+some problem, it crashes, doesn't take everything else down
+
+0:03:36.1 --> 0:03:36.3
+.
+
+0:03:36.6 --> 0:03:39.5
+So you split both the code, maybe in the same repo, but you
+
+0:03:39.5 --> 0:03:40.7
+split it somehow.
+
+0:03:41.2 --> 0:03:44.2
+And you make these three processes run as kind of like they
+
+0:03:44.2 --> 0:03:47.3
+'re separate applications where they talk to each other.
+
+0:03:47.8 --> 0:03:50.1
+And that communication between these processes needs to be
+
+0:03:50.1 --> 0:03:51.5
+as efficient as possible.
+
+0:03:51.6 --> 0:03:53.8
+And that's kind of why Cap'n Proto was used.
+
+0:03:56.0 --> 0:03:59.7
+Yes, that is the backstory of IPC, I think, in general.
+
+0:04:01.3 --> 0:04:03.6
+So when it came to mining, a little bit of a history, which
+
+0:04:03.6 --> 0:04:07.2
+I think we might have done in an earlier episode.
+
+0:04:08.1 --> 0:04:12.4
+But initially, the idea with Stratum v2 was let's make
+
+0:04:12.4 --> 0:04:14.2
+Bitcoin Core support that.
+
+0:04:15.2 --> 0:04:18.6
+And that was kind of the original design in Stratum v2.
+
+0:04:18.7 --> 0:04:21.5
+It was kind of assuming that the Bitcoin Core node would be
+
+0:04:21.5 --> 0:04:22.7
+part of that ecosystem.
+
+0:04:22.7 --> 0:04:25.7
+And it would speak this special language that was designed
+
+0:04:25.7 --> 0:04:28.5
+for Stratum v2, which includes encryption and certain
+
+0:04:28.5 --> 0:04:29.2
+messages.
+
+0:04:31.0 --> 0:04:33.7
+And the two, I would say, advantages of Stratum v2 are it's
+
+0:04:33.7 --> 0:04:38.1
+encrypted and it lets you make your own block template.
+
+0:04:39.1 --> 0:04:40.7
+And especially the making your own block template.
+
+0:04:40.9 --> 0:04:42.3
+Well, who makes a block template?
+
+0:04:42.4 --> 0:04:44.0
+That would be your own node as a miner.
+
+0:04:46.2 --> 0:04:50.0
+Some attempts were made in 2023, I think, to add this part
+
+0:04:50.0 --> 0:04:52.8
+to Bitcoin Core, saying, hey, you know, we've got Stratum v
+
+0:04:52.8 --> 0:04:53.1
+2.
+
+0:04:53.2 --> 0:04:55.1
+Why don't you add this to Bitcoin Core and we're all good?
+
+0:04:56.2 --> 0:04:58.8
+For some reason, I ended up taking that over.
+
+0:04:59.6 --> 0:05:02.4
+And then people were like, in Bitcoin Core, like, oh, that
+
+0:05:02.4 --> 0:05:03.9
+'s a lot of extra code.
+
+0:05:04.1 --> 0:05:06.5
+And it's, you know, it's opening a network port.
+
+0:05:06.5 --> 0:05:10.0
+And it's speaking this new P2P protocol that might, you
+
+0:05:10.0 --> 0:05:12.9
+know, would need fuzzers and could have bugs.
+
+0:05:13.0 --> 0:05:14.3
+So maybe don't do that.
+
+0:05:15.5 --> 0:05:17.4
+And then we kind of came up with a compromise of saying,
+
+0:05:17.4 --> 0:05:21.2
+okay, Bitcoin Core is not going to speak Stratum v2 itself.
+
+0:05:21.9 --> 0:05:25.4
+But it will speak this new IPC protocol with messages that
+
+0:05:25.4 --> 0:05:28.3
+are exactly what Stratum v2 needs.
+
+0:05:28.5 --> 0:05:31.9
+But then Stratum v2 makes its own little sidecar app that
+
+0:05:31.9 --> 0:05:35.2
+connects to Bitcoin Core and also speaks IPC on the other
+
+0:05:35.2 --> 0:05:35.8
+side.
+
+0:05:37.4 --> 0:05:39.3
+So the Stratum v2 ecosystem is not.
+
+0:05:39.9 --> 0:05:42.8
+So what this IPC mining interface, as we call it, it's not
+
+0:05:42.8 --> 0:05:45.2
+actually a Stratum v2 interface.
+
+0:05:45.2 --> 0:05:48.7
+It is designed around Stratum v2, but it can be used for,
+
+0:05:48.7 --> 0:05:52.0
+you know, Datum or anything else if they wanted to use it
+
+0:05:52.0 --> 0:05:52.6
+too.
+
+0:05:53.1 --> 0:05:56.9
+Or really any, even a legacy style pool could be built on
+
+0:05:56.9 --> 0:05:58.4
+this interface.
+
+0:05:59.3 --> 0:05:59.5
+Okay.
+
+0:05:59.6 --> 0:06:03.9
+So similar to what you mentioned earlier in that the GUI or
+
+0:06:03.9 --> 0:06:07.6
+wallet could be separated and there would be functions that
+
+0:06:07.6 --> 0:06:10.3
+would essentially connect the two,
+
+0:06:10.3 --> 0:06:14.7
+but it wouldn't be exclusive to necessarily Bitcoin Core's
+
+0:06:14.7 --> 0:06:15.1
+GUI.
+
+0:06:15.2 --> 0:06:17.2
+There could be a different GUI calling those same functions
+
+0:06:17.2 --> 0:06:17.3
+.
+
+0:06:17.7 --> 0:06:20.8
+Similarly with the mining interface, the initial use case
+
+0:06:20.8 --> 0:06:24.2
+is Stratum v2, but other mining protocols could use those
+
+0:06:24.2 --> 0:06:25.7
+functions as well.
+
+0:06:27.1 --> 0:06:27.8
+Yeah, I'd say so.
+
+0:06:28.1 --> 0:06:28.3
+Okay.
+
+0:06:28.5 --> 0:06:32.8
+Now the, you know, this was mostly done for the v30 release
+
+0:06:32.8 --> 0:06:35.5
+, the initial mining interface design.
+
+0:06:37.1 --> 0:06:40.6
+And then, you know, after v30, especially the people that
+
+0:06:40.6 --> 0:06:44.4
+work on Stratum v2, the SRI team, Stratum reference
+
+0:06:44.4 --> 0:06:45.1
+implementation,
+
+0:06:45.4 --> 0:06:50.3
+they started testing it.
+
+0:06:50.3 --> 0:06:51.8
+So we, we, we, we, we improved things.
+
+0:06:51.8 --> 0:06:52.6
+V31 that came out a bit ago.
+
+0:06:54.1 --> 0:06:55.5
+Should be a lot more stable.
+
+0:06:55.8 --> 0:06:56.3
+So that's good.
+
+0:06:57.0 --> 0:07:00.9
+And now there's just a couple of methods that I think would
+
+0:07:00.9 --> 0:07:03.2
+make the integration even better.
+
+0:07:03.7 --> 0:07:08.2
+And that's kind of where this, this pull request 3, 4, 0, 2
+
+0:07:08.2 --> 0:07:09.6
+, 0 comes in.
+
+0:07:09.8 --> 0:07:11.5
+Unless you want me to explain something else first?
+
+0:07:12.2 --> 0:07:13.3
+No, I think you can jump into it.
+
+0:07:14.7 --> 0:07:15.1
+Okay.
+
+0:07:15.1 --> 0:07:18.8
+So the initial integration was aimed at, so sorry, Stratum
+
+0:07:18.8 --> 0:07:21.1
+v2 has a couple of different roles.
+
+0:07:21.8 --> 0:07:24.1
+One role that we just talked about is the template provider
+
+0:07:24.1 --> 0:07:24.4
+.
+
+0:07:25.3 --> 0:07:27.8
+The template provider does exactly what you think it does.
+
+0:07:27.9 --> 0:07:28.9
+It provides templates.
+
+0:07:29.4 --> 0:07:31.2
+So it's kind of a natural fit for the node.
+
+0:07:32.1 --> 0:07:34.8
+Then once you are a miner, you have this template.
+
+0:07:34.9 --> 0:07:35.8
+Now what do you would do with it?
+
+0:07:35.8 --> 0:07:37.1
+You declare it to the pool.
+
+0:07:37.4 --> 0:07:41.8
+So there's a role called the job declaration client, job
+
+0:07:41.8 --> 0:07:45.3
+declaration client, JDC, that talks to,
+
+0:07:45.4 --> 0:07:48.9
+you would be shocked about the name, a job declarator
+
+0:07:48.9 --> 0:07:51.3
+server, which is run by the pool.
+
+0:07:51.7 --> 0:07:53.5
+So the client talks to the pool.
+
+0:07:53.5 --> 0:07:58.8
+And so the pool then, the job declarator server, needs to
+
+0:07:58.8 --> 0:08:03.4
+actually check whether the thing you're proposing is valid.
+
+0:08:04.2 --> 0:08:06.8
+Well, it doesn't need to, but it would be kind of foolish
+
+0:08:06.8 --> 0:08:10.2
+if it just started letting you mine completely invalid
+
+0:08:10.2 --> 0:08:10.6
+blocks
+
+0:08:10.6 --> 0:08:11.8
+and paying you for your shares.
+
+0:08:12.6 --> 0:08:13.7
+It's kind of up to the pool.
+
+0:08:14.5 --> 0:08:17.7
+And the best way to verify a block is to really just
+
+0:08:17.7 --> 0:08:21.2
+reconstruct it and then send it to your own node as a miner
+
+0:08:21.2 --> 0:08:21.5
+.
+
+0:08:22.5 --> 0:08:23.4
+As a pool, sorry.
+
+0:08:24.0 --> 0:08:26.1
+So what happens is it's quite similar to a compact block
+
+0:08:26.1 --> 0:08:26.6
+relay.
+
+0:08:28.1 --> 0:08:32.4
+The miner node creates a list of transaction IDs or witness
+
+0:08:32.4 --> 0:08:37.0
+transaction IDs, transaction witness IDs,
+
+0:08:37.9 --> 0:08:39.9
+sends it off to this job declarator server.
+
+0:08:40.4 --> 0:08:43.8
+It then looks at its own, kind of looks at its own mempool,
+
+0:08:43.8 --> 0:08:45.8
+reconstructs that block.
+
+0:08:46.4 --> 0:08:48.3
+And then any transaction that's missing, it will ask the
+
+0:08:48.3 --> 0:08:51.2
+miner, like, hey, give me the full transactions for these
+
+0:08:51.2 --> 0:08:52.2
+because I don't know about them.
+
+0:08:52.5 --> 0:08:55.2
+Once it reconstructs the block, it sends it to the Bitcoin
+
+0:08:55.2 --> 0:08:57.6
+node and then the node says, it's good.
+
+0:08:58.1 --> 0:08:59.7
+There's no proof of work, but otherwise it's fine.
+
+0:09:00.4 --> 0:09:03.8
+And then the pool can say, okay, dear miner, go ahead and
+
+0:09:03.8 --> 0:09:05.0
+mine on this.
+
+0:09:05.8 --> 0:09:06.8
+This takes a while.
+
+0:09:06.8 --> 0:09:10.8
+And in a random v2 miners will optimistically start mining
+
+0:09:10.8 --> 0:09:12.9
+anyway, assuming it'll be approved.
+
+0:09:13.0 --> 0:09:15.7
+And then if it's rejected for some reason, they'll solo
+
+0:09:15.7 --> 0:09:18.0
+mine or jump to another pool or whatever.
+
+0:09:20.2 --> 0:09:25.4
+The problem in this step is, so far, this is using witness
+
+0:09:25.4 --> 0:09:28.8
+transaction IDs, as I mentioned.
+
+0:09:29.3 --> 0:09:32.3
+And so the job declarator server does not actually have a
+
+0:09:32.3 --> 0:09:34.5
+way to get these from the node right now.
+
+0:09:35.0 --> 0:09:37.1
+Because the job declarator server is trying to reconstruct
+
+0:09:37.1 --> 0:09:37.7
+the block.
+
+0:09:38.3 --> 0:09:41.6
+It has these witness IDs, but it doesn't actually know the
+
+0:09:41.6 --> 0:09:43.4
+actual transactions.
+
+0:09:43.5 --> 0:09:45.5
+It needs to get those from the node, but it can't do that
+
+0:09:45.5 --> 0:09:48.3
+because we only have the get raw transaction RPC.
+
+0:09:48.5 --> 0:09:52.2
+And the get raw transaction RPC takes a transaction ID, not
+
+0:09:52.2 --> 0:09:54.0
+a witness transaction ID.
+
+0:09:56.9 --> 0:09:59.9
+So then, you know, it was easy to just add another RPC
+
+0:09:59.9 --> 0:10:01.1
+method.
+
+0:10:01.1 --> 0:10:05.5
+But since we're using IPC anyway for mining, it seemed
+
+0:10:05.5 --> 0:10:09.2
+better to me to just make an IPC method that can get any
+
+0:10:09.2 --> 0:10:14.3
+transaction by either the TX ID or the witness ID.
+
+0:10:15.5 --> 0:10:18.6
+And it can get multiple at the same time.
+
+0:10:18.7 --> 0:10:21.8
+It uses this, you know, efficient wire format.
+
+0:10:23.0 --> 0:10:25.2
+And so now with this new method that just got merged and
+
+0:10:25.2 --> 0:10:27.3
+should be available in V32,
+
+0:10:29.2 --> 0:10:32.5
+the job declarator server gets the list of transaction IDs,
+
+0:10:32.5 --> 0:10:36.7
+witness IDs, and then can ask the node for all the actual
+
+0:10:36.7 --> 0:10:37.9
+transactions,
+
+0:10:39.1 --> 0:10:40.8
+reconstruct the block, and then send it to the node for
+
+0:10:40.8 --> 0:10:41.5
+approval.
+
+0:10:44.6 --> 0:10:47.9
+So previously that was using RPC and now it's using IPC?
+
+0:10:48.1 --> 0:10:48.3
+Is that?
+
+0:10:48.6 --> 0:10:49.9
+No, previously it didn't work at all.
+
+0:10:50.0 --> 0:10:52.3
+So previously what they were doing, I think initially what
+
+0:10:52.3 --> 0:10:54.8
+they were doing is they were calling something like get raw
+
+0:10:54.8 --> 0:10:55.2
+mempool.
+
+0:10:56.6 --> 0:10:58.8
+They would basically just copy everything out of the
+
+0:10:58.8 --> 0:11:03.7
+Bitcoin mempool and have their own sort of fake mempool
+
+0:11:03.7 --> 0:11:06.6
+structure where they could get transactions.
+
+0:11:07.0 --> 0:11:09.7
+And then anything they were missing, they would ask from
+
+0:11:09.7 --> 0:11:12.3
+the miner over the network and they would add it to their
+
+0:11:12.3 --> 0:11:13.5
+copy of the mempool.
+
+0:11:13.5 --> 0:11:16.7
+So they weren't relying on the nodes mempool at all for
+
+0:11:16.7 --> 0:11:17.6
+some things.
+
+0:11:19.0 --> 0:11:20.8
+Partially they were just dumping the whole node mempool.
+
+0:11:20.9 --> 0:11:22.7
+Partially they were getting missing transactions from
+
+0:11:22.7 --> 0:11:23.2
+miners.
+
+0:11:23.7 --> 0:11:26.0
+I think they quickly changed that design because like if
+
+0:11:26.0 --> 0:11:28.9
+you have a two gigabyte mempool or something like that,
+
+0:11:29.6 --> 0:11:33.1
+it gets pretty inefficient to start like tracking a copy of
+
+0:11:33.1 --> 0:11:34.1
+all of that.
+
+0:11:35.0 --> 0:11:38.5
+So what they ended up doing now is they create a block
+
+0:11:38.5 --> 0:11:41.8
+template themselves, even though they're not mining, they
+
+0:11:41.8 --> 0:11:42.6
+'re just checking it off.
+
+0:11:42.7 --> 0:11:44.8
+They create a block template and that gives them some idea
+
+0:11:44.8 --> 0:11:46.7
+of what the most relevant transactions are.
+
+0:11:46.7 --> 0:11:48.9
+They put that in their mempool copy and then they ask
+
+0:11:48.9 --> 0:11:50.6
+whatever is missing to the miners.
+
+0:11:52.1 --> 0:11:54.5
+So it's kind of a workaround.
+
+0:11:54.7 --> 0:11:56.9
+And with this method, they need less of a workaround.
+
+0:11:57.0 --> 0:11:59.8
+And then I recently opened a pull request that essentially
+
+0:11:59.8 --> 0:12:02.0
+would make it even less of a workaround.
+
+0:12:03.2 --> 0:12:04.6
+But we can do that incrementally.
+
+0:12:06.0 --> 0:12:06.3
+Excellent.
+
+0:12:07.3 --> 0:12:08.1
+Pretty straightforward.
+
+0:12:08.3 --> 0:12:09.2
+Makes sense to me.
+
+0:12:09.3 --> 0:12:11.5
+Merch, Gustavo, any follow-up questions?
+
+0:12:15.5 --> 0:12:20.0
+Shorz, what is the best resource for miners that are
+
+0:12:20.0 --> 0:12:22.8
+curious about Stratum v2?
+
+0:12:23.0 --> 0:12:27.7
+Like where would you point them to learn more about like
+
+0:12:27.7 --> 0:12:30.7
+how this works, what we just spoke about,
+
+0:12:30.8 --> 0:12:34.6
+but if they want to pursue Stratum v2 mining?
+
+0:12:35.6 --> 0:12:39.4
+I would say stratumprotocol.org as one word, or just Google
+
+0:12:39.4 --> 0:12:40.7
+Stratum v2.
+
+0:12:41.1 --> 0:12:42.6
+I think it'll pop up.
+
+0:12:42.7 --> 0:12:47.6
+It's got the whole spec, but it also has like get started
+
+0:12:47.6 --> 0:12:51.1
+or like what tooling do you need to install, etc.
+
+0:12:52.0 --> 0:12:54.0
+There's been quite some interesting developments.
+
+0:12:54.3 --> 0:12:56.6
+I don't know if it's listed on this site, but I think there
+
+0:12:56.6 --> 0:12:58.1
+'s now an umbrella app as well,
+
+0:12:58.2 --> 0:13:00.4
+where if you have your own node, you can just install it
+
+0:13:00.4 --> 0:13:00.9
+that way.
+
+0:13:01.6 --> 0:13:03.2
+Some of these node in the box installations with this.
+
+0:13:03.8 --> 0:13:06.5
+I think one of the problems with Stratum v2 is that because
+
+0:13:06.5 --> 0:13:09.7
+it started from a spec with all these different roles,
+
+0:13:09.7 --> 0:13:12.2
+it's quite abstract, so it's a little difficult to wrap
+
+0:13:12.2 --> 0:13:13.2
+your head around.
+
+0:13:13.3 --> 0:13:15.9
+But there are now wizards that just tell you like, okay, do
+
+0:13:15.9 --> 0:13:16.7
+you want to solo mine?
+
+0:13:17.1 --> 0:13:19.3
+Or do you want to mine in a pool?
+
+0:13:19.6 --> 0:13:20.7
+Do you want to make your own templates?
+
+0:13:20.7 --> 0:13:23.8
+If not, and then it kind of gives you all the config files
+
+0:13:23.8 --> 0:13:25.8
+and kind of makes it work for you.
+
+0:13:27.1 --> 0:13:28.9
+But I would start at stratumprotocol.org.
+
+0:13:30.7 --> 0:13:32.7
+Anything else, Shores, before we wrap up this item?
+
+0:13:34.8 --> 0:13:35.9
+No, that's all I got.
+
+0:13:37.0 --> 0:13:37.7
+Okay, great.
+
+0:13:38.1 --> 0:13:39.1
+Thanks for joining us today.
+
+0:13:39.2 --> 0:13:41.6
+You're welcome to hang on for some other newsletter
+
+0:13:41.6 --> 0:13:42.2
+discussion,
+
+0:13:42.3 --> 0:13:44.3
+or we understand if you have things you need to do.
+
+0:13:45.5 --> 0:13:46.3
+Yes, thank you.
+
+0:13:48.7 --> 0:13:50.7
+We're going to jump back up to the news section.
+
+0:13:51.4 --> 0:13:55.5
+One item this week titled, Using Fountain Codes for IBD.
+
+0:13:57.1 --> 0:14:01.8
+This is a news item based on Lucas' post to Delving Bitcoin
+
+0:14:01.8 --> 0:14:02.3
+.
+
+0:14:03.2 --> 0:14:06.6
+Lucas was unable to join us, so we're going to do our best
+
+0:14:06.6 --> 0:14:09.3
+in sort of translating what the idea is here.
+
+0:14:10.6 --> 0:14:13.6
+Maybe we can outline a bit about what this research is
+
+0:14:13.6 --> 0:14:14.5
+getting at.
+
+0:14:15.2 --> 0:14:19.5
+So obviously you have this full blockchain, several hundred
+
+0:14:19.5 --> 0:14:20.5
+gigabytes,
+
+0:14:21.3 --> 0:14:25.6
+and keeping a full copy is something that not every node
+
+0:14:25.6 --> 0:14:27.9
+runner wants to or can do.
+
+0:14:28.0 --> 0:14:31.0
+So many users run pruned nodes, which validate everything
+
+0:14:31.0 --> 0:14:32.8
+but throw away those old blocks.
+
+0:14:34.3 --> 0:14:37.6
+Obviously then a pruned node can't help other nodes sync
+
+0:14:37.6 --> 0:14:39.7
+because it doesn't have those old blocks to serve.
+
+0:14:39.9 --> 0:14:44.9
+So Lucas, who I believe was doing a Vintium fellowship, did
+
+0:14:44.9 --> 0:14:49.5
+some research with a professor down in Brazil.
+
+0:14:50.4 --> 0:14:53.4
+And I think the original idea was from roast beef, actually
+
+0:14:53.4 --> 0:14:56.7
+, from the Lightning ecosystem, but also BTCD.
+
+0:14:57.9 --> 0:15:00.4
+And he posted his research on using these things called
+
+0:15:00.4 --> 0:15:01.5
+fountain codes
+
+0:15:01.5 --> 0:15:07.2
+to let prune nodes also contribute to full IBD of other
+
+0:15:07.2 --> 0:15:08.0
+nodes
+
+0:15:08.0 --> 0:15:11.0
+with only a small storage overhead.
+
+0:15:11.5 --> 0:15:18.6
+So I think Lucas uses this metaphor of like droplets.
+
+0:15:19.4 --> 0:15:22.4
+And so you have these little droplets that would be put
+
+0:15:22.4 --> 0:15:23.9
+onto pruned nodes.
+
+0:15:24.2 --> 0:15:29.2
+And then when someone is wanting to sync doing full IBD,
+
+0:15:29.2 --> 0:15:32.6
+the analogy here is you get all of these droplets or you
+
+0:15:32.6 --> 0:15:34.8
+connect to many nodes and get many little droplets.
+
+0:15:35.2 --> 0:15:38.2
+You are then a bucket node collecting all these droplets.
+
+0:15:38.8 --> 0:15:43.1
+And that if you get enough of these, you can actually do a
+
+0:15:43.1 --> 0:15:46.4
+full sync, even though all of the different peers you're
+
+0:15:46.4 --> 0:15:50.1
+connecting to might not have a full copy of the blockchain,
+
+0:15:50.1 --> 0:15:51.3
+which is interesting.
+
+0:15:52.3 --> 0:15:53.5
+Maybe I'll pause there.
+
+0:15:53.5 --> 0:15:56.2
+I know there's some technicals we can get into with how
+
+0:15:56.2 --> 0:15:57.0
+that works.
+
+0:15:57.6 --> 0:15:59.2
+Rich, did you get a chance to look at this proposal?
+
+0:15:59.8 --> 0:16:01.3
+Yeah, I did look at it briefly.
+
+0:16:02.6 --> 0:16:06.0
+So my understanding is that it would require pruned nodes
+
+0:16:06.0 --> 0:16:09.7
+that participate in this service to keep a little more
+
+0:16:09.7 --> 0:16:11.6
+storage than usual.
+
+0:16:12.3 --> 0:16:17.3
+But they would essentially take a minuscule cross section
+
+0:16:17.3 --> 0:16:19.8
+of various block heights.
+
+0:16:19.8 --> 0:16:25.1
+And then when you want to sync, you would reassemble it
+
+0:16:25.1 --> 0:16:31.0
+from all these cross sections or droplets that people serve
+
+0:16:31.0 --> 0:16:31.5
+you.
+
+0:16:32.8 --> 0:16:37.2
+I think that it got quite a bit of questions and pushback
+
+0:16:37.2 --> 0:16:38.5
+in the thread.
+
+0:16:39.1 --> 0:16:43.5
+So some people were concerned that having a specific set of
+
+0:16:43.5 --> 0:16:47.6
+droplets, and especially if that's individual, because you
+
+0:16:47.6 --> 0:16:51.8
+randomly pick parts of every height, would be a perfect
+
+0:16:51.8 --> 0:16:55.3
+fingerprint to re-identify nodes when they change their IP
+
+0:16:55.3 --> 0:16:56.0
+address.
+
+0:16:56.3 --> 0:16:59.8
+The other one is that it would be introducing a bunch of
+
+0:16:59.8 --> 0:17:03.5
+complicated logic to reassemble and to make sure that you
+
+0:17:03.5 --> 0:17:06.9
+have enough of these droplets to get them from way more
+
+0:17:06.9 --> 0:17:12.0
+peers than you would usually need to IBD and probably would
+
+0:17:12.0 --> 0:17:17.8
+make the IBD slower and more complicated code.
+
+0:17:21.2 --> 0:17:25.0
+So the upside would be, of course, that pruned nodes would
+
+0:17:25.0 --> 0:17:29.0
+have a very easy way of contributing something to IBD.
+
+0:17:29.7 --> 0:17:33.2
+But if there are nodes that have the entire blockchain on
+
+0:17:33.2 --> 0:17:37.2
+hand, they would still be much more efficient.
+
+0:17:39.3 --> 0:17:47.5
+One commenter also was concerned that the droplet situation
+
+0:17:47.5 --> 0:17:54.0
+would make it more difficult if there were some adversarial
+
+0:17:54.0 --> 0:17:58.8
+behavior where people feed you wrong droplets and to
+
+0:17:58.8 --> 0:18:05.8
+identify which ones were incorrect and to ban those peers.
+
+0:18:05.8 --> 0:18:10.4
+So I think it's interesting to talk about I'm not entirely
+
+0:18:10.4 --> 0:18:12.2
+sold at this point.
+
+0:18:15.2 --> 0:18:17.0
+Yeah, Murch, you touched on some of the concerns raised
+
+0:18:17.0 --> 0:18:19.4
+during the discussion.
+
+0:18:19.9 --> 0:18:21.3
+You need a lot of peers.
+
+0:18:21.7 --> 0:18:23.3
+IBD would be slower.
+
+0:18:23.4 --> 0:18:27.0
+There's fingerprinting risk and also potentially increased
+
+0:18:27.0 --> 0:18:29.3
+denial of service attack surface.
+
+0:18:32.2 --> 0:18:36.4
+You mentioned also potentially malicious nodes.
+
+0:18:36.9 --> 0:18:40.2
+I think that Lucas outlines the different nodes in this
+
+0:18:40.2 --> 0:18:44.4
+architecture as there would be the droplet nodes, which are
+
+0:18:44.4 --> 0:18:47.1
+ones that have validated the chain and they're storing
+
+0:18:47.1 --> 0:18:49.9
+headers and a handful of droplets for each sort of epoch,
+
+0:18:49.9 --> 0:18:52.4
+as he calls them, which is, I think, a collection of a
+
+0:18:52.4 --> 0:18:53.7
+thousand blocks.
+
+0:18:54.7 --> 0:18:57.6
+So those would essentially be the prune nodes.
+
+0:18:57.6 --> 0:18:59.7
+There'd be the bucket nodes, the ones that are bootstra
+
+0:18:59.7 --> 0:19:00.2
+pping.
+
+0:19:00.7 --> 0:19:05.0
+And then these potentially malicious nodes would be what he
+
+0:19:05.0 --> 0:19:09.4
+calls murky nodes, potentially serving corrupted murky
+
+0:19:09.4 --> 0:19:13.0
+droplets to further this droplet analogy.
+
+0:19:15.2 --> 0:19:17.1
+Yeah, I mean, it's an interesting idea.
+
+0:19:17.1 --> 0:19:22.8
+Yet another approach to IBD.
+
+0:19:24.2 --> 0:19:26.2
+A lot of those being discussed recently.
+
+0:19:27.7 --> 0:19:30.0
+Maybe if there's nothing else, we can outline some of the
+
+0:19:30.0 --> 0:19:33.6
+next steps, at least that Lucas saw, which was, it sounds
+
+0:19:33.6 --> 0:19:37.1
+like he's going to be building a proof of concept in the B
+
+0:19:37.1 --> 0:19:38.9
+TCD node implementation.
+
+0:19:39.6 --> 0:19:44.0
+And potentially also then have a working protocol spec and
+
+0:19:44.0 --> 0:19:46.1
+BIP as next steps as well.
+
+0:19:47.3 --> 0:19:51.3
+Anything else we missed on this news item merge, Gustavo?
+
+0:19:51.7 --> 0:19:51.9
+Shars?
+
+0:19:52.3 --> 0:19:53.9
+I think there was a little...
+
+0:19:53.9 --> 0:19:54.7
+Shars, go ahead.
+
+0:19:56.2 --> 0:19:58.7
+Yeah, so as you pointed out, it slows down IBD compared to
+
+0:19:58.7 --> 0:20:02.3
+the ideal situation of having nodes that just have the
+
+0:20:02.3 --> 0:20:03.9
+whole blockchain.
+
+0:20:04.4 --> 0:20:07.2
+But I guess in the longer run, this kind of stuff will be
+
+0:20:07.2 --> 0:20:10.1
+more useful because if there simply aren't that many nodes
+
+0:20:10.1 --> 0:20:13.4
+that have the full blockchain, then, you know, the best
+
+0:20:13.4 --> 0:20:16.3
+thing you've got is not getting the blockchain.
+
+0:20:16.5 --> 0:20:18.9
+So then it's, you know, that would be your comparison.
+
+0:20:19.7 --> 0:20:22.0
+But I think right now we're nowhere near being short on
+
+0:20:22.0 --> 0:20:22.4
+that.
+
+0:20:23.6 --> 0:20:25.9
+And in principle, you know, as long as you get the headers
+
+0:20:25.9 --> 0:20:28.2
+from a trusted source, I guess you can just get the blocks
+
+0:20:28.2 --> 0:20:30.4
+from Amazon because you know what the hash is.
+
+0:20:31.5 --> 0:20:33.5
+So it could be one of those things that's interesting but
+
+0:20:33.5 --> 0:20:34.4
+premature.
+
+0:20:36.7 --> 0:20:37.6
+Pretty much that.
+
+0:20:37.8 --> 0:20:42.7
+So if you already have the header chain, you could BitTor
+
+0:20:42.7 --> 0:20:46.6
+rent blockchain or something, you know.
+
+0:20:47.3 --> 0:20:50.8
+So while it, of course, sucks if you have to have two
+
+0:20:50.8 --> 0:20:54.4
+pieces of software to achieve one thing,
+
+0:20:54.4 --> 0:20:59.8
+I don't know if currently there's enough demand or need to
+
+0:20:59.8 --> 0:21:05.6
+put this complicated technology into Bitcoin directly.
+
+0:21:06.9 --> 0:21:12.4
+Yeah, currently, I think I was going to look it up on Bitn
+
+0:21:12.4 --> 0:21:13.5
+odes.
+
+0:21:16.1 --> 0:21:21.7
+We currently have 24,000, no, 21,000 nodes that serve the
+
+0:21:21.7 --> 0:21:23.3
+entire blockchain.
+
+0:21:23.8 --> 0:21:27.3
+So presumably that's kind of enough right now.
+
+0:21:30.3 --> 0:21:32.6
+Bitcoin core developer saying you should get your blocks
+
+0:21:32.6 --> 0:21:34.1
+from Amazon.
+
+0:21:34.5 --> 0:21:36.4
+That'll be the headline out of this one.
+
+0:21:36.6 --> 0:21:37.0
+Thanks, Shores.
+
+0:21:38.1 --> 0:21:38.9
+You are welcome.
+
+0:21:39.5 --> 0:21:42.8
+Yeah, well, I mean, that is the thing.
+
+0:21:42.8 --> 0:21:47.8
+You have cryptographic proof via the header chain what
+
+0:21:47.8 --> 0:21:51.0
+exactly the content is in the blockchain byte by byte
+
+0:21:51.0 --> 0:21:55.5
+because the block headers commit to the entire chain
+
+0:21:55.5 --> 0:21:56.5
+content,
+
+0:21:57.2 --> 0:21:59.6
+especially once you have the Coinbase transaction that also
+
+0:21:59.6 --> 0:22:01.2
+commits to the witnesses.
+
+0:22:02.4 --> 0:22:06.6
+So, yeah, you still need to validate the data.
+
+0:22:06.7 --> 0:22:09.5
+But where you get the data, the worst people can do is that
+
+0:22:09.5 --> 0:22:11.0
+they waste your bandwidth.
+
+0:22:11.7 --> 0:22:16.0
+And if you do validate it and run the right software,
+
+0:22:17.1 --> 0:22:21.1
+if you get your Bitcoin node somewhere strange, then all
+
+0:22:21.1 --> 0:22:22.5
+bets are off, of course.
+
+0:22:25.6 --> 0:22:28.0
+I think we can jump to the releases and release candidates
+
+0:22:28.0 --> 0:22:29.2
+segment.
+
+0:22:29.4 --> 0:22:31.2
+We have two this week.
+
+0:22:31.7 --> 0:22:34.1
+And we also have Gustavo back.
+
+0:22:34.5 --> 0:22:35.4
+Welcome back, Gustavo.
+
+0:22:36.2 --> 0:22:36.9
+Hey, guys.
+
+0:22:37.0 --> 0:22:38.3
+Thank you for the intro.
+
+0:22:38.9 --> 0:22:39.3
+Yes.
+
+0:22:39.3 --> 0:22:41.1
+So, this week we have two releases.
+
+0:22:42.0 --> 0:22:45.5
+However, ever since we published this newsletter, two new
+
+0:22:45.5 --> 0:22:48.8
+versions of Bitcoin Core have also been released,
+
+0:22:49.1 --> 0:22:51.8
+which are similar maintenance releases, which we'll cover
+
+0:22:51.8 --> 0:22:52.8
+from next week.
+
+0:22:53.4 --> 0:22:56.3
+But let's talk about version 31.1.
+
+0:22:56.3 --> 0:23:00.6
+This one is a maintenance release that mostly comes with a
+
+0:23:00.6 --> 0:23:04.4
+fix related to the new private broadcast feature.
+
+0:23:04.9 --> 0:23:09.3
+So, as we covered in Newsletter 409, there was a specific
+
+0:23:09.3 --> 0:23:13.6
+bug edge case where if you were using private broadcast
+
+0:23:13.6 --> 0:23:20.1
+and you had an issue with your V2 transport or version 2
+
+0:23:20.1 --> 0:23:26.0
+peer-to-peer protocol transport, also known as BIP324,
+
+0:23:27.6 --> 0:23:32.0
+it would, unfortunately, it would abandon the private
+
+0:23:32.0 --> 0:23:35.8
+connection and broadcast through ClearNet.
+
+0:23:37.1 --> 0:23:42.8
+So, now, the retry could forget the private broadcast proxy
+
+0:23:42.8 --> 0:23:47.5
+and make a direct IPv4 or IPv6 connection.
+
+0:23:47.7 --> 0:23:53.0
+So, now, if it fails to V2 transport, it will retry on V1
+
+0:23:53.0 --> 0:23:55.2
+transporting as well,
+
+0:23:55.3 --> 0:23:59.7
+but it won't forget the proxy override that private
+
+0:23:59.7 --> 0:24:00.5
+broadcast sets.
+
+0:24:00.9 --> 0:24:04.7
+And that's the main fix part of 31.1, but there are also
+
+0:24:04.7 --> 0:24:05.7
+other fixes.
+
+0:24:06.4 --> 0:24:10.9
+Another one that is a huge takeaway is that chain-based
+
+0:24:10.9 --> 0:24:13.3
+database compaction.
+
+0:24:13.3 --> 0:24:17.6
+So, just Bitcoin Core could randomly start making some
+
+0:24:17.6 --> 0:24:19.5
+chain state changes.
+
+0:24:19.9 --> 0:24:20.3
+Yes, Merge?
+
+0:24:21.3 --> 0:24:27.2
+So, we recently introduced that the UTXO database gets
+
+0:24:27.2 --> 0:24:33.8
+flushed to disk once an hour instead of every 24 hours.
+
+0:24:33.9 --> 0:24:36.3
+So, during IBD, it'll flush more often.
+
+0:24:36.5 --> 0:24:40.9
+Usually, when the UTXO database runs full, it will flush
+
+0:24:40.9 --> 0:24:42.4
+all the entries to disk
+
+0:24:42.4 --> 0:24:51.7
+and would only do it every 24 hours if it didn't run full.
+
+0:24:52.3 --> 0:24:55.8
+So, if your node crashed, you might lose progress on
+
+0:24:55.8 --> 0:24:59.7
+processing the blockchain of up to 24 hours
+
+0:24:59.7 --> 0:25:03.1
+where your UTXO would be dirty and you would have to repro
+
+0:25:03.1 --> 0:25:05.9
+cess those roughly maybe 140 blocks.
+
+0:25:06.9 --> 0:25:13.2
+So, we recently introduced, I think it was in 29, maybe 30,
+
+0:25:13.2 --> 0:25:17.7
+that instead of flushing every 24 hours,
+
+0:25:17.7 --> 0:25:23.2
+we flush every hour at the latest, but we keep the UTXO
+
+0:25:23.2 --> 0:25:25.0
+database hot.
+
+0:25:25.6 --> 0:25:30.0
+So, instead of writing everything to the disk and emptying
+
+0:25:30.0 --> 0:25:31.8
+out the UTXO database,
+
+0:25:32.2 --> 0:25:38.6
+we would keep all the non-dirty UTXOs in the database
+
+0:25:38.6 --> 0:25:41.5
+unless it was full.
+
+0:25:41.8 --> 0:25:45.3
+If it's full, we still flush, but while it's just running
+
+0:25:45.3 --> 0:25:46.2
+every hour,
+
+0:25:46.4 --> 0:25:51.7
+we would only write the dirty UTXOs to disk and keep the,
+
+0:25:51.7 --> 0:25:54.0
+well, we would write all of them,
+
+0:25:54.2 --> 0:25:58.1
+but keep the ones that are still relevant hot.
+
+0:25:58.5 --> 0:26:02.9
+So, this means that you don't start overfilling your UTXO
+
+0:26:02.9 --> 0:26:03.9
+database in memory
+
+0:26:03.9 --> 0:26:08.4
+and you don't lose as much progress if your node crashes
+
+0:26:08.4 --> 0:26:09.9
+unexpectedly.
+
+0:26:10.9 --> 0:26:17.5
+The thing is that previously, so when you write this data
+
+0:26:17.5 --> 0:26:19.4
+to level DB,
+
+0:26:19.8 --> 0:26:22.6
+which is how we store the UTXO set on disk,
+
+0:26:23.2 --> 0:26:27.8
+we would sort of defragment the level DB.
+
+0:26:28.9 --> 0:26:32.7
+And previously, that would happen once per day at most or
+
+0:26:32.7 --> 0:26:34.5
+even more seldom.
+
+0:26:34.8 --> 0:26:39.8
+I don't exactly know how often, but now with the flush
+
+0:26:39.8 --> 0:26:41.7
+every hour,
+
+0:26:42.0 --> 0:26:47.4
+it would re-defragment the level DB much more often.
+
+0:26:48.2 --> 0:26:52.6
+And that created a significant churn on disk where it would
+
+0:26:52.6 --> 0:26:53.9
+just rewrite large portions
+
+0:26:53.9 --> 0:26:56.1
+of the UTXO set on disk.
+
+0:26:56.4 --> 0:26:58.7
+So, that was definitely not intended.
+
+0:26:58.7 --> 0:27:04.2
+Some people reported that they saw a lot more disk IO since
+
+0:27:04.2 --> 0:27:07.1
+this change that was tracked down.
+
+0:27:07.6 --> 0:27:12.3
+And now in 31.1, and I think also the upcoming release,
+
+0:27:12.5 --> 0:27:15.5
+or the releases that are out that we will cover next week,
+
+0:27:16.1 --> 0:27:21.8
+the 30.3 and 29.4 branches also have these backports.
+
+0:27:22.5 --> 0:27:30.5
+So, the chain state compaction runs much more seldomly now.
+
+0:27:30.6 --> 0:27:33.7
+I think it might have been turned off completely in some
+
+0:27:33.7 --> 0:27:34.3
+cases.
+
+0:27:35.9 --> 0:27:38.7
+Sorry, I should have read more into this.
+
+0:27:38.8 --> 0:27:45.2
+But the main takeaway is that the chain state compaction, I
+
+0:27:45.2 --> 0:27:45.5
+think,
+
+0:27:45.5 --> 0:27:49.3
+runs once after IBD and then runs less often,
+
+0:27:49.3 --> 0:27:53.7
+and especially it doesn't write the UTXO set to disk fresh
+
+0:27:53.7 --> 0:27:57.1
+every time it flushes anymore.
+
+0:27:58.9 --> 0:27:59.3
+Yes.
+
+0:27:59.4 --> 0:28:02.7
+And I think also it's important to specify that there is
+
+0:28:02.7 --> 0:28:05.1
+some intentional background compaction
+
+0:28:05.1 --> 0:28:07.6
+that is added in this item.
+
+0:28:07.6 --> 0:28:12.6
+So, instead of having unpredictable disk activity that was
+
+0:28:12.6 --> 0:28:13.9
+a bit random,
+
+0:28:14.1 --> 0:28:17.6
+there's now more infrequent, less frequent intentional
+
+0:28:17.6 --> 0:28:19.1
+background compaction.
+
+0:28:19.3 --> 0:28:21.7
+So, your database still gets cleaned up.
+
+0:28:22.7 --> 0:28:25.7
+And yeah, so these are the main two items for the version
+
+0:28:25.7 --> 0:28:27.0
+31.1,
+
+0:28:27.1 --> 0:28:30.6
+but it also has other fixes related to wallet migration.
+
+0:28:31.0 --> 0:28:33.9
+In previous maintenance releases, we covered a bunch of
+
+0:28:33.9 --> 0:28:36.0
+issues related to wallet migration
+
+0:28:36.0 --> 0:28:37.8
+from legacy to descriptor wallet.
+
+0:28:37.9 --> 0:28:42.8
+So, a final small fix was also included in this release
+
+0:28:42.8 --> 0:28:46.0
+and other small things as well.
+
+0:28:46.1 --> 0:28:47.9
+You can check the release notes for more details.
+
+0:28:49.5 --> 0:28:54.2
+Next is LND version 20.2 beta.
+
+0:28:54.2 --> 0:28:56.7
+This is a maintenance release of LND.
+
+0:28:59.4 --> 0:29:01.7
+So, it has a few bug fixes.
+
+0:29:01.9 --> 0:29:05.7
+The first one is something called a DNS fallback panic.
+
+0:29:06.2 --> 0:29:12.9
+So, when LND is looking for peers at setup,
+
+0:29:13.6 --> 0:29:18.2
+it will most likely use a DNS seeder for that.
+
+0:29:18.7 --> 0:29:24.1
+And it used to interpret, it used to, when obtaining DNS
+
+0:29:24.1 --> 0:29:24.9
+records,
+
+0:29:25.5 --> 0:29:30.2
+if a DNS record was missing, an SRV or service record,
+
+0:29:30.8 --> 0:29:35.4
+at first it would consider other types of records as a
+
+0:29:35.4 --> 0:29:36.8
+service record.
+
+0:29:37.1 --> 0:29:40.5
+And it would accept it to then later fail it
+
+0:29:40.5 --> 0:29:45.0
+because it would then realize that it was another type of
+
+0:29:45.0 --> 0:29:45.6
+record,
+
+0:29:45.7 --> 0:29:47.8
+such as an A record or a CNAME record.
+
+0:29:48.6 --> 0:29:51.5
+So, now during peer discovery,
+
+0:29:52.2 --> 0:29:55.8
+LND doesn't assume that every DNS answer is a service
+
+0:29:55.8 --> 0:29:56.8
+record.
+
+0:29:57.3 --> 0:30:00.7
+It simply validates the DNS record instead of trusting its
+
+0:30:00.7 --> 0:30:01.2
+type.
+
+0:30:02.2 --> 0:30:05.9
+There's also an issue related to the interceptor.
+
+0:30:06.6 --> 0:30:13.0
+So, an LND user can optionally set up an HTLC forward
+
+0:30:13.0 --> 0:30:14.5
+interceptor.
+
+0:30:15.3 --> 0:30:17.3
+And there was also an issue related to that.
+
+0:30:17.4 --> 0:30:18.4
+I don't know all the details.
+
+0:30:19.0 --> 0:30:20.4
+But if you were using that,
+
+0:30:20.6 --> 0:30:22.7
+probably worth taking a closer look.
+
+0:30:23.6 --> 0:30:27.1
+And finally, last week we covered in newsletter 412
+
+0:30:27.1 --> 0:30:32.9
+that LND had tightened the validation of the CLTV expiry of
+
+0:30:32.9 --> 0:30:34.6
+Final Hub HTLCs.
+
+0:30:36.2 --> 0:30:39.7
+So, now that is also part of this maintenance release.
+
+0:30:41.9 --> 0:30:44.1
+That is for the release section.
+
+0:30:44.2 --> 0:30:47.1
+And now we move on to the notable code and documentation
+
+0:30:47.1 --> 0:30:47.8
+section.
+
+0:30:48.2 --> 0:30:51.6
+So, this week we have three items from Bitcoin Core
+
+0:30:51.6 --> 0:30:56.9
+and one from three Lightning implementations,
+
+0:30:57.0 --> 0:30:58.6
+Core Lightning, Clare, and LND.
+
+0:30:59.3 --> 0:31:00.7
+So, in Bitcoin Core,
+
+0:31:01.1 --> 0:31:03.8
+at the beginning of the episode,
+
+0:31:04.0 --> 0:31:06.5
+we discussed the third item,
+
+0:31:06.6 --> 0:31:09.2
+which is related to the mining IPC interface.
+
+0:31:09.8 --> 0:31:11.8
+But there are two other important items.
+
+0:31:12.0 --> 0:31:14.4
+So, first, 32489
+
+0:31:14.4 --> 0:31:19.1
+adds a new RPC called Export Watch Only Wallet,
+
+0:31:19.8 --> 0:31:21.4
+which it allows you to,
+
+0:31:21.6 --> 0:31:22.9
+through an RPC call,
+
+0:31:23.0 --> 0:31:26.1
+to export a watch-only version of your wallet,
+
+0:31:26.7 --> 0:31:30.6
+ensuring that it only exports public key material
+
+0:31:30.6 --> 0:31:33.6
+and it doesn't export any private key material,
+
+0:31:34.1 --> 0:31:36.4
+but also it includes your transactions,
+
+0:31:37.2 --> 0:31:37.9
+your labels,
+
+0:31:38.0 --> 0:31:40.0
+and all your other metadata.
+
+0:31:40.9 --> 0:31:43.5
+Previously, you would have to export,
+
+0:31:44.2 --> 0:31:47.2
+to manually export your public descriptions,
+
+0:31:47.6 --> 0:31:48.2
+descriptors,
+
+0:31:48.4 --> 0:31:50.4
+and then when you would import them
+
+0:31:50.4 --> 0:31:53.2
+into another Bitcoin Core node or wallet,
+
+0:31:53.4 --> 0:31:56.6
+you would have to later manually construct such a wallet
+
+0:31:56.6 --> 0:31:58.6
+by importing those public descriptors.
+
+0:31:59.2 --> 0:32:01.9
+So, this allows you to easily export
+
+0:32:01.9 --> 0:32:05.1
+a watch-only version of the descriptor wallet
+
+0:32:05.1 --> 0:32:08.1
+to then use and load onto another node.
+
+0:32:08.5 --> 0:32:10.2
+If you would like to sign
+
+0:32:10.2 --> 0:32:13.8
+with ergapped hardware wallets,
+
+0:32:13.9 --> 0:32:15.3
+with external keys,
+
+0:32:15.8 --> 0:32:16.8
+you could use that.
+
+0:32:17.0 --> 0:32:18.3
+You could use that well.
+
+0:32:18.6 --> 0:32:19.6
+Yes, Shorts?
+
+0:32:20.8 --> 0:32:21.4
+Yeah.
+
+0:32:21.5 --> 0:32:25.0
+So, there's a tutorial text file
+
+0:32:25.0 --> 0:32:26.3
+inside the Bitcoin Core repo
+
+0:32:26.3 --> 0:32:28.4
+called multisig-tutorial.md
+
+0:32:28.4 --> 0:32:29.1
+or something like that.
+
+0:32:29.7 --> 0:32:32.4
+And it basically takes you all the way through
+
+0:32:32.4 --> 0:32:33.9
+how to set up a multisig wallet.
+
+0:32:34.2 --> 0:32:35.4
+I think it uses SIGNET,
+
+0:32:35.5 --> 0:32:36.6
+so you can just try it out
+
+0:32:36.6 --> 0:32:37.6
+without losing your coins.
+
+0:32:38.3 --> 0:32:40.0
+And there's a bunch of really awkward steps
+
+0:32:40.0 --> 0:32:41.5
+in that tutorial
+
+0:32:41.5 --> 0:32:43.9
+where you have to print all the descriptors
+
+0:32:43.9 --> 0:32:45.2
+and then write a bash script
+
+0:32:45.2 --> 0:32:46.3
+that imports them again.
+
+0:32:46.6 --> 0:32:47.5
+It's quite silly.
+
+0:32:48.2 --> 0:32:50.1
+And every time pull requests like this come in,
+
+0:32:50.2 --> 0:32:52.0
+that tutorial just gets less awkward.
+
+0:32:52.3 --> 0:32:54.3
+So, this pull request,
+
+0:32:54.5 --> 0:32:55.2
+if you look at it,
+
+0:32:55.4 --> 0:32:57.5
+you'll also see the tutorial getting easier.
+
+0:32:57.7 --> 0:32:59.5
+So, I would suggest trying the tutorial.
+
+0:33:01.9 --> 0:33:04.0
+Thank you so much for that extra context.
+
+0:33:05.2 --> 0:33:05.9
+Yeah, basically,
+
+0:33:06.2 --> 0:33:10.1
+if you have a wallet with private key material,
+
+0:33:10.6 --> 0:33:12.3
+there was just no good way
+
+0:33:12.3 --> 0:33:16.4
+of producing the public version of that
+
+0:33:16.4 --> 0:33:18.3
+that removes the private key material.
+
+0:33:18.6 --> 0:33:21.4
+You basically had to export the descriptor yourself.
+
+0:33:21.6 --> 0:33:24.5
+You had to then strip the private key material.
+
+0:33:24.9 --> 0:33:26.7
+I think there might have been a flag
+
+0:33:26.7 --> 0:33:28.9
+that you could have the descriptor
+
+0:33:28.9 --> 0:33:30.7
+without private key material.
+
+0:33:30.9 --> 0:33:32.3
+Yeah, you can render the descriptors
+
+0:33:32.3 --> 0:33:33.8
+without private keys.
+
+0:33:34.0 --> 0:33:35.2
+It does that by default.
+
+0:33:35.3 --> 0:33:36.2
+It just shows the Xpubs.
+
+0:33:36.6 --> 0:33:38.5
+But you have to then export the descriptors
+
+0:33:38.5 --> 0:33:39.6
+and then import them again,
+
+0:33:39.7 --> 0:33:40.6
+which is silly.
+
+0:33:41.0 --> 0:33:41.3
+Right.
+
+0:33:41.8 --> 0:33:43.2
+And I think import descriptors
+
+0:33:43.2 --> 0:33:44.4
+are fairly new, too.
+
+0:33:46.3 --> 0:33:48.5
+Well, if you consider 2019 new.
+
+0:33:49.4 --> 0:33:49.6
+Really?
+
+0:33:49.9 --> 0:33:51.3
+Import descriptors is actually older
+
+0:33:51.3 --> 0:33:52.8
+than the descriptor wallets themselves.
+
+0:33:53.9 --> 0:33:54.8
+Okay, I missed.
+
+0:33:54.9 --> 0:33:55.6
+Miss remember.
+
+0:33:55.7 --> 0:33:56.6
+Thank you for the correction.
+
+0:33:59.3 --> 0:33:59.7
+Awesome.
+
+0:33:59.9 --> 0:34:04.0
+We move forward with the next item, 32.606.
+
+0:34:04.6 --> 0:34:06.3
+So here, the implementation
+
+0:34:06.3 --> 0:34:09.8
+of the compact block relay protocol is updated
+
+0:34:09.8 --> 0:34:12.6
+so that Bitcoin Core ignores
+
+0:34:12.6 --> 0:34:15.2
+compact block messages received
+
+0:34:15.2 --> 0:34:17.5
+from peers in three different scenarios.
+
+0:34:17.5 --> 0:34:19.8
+So basically,
+
+0:34:19.9 --> 0:34:22.5
+the compact block relay protocol works
+
+0:34:22.5 --> 0:34:24.5
+that first peers have to negotiate
+
+0:34:24.5 --> 0:34:26.3
+with a message,
+
+0:34:26.5 --> 0:34:27.8
+send compact block.
+
+0:34:28.1 --> 0:34:30.3
+And that message can either
+
+0:34:30.3 --> 0:34:32.4
+make peers agree
+
+0:34:32.4 --> 0:34:37.3
+to send compact blocks
+
+0:34:37.3 --> 0:34:39.0
+unannounced or announced.
+
+0:34:39.2 --> 0:34:39.2
+Right.
+
+0:34:39.3 --> 0:34:42.1
+So a peer could request a compact block
+
+0:34:42.1 --> 0:34:45.3
+in the mode zero, let's say,
+
+0:34:45.4 --> 0:34:46.7
+and in the mode one,
+
+0:34:47.7 --> 0:34:48.4
+a peer,
+
+0:34:48.6 --> 0:34:50.3
+you're basically signaling to a peer
+
+0:34:50.3 --> 0:34:52.3
+that he can send you compact blocks
+
+0:34:52.3 --> 0:34:53.4
+unannounced.
+
+0:34:54.1 --> 0:34:55.2
+And basically,
+
+0:34:55.2 --> 0:34:56.7
+what this item does
+
+0:34:56.7 --> 0:34:59.1
+is that it updates the protocol
+
+0:34:59.1 --> 0:35:01.2
+to first say that
+
+0:35:01.2 --> 0:35:03.1
+you can ignore message,
+
+0:35:03.1 --> 0:35:05.8
+you can ignore messages from peers
+
+0:35:05.8 --> 0:35:08.5
+that have not negotiated support at all.
+
+0:35:08.9 --> 0:35:12.0
+Or even if you request it,
+
+0:35:12.3 --> 0:35:14.8
+if there's no negotiation at all,
+
+0:35:14.8 --> 0:35:16.7
+you should simply ignore those messages.
+
+0:35:17.3 --> 0:35:20.4
+Or in the high bandwidth announcement mode,
+
+0:35:20.4 --> 0:35:22.4
+which is when you send a block
+
+0:35:22.4 --> 0:35:25.0
+without having a specific compact block,
+
+0:35:25.1 --> 0:35:26.9
+without having a specific request for it,
+
+0:35:27.6 --> 0:35:29.4
+you should ignore the messages
+
+0:35:29.4 --> 0:35:30.7
+if it's sent to you,
+
+0:35:31.2 --> 0:35:33.3
+if you hadn't negotiated that mode,
+
+0:35:33.8 --> 0:35:35.8
+if it's being sent to you in that way.
+
+0:35:36.0 --> 0:35:36.8
+And then also,
+
+0:35:37.2 --> 0:35:38.4
+when the local node
+
+0:35:38.4 --> 0:35:40.0
+is running blocks only mode.
+
+0:35:40.2 --> 0:35:40.5
+Yes, Birch?
+
+0:35:41.4 --> 0:35:43.3
+Sorry, let me jump in there a little bit.
+
+0:35:43.7 --> 0:35:46.0
+So there are two different ways
+
+0:35:46.0 --> 0:35:47.1
+how we transfer blocks.
+
+0:35:47.2 --> 0:35:48.8
+One is the old legacy way
+
+0:35:48.8 --> 0:35:50.3
+where you send a header
+
+0:35:50.3 --> 0:35:53.1
+or even an inventory message first
+
+0:35:53.1 --> 0:35:55.5
+and then send the entire block
+
+0:35:55.5 --> 0:35:56.7
+including transactions.
+
+0:35:57.1 --> 0:35:58.7
+That hardly gets used anymore
+
+0:35:58.7 --> 0:36:00.4
+by modern Bitcoin core nodes.
+
+0:36:01.2 --> 0:36:03.5
+And the alternative way
+
+0:36:03.5 --> 0:36:05.4
+is to send compact blocks,
+
+0:36:05.6 --> 0:36:09.4
+which are sort of a recipe
+
+0:36:09.4 --> 0:36:11.2
+or a table of contents
+
+0:36:11.2 --> 0:36:12.4
+of what's in the block.
+
+0:36:12.8 --> 0:36:15.0
+Basically, a set of instructions
+
+0:36:15.0 --> 0:36:16.6
+how to reconstruct the block
+
+0:36:16.6 --> 0:36:17.9
+from the mempool.
+
+0:36:18.8 --> 0:36:20.3
+The idea is that
+
+0:36:20.3 --> 0:36:21.9
+if your node has been online,
+
+0:36:22.3 --> 0:36:23.1
+you should have seen
+
+0:36:23.1 --> 0:36:24.9
+almost all of the transactions
+
+0:36:24.9 --> 0:36:26.7
+that made it into the latest block.
+
+0:36:27.0 --> 0:36:28.6
+And you only need to know
+
+0:36:28.6 --> 0:36:29.6
+which ones to use
+
+0:36:29.6 --> 0:36:30.4
+in what order
+
+0:36:30.4 --> 0:36:32.1
+in order to reconstruct the block.
+
+0:36:33.0 --> 0:36:36.2
+So that was introduced in 2015,
+
+0:36:36.9 --> 0:36:39.7
+is broadly adopted by now.
+
+0:36:40.3 --> 0:36:43.0
+And when nodes make
+
+0:36:43.0 --> 0:36:43.9
+a new peer-to-peer connection,
+
+0:36:44.9 --> 0:36:45.9
+they negotiate features.
+
+0:36:45.9 --> 0:36:49.1
+So the send compact feature
+
+0:36:49.1 --> 0:36:52.7
+indicates, well,
+
+0:36:52.9 --> 0:36:56.0
+having a certain version number
+
+0:36:56.0 --> 0:36:58.6
+in the version handshake
+
+0:36:58.6 --> 0:37:00.3
+tells people whether or not
+
+0:37:00.3 --> 0:37:01.5
+your node should understand
+
+0:37:01.5 --> 0:37:02.9
+the send compact message.
+
+0:37:03.3 --> 0:37:04.4
+And then whether you set
+
+0:37:04.4 --> 0:37:06.4
+zero or one in send compact
+
+0:37:06.4 --> 0:37:08.6
+indicates whether
+
+0:37:08.6 --> 0:37:11.0
+the other peer
+
+0:37:11.0 --> 0:37:12.7
+is chosen as a low bandwidth
+
+0:37:12.7 --> 0:37:14.3
+or a high bandwidth peer.
+
+0:37:14.5 --> 0:37:15.6
+High bandwidth peers
+
+0:37:15.6 --> 0:37:17.8
+are explicitly asked
+
+0:37:17.8 --> 0:37:19.0
+to forward
+
+0:37:19.0 --> 0:37:20.3
+the compact block
+
+0:37:20.3 --> 0:37:22.3
+immediately when they see it,
+
+0:37:22.4 --> 0:37:23.9
+even before validating it.
+
+0:37:24.3 --> 0:37:26.0
+Whereas low bandwidth peers
+
+0:37:26.0 --> 0:37:28.1
+would only announce
+
+0:37:28.1 --> 0:37:29.1
+a high bandwidth,
+
+0:37:29.4 --> 0:37:29.7
+sorry,
+
+0:37:29.9 --> 0:37:30.1
+a low,
+
+0:37:30.1 --> 0:37:30.8
+sorry,
+
+0:37:31.4 --> 0:37:33.0
+a compact block announcement
+
+0:37:33.0 --> 0:37:34.7
+after validating the block.
+
+0:37:35.7 --> 0:37:39.3
+And so we...
+
+0:37:39.3 --> 0:37:41.2
+It's not entirely validating, right?
+
+0:37:41.4 --> 0:37:44.3
+It's not not validating.
+
+0:37:44.3 --> 0:37:46.1
+I think it does validate something.
+
+0:37:46.3 --> 0:37:46.7
+Yeah, sure.
+
+0:37:46.8 --> 0:37:47.6
+Like it would work
+
+0:37:47.6 --> 0:37:48.9
+in the Merkle tree or something.
+
+0:37:49.5 --> 0:37:50.0
+Right, right.
+
+0:37:50.3 --> 0:37:52.0
+But it doesn't do
+
+0:37:52.0 --> 0:37:53.6
+the entire transaction validation
+
+0:37:53.6 --> 0:37:54.8
+and block validation
+
+0:37:54.8 --> 0:37:56.1
+before sending it along.
+
+0:37:56.5 --> 0:37:58.6
+So this fast tracks
+
+0:37:58.6 --> 0:38:00.1
+the block propagation.
+
+0:38:01.5 --> 0:38:04.1
+And we only as...
+
+0:38:04.1 --> 0:38:05.2
+So Bitcoin Core's
+
+0:38:05.2 --> 0:38:05.9
+default behavior
+
+0:38:05.9 --> 0:38:07.6
+is to tap
+
+0:38:07.6 --> 0:38:09.0
+three peers
+
+0:38:09.0 --> 0:38:10.4
+as high bandwidth peers.
+
+0:38:10.9 --> 0:38:12.5
+So these high bandwidth peers
+
+0:38:12.5 --> 0:38:13.3
+would be like
+
+0:38:13.3 --> 0:38:14.5
+the ones that
+
+0:38:14.5 --> 0:38:15.3
+sent them blocks
+
+0:38:15.3 --> 0:38:16.7
+early previously.
+
+0:38:16.9 --> 0:38:18.0
+Maybe the first ones
+
+0:38:18.0 --> 0:38:19.1
+to announce blocks to them.
+
+0:38:20.0 --> 0:38:21.4
+The node will go like,
+
+0:38:21.5 --> 0:38:21.7
+hey,
+
+0:38:21.7 --> 0:38:22.4
+you seem like
+
+0:38:22.4 --> 0:38:23.4
+a well-connected node.
+
+0:38:23.8 --> 0:38:25.6
+Please be my high bandwidth peer
+
+0:38:25.6 --> 0:38:26.6
+and just send me
+
+0:38:26.6 --> 0:38:27.7
+compact block announcements
+
+0:38:27.7 --> 0:38:29.2
+immediately when you see them.
+
+0:38:30.2 --> 0:38:33.1
+And so what this pull request does
+
+0:38:33.1 --> 0:38:35.0
+is if a node
+
+0:38:35.0 --> 0:38:36.1
+didn't negotiate
+
+0:38:36.1 --> 0:38:37.7
+compact block filters at all,
+
+0:38:38.0 --> 0:38:38.8
+aka is running
+
+0:38:38.8 --> 0:38:40.0
+an old protocol version,
+
+0:38:40.4 --> 0:38:41.7
+but then starts sending you
+
+0:38:41.7 --> 0:38:42.5
+compact blocks,
+
+0:38:43.0 --> 0:38:44.4
+do not accept them.
+
+0:38:45.4 --> 0:38:47.5
+If a node
+
+0:38:47.5 --> 0:38:48.3
+was not selected
+
+0:38:48.3 --> 0:38:50.1
+as a high bandwidth peer,
+
+0:38:50.4 --> 0:38:51.9
+but as a low bandwidth peer
+
+0:38:51.9 --> 0:38:53.4
+and sends you a compact block
+
+0:38:53.4 --> 0:38:54.5
+without announcing it,
+
+0:38:55.1 --> 0:38:56.1
+also reject them.
+
+0:38:56.6 --> 0:38:57.6
+And if you're running
+
+0:38:57.6 --> 0:38:58.8
+in blocks only mode,
+
+0:38:59.2 --> 0:39:01.0
+reject any compact block announcements
+
+0:39:01.0 --> 0:39:03.1
+because if you're in blocks only,
+
+0:39:03.2 --> 0:39:04.3
+you don't have a mempool.
+
+0:39:04.7 --> 0:39:05.4
+Without a mempool,
+
+0:39:05.5 --> 0:39:06.4
+you can't reconstruct
+
+0:39:06.4 --> 0:39:07.6
+compact block announcements.
+
+0:39:08.0 --> 0:39:09.3
+So it doesn't make any sense
+
+0:39:09.3 --> 0:39:10.3
+to send them to you.
+
+0:39:10.9 --> 0:39:11.5
+And the idea
+
+0:39:11.5 --> 0:39:12.4
+or the motivation
+
+0:39:12.4 --> 0:39:13.5
+here is
+
+0:39:13.5 --> 0:39:14.5
+that
+
+0:39:14.5 --> 0:39:16.6
+if you send
+
+0:39:16.6 --> 0:39:18.0
+a compact block announcement,
+
+0:39:18.5 --> 0:39:19.5
+you're sending
+
+0:39:19.5 --> 0:39:20.4
+a table of contents
+
+0:39:20.4 --> 0:39:21.4
+of which transactions
+
+0:39:21.4 --> 0:39:22.3
+are in the block
+
+0:39:22.3 --> 0:39:24.1
+and the peer
+
+0:39:24.1 --> 0:39:25.4
+will ask back
+
+0:39:25.4 --> 0:39:27.1
+for the transactions
+
+0:39:27.1 --> 0:39:27.8
+they're missing.
+
+0:39:28.2 --> 0:39:29.5
+So you could attack
+
+0:39:29.5 --> 0:39:30.2
+a peer
+
+0:39:30.2 --> 0:39:31.3
+by sending
+
+0:39:31.3 --> 0:39:32.3
+a false
+
+0:39:32.3 --> 0:39:33.5
+compact block announcement
+
+0:39:33.5 --> 0:39:34.2
+that adds
+
+0:39:34.2 --> 0:39:35.1
+more short IDs
+
+0:39:35.1 --> 0:39:36.1
+for transactions
+
+0:39:36.1 --> 0:39:37.0
+that are actually
+
+0:39:37.0 --> 0:39:37.9
+not in the block
+
+0:39:37.9 --> 0:39:39.2
+and then
+
+0:39:39.2 --> 0:39:39.7
+see
+
+0:39:39.7 --> 0:39:40.5
+which
+
+0:39:40.5 --> 0:39:41.9
+of those transactions
+
+0:39:41.9 --> 0:39:42.5
+your peer
+
+0:39:42.5 --> 0:39:43.2
+asks for
+
+0:39:43.2 --> 0:39:44.1
+to learn
+
+0:39:44.1 --> 0:39:45.9
+which ones
+
+0:39:45.9 --> 0:39:46.9
+they didn't ask for
+
+0:39:46.9 --> 0:39:48.0
+because those are
+
+0:39:48.0 --> 0:39:48.3
+the ones
+
+0:39:48.3 --> 0:39:49.0
+in the mempool.
+
+0:39:49.4 --> 0:39:50.2
+This is especially
+
+0:39:50.2 --> 0:39:51.3
+dangerous for blocks
+
+0:39:51.3 --> 0:39:52.2
+only in nodes
+
+0:39:52.2 --> 0:39:52.6
+because
+
+0:39:52.6 --> 0:39:54.1
+blocks only nodes
+
+0:39:54.1 --> 0:39:55.1
+will only have
+
+0:39:55.1 --> 0:39:56.0
+their own transactions
+
+0:39:56.0 --> 0:39:56.7
+in the mempool
+
+0:39:56.7 --> 0:39:57.7
+transactions
+
+0:39:57.7 --> 0:39:58.5
+that they have
+
+0:39:58.5 --> 0:39:59.4
+announced to peers.
+
+0:39:59.7 --> 0:40:00.7
+So you could use
+
+0:40:00.7 --> 0:40:01.3
+this to
+
+0:40:01.3 --> 0:40:02.1
+glean
+
+0:40:02.1 --> 0:40:03.2
+what nodes
+
+0:40:03.2 --> 0:40:04.4
+have in their mempools
+
+0:40:04.4 --> 0:40:05.4
+and
+
+0:40:05.4 --> 0:40:06.5
+in order to make
+
+0:40:06.5 --> 0:40:07.2
+that a little more
+
+0:40:07.2 --> 0:40:07.8
+expensive
+
+0:40:07.8 --> 0:40:09.2
+we reject
+
+0:40:09.2 --> 0:40:09.9
+blocks that
+
+0:40:09.9 --> 0:40:11.1
+shouldn't be coming
+
+0:40:11.1 --> 0:40:11.3
+to
+
+0:40:11.3 --> 0:40:12.0
+sorry
+
+0:40:12.0 --> 0:40:12.8
+compact block
+
+0:40:12.8 --> 0:40:13.3
+announcements
+
+0:40:13.3 --> 0:40:14.3
+that are coming
+
+0:40:14.3 --> 0:40:14.8
+from peers
+
+0:40:14.8 --> 0:40:15.5
+where we wouldn't
+
+0:40:15.5 --> 0:40:16.1
+expect them.
+
+0:40:16.9 --> 0:40:19.6
+Perfectly explained.
+
+0:40:19.8 --> 0:40:20.4
+Thank you, Merge.
+
+0:40:21.1 --> 0:40:22.2
+Is anyone observing
+
+0:40:22.2 --> 0:40:23.1
+the network
+
+0:40:23.1 --> 0:40:24.0
+to see if
+
+0:40:24.0 --> 0:40:24.7
+such cleaning
+
+0:40:24.7 --> 0:40:25.2
+is happening?
+
+0:40:26.4 --> 0:40:27.3
+I don't think so.
+
+0:40:27.4 --> 0:40:28.1
+There was an
+
+0:40:28.1 --> 0:40:29.1
+issue
+
+0:40:29.1 --> 0:40:31.1
+so this pull request
+
+0:40:31.1 --> 0:40:31.8
+links to an issue
+
+0:40:31.8 --> 0:40:32.1
+from
+
+0:40:32.1 --> 0:40:33.1
+I think it was
+
+0:40:33.1 --> 0:40:33.8
+2015
+
+0:40:33.8 --> 0:40:35.0
+maybe originally
+
+0:40:35.0 --> 0:40:35.6
+2023
+
+0:40:35.6 --> 0:40:37.2
+and
+
+0:40:37.2 --> 0:40:38.6
+I think it's
+
+0:40:38.6 --> 0:40:39.3
+mostly a theoretical
+
+0:40:39.3 --> 0:40:40.0
+issue
+
+0:40:40.0 --> 0:40:41.0
+but
+
+0:40:41.0 --> 0:40:42.0
+I guess
+
+0:40:42.0 --> 0:40:42.7
+when we're talking
+
+0:40:42.7 --> 0:40:43.2
+about it
+
+0:40:43.2 --> 0:40:43.8
+we might give
+
+0:40:43.8 --> 0:40:44.5
+people ideas.
+
+0:40:45.6 --> 0:40:46.7
+The Bitcoin
+
+0:40:46.7 --> 0:40:47.6
+what is it
+
+0:40:47.6 --> 0:40:47.9
+the Bitcoin
+
+0:40:47.9 --> 0:40:48.3
+network
+
+0:40:48.3 --> 0:40:49.2
+open collective
+
+0:40:49.2 --> 0:40:49.9
+BNOC
+
+0:40:49.9 --> 0:40:50.5
+maybe
+
+0:40:50.5 --> 0:40:51.1
+maybe some
+
+0:40:51.1 --> 0:40:51.4
+of those
+
+0:40:51.4 --> 0:40:51.8
+folks are
+
+0:40:51.8 --> 0:40:52.3
+looking at
+
+0:40:52.3 --> 0:40:52.5
+that.
+
+0:40:53.7 --> 0:40:53.9
+Well
+
+0:40:53.9 --> 0:40:54.6
+hopefully
+
+0:40:54.6 --> 0:40:55.1
+they're not
+
+0:40:55.1 --> 0:40:55.7
+attacking the
+
+0:40:55.7 --> 0:40:56.0
+network
+
+0:40:56.0 --> 0:40:56.8
+just monitoring
+
+0:40:56.8 --> 0:40:57.1
+it.
+
+0:40:58.5 --> 0:40:58.7
+I mean
+
+0:40:58.7 --> 0:40:59.0
+I guess
+
+0:40:59.0 --> 0:40:59.4
+there's not
+
+0:40:59.4 --> 0:40:59.8
+that many
+
+0:40:59.8 --> 0:41:00.5
+people that
+
+0:41:00.5 --> 0:41:01.0
+run a
+
+0:41:01.0 --> 0:41:01.5
+blocks only
+
+0:41:01.5 --> 0:41:01.9
+node
+
+0:41:01.9 --> 0:41:02.7
+and then
+
+0:41:02.7 --> 0:41:03.3
+also make
+
+0:41:03.3 --> 0:41:03.8
+transactions
+
+0:41:03.8 --> 0:41:05.5
+so it's
+
+0:41:05.5 --> 0:41:05.9
+probably not
+
+0:41:05.9 --> 0:41:06.3
+a big
+
+0:41:06.3 --> 0:41:07.0
+pond.
+
+0:41:08.4 --> 0:41:09.0
+Hopefully
+
+0:41:09.0 --> 0:41:09.5
+they would
+
+0:41:09.5 --> 0:41:10.2
+use private
+
+0:41:10.2 --> 0:41:11.1
+broadcast now
+
+0:41:11.1 --> 0:41:11.5
+after
+
+0:41:11.5 --> 0:41:12.3
+31.1
+
+0:41:12.3 --> 0:41:14.9
+and not
+
+0:41:14.9 --> 0:41:15.3
+before.
+
+0:41:17.3 --> 0:41:18.0
+Well
+
+0:41:18.0 --> 0:41:18.5
+it was
+
+0:41:18.5 --> 0:41:18.8
+marked
+
+0:41:18.8 --> 0:41:19.3
+experimental
+
+0:41:19.3 --> 0:41:20.7
+and it
+
+0:41:20.7 --> 0:41:21.4
+had some
+
+0:41:21.4 --> 0:41:22.0
+very specific
+
+0:41:22.0 --> 0:41:22.8
+circumstances
+
+0:41:22.8 --> 0:41:23.4
+under which
+
+0:41:23.4 --> 0:41:23.8
+it failed
+
+0:41:23.8 --> 0:41:24.2
+but
+
+0:41:24.2 --> 0:41:24.9
+yeah
+
+0:41:24.9 --> 0:41:25.5
+that was
+
+0:41:25.5 --> 0:41:27.8
+well
+
+0:41:27.8 --> 0:41:28.6
+it's
+
+0:41:28.6 --> 0:41:29.4
+all fixed
+
+0:41:29.4 --> 0:41:29.7
+now.
+
+0:41:33.4 --> 0:41:34.1
+Excellent.
+
+0:41:34.4 --> 0:41:34.9
+Thank you
+
+0:41:34.9 --> 0:41:35.2
+guys.
+
+0:41:35.5 --> 0:41:36.3
+Also want to
+
+0:41:36.3 --> 0:41:36.9
+say that
+
+0:41:36.9 --> 0:41:38.0
+this is
+
+0:41:38.0 --> 0:41:38.7
+the second
+
+0:41:38.7 --> 0:41:39.8
+improvement
+
+0:41:39.8 --> 0:41:40.8
+to the
+
+0:41:40.8 --> 0:41:41.5
+implementation
+
+0:41:41.5 --> 0:41:42.0
+of Bitcoin
+
+0:41:42.0 --> 0:41:42.6
+Core for
+
+0:41:42.6 --> 0:41:43.6
+compact
+
+0:41:43.6 --> 0:41:44.5
+block
+
+0:41:44.5 --> 0:41:44.9
+relay.
+
+0:41:45.7 --> 0:41:46.6
+In last
+
+0:41:46.6 --> 0:41:46.9
+week's
+
+0:41:46.9 --> 0:41:47.2
+newsletter
+
+0:41:47.2 --> 0:41:47.7
+we also
+
+0:41:47.7 --> 0:41:48.1
+covered
+
+0:41:48.1 --> 0:41:49.3
+an
+
+0:41:49.3 --> 0:41:49.6
+improvement
+
+0:41:49.6 --> 0:41:50.2
+related to
+
+0:41:50.2 --> 0:41:50.4
+this.
+
+0:41:51.4 --> 0:41:52.2
+So the
+
+0:41:52.2 --> 0:41:53.0
+next item
+
+0:41:53.0 --> 0:41:54.0
+is the
+
+0:41:54.0 --> 0:41:54.3
+one we
+
+0:41:54.3 --> 0:41:54.6
+covered
+
+0:41:54.6 --> 0:41:55.0
+at the
+
+0:41:55.0 --> 0:41:55.4
+beginning.
+
+0:41:56.5 --> 0:41:57.3
+So two
+
+0:41:57.3 --> 0:41:58.0
+new methods
+
+0:41:58.0 --> 0:41:58.7
+are added
+
+0:41:58.7 --> 0:41:59.1
+to the
+
+0:41:59.1 --> 0:41:59.6
+mining
+
+0:41:59.6 --> 0:42:00.1
+IPC
+
+0:42:00.1 --> 0:42:00.8
+interface
+
+0:42:00.8 --> 0:42:02.0
+to
+
+0:42:02.0 --> 0:42:02.8
+obtain
+
+0:42:02.8 --> 0:42:04.0
+to
+
+0:42:04.0 --> 0:42:05.7
+request
+
+0:42:05.7 --> 0:42:06.3
+a list
+
+0:42:06.3 --> 0:42:06.9
+of
+
+0:42:06.9 --> 0:42:07.5
+transactions
+
+0:42:07.5 --> 0:42:07.8
+either
+
+0:42:07.8 --> 0:42:08.3
+by the
+
+0:42:08.3 --> 0:42:08.9
+transactions
+
+0:42:08.9 --> 0:42:09.3
+ID
+
+0:42:09.3 --> 0:42:10.2
+or the
+
+0:42:10.2 --> 0:42:10.6
+witness
+
+0:42:10.6 --> 0:42:11.2
+transactions
+
+0:42:11.2 --> 0:42:11.6
+ID.
+
+0:42:12.8 --> 0:42:13.3
+So your
+
+0:42:13.3 --> 0:42:13.7
+node
+
+0:42:13.7 --> 0:42:14.3
+you as
+
+0:42:14.3 --> 0:42:15.4
+a
+
+0:42:15.4 --> 0:42:15.7
+Stratum
+
+0:42:15.7 --> 0:42:16.2
+B2
+
+0:42:16.2 --> 0:42:17.0
+client
+
+0:42:17.0 --> 0:42:17.5
+can
+
+0:42:17.5 --> 0:42:18.0
+request
+
+0:42:18.0 --> 0:42:18.6
+those
+
+0:42:18.6 --> 0:42:19.4
+transactions
+
+0:42:19.4 --> 0:42:20.0
+from your
+
+0:42:20.0 --> 0:42:20.3
+node
+
+0:42:20.3 --> 0:42:21.3
+and this
+
+0:42:21.3 --> 0:42:21.8
+specifically
+
+0:42:21.8 --> 0:42:22.2
+in the
+
+0:42:22.2 --> 0:42:22.5
+case
+
+0:42:22.5 --> 0:42:23.3
+where
+
+0:42:23.3 --> 0:42:24.4
+pool
+
+0:42:24.4 --> 0:42:25.1
+has
+
+0:42:25.1 --> 0:42:25.7
+obtained
+
+0:42:25.7 --> 0:42:26.8
+a
+
+0:42:26.8 --> 0:42:27.0
+block
+
+0:42:27.0 --> 0:42:27.5
+template
+
+0:42:27.5 --> 0:42:28.0
+from a
+
+0:42:28.0 --> 0:42:28.3
+miner
+
+0:42:28.3 --> 0:42:29.1
+and it
+
+0:42:29.1 --> 0:42:29.6
+is trying
+
+0:42:29.6 --> 0:42:30.3
+to obtain
+
+0:42:30.3 --> 0:42:30.5
+the
+
+0:42:30.5 --> 0:42:31.1
+transactions
+
+0:42:31.1 --> 0:42:32.8
+from
+
+0:42:32.8 --> 0:42:33.0
+its
+
+0:42:33.0 --> 0:42:33.3
+node
+
+0:42:33.3 --> 0:42:34.3
+that
+
+0:42:34.3 --> 0:42:35.1
+the
+
+0:42:35.1 --> 0:42:35.4
+miner
+
+0:42:35.4 --> 0:42:35.7
+has
+
+0:42:35.7 --> 0:42:36.1
+included
+
+0:42:36.1 --> 0:42:36.6
+in its
+
+0:42:36.6 --> 0:42:36.9
+block
+
+0:42:36.9 --> 0:42:37.3
+template
+
+0:42:37.3 --> 0:42:38.6
+and this
+
+0:42:38.6 --> 0:42:38.8
+is the
+
+0:42:38.8 --> 0:42:39.0
+first
+
+0:42:39.0 --> 0:42:39.4
+step
+
+0:42:39.4 --> 0:42:40.4
+and if
+
+0:42:40.4 --> 0:42:40.8
+the
+
+0:42:40.8 --> 0:42:41.0
+node
+
+0:42:41.0 --> 0:42:41.3
+wouldn't
+
+0:42:41.3 --> 0:42:41.6
+have
+
+0:42:41.6 --> 0:42:42.4
+some
+
+0:42:42.4 --> 0:42:43.0
+transactions
+
+0:42:43.0 --> 0:42:44.8
+then the
+
+0:42:44.8 --> 0:42:45.2
+Stratum
+
+0:42:45.2 --> 0:42:45.5
+B2
+
+0:42:45.5 --> 0:42:45.8
+client
+
+0:42:45.8 --> 0:42:46.1
+could
+
+0:42:46.1 --> 0:42:46.7
+request
+
+0:42:46.7 --> 0:42:47.6
+potentially
+
+0:42:47.6 --> 0:42:48.1
+these
+
+0:42:48.1 --> 0:42:48.7
+transactions
+
+0:42:48.7 --> 0:42:49.5
+to the
+
+0:42:49.5 --> 0:42:50.0
+miner
+
+0:42:50.0 --> 0:42:51.5
+that sent
+
+0:42:51.5 --> 0:42:52.1
+the
+
+0:42:52.1 --> 0:42:52.4
+block
+
+0:42:52.4 --> 0:42:52.8
+template.
+
+0:42:54.7 --> 0:42:55.9
+Next item
+
+0:42:55.9 --> 0:42:56.7
+is from
+
+0:42:56.7 --> 0:42:57.1
+the core
+
+0:42:57.1 --> 0:42:57.5
+lining
+
+0:42:57.5 --> 0:42:59.5
+repository
+
+0:42:59.5 --> 0:43:00.3
+here
+
+0:43:00.3 --> 0:43:00.3
+here
+
+0:43:00.3 --> 0:43:00.6
+to
+
+0:43:00.6 --> 0:43:01.3
+PRS
+
+0:43:01.3 --> 0:43:03.9
+91.04
+
+0:43:03.9 --> 0:43:05.2
+and 92.92
+
+0:43:05.2 --> 0:43:07.8
+both of
+
+0:43:07.8 --> 0:43:08.0
+these
+
+0:43:08.0 --> 0:43:08.3
+have
+
+0:43:08.3 --> 0:43:09.0
+implemented
+
+0:43:09.0 --> 0:43:10.1
+the
+
+0:43:10.1 --> 0:43:10.7
+experimental
+
+0:43:10.7 --> 0:43:11.4
+support
+
+0:43:11.4 --> 0:43:12.0
+for the
+
+0:43:12.0 --> 0:43:12.5
+simple
+
+0:43:12.5 --> 0:43:12.9
+close
+
+0:43:12.9 --> 0:43:13.5
+option
+
+0:43:13.5 --> 0:43:14.7
+which is
+
+0:43:14.7 --> 0:43:15.0
+a new
+
+0:43:15.0 --> 0:43:15.6
+cooperative
+
+0:43:15.6 --> 0:43:16.1
+close
+
+0:43:16.1 --> 0:43:16.6
+protocol
+
+0:43:16.6 --> 0:43:18.1
+while
+
+0:43:18.1 --> 0:43:18.7
+relatively
+
+0:43:18.7 --> 0:43:19.2
+new
+
+0:43:19.2 --> 0:43:19.6
+it was
+
+0:43:19.6 --> 0:43:20.0
+merged
+
+0:43:20.0 --> 0:43:20.4
+to the
+
+0:43:20.4 --> 0:43:20.6
+Bolt
+
+0:43:20.6 --> 0:43:21.1
+repository
+
+0:43:21.1 --> 0:43:22.1
+in
+
+0:43:22.1 --> 0:43:22.4
+February
+
+0:43:22.4 --> 0:43:23.2
+2025
+
+0:43:23.2 --> 0:43:24.0
+core
+
+0:43:24.0 --> 0:43:24.2
+lining
+
+0:43:24.2 --> 0:43:24.7
+is the
+
+0:43:24.7 --> 0:43:24.9
+third
+
+0:43:24.9 --> 0:43:25.5
+implementation
+
+0:43:25.5 --> 0:43:25.9
+to
+
+0:43:25.9 --> 0:43:26.3
+implement
+
+0:43:26.3 --> 0:43:26.7
+this
+
+0:43:26.7 --> 0:43:27.2
+after
+
+0:43:27.2 --> 0:43:27.8
+Eclair
+
+0:43:27.8 --> 0:43:28.6
+and
+
+0:43:28.6 --> 0:43:29.3
+L&D
+
+0:43:29.3 --> 0:43:30.7
+and
+
+0:43:30.7 --> 0:43:31.2
+briefly
+
+0:43:31.2 --> 0:43:31.7
+the
+
+0:43:31.7 --> 0:43:32.0
+simple
+
+0:43:32.0 --> 0:43:32.7
+close
+
+0:43:32.7 --> 0:43:33.2
+protocol
+
+0:43:33.2 --> 0:43:34.5
+is
+
+0:43:34.5 --> 0:43:34.9
+different
+
+0:43:34.9 --> 0:43:35.5
+in the
+
+0:43:35.5 --> 0:43:35.7
+sense
+
+0:43:35.7 --> 0:43:36.0
+that
+
+0:43:36.0 --> 0:43:36.4
+instead
+
+0:43:36.4 --> 0:43:37.0
+of
+
+0:43:37.0 --> 0:43:37.6
+both
+
+0:43:37.6 --> 0:43:38.1
+peers
+
+0:43:38.1 --> 0:43:38.4
+having
+
+0:43:38.4 --> 0:43:38.8
+to
+
+0:43:38.8 --> 0:43:39.2
+agree
+
+0:43:39.2 --> 0:43:39.7
+on
+
+0:43:39.7 --> 0:43:39.9
+a
+
+0:43:39.9 --> 0:43:40.3
+specific
+
+0:43:40.3 --> 0:43:40.8
+closing
+
+0:43:40.8 --> 0:43:41.5
+transaction
+
+0:43:41.5 --> 0:43:41.7
+and
+
+0:43:41.7 --> 0:43:42.0
+having
+
+0:43:42.0 --> 0:43:42.3
+to
+
+0:43:42.3 --> 0:43:43.0
+negotiate
+
+0:43:43.0 --> 0:43:43.4
+the
+
+0:43:43.4 --> 0:43:43.7
+fee
+
+0:43:43.7 --> 0:43:44.8
+which
+
+0:43:44.8 --> 0:43:45.1
+could
+
+0:43:45.1 --> 0:43:46.6
+lead
+
+0:43:46.6 --> 0:43:47.0
+to the
+
+0:43:47.0 --> 0:43:47.5
+closed
+
+0:43:47.5 --> 0:43:48.1
+transaction
+
+0:43:48.1 --> 0:43:48.5
+to get
+
+0:43:48.5 --> 0:43:48.9
+stuck
+
+0:43:48.9 --> 0:43:49.3
+if
+
+0:43:49.3 --> 0:43:50.7
+disagreement
+
+0:43:50.7 --> 0:43:51.1
+would
+
+0:43:51.1 --> 0:43:51.6
+happen
+
+0:43:51.6 --> 0:43:52.1
+here
+
+0:43:52.1 --> 0:43:52.6
+instead
+
+0:43:52.6 --> 0:43:52.9
+the
+
+0:43:52.9 --> 0:43:53.2
+simple
+
+0:43:53.2 --> 0:43:53.6
+close
+
+0:43:53.6 --> 0:43:54.1
+avoids
+
+0:43:54.1 --> 0:43:54.4
+this
+
+0:43:54.4 --> 0:43:54.8
+issue
+
+0:43:54.8 --> 0:43:55.9
+by
+
+0:43:55.9 --> 0:43:56.2
+having
+
+0:43:56.2 --> 0:43:56.6
+both
+
+0:43:56.6 --> 0:43:57.0
+peers
+
+0:43:57.0 --> 0:43:57.7
+propose
+
+0:43:57.7 --> 0:43:58.2
+valid
+
+0:43:58.2 --> 0:43:58.6
+closing
+
+0:43:58.6 --> 0:43:59.3
+transactions
+
+0:43:59.3 --> 0:44:00.2
+that
+
+0:44:00.2 --> 0:44:00.7
+both
+
+0:44:00.7 --> 0:44:01.4
+sign
+
+0:44:01.4 --> 0:44:03.7
+for
+
+0:44:03.7 --> 0:44:03.9
+the
+
+0:44:03.9 --> 0:44:04.1
+other
+
+0:44:04.1 --> 0:44:04.8
+and
+
+0:44:04.8 --> 0:44:05.1
+both
+
+0:44:05.1 --> 0:44:05.3
+of
+
+0:44:05.3 --> 0:44:05.5
+these
+
+0:44:05.5 --> 0:44:05.8
+peers
+
+0:44:05.8 --> 0:44:06.3
+broadcast
+
+0:44:06.3 --> 0:44:06.7
+these
+
+0:44:06.7 --> 0:44:07.3
+transactions
+
+0:44:07.3 --> 0:44:08.2
+independently
+
+0:44:08.2 --> 0:44:09.4
+so
+
+0:44:09.4 --> 0:44:09.6
+they
+
+0:44:09.6 --> 0:44:09.7
+don't
+
+0:44:09.7 --> 0:44:10.0
+have
+
+0:44:10.0 --> 0:44:10.2
+to
+
+0:44:10.2 --> 0:44:10.5
+agree
+
+0:44:10.5 --> 0:44:10.8
+to
+
+0:44:10.8 --> 0:44:11.1
+a
+
+0:44:11.1 --> 0:44:11.6
+specific
+
+0:44:11.6 --> 0:44:11.9
+fee
+
+0:44:11.9 --> 0:44:13.1
+both
+
+0:44:13.1 --> 0:44:13.4
+just
+
+0:44:13.4 --> 0:44:13.8
+propose
+
+0:44:13.8 --> 0:44:14.0
+their
+
+0:44:14.0 --> 0:44:14.6
+transactions
+
+0:44:14.6 --> 0:44:15.0
+the
+
+0:44:15.0 --> 0:44:15.1
+other
+
+0:44:15.1 --> 0:44:15.5
+signs
+
+0:44:15.5 --> 0:44:15.7
+it
+
+0:44:15.7 --> 0:44:16.3
+they
+
+0:44:16.3 --> 0:44:16.8
+broadcast
+
+0:44:16.8 --> 0:44:17.6
+and
+
+0:44:17.6 --> 0:44:18.4
+whichever
+
+0:44:18.4 --> 0:44:19.4
+confirms
+
+0:44:19.4 --> 0:44:19.8
+first
+
+0:44:19.8 --> 0:44:21.1
+is the
+
+0:44:21.1 --> 0:44:21.6
+transaction
+
+0:44:21.6 --> 0:44:21.8
+that
+
+0:44:21.8 --> 0:44:22.1
+closes
+
+0:44:22.1 --> 0:44:22.4
+this
+
+0:44:22.4 --> 0:44:22.8
+channel
+
+0:44:22.8 --> 0:44:24.1
+so
+
+0:44:24.1 --> 0:44:24.4
+the
+
+0:44:24.4 --> 0:44:24.8
+second
+
+0:44:24.8 --> 0:44:25.2
+PR
+
+0:44:25.2 --> 0:44:25.8
+92
+
+0:44:25.8 --> 0:44:26.3
+92
+
+0:44:26.3 --> 0:44:27.3
+fixes
+
+0:44:27.3 --> 0:44:27.5
+an
+
+0:44:27.5 --> 0:44:27.9
+edge
+
+0:44:27.9 --> 0:44:28.2
+case
+
+0:44:28.2 --> 0:44:28.5
+where
+
+0:44:28.5 --> 0:44:28.9
+core
+
+0:44:28.9 --> 0:44:29.3
+lining
+
+0:44:29.3 --> 0:44:30.6
+were
+
+0:44:30.6 --> 0:44:30.9
+in
+
+0:44:30.9 --> 0:44:31.5
+a
+
+0:44:31.5 --> 0:44:32.1
+situation
+
+0:44:32.1 --> 0:44:32.6
+where
+
+0:44:32.6 --> 0:44:32.9
+an
+
+0:44:32.9 --> 0:44:33.4
+output
+
+0:44:33.4 --> 0:44:33.7
+would
+
+0:44:33.7 --> 0:44:33.9
+be
+
+0:44:33.9 --> 0:44:34.9
+uneconomical
+
+0:44:34.9 --> 0:44:36.0
+to
+
+0:44:36.0 --> 0:44:36.7
+create
+
+0:44:36.7 --> 0:44:37.7
+a
+
+0:44:37.7 --> 0:44:37.7
+a
+
+0:44:37.7 --> 0:44:37.8
+peer
+
+0:44:37.8 --> 0:44:38.1
+could
+
+0:44:38.1 --> 0:44:38.6
+decide
+
+0:44:38.6 --> 0:44:38.9
+to
+
+0:44:38.9 --> 0:44:40.7
+create
+
+0:44:40.7 --> 0:44:40.9
+a
+
+0:44:40.9 --> 0:44:41.1
+zero
+
+0:44:41.1 --> 0:44:41.6
+value
+
+0:44:41.6 --> 0:44:42.0
+OP
+
+0:44:42.0 --> 0:44:42.5
+return
+
+0:44:42.5 --> 0:44:43.1
+output
+
+0:44:43.1 --> 0:44:44.1
+the
+
+0:44:44.1 --> 0:44:44.4
+edge
+
+0:44:44.4 --> 0:44:44.8
+case
+
+0:44:44.8 --> 0:44:45.1
+that
+
+0:44:45.1 --> 0:44:45.3
+was
+
+0:44:45.3 --> 0:44:45.7
+fixed
+
+0:44:45.7 --> 0:44:45.9
+in
+
+0:44:45.9 --> 0:44:46.1
+the
+
+0:44:46.1 --> 0:44:46.4
+second
+
+0:44:46.4 --> 0:44:46.8
+PR
+
+0:44:46.8 --> 0:44:47.2
+is
+
+0:44:47.2 --> 0:44:47.4
+the
+
+0:44:47.4 --> 0:44:47.6
+core
+
+0:44:47.6 --> 0:44:48.0
+lining
+
+0:44:48.0 --> 0:44:49.3
+could
+
+0:44:49.3 --> 0:44:49.9
+at first
+
+0:44:49.9 --> 0:44:50.5
+accept
+
+0:44:50.5 --> 0:44:51.0
+the
+
+0:44:51.0 --> 0:44:51.3
+OP
+
+0:44:51.3 --> 0:44:51.8
+return
+
+0:44:51.8 --> 0:44:53.4
+transaction
+
+0:44:53.4 --> 0:44:53.9
+but
+
+0:44:53.9 --> 0:44:54.1
+then
+
+0:44:54.1 --> 0:44:54.7
+reject
+
+0:44:54.7 --> 0:44:55.0
+it
+
+0:44:55.0 --> 0:44:56.0
+which
+
+0:44:56.0 --> 0:44:56.2
+could
+
+0:44:56.2 --> 0:44:57.0
+cause
+
+0:44:57.0 --> 0:44:57.3
+a
+
+0:44:57.3 --> 0:44:57.6
+forced
+
+0:44:57.6 --> 0:44:57.9
+close
+
+0:44:57.9 --> 0:44:58.9
+so
+
+0:44:58.9 --> 0:44:59.2
+these
+
+0:44:59.2 --> 0:44:59.6
+two
+
+0:44:59.6 --> 0:45:00.1
+PRs
+
+0:45:00.1 --> 0:45:00.6
+together
+
+0:45:00.6 --> 0:45:01.8
+combined
+
+0:45:01.8 --> 0:45:02.2
+are
+
+0:45:02.2 --> 0:45:02.5
+now
+
+0:45:02.5 --> 0:45:02.8
+the
+
+0:45:02.8 --> 0:45:03.5
+represent
+
+0:45:03.5 --> 0:45:03.8
+the
+
+0:45:03.8 --> 0:45:04.4
+experimental
+
+0:45:04.4 --> 0:45:05.1
+implementation
+
+0:45:05.1 --> 0:45:05.8
+for
+
+0:45:05.8 --> 0:45:06.0
+the
+
+0:45:06.0 --> 0:45:06.3
+simple
+
+0:45:06.3 --> 0:45:06.7
+close
+
+0:45:06.7 --> 0:45:07.2
+option
+
+0:45:07.2 --> 0:45:08.2
+which
+
+0:45:08.2 --> 0:45:08.3
+is
+
+0:45:08.3 --> 0:45:08.5
+a
+
+0:45:08.5 --> 0:45:08.8
+new
+
+0:45:08.8 --> 0:45:09.3
+type
+
+0:45:09.3 --> 0:45:09.6
+of
+
+0:45:09.6 --> 0:45:10.0
+cooperative
+
+0:45:10.0 --> 0:45:10.8
+close
+
+0:45:10.8 --> 0:45:11.4
+transactions
+
+0:45:11.4 --> 0:45:13.5
+the
+
+0:45:13.5 --> 0:45:13.9
+next
+
+0:45:13.9 --> 0:45:14.3
+item
+
+0:45:14.3 --> 0:45:14.6
+from
+
+0:45:14.6 --> 0:45:14.9
+the
+
+0:45:14.9 --> 0:45:15.2
+eclair
+
+0:45:15.2 --> 0:45:15.8
+repository
+
+0:45:15.8 --> 0:45:17.0
+is
+
+0:45:17.0 --> 0:45:17.6
+an
+
+0:45:17.6 --> 0:45:18.1
+extension
+
+0:45:18.1 --> 0:45:18.5
+of
+
+0:45:18.5 --> 0:45:18.8
+something
+
+0:45:18.8 --> 0:45:19.0
+that
+
+0:45:19.0 --> 0:45:19.3
+eclair
+
+0:45:19.3 --> 0:45:19.5
+had
+
+0:45:19.5 --> 0:45:20.1
+already
+
+0:45:20.1 --> 0:45:20.8
+implemented
+
+0:45:20.8 --> 0:45:21.2
+for
+
+0:45:21.2 --> 0:45:22.0
+outgoing
+
+0:45:22.0 --> 0:45:23.0
+HTLCs
+
+0:45:23.0 --> 0:45:23.8
+and
+
+0:45:23.8 --> 0:45:24.0
+it's
+
+0:45:24.0 --> 0:45:24.2
+now
+
+0:45:24.2 --> 0:45:24.5
+being
+
+0:45:24.5 --> 0:45:25.0
+implemented
+
+0:45:25.0 --> 0:45:25.3
+for
+
+0:45:25.3 --> 0:45:26.0
+incoming
+
+0:45:26.0 --> 0:45:27.0
+HTLCs
+
+0:45:27.0 --> 0:45:27.6
+here
+
+0:45:27.6 --> 0:45:27.9
+the
+
+0:45:27.9 --> 0:45:28.2
+rule
+
+0:45:28.2 --> 0:45:28.5
+is
+
+0:45:28.5 --> 0:45:28.9
+simple
+
+0:45:28.9 --> 0:45:29.2
+if
+
+0:45:29.2 --> 0:45:29.4
+a
+
+0:45:29.4 --> 0:45:29.9
+CLTV
+
+0:45:29.9 --> 0:45:30.5
+expire
+
+0:45:30.5 --> 0:45:30.9
+is
+
+0:45:30.9 --> 0:45:31.3
+more
+
+0:45:31.3 --> 0:45:31.7
+than
+
+0:45:31.7 --> 0:45:33.0
+2016
+
+0:45:33.0 --> 0:45:33.6
+blocks
+
+0:45:33.6 --> 0:45:33.9
+which
+
+0:45:33.9 --> 0:45:34.1
+is
+
+0:45:34.1 --> 0:45:34.6
+about
+
+0:45:34.6 --> 0:45:35.1
+two
+
+0:45:35.1 --> 0:45:35.5
+weeks
+
+0:45:35.5 --> 0:45:37.5
+then
+
+0:45:37.5 --> 0:45:37.8
+it
+
+0:45:37.8 --> 0:45:38.0
+would
+
+0:45:38.0 --> 0:45:38.3
+be
+
+0:45:38.3 --> 0:45:40.2
+failed
+
+0:45:40.2 --> 0:45:40.9
+it
+
+0:45:40.9 --> 0:45:41.1
+is
+
+0:45:41.1 --> 0:45:41.4
+not
+
+0:45:41.4 --> 0:45:42.0
+initially
+
+0:45:42.0 --> 0:45:42.9
+rejected
+
+0:45:42.9 --> 0:45:43.9
+eclair
+
+0:45:43.9 --> 0:45:44.6
+temporarily
+
+0:45:44.6 --> 0:45:45.3
+accepts
+
+0:45:45.3 --> 0:45:45.9
+the
+
+0:45:45.9 --> 0:45:46.7
+HTLC
+
+0:45:46.7 --> 0:45:47.9
+and
+
+0:45:47.9 --> 0:45:48.2
+then
+
+0:45:48.2 --> 0:45:48.7
+fails
+
+0:45:48.7 --> 0:45:48.9
+it
+
+0:45:48.9 --> 0:45:49.3
+since
+
+0:45:49.3 --> 0:45:49.9
+rejecting
+
+0:45:49.9 --> 0:45:50.1
+it
+
+0:45:50.1 --> 0:45:50.6
+outright
+
+0:45:50.6 --> 0:45:50.9
+would
+
+0:45:50.9 --> 0:45:51.1
+for
+
+0:45:51.1 --> 0:45:51.5
+close
+
+0:45:51.5 --> 0:45:51.7
+the
+
+0:45:51.7 --> 0:45:52.0
+channel
+
+0:45:52.0 --> 0:45:53.0
+and
+
+0:45:53.0 --> 0:45:53.4
+here
+
+0:45:53.4 --> 0:45:53.8
+the
+
+0:45:53.8 --> 0:45:54.3
+goal
+
+0:45:54.3 --> 0:45:55.4
+initially
+
+0:45:55.4 --> 0:45:55.7
+the
+
+0:45:55.7 --> 0:45:55.9
+goal
+
+0:45:55.9 --> 0:45:56.2
+is
+
+0:45:56.2 --> 0:45:56.5
+to
+
+0:45:56.5 --> 0:45:57.5
+reduce
+
+0:45:57.5 --> 0:45:57.7
+the
+
+0:45:57.7 --> 0:45:58.0
+risks
+
+0:45:58.0 --> 0:45:58.4
+of
+
+0:45:58.4 --> 0:45:58.6
+funds
+
+0:45:58.6 --> 0:45:58.9
+being
+
+0:45:58.9 --> 0:45:59.3
+locked
+
+0:45:59.3 --> 0:45:59.6
+that
+
+0:45:59.6 --> 0:46:00.1
+specifically
+
+0:46:00.1 --> 0:46:00.4
+for
+
+0:46:00.4 --> 0:46:01.0
+outgoing
+
+0:46:01.0 --> 0:46:02.5
+HTLCs
+
+0:46:02.5 --> 0:46:03.1
+but
+
+0:46:03.1 --> 0:46:03.4
+here
+
+0:46:03.4 --> 0:46:03.7
+the
+
+0:46:03.7 --> 0:46:04.5
+eclair
+
+0:46:04.5 --> 0:46:05.0
+doesn't
+
+0:46:05.0 --> 0:46:05.4
+want
+
+0:46:05.4 --> 0:46:06.6
+incoming
+
+0:46:06.6 --> 0:46:07.4
+HTLCs
+
+0:46:07.4 --> 0:46:07.6
+with
+
+0:46:07.6 --> 0:46:08.1
+CLTV
+
+0:46:08.1 --> 0:46:08.5
+expires
+
+0:46:08.5 --> 0:46:08.7
+that
+
+0:46:08.7 --> 0:46:08.9
+are
+
+0:46:08.9 --> 0:46:09.2
+too
+
+0:46:09.2 --> 0:46:09.9
+much
+
+0:46:09.9 --> 0:46:10.1
+in
+
+0:46:10.1 --> 0:46:10.2
+the
+
+0:46:10.2 --> 0:46:10.4
+future
+
+0:46:10.4 --> 0:46:10.7
+to
+
+0:46:10.7 --> 0:46:11.2
+consume
+
+0:46:11.2 --> 0:46:12.7
+HTLC
+
+0:46:12.7 --> 0:46:13.3
+slots
+
+0:46:13.3 --> 0:46:14.0
+specifically
+
+0:46:14.0 --> 0:46:14.3
+so
+
+0:46:14.3 --> 0:46:14.6
+another
+
+0:46:14.6 --> 0:46:14.9
+type
+
+0:46:14.9 --> 0:46:15.1
+of
+
+0:46:15.1 --> 0:46:15.5
+resource
+
+0:46:15.5 --> 0:46:16.5
+could
+
+0:46:16.5 --> 0:46:16.7
+get
+
+0:46:16.7 --> 0:46:17.2
+consumed
+
+0:46:17.2 --> 0:46:17.4
+from
+
+0:46:17.4 --> 0:46:17.8
+eclair
+
+0:46:17.8 --> 0:46:18.2
+which
+
+0:46:18.2 --> 0:46:18.4
+is
+
+0:46:18.4 --> 0:46:18.6
+why
+
+0:46:18.6 --> 0:46:18.9
+eclair
+
+0:46:18.9 --> 0:46:19.2
+has
+
+0:46:19.2 --> 0:46:19.4
+this
+
+0:46:19.4 --> 0:46:19.7
+now
+
+0:46:19.7 --> 0:46:20.8
+strict
+
+0:46:20.8 --> 0:46:21.1
+rule
+
+0:46:21.1 --> 0:46:21.3
+by
+
+0:46:21.3 --> 0:46:21.8
+default
+
+0:46:21.8 --> 0:46:23.9
+and
+
+0:46:23.9 --> 0:46:24.4
+finally
+
+0:46:24.4 --> 0:46:24.7
+the
+
+0:46:24.7 --> 0:46:25.0
+last
+
+0:46:25.0 --> 0:46:25.5
+item
+
+0:46:25.5 --> 0:46:25.9
+is
+
+0:46:25.9 --> 0:46:26.1
+from
+
+0:46:26.1 --> 0:46:26.3
+the
+
+0:46:26.3 --> 0:46:26.7
+LND
+
+0:46:26.7 --> 0:46:27.4
+repository
+
+0:46:27.4 --> 0:46:28.9
+this
+
+0:46:28.9 --> 0:46:29.5
+is
+
+0:46:29.5 --> 0:46:29.8
+a
+
+0:46:29.8 --> 0:46:30.0
+follow
+
+0:46:30.0 --> 0:46:30.3
+up
+
+0:46:30.3 --> 0:46:30.7
+to
+
+0:46:30.7 --> 0:46:31.0
+an
+
+0:46:31.0 --> 0:46:31.2
+item
+
+0:46:31.2 --> 0:46:31.4
+we
+
+0:46:31.4 --> 0:46:31.7
+covered
+
+0:46:31.7 --> 0:46:31.9
+in
+
+0:46:31.9 --> 0:46:32.2
+newsletter
+
+0:46:32.2 --> 0:46:33.0
+410
+
+0:46:33.0 --> 0:46:34.5
+which
+
+0:46:34.5 --> 0:46:35.2
+started
+
+0:46:35.2 --> 0:46:35.5
+the
+
+0:46:35.5 --> 0:46:36.0
+groundwork
+
+0:46:36.0 --> 0:46:36.2
+for
+
+0:46:36.2 --> 0:46:36.7
+implementing
+
+0:46:36.7 --> 0:46:37.1
+both
+
+0:46:37.1 --> 0:46:37.4
+12
+
+0:46:37.4 --> 0:46:38.0
+offers
+
+0:46:38.0 --> 0:46:39.0
+so
+
+0:46:39.0 --> 0:46:39.6
+here
+
+0:46:39.6 --> 0:46:40.1
+we
+
+0:46:40.1 --> 0:46:40.4
+kind
+
+0:46:40.4 --> 0:46:40.5
+of
+
+0:46:40.5 --> 0:46:40.7
+see
+
+0:46:40.7 --> 0:46:40.9
+the
+
+0:46:40.9 --> 0:46:41.1
+second
+
+0:46:41.1 --> 0:46:41.5
+step
+
+0:46:41.5 --> 0:46:41.7
+to
+
+0:46:41.7 --> 0:46:42.0
+that
+
+0:46:42.0 --> 0:46:43.1
+by
+
+0:46:43.1 --> 0:46:43.4
+adding
+
+0:46:43.4 --> 0:46:43.8
+support
+
+0:46:43.8 --> 0:46:44.4
+for
+
+0:46:44.4 --> 0:46:44.9
+invoice
+
+0:46:44.9 --> 0:46:45.5
+request
+
+0:46:45.5 --> 0:46:46.0
+messages
+
+0:46:46.0 --> 0:46:47.5
+so
+
+0:46:47.5 --> 0:46:48.3
+first
+
+0:46:48.3 --> 0:46:48.5
+we
+
+0:46:48.5 --> 0:46:48.8
+saw
+
+0:46:48.8 --> 0:46:49.1
+the
+
+0:46:49.1 --> 0:46:49.5
+offer
+
+0:46:49.5 --> 0:46:50.0
+message
+
+0:46:50.0 --> 0:46:50.4
+type
+
+0:46:50.4 --> 0:46:50.7
+in
+
+0:46:50.7 --> 0:46:51.0
+newsletter
+
+0:46:51.0 --> 0:46:51.7
+410
+
+0:46:51.7 --> 0:46:51.9
+we
+
+0:46:51.9 --> 0:46:52.2
+covered
+
+0:46:52.2 --> 0:46:52.5
+that
+
+0:46:52.5 --> 0:46:53.1
+and
+
+0:46:53.1 --> 0:46:53.3
+now
+
+0:46:53.3 --> 0:46:53.4
+we
+
+0:46:53.4 --> 0:46:53.6
+see
+
+0:46:53.6 --> 0:46:53.8
+the
+
+0:46:53.8 --> 0:46:54.2
+invoice
+
+0:46:54.2 --> 0:46:54.7
+request
+
+0:46:54.7 --> 0:46:55.2
+message
+
+0:46:55.2 --> 0:46:55.6
+type
+
+0:46:55.6 --> 0:46:56.4
+being
+
+0:46:56.4 --> 0:46:56.7
+added
+
+0:46:56.7 --> 0:46:57.3
+into
+
+0:46:57.3 --> 0:46:57.9
+LND
+
+0:46:57.9 --> 0:46:59.0
+once
+
+0:46:59.0 --> 0:46:59.2
+again
+
+0:46:59.2 --> 0:46:59.4
+this
+
+0:46:59.4 --> 0:46:59.6
+is
+
+0:46:59.6 --> 0:46:59.9
+just
+
+0:46:59.9 --> 0:47:00.0
+the
+
+0:47:00.0 --> 0:47:00.6
+groundwork
+
+0:47:00.6 --> 0:47:00.9
+it
+
+0:47:00.9 --> 0:47:01.3
+doesn't
+
+0:47:01.3 --> 0:47:01.7
+really
+
+0:47:01.7 --> 0:47:03.4
+implement
+
+0:47:03.4 --> 0:47:03.9
+signature
+
+0:47:03.9 --> 0:47:04.7
+verification
+
+0:47:04.7 --> 0:47:05.3
+or
+
+0:47:05.3 --> 0:47:05.8
+checking
+
+0:47:05.8 --> 0:47:06.0
+the
+
+0:47:06.0 --> 0:47:06.4
+invoice
+
+0:47:06.4 --> 0:47:06.8
+request
+
+0:47:06.8 --> 0:47:07.2
+against
+
+0:47:07.2 --> 0:47:07.5
+the
+
+0:47:07.5 --> 0:47:07.9
+corresponding
+
+0:47:07.9 --> 0:47:08.5
+offer
+
+0:47:08.5 --> 0:47:09.6
+that
+
+0:47:09.6 --> 0:47:09.9
+work
+
+0:47:09.9 --> 0:47:10.1
+is
+
+0:47:10.1 --> 0:47:10.4
+left
+
+0:47:10.4 --> 0:47:10.6
+for
+
+0:47:10.6 --> 0:47:11.1
+subsequent
+
+0:47:11.1 --> 0:47:11.8
+PRs
+
+0:47:11.8 --> 0:47:12.8
+but
+
+0:47:12.8 --> 0:47:13.0
+we
+
+0:47:13.0 --> 0:47:13.1
+are
+
+0:47:13.1 --> 0:47:13.3
+now
+
+0:47:13.3 --> 0:47:13.7
+seeing
+
+0:47:13.7 --> 0:47:14.0
+the
+
+0:47:14.0 --> 0:47:14.9
+implementation
+
+0:47:14.9 --> 0:47:15.7
+for
+
+0:47:15.7 --> 0:47:16.1
+both
+
+0:47:16.1 --> 0:47:16.8
+offers
+
+0:47:16.8 --> 0:47:17.3
+beginning
+
+0:47:17.3 --> 0:47:17.8
+in
+
+0:47:17.8 --> 0:47:18.1
+the
+
+0:47:18.1 --> 0:47:18.5
+LND
+
+0:47:18.5 --> 0:47:19.2
+repo
+
+0:47:19.2 --> 0:47:20.4
+and
+
+0:47:20.4 --> 0:47:20.5
+that
+
+0:47:20.5 --> 0:47:20.6
+is
+
+0:47:20.6 --> 0:47:20.8
+the
+
+0:47:20.8 --> 0:47:21.0
+final
+
+0:47:21.0 --> 0:47:21.4
+item
+
+0:47:21.4 --> 0:47:21.7
+and
+
+0:47:21.7 --> 0:47:21.9
+that
+
+0:47:21.9 --> 0:47:22.3
+completes
+
+0:47:22.3 --> 0:47:22.5
+the
+
+0:47:22.5 --> 0:47:22.8
+section
+
+0:47:22.8 --> 0:47:23.1
+in
+
+0:47:23.1 --> 0:47:23.2
+the
+
+0:47:23.2 --> 0:47:23.3
+whole
+
+0:47:23.3 --> 0:47:23.7
+newsletter
+
+0:47:23.7 --> 0:47:25.7
+great
+
+0:47:25.7 --> 0:47:26.0
+thank you
+
+0:47:26.0 --> 0:47:26.6
+Gustavo
+
+0:47:26.6 --> 0:47:27.5
+and
+
+0:47:27.5 --> 0:47:27.7
+Shores
+
+0:47:27.7 --> 0:47:28.2
+thanks for
+
+0:47:28.2 --> 0:47:28.9
+hanging on
+
+0:47:28.9 --> 0:47:29.1
+and
+
+0:47:29.1 --> 0:47:30.0
+chiming in
+
+0:47:30.0 --> 0:47:30.7
+and for
+
+0:47:30.7 --> 0:47:31.0
+joining us
+
+0:47:31.0 --> 0:47:31.4
+to talk
+
+0:47:31.4 --> 0:47:31.7
+about
+
+0:47:31.7 --> 0:47:32.5
+the
+
+0:47:32.5 --> 0:47:32.7
+mining
+
+0:47:32.7 --> 0:47:33.2
+interface
+
+0:47:33.2 --> 0:47:33.4
+and
+
+0:47:33.4 --> 0:47:33.9
+stratum
+
+0:47:33.9 --> 0:47:34.3
+v2
+
+0:47:34.3 --> 0:47:35.2
+merch
+
+0:47:35.2 --> 0:47:35.6
+thanks for
+
+0:47:35.6 --> 0:47:36.1
+co-hosting
+
+0:47:36.1 --> 0:47:36.6
+and thank
+
+0:47:36.6 --> 0:47:36.8
+you all
+
+0:47:36.8 --> 0:47:37.3
+for listening
+
+0:47:37.3 --> 0:47:37.8
+we'll hear
+
+0:47:37.8 --> 0:47:38.1
+you next
+
+0:47:38.1 --> 0:47:38.3
+week
+
+0:47:38.3 --> 0:47:39.5
+bye

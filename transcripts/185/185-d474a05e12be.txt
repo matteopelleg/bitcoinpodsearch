@@ -1,0 +1,3875 @@
+0:00:00.0 --> 0:00:02.8
+Welcome everyone to Bitcoin Optech Newsletter number 427
+
+0:00:02.8 --> 0:00:03.4
+recap.
+
+0:00:04.1 --> 0:00:07.6
+Today we're going to be talking about two DOS bugs in older
+
+0:00:07.6 --> 0:00:08.9
+versions of Eclair.
+
+0:00:09.4 --> 0:00:14.2
+We have the LNGap discussion, which is a way to run multi-
+
+0:00:14.2 --> 0:00:15.2
+round contracts.
+
+0:00:15.7 --> 0:00:17.9
+The example is like a chess game inside a lightning channel
+
+0:00:17.9 --> 0:00:18.1
+.
+
+0:00:18.9 --> 0:00:21.6
+We're going to talk about Bitcoin Core release candidate 4
+
+0:00:21.6 --> 0:00:22.9
+for 32.0.
+
+0:00:23.6 --> 0:00:27.4
+And then we have our notable code segment with a batch of
+
+0:00:27.4 --> 0:00:29.6
+Eclair fixes, among other things.
+
+0:00:30.0 --> 0:00:33.2
+This week, Merch, Gustavo, and I are joined by a couple of
+
+0:00:33.2 --> 0:00:34.4
+special guests.
+
+0:00:34.5 --> 0:00:36.0
+We'll have them introduce themselves. Eric?
+
+0:00:36.7 --> 0:00:41.0
+Hi, my name is Eric. I'm a Vintium grantee, and I've been
+
+0:00:41.0 --> 0:00:44.1
+working on Bitcoin security, especially on Light Network.
+
+0:00:44.3 --> 0:00:44.5
+Adam?
+
+0:00:44.6 --> 0:00:49.1
+Hi, I'm Waxwing. I do various privacy and crypto research
+
+0:00:49.1 --> 0:00:50.2
+projects.
+
+0:00:51.6 --> 0:00:54.3
+Thank you both for joining us. We're going to tackle each
+
+0:00:54.3 --> 0:00:58.3
+of your items first, as they are in the news section this
+
+0:00:58.3 --> 0:00:58.6
+week.
+
+0:00:58.6 --> 0:01:02.3
+First one, titled Disclosure of two DOS vulnerabilities
+
+0:01:02.3 --> 0:01:05.0
+fixed in Eclair 0.14.1.
+
+0:01:05.9 --> 0:01:08.9
+Eric's back. I feel like when Eric's back, it's like the
+
+0:01:08.9 --> 0:01:10.5
+old Matt Morehouse's back.
+
+0:01:11.3 --> 0:01:15.6
+Eric, you were on back in 421. You joined us for the core
+
+0:01:15.6 --> 0:01:18.7
+lightning ping flood bug, I think it was.
+
+0:01:19.1 --> 0:01:23.4
+This time we have Eclair. Maybe just to frame up the
+
+0:01:23.4 --> 0:01:26.4
+discussion a bit, when you have two lightning nodes, and
+
+0:01:26.4 --> 0:01:29.3
+they open a channel between them, they go through a little
+
+0:01:29.3 --> 0:01:32.6
+handshake, and the first message uses a temporary ID for
+
+0:01:32.6 --> 0:01:35.1
+the channel until the real one exists.
+
+0:01:36.5 --> 0:01:40.8
+There's two bugs in that handshake that let an attacker
+
+0:01:40.8 --> 0:01:44.7
+with no channel and no money at risk actually eat memory
+
+0:01:44.7 --> 0:01:47.6
+until an Eclair node falls over.
+
+0:01:47.9 --> 0:01:50.4
+Eric, you found one of them. Matt Morehouse found the other
+
+0:01:50.4 --> 0:01:50.7
+one.
+
+0:01:51.2 --> 0:01:53.7
+I'll let you... So this is like a joint disclosure, and you
+
+0:01:53.7 --> 0:01:55.4
+'re representing sort of both of them here.
+
+0:01:56.0 --> 0:01:59.7
+Both were fixed in Eclair 0.14.1. That was back in July.
+
+0:02:00.3 --> 0:02:02.5
+We talked about that release in 4.16.
+
+0:02:03.2 --> 0:02:05.9
+So obviously, encourage folks to upgrade.
+
+0:02:06.0 --> 0:02:09.2
+Eric, maybe you can give us a rundown of the two different
+
+0:02:09.2 --> 0:02:09.7
+bugs.
+
+0:02:09.8 --> 0:02:12.0
+You can start with whichever you'd like.
+
+0:02:13.0 --> 0:02:13.2
+Sure.
+
+0:02:13.8 --> 0:02:18.2
+Yeah, both are related to memory usage when running the Ec
+
+0:02:18.2 --> 0:02:19.5
+lair node.
+
+0:02:20.5 --> 0:02:24.7
+And they are all related to the pending option rate limiter
+
+0:02:24.7 --> 0:02:31.0
+that Eclair has to limit peers to open too much channels
+
+0:02:31.0 --> 0:02:37.8
+and let them pending without funding the transaction and
+
+0:02:37.8 --> 0:02:41.7
+let the channel be open and not just stay pending.
+
+0:02:42.5 --> 0:02:46.9
+So the first one was found by Matt Morehouse using his fuz
+
+0:02:46.9 --> 0:02:49.2
+zer, which is Smite.
+
+0:02:50.9 --> 0:02:56.2
+It's basically... It was found by sending multiple open
+
+0:02:56.2 --> 0:03:01.8
+channels and detecting that it accepts the same temporary
+
+0:03:01.8 --> 0:03:05.0
+channel ID because of a race condition.
+
+0:03:05.8 --> 0:03:12.6
+So when Eclair adds the pending channel to his rate limiter
+
+0:03:12.6 --> 0:03:14.8
+, he would first check it,
+
+0:03:14.8 --> 0:03:20.4
+and then layer asynchronous would put it on the map.
+
+0:03:20.8 --> 0:03:25.8
+So there is like a race between checking and putting it on
+
+0:03:25.8 --> 0:03:26.9
+the map.
+
+0:03:27.4 --> 0:03:34.2
+So if you send two or more open channel, it could get both
+
+0:03:34.2 --> 0:03:37.2
+on the rate limiter.
+
+0:03:37.2 --> 0:03:44.5
+So you could do it and leak a heap object on the process
+
+0:03:44.5 --> 0:03:46.1
+and doing it...
+
+0:03:47.4 --> 0:03:52.2
+...that's why I was measuring it and could leak one memory,
+
+0:03:52.2 --> 0:03:57.0
+one megabyte of memory per second until the nodes crashed.
+
+0:04:00.2 --> 0:04:07.0
+So the impact of this one is the OS and the second one was
+
+0:04:07.0 --> 0:04:12.2
+found using some sort of AI scanning, just using an alarm
+
+0:04:12.2 --> 0:04:12.8
+to find it.
+
+0:04:13.9 --> 0:04:17.3
+And it was found by me and the AI.
+
+0:04:18.0 --> 0:04:23.0
+So it's also related to dependent channels with limiter.
+
+0:04:25.0 --> 0:04:27.8
+When you are opening a channel, you need to exchange some
+
+0:04:27.8 --> 0:04:28.9
+messages.
+
+0:04:28.9 --> 0:04:33.5
+So first the funder sends the open channel.
+
+0:04:33.5 --> 0:04:36.5
+Then the fundee sends the subchannel.
+
+0:04:36.7 --> 0:04:38.9
+The funder sends funding created.
+
+0:04:39.5 --> 0:04:43.7
+And finally, the fundee sends the funding signed message.
+
+0:04:44.5 --> 0:04:49.7
+So to know which channel we are talking about, first the
+
+0:04:49.7 --> 0:04:54.9
+funder sends a temporary channel ID, which is 32 random
+
+0:04:54.9 --> 0:04:58.4
+bytes that the funder chose.
+
+0:04:59.8 --> 0:05:04.4
+And then after the subchannel, after the fundee sends the
+
+0:05:04.4 --> 0:05:10.4
+subchannel and the funder sends the funding created,
+
+0:05:11.4 --> 0:05:14.9
+it gets the final channel ID, which is basically the
+
+0:05:14.9 --> 0:05:19.2
+transaction ID plus the index, the output point of the
+
+0:05:19.2 --> 0:05:20.5
+funding transaction.
+
+0:05:21.5 --> 0:05:28.3
+So the issue in this one was related to how Eclair adds the
+
+0:05:28.3 --> 0:05:33.4
+temporary channel ID and the final channel ID on his rates
+
+0:05:33.4 --> 0:05:37.4
+limiter, which you can say it's basically an array.
+
+0:05:38.8 --> 0:05:44.0
+So it would first check if the subchannel.
+
+0:05:44.0 --> 0:05:48.2
+If the subchannel already contains the temporary channel ID
+
+0:05:48.2 --> 0:05:53.8
+, then when it gets the final channel ID, it would remove
+
+0:05:53.8 --> 0:06:02.8
+all the objects in the array by featuring by the temporary
+
+0:06:02.8 --> 0:06:03.3
+channel ID.
+
+0:06:04.1 --> 0:06:12.0
+So the issue was basically that you can send a temporary
+
+0:06:12.0 --> 0:06:20.2
+channel ID value as the last pending channel you have with
+
+0:06:20.2 --> 0:06:20.9
+Eclair.
+
+0:06:21.3 --> 0:06:25.0
+So basically, would first send a random temporary channel
+
+0:06:25.0 --> 0:06:29.3
+ID, get the channel ID, and then you send another open
+
+0:06:29.3 --> 0:06:32.7
+channel setting the temporary channel ID as the previous
+
+0:06:32.7 --> 0:06:33.6
+channel ID.
+
+0:06:34.1 --> 0:06:37.4
+And by doing that, when Eclair filters tries to filter and
+
+0:06:37.4 --> 0:06:42.0
+remove the temporary channel ID on the array, it would
+
+0:06:42.0 --> 0:06:47.9
+actually remove the final channel ID from this array.
+
+0:06:47.9 --> 0:06:50.7
+And by doing that, it would leak memory.
+
+0:06:50.7 --> 0:06:53.1
+It would also write those actors on disk.
+
+0:06:53.1 --> 0:07:00.6
+So when it gets restarted, it would crash immediately
+
+0:07:00.6 --> 0:07:05.1
+because it would load from disk into memory.
+
+0:07:05.1 --> 0:07:09.8
+And it would be like a persistent crash and crashing over
+
+0:07:09.8 --> 0:07:10.9
+and over.
+
+0:07:10.9 --> 0:07:15.6
+So for that last one, it sounds like that array, at least
+
+0:07:15.6 --> 0:07:18.8
+Eclair thinks that array never actually gets above like two
+
+0:07:18.8 --> 0:07:21.8
+pending channels, but like the real number of pending
+
+0:07:21.8 --> 0:07:25.3
+channels is actually growing unlimited behind the scenes.
+
+0:07:25.3 --> 0:07:25.8
+Is that right?
+
+0:07:25.8 --> 0:07:26.1
+Yeah.
+
+0:07:26.1 --> 0:07:26.1
+Yeah.
+
+0:07:26.1 --> 0:07:27.2
+Yeah, exactly.
+
+0:07:27.2 --> 0:07:27.7
+Okay.
+
+0:07:27.7 --> 0:07:33.2
+And the fix for this, for the second one, I forgot to say
+
+0:07:33.2 --> 0:07:37.6
+the first, but for the second one, it's basically checking
+
+0:07:37.6 --> 0:07:40.6
+using the temporary channel ID and checking this array for
+
+0:07:40.6 --> 0:07:44.1
+both channel ID, financial ID and temperature ID.
+
+0:07:44.1 --> 0:07:51.3
+So we'll check if that value is already used for channel ID
+
+0:07:51.3 --> 0:07:51.8
+.
+
+0:07:51.8 --> 0:08:00.0
+And for the first one, it basically, sorry.
+
+0:08:00.0 --> 0:08:05.3
+And for the first one, it would basically do, let me just
+
+0:08:05.3 --> 0:08:10.0
+recap what it's a race condition when adding the
+
+0:08:10.0 --> 0:08:13.6
+temperature ID to this rate limiter.
+
+0:08:13.6 --> 0:08:17.8
+So the check, the fix is basically doing it atomically in a
+
+0:08:17.8 --> 0:08:21.3
+synchronous way instead of doing it async.
+
+0:08:21.3 --> 0:08:24.6
+So you mentioned the first one was found using Smite.
+
+0:08:24.6 --> 0:08:28.4
+That's the fuzzing engine that Matt Morehouse created,
+
+0:08:28.4 --> 0:08:30.4
+similar to the one for Bitcoin.
+
+0:08:32.7 --> 0:08:34.9
+And that's a fuzzing engine testing lightning implement
+
+0:08:34.9 --> 0:08:35.7
+ations.
+
+0:08:35.7 --> 0:08:37.6
+And it hit this state.
+
+0:08:37.6 --> 0:08:40.0
+And you guys were able to, or Matt Morehouse was able to
+
+0:08:40.0 --> 0:08:41.7
+figure out what caused that state.
+
+0:08:41.7 --> 0:08:46.8
+And then second, you used LLM scanning tools to find it.
+
+0:08:46.8 --> 0:08:47.7
+What did you use?
+
+0:08:47.7 --> 0:08:48.5
+I'm just curious.
+
+0:08:48.5 --> 0:08:55.3
+I have used the CloudOps 5.5 and I've built like my own
+
+0:08:55.3 --> 0:08:56.1
+scanning.
+
+0:08:56.1 --> 0:08:59.9
+But if you search on the internet, you can easily find how
+
+0:08:59.9 --> 0:09:01.1
+it was built.
+
+0:09:01.1 --> 0:09:06.6
+It's a business based on a Cloudflare blog post, which is
+
+0:09:06.6 --> 0:09:09.0
+called Build Your Own Harness.
+
+0:09:09.0 --> 0:09:16.6
+So basically the ideas have some sort of a first agent that
+
+0:09:16.6 --> 0:09:19.7
+'s the Durkong agent that scan the code base.
+
+0:09:19.7 --> 0:09:24.3
+And it still gets like the trust boundaries of the codes,
+
+0:09:24.3 --> 0:09:29.1
+the entry points, and invariants that cannot be broken.
+
+0:09:29.7 --> 0:09:32.9
+And then the hunters is basically the ones that found the
+
+0:09:32.9 --> 0:09:33.6
+bugs.
+
+0:09:33.6 --> 0:09:39.4
+And the hunters receive small tasks and well-defined tasks
+
+0:09:39.4 --> 0:09:40.3
+to do.
+
+0:09:40.3 --> 0:09:45.1
+And those tasks are given by the first Recon agent.
+
+0:09:45.1 --> 0:09:48.8
+And hunters can also create other tasks for other hunters
+
+0:09:48.8 --> 0:09:49.4
+to do it.
+
+0:09:49.4 --> 0:09:54.7
+So it's kind of some sort of like reading the code, the
+
+0:09:54.7 --> 0:09:57.0
+hunter will read the code, get deep in,
+
+0:09:57.0 --> 0:10:00.5
+and found something suspicious and let the other.
+
+0:10:00.5 --> 0:10:03.7
+And it's probably a new and create a new task for other
+
+0:10:03.7 --> 0:10:07.5
+hunters to finish and evaluate if it's a real,
+
+0:10:07.5 --> 0:10:10.5
+if there is a vulnerability in that code or not.
+
+0:10:13.1 --> 0:10:18.5
+So about this might one, it was, we have an oracle.
+
+0:10:19.1 --> 0:10:22.6
+So we're building these might, we can put some oracles to
+
+0:10:22.6 --> 0:10:24.0
+check those invariants and
+
+0:10:25.3 --> 0:10:29.5
+and see if the implementations are respecting the boat
+
+0:10:29.5 --> 0:10:30.3
+specification.
+
+0:10:31.6 --> 0:10:37.3
+And one oracle is actually that a node cannot accept two
+
+0:10:37.3 --> 0:10:40.4
+open channels that contain the same temporary
+
+0:10:40.4 --> 0:10:45.9
+channel ID. So it detects it and probably like more hours
+
+0:10:45.9 --> 0:10:50.2
+got deep in and found that could be used to do a
+
+0:10:50.2 --> 0:10:51.0
+Deus attack.
+
+0:10:51.7 --> 0:10:54.8
+Both of these were fixed back in July, as I mentioned in 0.
+
+0:10:54.8 --> 0:10:56.4
+14.1. So folks should
+
+0:10:57.1 --> 0:10:59.6
+upgrade if they haven't already. I think we have some more
+
+0:11:00.3 --> 0:11:05.5
+coming. It seems like from the notable code segment. Maybe,
+
+0:11:05.5 --> 0:11:10.1
+are you aware if this has been exploited like
+
+0:11:10.1 --> 0:11:12.4
+in the wild or was this just sort of fixed before anybody
+
+0:11:12.4 --> 0:11:14.2
+could actually take advantage of it?
+
+0:11:15.3 --> 0:11:19.0
+No, I don't think so. And usually, Claire, they update
+
+0:11:19.0 --> 0:11:21.3
+their own node, they patch it right away. So
+
+0:11:23.0 --> 0:11:26.1
+I don't think anyone has used it that, exploited that.
+
+0:11:26.9 --> 0:11:31.1
+May I ask, sorry, sorry, may I ask a general question? It's
+
+0:11:31.1 --> 0:11:32.5
+not really about the bugs, but about
+
+0:11:32.5 --> 0:11:36.3
+Eclare. Is it something that is recommended to be used
+
+0:11:36.3 --> 0:11:38.5
+generally or is it only businesses that use Eclare?
+
+0:11:38.5 --> 0:11:39.9
+I don't have any sense of that.
+
+0:11:40.7 --> 0:11:45.4
+Yeah. I believe I cannot stalk by then, but I have the
+
+0:11:45.4 --> 0:11:53.8
+feeling that they use it for them,
+
+0:11:54.5 --> 0:11:57.2
+but they also public the code if anyone wants to use it,
+
+0:11:57.2 --> 0:12:00.1
+but I don't see much user using Eclare codes.
+
+0:12:03.4 --> 0:12:06.0
+So it's principally just the company themselves, you think,
+
+0:12:06.0 --> 0:12:07.4
+that use it?
+
+0:12:08.2 --> 0:12:11.3
+I mean, it's open source, people could use it, but right
+
+0:12:11.3 --> 0:12:12.4
+now it's definitely,
+
+0:12:13.0 --> 0:12:16.1
+definitely they are the biggest one running Eclare.
+
+0:12:16.7 --> 0:12:21.0
+Yeah. I think it's very, especially geared towards a
+
+0:12:21.0 --> 0:12:22.9
+lightning service provider business.
+
+0:12:23.5 --> 0:12:27.8
+So they have a lot of things that they need themselves. I
+
+0:12:27.8 --> 0:12:29.9
+think there might be a few other
+
+0:12:29.9 --> 0:12:34.2
+instances, but it's a very low count, probably, I would say
+
+0:12:34.2 --> 0:12:36.1
+under 10, maybe.
+
+0:12:36.8 --> 0:12:37.3
+Got it. Thanks.
+
+0:12:37.3 --> 0:12:39.2
+Thanks.
+
+0:12:39.2 --> 0:12:42.2
+Mertz Gustavo, anything else? Or Eric, anything else before
+
+0:12:42.2 --> 0:12:43.1
+we wrap up this item?
+
+0:12:44.0 --> 0:12:45.0
+No, thanks so much.
+
+0:12:47.0 --> 0:12:49.8
+All right, Eric. Thanks for your work on this and
+
+0:12:49.8 --> 0:12:52.7
+responsibility disclosing and joining us today
+
+0:12:52.7 --> 0:12:55.7
+to talk about it. We appreciate your time. Cheers.
+
+0:12:55.7 --> 0:12:56.1
+Thanks.
+
+0:12:56.1 --> 0:12:56.1
+Thanks.
+
+0:12:57.0 --> 0:13:00.0
+Second news item from the newsletter, off-chain contracts
+
+0:13:00.0 --> 0:13:02.9
+in lightning channels. This is Ellen
+
+0:13:02.9 --> 0:13:05.8
+Gap. I'm calling it Ellen Gap. I don't know. Adam.
+
+0:13:05.8 --> 0:13:10.5
+Sure. Yeah. I mean, it's one of these sort of somewhat com
+
+0:13:10.5 --> 0:13:12.8
+ical attempts to make something
+
+0:13:12.8 --> 0:13:15.8
+sound like an easy to pronounce word, right? Governed by
+
+0:13:15.8 --> 0:13:19.4
+arbitrary programs. But yeah, it's Ellen Gap.
+
+0:13:19.4 --> 0:13:19.7
+Yeah.
+
+0:13:20.5 --> 0:13:23.6
+Well, welcome back to the show. You were on in 422, I
+
+0:13:23.6 --> 0:13:27.3
+believe it was, to talk about Babylonia. And that
+
+0:13:27.3 --> 0:13:31.1
+was your proposal for coin joins that were disguised as
+
+0:13:31.1 --> 0:13:34.5
+sort of these covert on-chain bets so that a
+
+0:13:34.5 --> 0:13:37.7
+chain analysis company couldn't tell that you were seeking
+
+0:13:37.7 --> 0:13:41.1
+privacy explicitly. So that was a cool
+
+0:13:41.1 --> 0:13:45.4
+project. This one's a little bit different. I will defer to
+
+0:13:45.4 --> 0:13:48.5
+you, Waxwing, on introducing this one so I don't
+
+0:13:48.5 --> 0:13:55.4
+butchered it. Okay. So, yeah, I was thinking this morning
+
+0:13:55.4 --> 0:13:58.5
+about how do I explain this? I think you
+
+0:13:58.5 --> 0:14:01.6
+sort of, maybe you take one concrete example, which is the
+
+0:14:01.6 --> 0:14:05.2
+chess game. By the way, the repository, which
+
+0:14:05.2 --> 0:14:12.3
+is Adam I said slash LN dash Gap on GitHub has demos that
+
+0:14:12.3 --> 0:14:14.9
+you can literally like play a game of chess and
+
+0:14:14.9 --> 0:14:17.9
+play a game of blackjack on reg test if you want. But yeah,
+
+0:14:17.9 --> 0:14:20.1
+maybe to introduce it with a concrete example
+
+0:14:20.1 --> 0:14:22.6
+and then it sort of expands out from that. So let's say you
+
+0:14:22.6 --> 0:14:23.7
+'re playing a game of chess.
+
+0:14:24.4 --> 0:14:26.7
+Now, the first question, obviously, you can play a game of
+
+0:14:26.7 --> 0:14:28.7
+chess and like bet on it if you want, but
+
+0:14:28.7 --> 0:14:32.3
+that's got nothing to do with Bitcoin. But the idea would
+
+0:14:32.3 --> 0:14:34.6
+be that let's suppose that we could
+
+0:14:35.3 --> 0:14:39.6
+decide fairly or trustlessly the outcome of the game and
+
+0:14:39.6 --> 0:14:42.7
+assign the winnings to the winning party using
+
+0:14:42.7 --> 0:14:46.0
+Bitcoin script. Now, that's already a can of worms, right?
+
+0:14:46.0 --> 0:14:49.0
+Because what I think most listeners will be
+
+0:14:49.0 --> 0:14:52.6
+well aware of is that there are severe limitations in the
+
+0:14:52.6 --> 0:14:56.2
+kinds of rules that you can encode in Bitcoin
+
+0:14:56.2 --> 0:14:58.7
+scripts. Some people will be familiar with the idea of
+
+0:14:58.7 --> 0:15:01.0
+little script and big script, you know, and
+
+0:15:01.0 --> 0:15:03.7
+big script is basically hashes and signatures and
+
+0:15:03.7 --> 0:15:09.5
+evaluating them as equal or not equal to something.
+
+0:15:09.5 --> 0:15:11.4
+Whereas little script is where you can actually do
+
+0:15:11.4 --> 0:15:13.7
+arithmetic, but you can only do very limited
+
+0:15:13.7 --> 0:15:17.9
+arithmetic and it's only on 32 bit values. So yeah, very
+
+0:15:17.9 --> 0:15:21.4
+limited. So if I say something like,
+
+0:15:21.4 --> 0:15:25.7
+oh, we can decide whether a move you're playing in a chess
+
+0:15:25.7 --> 0:15:28.6
+game is valid in Bitcoin script, that might
+
+0:15:28.6 --> 0:15:33.9
+make you think, oh, that sounds hard. And yes, it is hard.
+
+0:15:33.9 --> 0:15:34.1
+But at the same time, it is possible. Okay. So
+
+0:15:34.1 --> 0:15:38.4
+the part of the thing here is to get some intuition that
+
+0:15:38.4 --> 0:15:44.1
+fairly complicated games or let's say contractual
+
+0:15:44.1 --> 0:15:48.9
+relationships with complicated rules can be decided in
+
+0:15:48.9 --> 0:15:53.0
+Bitcoin script using a few tricks. So one of the
+
+0:15:53.0 --> 0:16:00.2
+tricks is the idea of verifying one predicate to decide
+
+0:16:00.2 --> 0:16:04.6
+some much larger piece of logic. So something like,
+
+0:16:05.8 --> 0:16:09.2
+okay, somebody's saying to me that their move in chess is
+
+0:16:09.2 --> 0:16:11.0
+to move the bishop from, you know,
+
+0:16:11.0 --> 0:16:15.5
+C1 to G5, one square to some other square. And there might
+
+0:16:15.5 --> 0:16:18.9
+be like six or seven or 20 different reasons why
+
+0:16:18.9 --> 0:16:24.0
+that move is legal or illegal. In fact, when you, when you
+
+0:16:24.0 --> 0:16:25.7
+write them all out, it ends up being like
+
+0:16:25.7 --> 0:16:29.4
+10 to 15 distinct rules that you have to check to decide if
+
+0:16:29.4 --> 0:16:32.6
+a specific chess move is legal or illegal.
+
+0:16:32.6 --> 0:16:37.5
+And the idea is that the person who is trying to claim that
+
+0:16:37.5 --> 0:16:41.7
+the move is illegal can do so very
+
+0:16:41.7 --> 0:16:46.1
+concisely by showing one specific rule that is broken with
+
+0:16:46.1 --> 0:16:49.1
+one specific, you know, fact. So for
+
+0:16:49.1 --> 0:16:52.9
+example, if I'm saying I'm moving the bishop from C1 to G5,
+
+0:16:52.9 --> 0:16:55.7
+then maybe there's a pawn on E3, which blocks
+
+0:16:55.7 --> 0:16:59.0
+that path so that the person who wants to say your move is
+
+0:16:59.0 --> 0:17:03.1
+illegal can do so very concisely by, by
+
+0:17:03.1 --> 0:17:07.0
+presenting one specific piece of evidence, such as a pawn,
+
+0:17:07.0 --> 0:17:09.1
+which is in the path from the beginning
+
+0:17:09.1 --> 0:17:12.9
+square to the end square of the bishop's move. And this,
+
+0:17:12.9 --> 0:17:15.1
+this sort of dovetails very nicely,
+
+0:17:15.1 --> 0:17:17.6
+nicely with Taproot as well, because the nice thing about
+
+0:17:17.6 --> 0:17:20.6
+Taproot is that you encode,
+
+0:17:21.3 --> 0:17:24.6
+you, you sort of embed, you can embed tens, hundreds, even
+
+0:17:24.6 --> 0:17:26.9
+thousands of different predicates,
+
+0:17:26.9 --> 0:17:29.4
+that is to say, you know, rules that evaluate something to
+
+0:17:29.4 --> 0:17:32.8
+true or false in individual tap leaves,
+
+0:17:32.8 --> 0:17:37.2
+Taproot leaves. And so that means that, you know, in that
+
+0:17:37.2 --> 0:17:40.3
+example, there, there might be, as I claimed,
+
+0:17:40.3 --> 0:17:44.6
+10, 15 different rules that you, you, you can check in
+
+0:17:44.6 --> 0:17:46.8
+chess to say that move is illegal.
+
+0:17:46.8 --> 0:17:51.0
+Um, but they can all just be separate Taproot leaves. And
+
+0:17:51.0 --> 0:17:52.4
+if the game is more complicated and
+
+0:17:52.4 --> 0:17:55.0
+it has a hundred different such legality rules, then they
+
+0:17:55.0 --> 0:17:57.0
+can just be Tap leaves and nobody cares.
+
+0:17:58.3 --> 0:18:00.7
+Uh, the other like little trick. So that's the first thing
+
+0:18:00.7 --> 0:18:02.1
+is like proving that something,
+
+0:18:02.9 --> 0:18:06.0
+proving that some claim isn't valid by, by presenting one
+
+0:18:06.0 --> 0:18:07.9
+small piece of evidence.
+
+0:18:07.9 --> 0:18:12.2
+You know, if some massive statement that you're making is
+
+0:18:12.2 --> 0:18:14.1
+false, then logically it follows that
+
+0:18:14.1 --> 0:18:17.0
+one piece of it is false, that, that kind of thinking. The
+
+0:18:17.0 --> 0:18:18.9
+other nice trick is, this is well
+
+0:18:18.9 --> 0:18:21.0
+understood by people who've been looking at, you know,
+
+0:18:21.0 --> 0:18:23.8
+Bitcoin script tricks over the last many years.
+
+0:18:24.4 --> 0:18:27.1
+The other trick is to use things like Lamport or Wintnitz
+
+0:18:27.1 --> 0:18:28.4
+one-time signatures. And,
+
+0:18:28.4 --> 0:18:31.4
+and why they're important is that we don't have things like
+
+0:18:31.4 --> 0:18:33.3
+, you know, check sick from stack.
+
+0:18:33.9 --> 0:18:38.4
+If we want to say that, if we want to debate between two,
+
+0:18:38.4 --> 0:18:40.6
+you know, uh, counterparties, whether,
+
+0:18:40.6 --> 0:18:45.0
+whether, um, whether a certain state has certain properties
+
+0:18:45.0 --> 0:18:46.9
+, we, we kind of have to carry the state
+
+0:18:46.9 --> 0:18:49.6
+from one transaction to another. And the only way we can do
+
+0:18:49.6 --> 0:18:51.7
+that is because without covenants,
+
+0:18:51.7 --> 0:18:54.6
+without, you know, being able to like constrain, we, we, we
+
+0:18:54.6 --> 0:18:56.5
+need to carry state from one transaction
+
+0:18:56.5 --> 0:18:59.9
+to the other by signing them. And then because a party has
+
+0:18:59.9 --> 0:19:02.3
+signed a particular state, they can't
+
+0:19:02.3 --> 0:19:05.3
+then sign another state. And so we can both as the
+
+0:19:05.3 --> 0:19:08.5
+counterparty use their signature. And also we can
+
+0:19:08.5 --> 0:19:11.9
+create conditions that prevent them from, uh, equivocating
+
+0:19:11.9 --> 0:19:13.7
+and signing another state later,
+
+0:19:13.7 --> 0:19:16.3
+or in a separate branch of a tree or something like that.
+
+0:19:16.3 --> 0:19:19.6
+So that those two tricks together give you
+
+0:19:19.6 --> 0:19:22.5
+ways that it is at least possible. And you can either
+
+0:19:22.5 --> 0:19:25.0
+believe me or not. It is at least possible
+
+0:19:25.0 --> 0:19:28.0
+with the limits of Bitcoin, such as, you know, a limited
+
+0:19:28.0 --> 0:19:30.5
+stack size, you can't execute some utterly
+
+0:19:30.5 --> 0:19:33.2
+massive program because you can only ever put a thousand
+
+0:19:33.2 --> 0:19:35.3
+different items on the, on the stack by
+
+0:19:35.3 --> 0:19:39.1
+consensus. And yeah, there are also limits in size, uh,
+
+0:19:39.1 --> 0:19:41.8
+although they tend to be a little bit less,
+
+0:19:41.8 --> 0:19:46.6
+um, unforgiving because the size limit of, um, what is it
+
+0:19:46.6 --> 0:19:49.2
+now? Uh, uh, well, again,
+
+0:19:49.2 --> 0:19:52.2
+it also depends on standardness, right? So a hundred kilob
+
+0:19:52.2 --> 0:19:54.7
+ytes or 400 kilovytes, correct me if I'm wrong,
+
+0:19:54.7 --> 0:19:59.4
+merge is your standardness limit or your transaction size
+
+0:19:59.4 --> 0:20:01.9
+itself. Is that correct? I think it's correct.
+
+0:20:01.9 --> 0:20:07.1
+- 400,000. Yes. - Yes. Thank you. So that tends to be less
+
+0:20:07.1 --> 0:20:09.3
+of a restriction than the stack limit for
+
+0:20:09.3 --> 0:20:11.6
+these kinds of things where you're executing very
+
+0:20:11.6 --> 0:20:14.4
+complicated logic and you're limited in how you can
+
+0:20:14.4 --> 0:20:17.4
+do arithmetic. So if you want to do something like divide a
+
+0:20:17.4 --> 0:20:19.1
+number, you don't just divide a number,
+
+0:20:19.1 --> 0:20:21.4
+you can't use op div. It doesn't exist or it's not, not
+
+0:20:21.4 --> 0:20:23.9
+valid. So you have to mess around, you know,
+
+0:20:23.9 --> 0:20:26.6
+using additions and subtractions and moving things around.
+
+0:20:26.6 --> 0:20:29.7
+Um, so it's, it turns out that that's a bit
+
+0:20:29.7 --> 0:20:34.4
+of a restriction. Uh, um, so what was I saying? So I was
+
+0:20:34.4 --> 0:20:36.9
+saying that, yeah, you could kind of just take
+
+0:20:36.9 --> 0:20:40.7
+it as a, as a, as a claim and you can trust me or not and
+
+0:20:40.7 --> 0:20:44.1
+look at the code. Um, but it is possible to,
+
+0:20:44.1 --> 0:20:48.3
+um, decide move by move, whether the opponent's move is
+
+0:20:48.3 --> 0:20:50.9
+valid given the current state, which as I said,
+
+0:20:50.9 --> 0:20:53.6
+has to be sort of moved from one transaction to the other
+
+0:20:53.6 --> 0:20:55.9
+using Winton, it's one time signatures or
+
+0:20:55.9 --> 0:20:58.6
+similar, but then think about this question. Okay. Let's
+
+0:20:58.6 --> 0:21:00.6
+suppose we can do that. And let's suppose the
+
+0:21:00.6 --> 0:21:04.0
+transactions are not too ridiculously big, but they will be
+
+0:21:04.0 --> 0:21:07.2
+quite big at certain points. Do we really
+
+0:21:07.2 --> 0:21:09.4
+want to play chess like that? I mean, the answer is
+
+0:21:09.4 --> 0:21:12.1
+obviously no, right? I mean, it sounds very, very
+
+0:21:12.1 --> 0:21:16.4
+expensive. It sounds expensive and it sounds slow and slow.
+
+0:21:16.4 --> 0:21:19.2
+Yeah. Yeah. I mean, maybe, maybe you're a
+
+0:21:19.2 --> 0:21:22.7
+fairly slow chess mover, like some of us are, but, but, but
+
+0:21:22.7 --> 0:21:24.9
+, but in any case it was still expensive.
+
+0:21:24.9 --> 0:21:28.2
+So what you, so then you start thinking about this idea and
+
+0:21:28.2 --> 0:21:31.3
+this idea, I think goes back to when the
+
+0:21:31.3 --> 0:21:33.7
+Ethereum people were looking ideas of state channels. So
+
+0:21:33.7 --> 0:21:35.7
+they looked at payment channels as, as had been,
+
+0:21:36.3 --> 0:21:38.5
+you know, invented in lightning and they said, well, that's
+
+0:21:38.5 --> 0:21:40.5
+cool. But you know, in Ethereum, we have state,
+
+0:21:40.5 --> 0:21:43.1
+we want to do complex contracts. So can we do the same
+
+0:21:43.1 --> 0:21:45.5
+thing as a payment channel, but with,
+
+0:21:46.1 --> 0:21:49.4
+you know, evaluating steps of a contract seems like a sound
+
+0:21:49.4 --> 0:21:51.7
+idea. And one idea that came out of
+
+0:21:51.7 --> 0:21:55.4
+that was what they called force move. So as one word force
+
+0:21:55.4 --> 0:21:57.8
+move, the idea was very simple, really.
+
+0:21:57.8 --> 0:22:01.2
+It was like, operate off chain optimistically. So each now
+
+0:22:01.2 --> 0:22:03.5
+Alice and Bob are in a contract or a game,
+
+0:22:04.1 --> 0:22:06.1
+Alice makes a move, Bob makes a move, Alice makes a move
+
+0:22:06.1 --> 0:22:09.8
+and so on. And they sort of update state just
+
+0:22:09.8 --> 0:22:12.4
+very similarly to how you do in lightning. You update state
+
+0:22:12.4 --> 0:22:13.7
+as you make payments.
+
+0:22:14.9 --> 0:22:17.7
+And the idea was that if one party stalls, so, you know,
+
+0:22:17.7 --> 0:22:20.1
+after move three in a chess game,
+
+0:22:20.1 --> 0:22:23.4
+let's say Alice has made a move, Bob realizes he's lost his
+
+0:22:23.4 --> 0:22:25.3
+queen or something. And he's thinking,
+
+0:22:25.3 --> 0:22:27.6
+well, damn, I'm definitely going to lose this game. So I'm
+
+0:22:27.6 --> 0:22:29.1
+not going to play anymore, which is,
+
+0:22:29.7 --> 0:22:31.6
+if you've ever seen children playing chess, you, I'm sure
+
+0:22:31.6 --> 0:22:33.1
+you're familiar with this.
+
+0:22:33.1 --> 0:22:35.5
+It's a very common thing is that people just sort of don't
+
+0:22:35.5 --> 0:22:37.0
+want to make a move because they know
+
+0:22:37.6 --> 0:22:39.2
+they'd rather go and do something else.
+
+0:22:40.1 --> 0:22:42.4
+So that presents a problem if you're trying to make a trust
+
+0:22:42.4 --> 0:22:43.5
+less scenario.
+
+0:22:44.4 --> 0:22:47.1
+And in force move, the idea was very simple. It was, well,
+
+0:22:47.1 --> 0:22:49.3
+if the other guy doesn't move before
+
+0:22:49.3 --> 0:22:53.5
+a time, timeout, then you lift the game or, or, or, or, or
+
+0:22:53.5 --> 0:22:56.5
+yes, let's say lift the game onto the chain.
+
+0:22:56.5 --> 0:22:59.2
+So you then start playing the remaining moves of the game
+
+0:22:59.2 --> 0:23:02.1
+on the blockchain. So this would seem like
+
+0:23:02.1 --> 0:23:05.9
+a step forward, but as we've just observed, um, we don't
+
+0:23:05.9 --> 0:23:08.3
+want to play chess on, on the Bitcoin
+
+0:23:08.3 --> 0:23:11.0
+blockchain. It's going to cost money. It's going to take
+
+0:23:11.0 --> 0:23:14.0
+time. If the, if the game is 30 to 50 moves
+
+0:23:14.0 --> 0:23:18.2
+long, we're talking about hours and hours of waiting. Um,
+
+0:23:18.2 --> 0:23:21.1
+so that's why I thought to myself,
+
+0:23:21.1 --> 0:23:25.4
+well, could you go a step further and try to sort of
+
+0:23:25.4 --> 0:23:28.1
+somehow create an architecture where
+
+0:23:29.3 --> 0:23:33.7
+the, the, the, the resolution to a person stalling and
+
+0:23:33.7 --> 0:23:37.2
+refusing to move doesn't necessarily have to
+
+0:23:37.2 --> 0:23:40.2
+go on the blockchain. And that was basically the idea
+
+0:23:40.2 --> 0:23:43.7
+behind LM gap. So, um, was the main idea.
+
+0:23:43.7 --> 0:23:47.9
+So how could that be possible? So it's, it's in some sense,
+
+0:23:47.9 --> 0:23:51.0
+an insoluble problem. Um, because how
+
+0:23:51.0 --> 0:23:55.3
+could you prove to the blockchain that somebody stalled? It
+
+0:23:55.3 --> 0:23:58.0
+requires the use of a clock, right?
+
+0:23:58.0 --> 0:24:01.4
+And the only way you could sort of resolve it using Bitcoin
+
+0:24:01.4 --> 0:24:03.4
+'s clock is to go back to what we already
+
+0:24:03.4 --> 0:24:05.6
+said, which is to force the game onto the blockchain where
+
+0:24:05.6 --> 0:24:08.5
+you can check, you know, the, a timeout using
+
+0:24:08.5 --> 0:24:14.4
+a CSV or CLTV clause. So the idea was, okay. Um, what about
+
+0:24:14.4 --> 0:24:17.0
+since our only, okay, this is,
+
+0:24:17.0 --> 0:24:19.8
+this is the basic idea is that since our only problem is
+
+0:24:19.8 --> 0:24:23.8
+one of recognizing that silence has
+
+0:24:23.8 --> 0:24:28.1
+occurred for too long, let's say, let's have a trusted
+
+0:24:28.1 --> 0:24:31.3
+third party resolve only that question.
+
+0:24:32.1 --> 0:24:35.3
+So I'm calling it in the paper. I call it a venue. Uh, and
+
+0:24:35.3 --> 0:24:37.9
+the idea is that you post your moves
+
+0:24:37.9 --> 0:24:40.9
+to the venue. Now, obviously the venue could just be like
+
+0:24:40.9 --> 0:24:42.9
+one trusted third party and that wouldn't be
+
+0:24:42.9 --> 0:24:47.2
+great. Um, but you can distribute this amongst a group of
+
+0:24:47.2 --> 0:24:49.8
+entities, which, you know, the, the,
+
+0:24:49.8 --> 0:24:52.7
+the parties to the contract could even just randomly choose
+
+0:24:52.7 --> 0:24:54.8
+them or agree on, on the set of entities.
+
+0:24:55.3 --> 0:24:58.2
+It could be five, 10, 15. It could even be a hundred
+
+0:24:58.2 --> 0:25:01.6
+different entities, all of which have this power
+
+0:25:01.6 --> 0:25:06.5
+to attest that a move has taken place. Now it's, it's
+
+0:25:06.5 --> 0:25:09.0
+somewhat limited in some ways, but it has some
+
+0:25:09.0 --> 0:25:12.3
+really nice properties. First of all, the two parties in
+
+0:25:12.3 --> 0:25:14.7
+the contract, Alice and Bob don't have
+
+0:25:14.7 --> 0:25:18.5
+to actually tell the venue what their moves mean. So this
+
+0:25:18.5 --> 0:25:21.1
+is a bit of an echo of the client side
+
+0:25:21.1 --> 0:25:25.0
+validation concept that the, the meaning of the steps are
+
+0:25:25.0 --> 0:25:27.5
+not relevant to the adjudicating party,
+
+0:25:27.5 --> 0:25:32.4
+because all the adjudicating party is, is doing is saying
+
+0:25:32.4 --> 0:25:36.5
+that Alice signed a move before deadline one.
+
+0:25:36.5 --> 0:25:39.6
+And then for move two, Bob must sign his move before
+
+0:25:39.6 --> 0:25:42.5
+deadline two and so on and so forth. As you go
+
+0:25:42.5 --> 0:25:46.7
+down the list of moves. So wait a minute, does this venue
+
+0:25:46.7 --> 0:25:49.8
+come into play, uh, for the entire game and
+
+0:25:49.8 --> 0:25:54.1
+it just makes sure that time is passing or is this only
+
+0:25:54.1 --> 0:25:58.3
+happening once, um, Bob, the three year old,
+
+0:25:58.3 --> 0:26:03.2
+uh, stops playing after losing his, uh, unfortunately, no,
+
+0:26:03.2 --> 0:26:05.3
+it's the entire game because, because it's,
+
+0:26:05.3 --> 0:26:09.5
+what it's doing is it's saying each party made the relevant
+
+0:26:09.5 --> 0:26:12.2
+move before the pre-agreed deadline.
+
+0:26:12.6 --> 0:26:17.0
+Okay. So, so, so, yeah. So Alice and Bob agree on a venue
+
+0:26:17.0 --> 0:26:19.6
+before starting the game. Okay. I see.
+
+0:26:19.8 --> 0:26:22.7
+Absolutely. So there is quite a lot of setup. They have to
+
+0:26:22.7 --> 0:26:24.6
+agree on the venue and that could,
+
+0:26:24.6 --> 0:26:27.5
+that would usually involve agreeing on a set of parties
+
+0:26:27.5 --> 0:26:29.2
+that constitute that venue.
+
+0:26:30.1 --> 0:26:35.3
+They would then have to pre-sign a transaction tree hanging
+
+0:26:35.3 --> 0:26:37.3
+off a contract output within their
+
+0:26:37.3 --> 0:26:41.3
+lightning channel for every move. So this is actually maybe
+
+0:26:41.3 --> 0:26:43.6
+the, another big limitation in the
+
+0:26:43.6 --> 0:26:47.9
+design is that you can't have an unlimited number of moves.
+
+0:26:47.9 --> 0:26:49.7
+It has to decide in advance.
+
+0:26:50.3 --> 0:26:52.8
+There's going to be move one to a hundred or one to 200 or
+
+0:26:52.8 --> 0:26:53.7
+whatever it is.
+
+0:26:54.8 --> 0:26:58.5
+Because, because why does it have to do that? Well, because
+
+0:26:58.5 --> 0:27:00.0
+, because if you don't agree with
+
+0:27:00.0 --> 0:27:02.2
+the whole condition that because they represent the
+
+0:27:02.2 --> 0:27:04.3
+conditions of the entire contract. And if you don't
+
+0:27:04.3 --> 0:27:06.5
+agree all of them, then a person who doesn't want to
+
+0:27:06.5 --> 0:27:09.6
+continue can, can stall. Yeah.
+
+0:27:09.6 --> 0:27:15.4
+So, um, making sense so far or? Right. Right. So basically
+
+0:27:15.4 --> 0:27:19.4
+we're using chess game just as a stand-in
+
+0:27:19.4 --> 0:27:22.3
+for any possible contract. The contract.
+
+0:27:22.3 --> 0:27:23.7
+Any possible two-party contract.
+
+0:27:23.7 --> 0:27:25.3
+Two-party. Yes. Important.
+
+0:27:26.1 --> 0:27:31.0
+They agree on a venue which is sort of an arbitrary trader,
+
+0:27:31.0 --> 0:27:35.9
+but it only attests to the timing of actions in the
+
+0:27:35.9 --> 0:27:36.1
+contract.
+
+0:27:36.1 --> 0:27:41.3
+Correct. And you need to know how many moves at most a game
+
+0:27:41.3 --> 0:27:43.3
+will take in order to be able to
+
+0:27:44.9 --> 0:27:49.2
+commit to the sequence of timings that each party has to
+
+0:27:49.2 --> 0:27:50.9
+fulfill. Correct.
+
+0:27:50.9 --> 0:27:55.1
+Uh, wouldn't that also mean, sorry, uh, you, can you make
+
+0:27:55.1 --> 0:27:57.8
+it dependent on the previous timing?
+
+0:27:57.8 --> 0:28:00.7
+Let's say we actually played pretty quickly in the
+
+0:28:00.7 --> 0:28:03.2
+beginning and I do a move, you do a move,
+
+0:28:03.2 --> 0:28:06.5
+we have the first 10 moves within a minute. Would now Bob
+
+0:28:06.5 --> 0:28:10.6
+be able to stall or, sorry, we're playing.
+
+0:28:10.6 --> 0:28:17.2
+So would you be able to stall for 109 minutes? Uh, because
+
+0:28:17.2 --> 0:28:19.7
+we had committed that each move has to be done in,
+
+0:28:19.7 --> 0:28:20.6
+within 10 minutes.
+
+0:28:21.7 --> 0:28:24.6
+A good question in the, in the current implementation. Yes.
+
+0:28:24.6 --> 0:28:25.7
+So that's, you know,
+
+0:28:25.7 --> 0:28:28.6
+kind of a bit crappy, but it's still following like the
+
+0:28:28.6 --> 0:28:30.5
+rules of a contract, right? Which is that,
+
+0:28:30.5 --> 0:28:34.0
+you know, there is a deadline stalling isn't possible, but
+
+0:28:34.0 --> 0:28:37.3
+it's, I'm not sure if using CSV,
+
+0:28:38.2 --> 0:28:42.9
+I can't remember now if, if it's actually easy or possible
+
+0:28:42.9 --> 0:28:45.4
+or really difficult to rearrange it so that
+
+0:28:45.9 --> 0:28:49.7
+the clock starts ticking from the previous, well, is that
+
+0:28:49.7 --> 0:28:51.0
+possible at all though? Because all of this
+
+0:28:51.0 --> 0:28:54.0
+is happening off chain. I'd have to, I'd have to look into
+
+0:28:54.0 --> 0:28:56.8
+it again. At the moment, the basic principle
+
+0:28:56.8 --> 0:28:58.8
+is followed, which is that there is a deadline for each
+
+0:28:58.8 --> 0:29:01.9
+move. Uh, but that deadline is not variable.
+
+0:29:02.0 --> 0:29:07.7
+Right. Okay. So we, we, let's say we do a minute because we
+
+0:29:07.7 --> 0:29:11.3
+can play more quickly, but we would set
+
+0:29:11.3 --> 0:29:15.6
+basically a timeline of up to 200 minutes for the game. And
+
+0:29:15.6 --> 0:29:18.8
+at any point now the other player can grief
+
+0:29:18.8 --> 0:29:22.0
+you up to number of moves minutes, but there's a deadline
+
+0:29:22.0 --> 0:29:25.7
+they cannot stall indefinitely. Exactly. Yeah.
+
+0:29:25.7 --> 0:29:32.8
+Yeah. Um, so what else, uh, I did send a link to, uh, if
+
+0:29:32.8 --> 0:29:34.9
+you, okay, I'll just describe it. If you go into the,
+
+0:29:34.9 --> 0:29:39.2
+the, the repository, so it's ln-gap under Adam I said on
+
+0:29:39.2 --> 0:29:42.6
+GitHub. And then if you go into docs, you will find,
+
+0:29:42.6 --> 0:29:46.4
+I think one particular diagram is the most useful to sort
+
+0:29:46.4 --> 0:29:49.8
+of grok what's going on, which is in that
+
+0:29:49.8 --> 0:29:54.1
+docs subdirectory, there's a, a file called presigned dash
+
+0:29:54.1 --> 0:29:57.8
+graph.md. And if you look at that graph, um,
+
+0:29:57.8 --> 0:30:00.7
+assuming it actually displays correctly, because apparently
+
+0:30:00.7 --> 0:30:02.8
+it doesn't for some people. Uh, but if
+
+0:30:02.8 --> 0:30:05.9
+you look at that graph, it will show you how the contract
+
+0:30:05.9 --> 0:30:08.8
+output sort of hangs off the channel in,
+
+0:30:08.8 --> 0:30:11.7
+in the same way as the to local and to remote outputs hang
+
+0:30:11.7 --> 0:30:12.1
+off.
+
+0:30:12.6 --> 0:30:14.6
+And I think it's interesting to look at that to, to
+
+0:30:14.6 --> 0:30:16.6
+understand the logic of the game, because
+
+0:30:17.3 --> 0:30:20.5
+the general idea is that the contract output holds the
+
+0:30:20.5 --> 0:30:22.8
+funds that are under dispute. So,
+
+0:30:22.8 --> 0:30:25.4
+you know, it, maybe it's a bet and there's like $200 in
+
+0:30:25.4 --> 0:30:27.7
+there and it's whatever. And it's going to
+
+0:30:27.7 --> 0:30:29.9
+decide who gets that money. And, you know, it could decide
+
+0:30:29.9 --> 0:30:30.9
+that there's a draw and it's
+
+0:30:31.7 --> 0:30:34.5
+both sides get what they started with, or it could decide
+
+0:30:34.5 --> 0:30:36.7
+that white wins or black wins and that person
+
+0:30:36.7 --> 0:30:41.8
+gets all the money. Um, now how it does that is that there
+
+0:30:41.8 --> 0:30:45.2
+'s basically a process of claim and then
+
+0:30:45.2 --> 0:30:47.5
+sort of counter claim, but it's a little complicated. So
+
+0:30:47.5 --> 0:30:48.9
+the initial claim would be
+
+0:30:49.5 --> 0:30:52.0
+if, if anybody wants to do this, cause they're saying, well
+
+0:30:52.0 --> 0:30:54.1
+, you know what, Bob, he hasn't posted
+
+0:30:54.1 --> 0:30:56.9
+his move and the deadlines passed and I can see on the
+
+0:30:56.9 --> 0:30:59.7
+venue, there wasn't any move. And in fact,
+
+0:30:59.7 --> 0:31:03.1
+there's a mechanism whereby venue members will set, will
+
+0:31:03.1 --> 0:31:05.0
+set what they call a flag and they will
+
+0:31:05.0 --> 0:31:08.2
+actually publish saying, uh, Bob didn't actually post
+
+0:31:08.2 --> 0:31:11.9
+before the deadline. And it will become a
+
+0:31:11.9 --> 0:31:15.7
+matter of a threshold, uh, uh, agreement of deciding, oh,
+
+0:31:15.7 --> 0:31:17.8
+there's enough flags saying, no,
+
+0:31:17.8 --> 0:31:20.9
+he didn't post it. So if I'm Alice in that situation, I
+
+0:31:20.9 --> 0:31:23.7
+post onto the chain. Uh, well, it's like a
+
+0:31:23.7 --> 0:31:26.0
+forced close effectively. And I'm forced closing and I'm
+
+0:31:26.0 --> 0:31:29.2
+publishing a claim that says, Bob didn't publish
+
+0:31:29.2 --> 0:31:33.4
+his move. And the logic is subtle because if I do that for,
+
+0:31:33.4 --> 0:31:36.8
+let's say move 12, I say he didn't post
+
+0:31:36.8 --> 0:31:39.2
+move 12 and he was due. He should have, he should have done
+
+0:31:39.2 --> 0:31:43.3
+so, but before this deadline, um, uh,
+
+0:31:43.3 --> 0:31:46.2
+one way Bob can counter me is he can say, well, you didn't
+
+0:31:46.2 --> 0:31:48.6
+post move 11. And that's actually really
+
+0:31:48.6 --> 0:31:52.1
+important because if you don't include that, um, like
+
+0:31:52.1 --> 0:31:54.9
+logical condition, then Alice could just like
+
+0:31:54.9 --> 0:31:57.3
+at the start of the game, post move, say he didn't post
+
+0:31:57.3 --> 0:31:58.7
+move 12. Well, he wasn't due to
+
+0:31:58.7 --> 0:32:01.6
+post move 12. All right. So there's a, like a, uh, one
+
+0:32:01.6 --> 0:32:03.3
+little level of like recursion there,
+
+0:32:03.3 --> 0:32:06.4
+which doesn't, it doesn't go into infinite recursion, but
+
+0:32:06.4 --> 0:32:08.0
+if Alice says Bob didn't post
+
+0:32:08.0 --> 0:32:11.4
+move 12, Bob can counter by saying he, I wasn't due to post
+
+0:32:11.4 --> 0:32:13.3
+move 12 because you didn't post move
+
+0:32:13.3 --> 0:32:15.5
+11 and that would end it. And Alice would lose. But of
+
+0:32:15.5 --> 0:32:17.3
+course, assuming that she didn't do anything
+
+0:32:17.3 --> 0:32:20.5
+stupid like that, she's saying, no, he didn't post move 12
+
+0:32:20.5 --> 0:32:23.3
+and he was due to, then Bob's rebuttal
+
+0:32:23.3 --> 0:32:27.1
+to that claim is to say, no, actually here is move 12 and
+
+0:32:27.1 --> 0:32:29.1
+you're going to have to show.
+
+0:32:29.1 --> 0:32:32.4
+And here is a signature from one of the venue members that
+
+0:32:32.4 --> 0:32:34.1
+says I did actually post it.
+
+0:32:34.5 --> 0:32:36.8
+Now think about this. Bob could be cheating here. If he's
+
+0:32:36.8 --> 0:32:38.9
+colluding with one of the venue members,
+
+0:32:39.4 --> 0:32:42.3
+he could have maybe not had the move posted deliberately,
+
+0:32:42.3 --> 0:32:44.7
+sneakily didn't post it and didn't
+
+0:32:44.7 --> 0:32:46.9
+get a signature on it from one of the venue members. Then
+
+0:32:46.9 --> 0:32:49.3
+Alice says, oh, you didn't post your move.
+
+0:32:49.3 --> 0:32:52.0
+He could rebut and say, oh, look, I have got a signature
+
+0:32:52.0 --> 0:32:53.5
+from the venue member because the
+
+0:32:53.5 --> 0:32:56.7
+venue members colluding and didn't post. You see, the thing
+
+0:32:56.7 --> 0:32:58.5
+about signatures is they're not time.
+
+0:32:59.1 --> 0:33:00.7
+You don't know if a signature has been published or not
+
+0:33:00.7 --> 0:33:03.0
+anywhere. So he could cheat like that.
+
+0:33:03.7 --> 0:33:06.3
+That's why we need to have what we call these flags. So
+
+0:33:06.3 --> 0:33:09.6
+what we do is we have individual points,
+
+0:33:09.6 --> 0:33:13.3
+as in curve points from each of the venue members that they
+
+0:33:13.3 --> 0:33:16.4
+can broadcast the secret for
+
+0:33:17.0 --> 0:33:19.9
+such that you can count up with an op check, sig, ad
+
+0:33:19.9 --> 0:33:23.7
+counting mechanism. How many of them said this
+
+0:33:24.8 --> 0:33:28.8
+move did not occur before the deadline. And that has to be
+
+0:33:28.8 --> 0:33:32.1
+a matter of consensus over the venue. It's not
+
+0:33:32.1 --> 0:33:35.6
+an objective fact, right? So that you'll see some sort of
+
+0:33:35.6 --> 0:33:38.3
+philosophical comments, commentary about this
+
+0:33:39.0 --> 0:33:41.0
+in the paper, because that is the fundamental trust
+
+0:33:41.0 --> 0:33:44.5
+assumption that you have to create. And my argument was
+
+0:33:44.5 --> 0:33:50.3
+that with a combination of positive, you can actually lock
+
+0:33:50.3 --> 0:33:53.3
+fees for publishing these attestations.
+
+0:33:53.9 --> 0:33:57.2
+You can make, although it's a bit of a stretch, there are
+
+0:33:57.2 --> 0:33:59.3
+scenarios in which you can create bonds that
+
+0:33:59.3 --> 0:34:03.6
+could be slashed if they publish false attestations. And
+
+0:34:03.6 --> 0:34:06.1
+there's the fact that if some of your
+
+0:34:06.7 --> 0:34:13.7
+venue members are public entities, then you can make that
+
+0:34:13.7 --> 0:34:17.3
+argument as to why that they would not
+
+0:34:19.4 --> 0:34:23.2
+make false attestations like this. Go ahead.
+
+0:34:23.2 --> 0:34:30.0
+So you got me thinking on why we would not just rely on an
+
+0:34:30.0 --> 0:34:35.0
+arbitrator here. So if there's collusion,
+
+0:34:35.0 --> 0:34:39.7
+it breaks. Obviously, the arbitrator also wants to be able
+
+0:34:39.7 --> 0:34:43.1
+to prove that they behave correctly.
+
+0:34:43.1 --> 0:34:45.7
+What do you mean by an arbitrator is distinct from what I'm
+
+0:34:45.7 --> 0:34:47.3
+describing? I don't quite get it.
+
+0:34:47.3 --> 0:34:51.3
+Right. So you have basically a timestamping service?
+
+0:34:51.8 --> 0:34:53.3
+Yeah, kind of. Yeah.
+
+0:34:53.3 --> 0:34:54.5
+Yeah, you can say that.
+
+0:34:54.5 --> 0:35:00.7
+And if they publish a timestamp that they don't, well, if
+
+0:35:00.7 --> 0:35:03.5
+they secretly provide a timestamp that they
+
+0:35:03.5 --> 0:35:08.1
+didn't publish, you need to be able to catch that. And the
+
+0:35:08.1 --> 0:35:10.4
+only mechanism to do so is reputation,
+
+0:35:10.4 --> 0:35:17.2
+right? Well, concretely, you catch it by other people. If
+
+0:35:17.2 --> 0:35:19.4
+they secretly sign something and then
+
+0:35:20.0 --> 0:35:23.1
+only reveal it instead of publishing it in the venue, then
+
+0:35:23.1 --> 0:35:25.7
+you catch it by the other members
+
+0:35:25.7 --> 0:35:28.7
+having attested, no, this didn't happen. This was not
+
+0:35:28.7 --> 0:35:32.1
+published. So it's essentially a threshold.
+
+0:35:32.7 --> 0:35:35.9
+It's a majority statement of what was and what was not
+
+0:35:35.9 --> 0:35:38.1
+published before a deadline.
+
+0:35:38.1 --> 0:35:44.4
+Okay. So venue is really also a multi-party construct and
+
+0:35:44.4 --> 0:35:47.7
+it must have multiple signers.
+
+0:35:49.2 --> 0:35:51.2
+No, I mean, you can have just one, but then you're just
+
+0:35:51.2 --> 0:35:52.1
+relying on one party.
+
+0:35:52.1 --> 0:35:54.1
+Sure. Okay. Well,
+
+0:35:57.4 --> 0:35:59.3
+I mean, what I'm trying to say is it is an arbitrator. It's
+
+0:35:59.3 --> 0:36:00.8
+just a question of what it arbitrates,
+
+0:36:00.8 --> 0:36:03.9
+right? What it could arbitrate is the entire contract logic
+
+0:36:03.9 --> 0:36:06.1
+, right? You could literally think
+
+0:36:06.1 --> 0:36:09.8
+of it as in comparison with putting money on us into it,
+
+0:36:09.8 --> 0:36:12.4
+let's say a side chain controlled by a
+
+0:36:12.4 --> 0:36:15.6
+multi-sig federation, right? You might put the money into a
+
+0:36:15.6 --> 0:36:17.2
+side chain so that you can do things on the
+
+0:36:17.2 --> 0:36:19.4
+side chain that you wouldn't be able to do otherwise. The
+
+0:36:19.4 --> 0:36:21.5
+problem with that, and I make this comparison
+
+0:36:21.5 --> 0:36:24.2
+in the paper, that the big negative with that is that that
+
+0:36:24.2 --> 0:36:26.9
+means that that entity controls all the funds,
+
+0:36:26.9 --> 0:36:29.7
+all the funds of everyone, right? Whereas here you're
+
+0:36:29.7 --> 0:36:35.2
+taking the two-party contract logic off of
+
+0:36:35.2 --> 0:36:40.0
+control of anyone else. That doesn't mean that you're not c
+
+0:36:40.0 --> 0:36:43.3
+eding control of the money because you are.
+
+0:36:43.3 --> 0:36:47.0
+100%. If there is collusion, the money in the contract can
+
+0:36:47.0 --> 0:36:49.0
+be stolen unfairly by a counterparty
+
+0:36:49.0 --> 0:36:53.3
+because they've managed to convince all the venue to be on
+
+0:36:53.3 --> 0:36:56.6
+their side. So 100%. That's why I think,
+
+0:36:56.6 --> 0:36:58.6
+you know, it's interesting, but it's not like a perfect
+
+0:36:58.6 --> 0:37:01.4
+solution in that regard. But it does mean
+
+0:37:01.4 --> 0:37:04.7
+that you're not creating this, the venue is not controlling
+
+0:37:04.7 --> 0:37:06.9
+all the funds. And what I think is a
+
+0:37:06.9 --> 0:37:09.9
+nice illustration of where this might matter is in the
+
+0:37:09.9 --> 0:37:12.4
+paper, I gave an example, a silly example,
+
+0:37:12.4 --> 0:37:15.6
+I called it the Iranian service provider example. But I
+
+0:37:15.6 --> 0:37:20.9
+pointed out the idea that if two Iranian people,
+
+0:37:20.9 --> 0:37:24.3
+like a service provider and a client wanted to interact and
+
+0:37:24.3 --> 0:37:28.0
+use such a venue, the first nice point
+
+0:37:28.0 --> 0:37:30.3
+is that because the moves that they're posting don't
+
+0:37:30.3 --> 0:37:32.3
+contain information that the venue can
+
+0:37:32.3 --> 0:37:35.1
+necessarily read, the venue might not know that they're
+
+0:37:35.1 --> 0:37:37.3
+Iranian and that they're violating sanctions
+
+0:37:37.3 --> 0:37:40.2
+or whatever. So if the venue are like American public
+
+0:37:40.2 --> 0:37:42.3
+companies, and then after, let's say,
+
+0:37:42.3 --> 0:37:45.4
+three weeks of helping these Iranian people do their
+
+0:37:45.4 --> 0:37:47.9
+business, they decide, "Oh no, we've just found
+
+0:37:47.9 --> 0:37:50.1
+out these guys are Iranian. We don't want to offer them
+
+0:37:50.1 --> 0:37:52.5
+service anymore." What they cannot do is freeze
+
+0:37:52.5 --> 0:37:54.4
+those two Iranian people's funds because they never
+
+0:37:54.4 --> 0:37:56.9
+controlled them in the first place, right?
+
+0:37:56.9 --> 0:37:59.3
+What they can do is stop cooperating.
+
+0:37:59.3 --> 0:38:03.5
+Yeah. That's an important distinction. So the funds remain
+
+0:38:03.5 --> 0:38:05.4
+controlled by the two participants of the
+
+0:38:05.4 --> 0:38:10.8
+contract. The venue only acts as an oracle and it only att
+
+0:38:10.8 --> 0:38:14.7
+ests to the timestamps on the statements made
+
+0:38:14.7 --> 0:38:20.0
+by the two contract members. And the statements are used to
+
+0:38:20.0 --> 0:38:25.3
+resolve the contract. So having the timestamp
+
+0:38:25.3 --> 0:38:29.5
+simply attests to the presence or non-presence of these
+
+0:38:29.5 --> 0:38:34.4
+pieces of information that are used to resolve the
+
+0:38:34.4 --> 0:38:35.6
+result of the contract.
+
+0:38:35.6 --> 0:38:39.4
+This does remind me a little bit of the oracles in the
+
+0:38:39.4 --> 0:38:40.7
+discrete logics contract.
+
+0:38:40.7 --> 0:38:41.3
+Sorry?
+
+0:38:41.3 --> 0:38:43.6
+That's funny. I'm just laughing because I was about to say
+
+0:38:43.6 --> 0:38:45.0
+exactly the same thing. And it's in the paper
+
+0:38:45.0 --> 0:38:49.3
+as well. Ultimately, this is really just the DLC oracle or
+
+0:38:49.3 --> 0:38:51.3
+the federation or the multi-party
+
+0:38:51.9 --> 0:38:56.4
+oracle concept. But it's just trying to boil it down to the
+
+0:38:56.4 --> 0:38:58.4
+smallest possible atom, which is the actual
+
+0:38:58.4 --> 0:39:01.7
+thing. The only thing it attests is the existence before a
+
+0:39:01.7 --> 0:39:04.4
+time. Instead of, let's say,
+
+0:39:04.4 --> 0:39:07.9
+attesting the price of oil was such and such on this date,
+
+0:39:07.9 --> 0:39:11.8
+it's just attesting that one fact. But apart
+
+0:39:11.8 --> 0:39:14.8
+from that, structurally, it's absolutely the same basic
+
+0:39:14.8 --> 0:39:17.3
+thing. But in a way, all I'm saying is, oh,
+
+0:39:17.3 --> 0:39:19.8
+look, this thing that we already have, this kind of DLC or
+
+0:39:19.8 --> 0:39:22.5
+acle design can maybe do some interesting
+
+0:39:22.5 --> 0:39:25.2
+things that you don't realize. It can not just things like
+
+0:39:25.2 --> 0:39:26.9
+games. You can do things like
+
+0:39:28.1 --> 0:39:30.3
+chess and card games, what have you. But you could also
+
+0:39:30.3 --> 0:39:31.1
+have things like
+
+0:39:32.4 --> 0:39:36.6
+a file storage service, like file coin type thing with the
+
+0:39:36.6 --> 0:39:39.4
+nice property that if the counterparty in
+
+0:39:39.4 --> 0:39:43.2
+the contract stops storing your file and you can prove that
+
+0:39:43.2 --> 0:39:46.1
+he's stalled, he's no longer sending
+
+0:39:46.1 --> 0:39:49.6
+the Merkle paths or some random chunk of bytes in my file,
+
+0:39:49.6 --> 0:39:52.1
+which means he isn't storing it anymore.
+
+0:39:52.1 --> 0:39:54.7
+I can take all the money as a punishment.
+
+0:39:54.7 --> 0:39:59.0
+The other implementations of that, Filecoin, Searcoin, and
+
+0:39:59.0 --> 0:40:00.1
+some other ideas, they didn't have
+
+0:40:00.1 --> 0:40:02.7
+that property. They just had the property that if he
+
+0:40:02.7 --> 0:40:05.2
+stopped storing your file, you would stop paying
+
+0:40:05.2 --> 0:40:07.4
+him. But in this case, you can actually get an insurance
+
+0:40:07.4 --> 0:40:10.2
+payout. This is just an example. I don't
+
+0:40:10.2 --> 0:40:10.9
+know. But yeah.
+
+0:40:10.9 --> 0:40:12.1
+Yeah.
+
+0:40:12.1 --> 0:40:15.8
+How do the members get paid, if at all, the members of the
+
+0:40:15.8 --> 0:40:16.5
+venue?
+
+0:40:16.5 --> 0:40:19.7
+That's another really cool little detail that I didn't
+
+0:40:19.7 --> 0:40:21.8
+mention is I had this idea of what I called
+
+0:40:21.8 --> 0:40:24.9
+ECOTS. So instead of Winternets or Lamport one-time
+
+0:40:24.9 --> 0:40:25.8
+signatures, you could use
+
+0:40:27.1 --> 0:40:30.3
+elliptic curve one-time signatures. And actually, again, it
+
+0:40:30.3 --> 0:40:32.9
+'s very similar to DLC. So the concept of
+
+0:40:32.9 --> 0:40:36.4
+DLC is that there's some fixed nonce, which means that the
+
+0:40:36.4 --> 0:40:39.5
+final result of the signature is also fixed.
+
+0:40:39.5 --> 0:40:42.6
+It's just that you don't know it yet. So you could leverage
+
+0:40:42.6 --> 0:40:44.8
+that into making an atomic
+
+0:40:44.8 --> 0:40:48.2
+lightning payment every time somebody attests. So imagine
+
+0:40:48.2 --> 0:40:50.4
+there are like 50 members of this venue.
+
+0:40:51.2 --> 0:40:53.6
+That's generous. I've only got five in my examples, but let
+
+0:40:53.6 --> 0:40:54.5
+'s say there are 50.
+
+0:40:56.8 --> 0:41:00.6
+You send your moves out, your chess game moves. Every time
+
+0:41:00.6 --> 0:41:02.6
+one of them decides to attest it,
+
+0:41:02.6 --> 0:41:06.9
+then in so doing, they will... I can't remember how it
+
+0:41:06.9 --> 0:41:08.9
+works now. But in so doing, there will be a
+
+0:41:08.9 --> 0:41:11.7
+lightning payment that they will be able to receive by
+
+0:41:11.7 --> 0:41:13.8
+publishing the move onto the venue.
+
+0:41:15.1 --> 0:41:17.1
+And I thought that was a really nice feature because trying
+
+0:41:17.1 --> 0:41:18.4
+to create this kind of structure,
+
+0:41:18.4 --> 0:41:20.9
+well, it's a lot of extra cost, right? Having all these men
+
+0:41:20.9 --> 0:41:22.7
+, venue members of blah, blah, blah.
+
+0:41:22.7 --> 0:41:27.0
+There kind of needs to be like a fee, a revenue stream that
+
+0:41:27.0 --> 0:41:29.9
+would incentivize that. Yeah.
+
+0:41:29.9 --> 0:41:30.0
+Yeah.
+
+0:41:30.8 --> 0:41:33.1
+Anything else you'd like to say on this item, Waxwing? And
+
+0:41:33.1 --> 0:41:34.7
+then we'll maybe have you tease
+
+0:41:34.7 --> 0:41:38.8
+some of your future work or merge any questions as well.
+
+0:41:40.0 --> 0:41:42.7
+Okay. Yeah. No, just that's, it's all, that's already
+
+0:41:42.7 --> 0:41:44.1
+probably way too much. And it's,
+
+0:41:44.1 --> 0:41:46.3
+it's, but it's very hard to explain, but, but I think it's
+
+0:41:46.3 --> 0:41:46.9
+kind of fun,
+
+0:41:46.9 --> 0:41:51.4
+I've done somewhat limited construction. I've, I've kind of
+
+0:41:51.4 --> 0:41:53.0
+taken the idea and run with it in a
+
+0:41:53.0 --> 0:41:55.5
+slightly different direction in my, in my next thing, which
+
+0:41:55.5 --> 0:41:57.4
+is to sort of remove the venue.
+
+0:41:58.1 --> 0:42:01.4
+But for a specific application, the thing I didn't mention,
+
+0:42:01.4 --> 0:42:03.4
+which, which I probably should have about,
+
+0:42:03.4 --> 0:42:07.3
+about LNGap is if I'm claiming it's for arbitrary programs,
+
+0:42:07.3 --> 0:42:09.6
+that's kind of bogus because as was just
+
+0:42:09.6 --> 0:42:14.4
+described, Bitcoin has limited stack size and limited, you
+
+0:42:14.4 --> 0:42:16.6
+know, amount of space. So you can't do any
+
+0:42:16.6 --> 0:42:19.1
+arbitrary computation on it. That's just not true. But I
+
+0:42:19.1 --> 0:42:22.1
+did describe in the LNGap paper that if you,
+
+0:42:22.9 --> 0:42:26.4
+if the computation you were doing was the evaluation of as
+
+0:42:26.4 --> 0:42:29.0
+a zero knowledge proving verifier,
+
+0:42:29.9 --> 0:42:32.5
+then you could be effectively proving the correctness of
+
+0:42:32.5 --> 0:42:33.9
+any arbitrary program
+
+0:42:34.4 --> 0:42:36.4
+within this paradigm, you know, within this limited
+
+0:42:36.4 --> 0:42:38.5
+paradigm with venues, and there's a certain trust
+
+0:42:38.5 --> 0:42:41.3
+as a collusion threat and so on. I still think it's very
+
+0:42:41.3 --> 0:42:44.0
+interesting, but it has a limitation.
+
+0:42:44.0 --> 0:42:47.7
+So what I want, what I've been working on now is taking
+
+0:42:47.7 --> 0:42:50.1
+that same idea of verifying zero knowledge
+
+0:42:50.1 --> 0:42:53.6
+proof within a two party contract so that you could create
+
+0:42:53.6 --> 0:42:58.0
+effectively a kind of L2. And in,
+
+0:42:58.0 --> 0:43:00.5
+without going into details, you don't actually need a venue
+
+0:43:00.5 --> 0:43:02.5
+to do that. And I'll just stop there because
+
+0:43:02.5 --> 0:43:07.8
+that's too much. Stay tuned, perhaps next week. Watswing,
+
+0:43:07.8 --> 0:43:11.7
+thanks for joining us. We appreciate your time and
+
+0:43:11.7 --> 0:43:15.5
+your work on this. Thank you. Thank you very much. Okay,
+
+0:43:15.5 --> 0:43:18.5
+that wraps up our news segment. We can jump to
+
+0:43:18.5 --> 0:43:21.9
+releases and release candidates. We're seeing this one a
+
+0:43:21.9 --> 0:43:24.9
+few times with different release candidates, but I'll
+
+0:43:24.9 --> 0:43:29.1
+turn it over to Gustavo to walk us through what might have
+
+0:43:29.1 --> 0:43:32.6
+changed. Thank you, Murch. Yes, this is the fourth
+
+0:43:32.6 --> 0:43:35.9
+release candidate of the Bitcoin Core. The testing guide
+
+0:43:35.9 --> 0:43:38.8
+was updated with this new release candidate last
+
+0:43:38.8 --> 0:43:42.5
+week. And now, I don't think I've seen any changes on what
+
+0:43:42.5 --> 0:43:46.1
+was included. Just things were fixed that
+
+0:43:46.1 --> 0:43:49.4
+would remain. So users, listeners are invited to keep
+
+0:43:49.4 --> 0:43:53.4
+testing Bitcoin Core, this release candidate. It has a few
+
+0:43:53.4 --> 0:43:57.7
+new RPCs. One of the major changes is the rewrite of the
+
+0:43:57.7 --> 0:44:00.3
+HTTP server, which has removed the external
+
+0:44:00.3 --> 0:44:04.6
+lib event dependency, but mainly the work and the estimate
+
+0:44:04.6 --> 0:44:07.1
+smart fee combined estimator, which now
+
+0:44:07.1 --> 0:44:11.6
+includes a mempool fee rate estimator alongside the
+
+0:44:11.6 --> 0:44:16.3
+conservative block-based estimator and a few new
+
+0:44:16.3 --> 0:44:20.3
+RPCs and updated RPCs. So nothing else to say, but go test
+
+0:44:20.3 --> 0:44:23.3
+it out. Accept merch. Please jump in.
+
+0:44:24.0 --> 0:44:28.9
+Yeah, I think there's two more interesting things. There
+
+0:44:28.9 --> 0:44:33.4
+are new schemes how we store the TX index and the TX
+
+0:44:34.9 --> 0:44:40.0
+spender index. Sorry, TX outspender index. One of them is
+
+0:44:40.0 --> 0:44:46.3
+backwards compatible. The other one is not. But if you
+
+0:44:46.3 --> 0:44:52.0
+want to use those indexes, you can delete the existing one
+
+0:44:52.0 --> 0:44:56.6
+once you've upgraded in order to rebuild it and get
+
+0:44:57.2 --> 0:45:04.2
+about half of the space saved for those indexes. For the TX
+
+0:45:04.2 --> 0:45:07.5
+index, it's not downward downgrade compatible. So if you
+
+0:45:08.1 --> 0:45:12.5
+want to go back to the old version, you'd have to rebuild
+
+0:45:12.5 --> 0:45:16.1
+it with the old version again. This can happen, of course,
+
+0:45:16.1 --> 0:45:18.9
+from the blockchain. It just takes a few hours to build.
+
+0:45:18.9 --> 0:45:31.5
+And that's kind of cool. And that's kind of cool. And then
+
+0:45:31.5 --> 0:45:44.1
+And then age where we're running into our hard drive limits
+
+0:45:44.1 --> 0:45:44.1
+, maybe for some nodes. The other one that I had in mind is
+
+0:45:44.1 --> 0:45:44.1
+...
+
+0:45:44.1 --> 0:45:50.8
+Which one was it? The... Never mind. There was something
+
+0:45:50.8 --> 0:45:54.5
+else. Yeah, the memple fee rate estimation. Oh yeah, the
+
+0:45:54.5 --> 0:45:54.9
+connections.
+
+0:45:54.9 --> 0:45:59.2
+We increased the number of connections in NodeMakes by
+
+0:45:59.2 --> 0:46:05.7
+default from 125 to 200. But only half of those are able to
+
+0:46:05.7 --> 0:46:07.2
+support transaction relay.
+
+0:46:07.7 --> 0:46:10.6
+So roughly the number of transaction relaying connections
+
+0:46:10.6 --> 0:46:14.5
+would stay the same. And what we really increased is the
+
+0:46:14.5 --> 0:46:16.7
+number of blocks-only connections we accept.
+
+0:46:16.7 --> 0:46:20.3
+The idea is blocks-only connections have very little
+
+0:46:20.3 --> 0:46:25.7
+traffic. Optimally, you only once announce every roughly 10
+
+0:46:25.7 --> 0:46:28.7
+minutes that you have a new block and the other party says,
+
+0:46:28.7 --> 0:46:29.4
+"I have it too."
+
+0:46:30.1 --> 0:46:34.5
+And then besides that header every 10 minutes, you don't
+
+0:46:34.5 --> 0:46:35.9
+really send anything.
+
+0:46:37.1 --> 0:46:41.4
+But in case you are being eclipsed, having a blocks-only
+
+0:46:41.4 --> 0:46:45.3
+connection that will announce a new block to you makes you
+
+0:46:45.3 --> 0:46:46.5
+more robust against
+
+0:46:46.5 --> 0:46:50.8
+Eclipse attacks. So having more blocks-only connections is
+
+0:46:50.8 --> 0:46:53.3
+very cheap and makes us more robust.
+
+0:46:54.1 --> 0:46:54.7
+Thank you, Murch.
+
+0:46:57.3 --> 0:46:59.8
+Sorry, may I ask a brief question about that? I always
+
+0:46:59.8 --> 0:47:03.2
+wondered, even from the early days, why the numbers are
+
+0:47:03.2 --> 0:47:06.1
+what they are. 120 seemed quite high to me.
+
+0:47:06.1 --> 0:47:09.3
+I totally agree. Having more blocks-only makes sense. But
+
+0:47:09.3 --> 0:47:12.2
+why are the numbers what they are? Is there any science
+
+0:47:12.2 --> 0:47:14.3
+behind that or is it just what we think, what we feel?
+
+0:47:15.1 --> 0:47:21.4
+Well, I don't know how they got initially picked, but I
+
+0:47:21.4 --> 0:47:24.1
+guess that the amount of traffic that nodes had was
+
+0:47:24.1 --> 0:47:25.8
+monitored somewhat closely and
+
+0:47:26.5 --> 0:47:30.2
+it was found to be alright for most people. You can
+
+0:47:30.2 --> 0:47:35.2
+obviously set different limits so your node can have more
+
+0:47:35.2 --> 0:47:36.3
+or fewer connections.
+
+0:47:36.3 --> 0:47:47.1
+And also because for the most part we only announced
+
+0:47:47.1 --> 0:47:47.2
+transactions, but we don't actually send all the
+
+0:47:47.2 --> 0:47:49.9
+transactions on all the connections because each node only
+
+0:47:49.9 --> 0:47:51.7
+receives every transaction once.
+
+0:47:51.7 --> 0:47:58.6
+And we tend, well, we tend, well, we hopefully don't
+
+0:47:58.6 --> 0:48:03.9
+actually need all the bandwidth to, well, what am I trying
+
+0:48:03.9 --> 0:48:04.5
+to say here?
+
+0:48:04.5 --> 0:48:09.5
+There is a diminishing cost for more peers because the br
+
+0:48:09.5 --> 0:48:14.3
+unt of the data is sending transactions, but you only
+
+0:48:14.3 --> 0:48:17.2
+actually have to receive each transaction once.
+
+0:48:17.2 --> 0:48:20.6
+And so you probably only have to actually send most
+
+0:48:20.6 --> 0:48:23.6
+transactions to a few peers because they'll also get it
+
+0:48:23.6 --> 0:48:24.7
+from other peers.
+
+0:48:26.5 --> 0:48:30.3
+So it might be less data than one would intuitively think
+
+0:48:30.3 --> 0:48:33.9
+that is necessary to maintain a peer connection.
+
+0:48:34.5 --> 0:48:35.3
+Yeah, thanks.
+
+0:48:36.0 --> 0:48:38.6
+Thank you for the question, Waxwing, and for the extra
+
+0:48:38.6 --> 0:48:39.7
+details, Merch.
+
+0:48:40.2 --> 0:48:43.7
+Yes, if listeners want to learn more about the topics Merch
+
+0:48:43.7 --> 0:48:48.0
+mentioned, they are found in the release note drafts in the
+
+0:48:48.0 --> 0:48:49.6
+P2P and network changes.
+
+0:48:50.1 --> 0:48:54.3
+And for the indexes you can find in the section about low
+
+0:48:54.3 --> 0:48:55.5
+level changes.
+
+0:48:55.5 --> 0:48:58.9
+It talks about both the transaction index update and the
+
+0:48:58.9 --> 0:49:01.5
+transaction TXO spender index update.
+
+0:49:02.8 --> 0:49:05.1
+That's for the release and release candidates.
+
+0:49:05.1 --> 0:49:07.5
+Now we jump on to the notable code and documentation
+
+0:49:07.5 --> 0:49:08.1
+changes.
+
+0:49:08.5 --> 0:49:13.5
+This week, the main repo we look at is Eclair, which has
+
+0:49:13.5 --> 0:49:17.4
+announced about eight different PRs covering multiple fixes
+
+0:49:17.4 --> 0:49:17.7
+.
+
+0:49:18.7 --> 0:49:21.7
+These are packaged in four different items, so we're going
+
+0:49:21.7 --> 0:49:22.6
+to go one by one.
+
+0:49:22.6 --> 0:49:28.3
+The first one, which combines three different PRs, 3396, 33
+
+0:49:28.3 --> 0:49:34.0
+97, and 3400, are different ways a malicious channel peer
+
+0:49:34.0 --> 0:49:37.4
+could prevent Eclair from enforcing each CLC's on-chain
+
+0:49:37.4 --> 0:49:38.5
+during splicing.
+
+0:49:39.0 --> 0:49:42.6
+So the first one is one where Eclair would sign a splice
+
+0:49:42.6 --> 0:49:46.5
+transaction that could not get published because, for
+
+0:49:46.5 --> 0:49:47.0
+example,
+
+0:49:47.0 --> 0:49:50.6
+the peer would have chosen a very distant absolute lock
+
+0:49:50.6 --> 0:49:50.9
+time.
+
+0:49:50.9 --> 0:49:55.8
+It would have added inputs with relative time locks, or it
+
+0:49:55.8 --> 0:49:58.8
+would also provide non-standard witnesses that could not
+
+0:49:58.8 --> 0:50:03.5
+get, that could get blocked by relay policy or additional
+
+0:50:03.5 --> 0:50:06.9
+changes such as exceeding the standard transaction weight
+
+0:50:06.9 --> 0:50:07.4
+limits.
+
+0:50:07.4 --> 0:50:10.0
+So when Eclair would try to publish this transaction, it
+
+0:50:10.0 --> 0:50:11.3
+wouldn't be able to do so.
+
+0:50:11.3 --> 0:50:15.7
+So, and the commitment transaction based on this splice
+
+0:50:15.7 --> 0:50:19.3
+transaction would simply never be able to be broadcasted
+
+0:50:19.3 --> 0:50:22.1
+because the transaction would never be able to get
+
+0:50:22.1 --> 0:50:23.0
+confirmed.
+
+0:50:23.3 --> 0:50:27.3
+And so now the fix is to add checks on these cases.
+
+0:50:27.3 --> 0:50:35.8
+The second case is one where Eclair is trying to publish a
+
+0:50:35.8 --> 0:50:42.1
+commitment or a penalty transaction.
+
+0:50:42.1 --> 0:50:47.2
+But at the same time, the peer has published a conflicting
+
+0:50:47.2 --> 0:50:52.6
+unconfirmed transaction that basically reuses a same input
+
+0:50:52.6 --> 0:50:55.8
+part of a splicing transaction.
+
+0:50:56.0 --> 0:51:00.4
+So the peer proposes a splicing, includes his own input,
+
+0:51:00.4 --> 0:51:04.8
+but at the same time publishes a conflicting transaction
+
+0:51:04.8 --> 0:51:09.3
+when Eclair is trying to publish the commitment transaction
+
+0:51:09.3 --> 0:51:09.8
+.
+
+0:51:09.9 --> 0:51:14.2
+So what would happen is the peer could then RBF his own
+
+0:51:14.2 --> 0:51:17.8
+conflicting transaction and publish one that doesn't
+
+0:51:17.8 --> 0:51:21.3
+conflict with the splice or with the commitment
+
+0:51:21.3 --> 0:51:22.8
+transactions.
+
+0:51:23.6 --> 0:51:26.3
+And Eclair would have just had to retry publishing the
+
+0:51:26.3 --> 0:51:30.4
+commitment transaction, but Eclair would fail to do so.
+
+0:51:30.4 --> 0:51:33.6
+So the fix is for Eclair to keep watching.
+
+0:51:34.0 --> 0:51:37.5
+If the transaction that was conflicting doesn't get
+
+0:51:37.5 --> 0:51:41.6
+confirmed and another one gets confirmed, Eclair simply has
+
+0:51:41.6 --> 0:51:45.4
+to keep retrying the commitment or penalty transactions
+
+0:51:45.4 --> 0:51:49.3
+until they can be broadcasted and confirmed on chain.
+
+0:51:49.7 --> 0:51:54.5
+The third one is one where Eclair and the peer both agree
+
+0:51:54.5 --> 0:51:55.9
+on a splice.
+
+0:51:56.1 --> 0:51:59.0
+Then they both agree on an RBF replacement.
+
+0:52:00.1 --> 0:52:05.2
+But before they agree or at some point, Eclair tries to
+
+0:52:05.2 --> 0:52:10.6
+foreclose the splice transaction based on the initial spl
+
+0:52:10.6 --> 0:52:14.1
+ice, not on the RBF replacement.
+
+0:52:14.1 --> 0:52:18.4
+So what happens if the RBF replacement gets confirmed
+
+0:52:18.4 --> 0:52:20.5
+instead of the initial attempt?
+
+0:52:21.2 --> 0:52:26.4
+Then Eclair would have failed to publish another commitment
+
+0:52:26.4 --> 0:52:31.5
+transaction that forecloses the RBF replacement of the spl
+
+0:52:31.5 --> 0:52:32.9
+ice, right?
+
+0:52:33.0 --> 0:52:37.5
+And that would have left funds locked and HTLCs unenforced.
+
+0:52:37.5 --> 0:52:41.8
+So now the fix is for Eclair to recognize that the funding
+
+0:52:41.8 --> 0:52:44.5
+transaction has changed, that it's actually the RBF
+
+0:52:44.5 --> 0:52:48.3
+replacement one that got confirmed, and for Eclair to react
+
+0:52:48.3 --> 0:52:51.9
+to that by broadcasting a commitment transaction that
+
+0:52:51.9 --> 0:52:56.4
+spends the splice output of the replacement transaction.
+
+0:52:56.8 --> 0:53:00.1
+And only then Eclair can ensure that the funds don't remain
+
+0:53:00.1 --> 0:53:02.5
+locked and the HTLCs get enforced.
+
+0:53:03.7 --> 0:53:07.2
+So those are three scenarios where Eclair would fail to
+
+0:53:07.2 --> 0:53:10.8
+enforce HTLCs on chains during splicing, but now all the
+
+0:53:10.8 --> 0:53:12.7
+fixes have been applied.
+
+0:53:13.1 --> 0:53:16.2
+And I also referenced newsletter 423 because we had
+
+0:53:16.2 --> 0:53:19.9
+similarly covered issues related to splicing and Eclair.
+
+0:53:20.9 --> 0:53:27.6
+The next item, these two PRs, 3399 and 3394, these are two
+
+0:53:27.6 --> 0:53:32.1
+ways Eclair could pay a downstream peer without collecting
+
+0:53:32.1 --> 0:53:37.5
+the corresponding incoming HTLC during on-the-fly funding.
+
+0:53:37.7 --> 0:53:41.5
+So on-the-fly funding is a method that Eclair uses, mostly
+
+0:53:41.5 --> 0:53:45.1
+for mobile clients that don't yet have channel, lightning
+
+0:53:45.1 --> 0:53:48.1
+channels, but want to receive funds via lightning.
+
+0:53:48.8 --> 0:53:52.5
+Eclair forwards an HDLC at the same time, it's a provision
+
+0:53:52.5 --> 0:53:54.4
+of a channel for the peer.
+
+0:53:55.1 --> 0:53:58.9
+So it's a provision of a channel in real-time, also called
+
+0:53:58.9 --> 0:54:00.6
+on-the-fly funding.
+
+0:54:01.3 --> 0:54:06.0
+So here the issue is that, for example, the Eclair receives
+
+0:54:06.0 --> 0:54:11.1
+a payment that expires, and then the sender sends a new
+
+0:54:11.1 --> 0:54:14.2
+payment that reuses the same payment hash.
+
+0:54:14.7 --> 0:54:19.4
+So then, once that second payment gets routed, if the
+
+0:54:19.4 --> 0:54:24.7
+downstream peer claims the original outgoing HTLC on-chain
+
+0:54:24.7 --> 0:54:26.9
+for the first payment,
+
+0:54:27.8 --> 0:54:30.9
+Eclair basically has the pre-image, and it can apply that
+
+0:54:30.9 --> 0:54:34.7
+pre-image to claim either the first payment or the second
+
+0:54:34.7 --> 0:54:35.2
+one.
+
+0:54:35.3 --> 0:54:38.6
+Because remember, they both share the same payment hash.
+
+0:54:39.3 --> 0:54:42.9
+And here the issue is that Eclair would fulfill the new
+
+0:54:42.9 --> 0:54:47.3
+payment, even though it was supposed to fulfill the old
+
+0:54:47.3 --> 0:54:48.3
+payment.
+
+0:54:48.9 --> 0:54:53.3
+And if the amounts differ, then Eclair is basically handing
+
+0:54:53.3 --> 0:54:57.5
+out to a downstream peer an HDLC of a higher amount, but
+
+0:54:57.5 --> 0:55:03.2
+claiming from an upstream peer an HDLC of a lower amount.
+
+0:55:03.2 --> 0:55:06.9
+So that's how you can see how Eclair can lose funds because
+
+0:55:06.9 --> 0:55:09.8
+it uses the pre-image on the wrong payment.
+
+0:55:10.2 --> 0:55:14.5
+So now the fix is for Eclair to always make sure that it
+
+0:55:14.5 --> 0:55:19.1
+applies, that it fulfills the HTLC that applies to the one
+
+0:55:19.1 --> 0:55:22.4
+that the downstream peer fulfilled.
+
+0:55:23.0 --> 0:55:26.3
+Basically, you don't just look at the payment hash, but
+
+0:55:26.3 --> 0:55:29.8
+also at the amount and other characteristics of the HTLC so
+
+0:55:29.8 --> 0:55:33.2
+you don't get confused by fulfilling a lower amount of HTLC
+
+0:55:33.2 --> 0:55:34.5
+and losing money.
+
+0:55:34.9 --> 0:55:39.8
+The second pull request is one where Eclair makes the
+
+0:55:39.8 --> 0:55:45.4
+mistake of forwarding an HDLC not on the on-the-fly funding
+
+0:55:45.4 --> 0:55:49.8
+splice, but on another channel it already has with the peer
+
+0:55:49.8 --> 0:55:50.1
+.
+
+0:55:51.0 --> 0:55:55.3
+So instead, yes, Eclair splices a channel with the peer,
+
+0:55:55.3 --> 0:56:00.3
+offers on-the-fly funding for that channel, but forwards
+
+0:56:00.3 --> 0:56:03.2
+the HTLC in another channel.
+
+0:56:03.2 --> 0:56:08.3
+So later on, Eclair realizes that, excuse me, then this
+
+0:56:08.3 --> 0:56:13.1
+requires for the receiver not to fulfill the HTLC.
+
+0:56:13.6 --> 0:56:17.4
+And then when Eclair realizes that the downstream peer
+
+0:56:17.4 --> 0:56:22.1
+never fulfilled the HTLC, never claimed funds, so Eclair
+
+0:56:22.1 --> 0:56:27.1
+will force close the on-the-fly funding channel.
+
+0:56:27.6 --> 0:56:32.8
+And by doing that, it will simply check if there were any,
+
+0:56:33.2 --> 0:56:37.6
+HTLCs on that foreclosed channel that required failing
+
+0:56:37.6 --> 0:56:41.9
+upstream and it sees no HTLCs in that channel because the
+
+0:56:41.9 --> 0:56:43.8
+HTLC was routed the another channel.
+
+0:56:43.8 --> 0:56:50.1
+So it doesn't fail any HTLCs and thus it can, the outgoing
+
+0:56:50.1 --> 0:56:53.8
+HTLC remains claimable, right?
+
+0:56:53.8 --> 0:56:58.1
+So it has forwarded an HTLC, it has failed downstream HTLC
+
+0:56:58.1 --> 0:57:04.2
+on another channel, and it can lose money again on one side
+
+0:57:04.2 --> 0:57:08.4
+because one peer, the downstream peer is claiming it,
+
+0:57:08.4 --> 0:57:12.7
+and Eclair is failing it for the incoming peer, so both
+
+0:57:12.7 --> 0:57:13.7
+claim it.
+
+0:57:13.7 --> 0:57:17.5
+So now the fix is for Eclair to always forward the HTLC on
+
+0:57:17.5 --> 0:57:21.4
+the correct channel so later it doesn't get confused which
+
+0:57:21.4 --> 0:57:23.0
+channel to look at.
+
+0:57:23.0 --> 0:57:27.3
+The third item is, this one is a pretty simple one.
+
+0:57:28.2 --> 0:57:32.8
+Here a sender, a malicious sender constructs a malformed
+
+0:57:32.8 --> 0:57:37.6
+payment onion packet that has a valid HTLHMAC.
+
+0:57:37.9 --> 0:57:43.8
+So when Eclair receives the packet, it has a valid HTLHMAC.
+
+0:57:43.8 --> 0:57:49.5
+However, the malicious sender is claiming that the payload
+
+0:57:49.5 --> 0:57:53.7
+length is larger than it actually is.
+
+0:57:53.7 --> 0:57:59.1
+So when Eclair tries to decode the payload, it simply
+
+0:57:59.1 --> 0:58:04.6
+catches an uncut exception and crashes because it's trying
+
+0:58:04.6 --> 0:58:08.4
+to decode something larger than what it actually is.
+
+0:58:09.4 --> 0:58:13.7
+So then the problem is that the relayer resumes without
+
+0:58:13.7 --> 0:58:15.4
+failing the HTLC.
+
+0:58:15.4 --> 0:58:20.8
+So the last hop, the upstream peer, doesn't get back his
+
+0:58:20.8 --> 0:58:22.5
+money, right?
+
+0:58:22.6 --> 0:58:27.0
+Even if Eclair cannot forward the HTLC because the length
+
+0:58:27.0 --> 0:58:31.3
+of the packet is different from what it says, it simply
+
+0:58:31.3 --> 0:58:33.8
+never fails back the incoming HTLC.
+
+0:58:33.8 --> 0:58:38.0
+So a malicious sender basically makes the downstream peer,
+
+0:58:38.0 --> 0:58:41.5
+the hop right before Eclair, have his money locked and
+
+0:58:41.5 --> 0:58:45.3
+basically be forced to force close the channel to be able
+
+0:58:45.3 --> 0:58:47.7
+to claim back the money on chain.
+
+0:58:48.5 --> 0:58:51.4
+So now the fix is simply for Eclair to check that the per
+
+0:58:51.4 --> 0:58:54.7
+hop payload fits within the packet, right?
+
+0:58:54.7 --> 0:58:59.6
+If it doesn't, it simply returns a failure message and it
+
+0:58:59.6 --> 0:59:04.5
+simply fails back the HTLC and every peer in the route can
+
+0:59:04.5 --> 0:59:09.8
+claim back their money without foreclosing the channel.
+
+0:59:10.3 --> 0:59:13.1
+The last item from Eclair, 34-01.
+
+0:59:13.8 --> 0:59:19.2
+This is one where Eclair is trying to fulfill or fail an HT
+
+0:59:19.2 --> 0:59:20.0
+LC.
+
+0:59:20.0 --> 0:59:23.2
+But let's say for this example, Eclair is fulfilling an HT
+
+0:59:23.2 --> 0:59:23.7
+LC.
+
+0:59:23.7 --> 0:59:25.2
+It has the pre-image.
+
+0:59:25.6 --> 0:59:30.9
+It asks the downstream peer, hey, here's the pre-image.
+
+0:59:31.4 --> 0:59:34.3
+But the downstream peer, for example, doesn't respond.
+
+0:59:35.1 --> 0:59:39.4
+And then Eclair tries to, has another, has the same
+
+0:59:39.4 --> 0:59:44.8
+duplicate instruction to once again fulfill the payment.
+
+0:59:45.1 --> 0:59:49.4
+But when the duplicate instruction comes in, it gets
+
+0:59:49.4 --> 0:59:52.4
+rejected because Eclair detects that it had already
+
+0:59:52.4 --> 0:59:56.3
+proposed a fulfillment, but the peer never replied with a
+
+0:59:56.3 --> 0:59:57.3
+signature.
+
+0:59:57.3 --> 0:59:59.5
+So the fulfillment is not signed.
+
+1:00:00.4 --> 1:00:03.4
+But the second, the duplicate instruction makes Eclair
+
+1:00:03.4 --> 1:00:07.9
+schedule the deletion of the original stored instruction.
+
+1:00:08.6 --> 1:00:10.8
+So Eclair wants to fulfill an HTLC.
+
+1:00:11.5 --> 1:00:13.0
+The peer doesn't respond.
+
+1:00:13.5 --> 1:00:17.0
+Eclair retries to do that, but the retry makes it delete
+
+1:00:17.0 --> 1:00:18.9
+the original instruction.
+
+1:00:19.7 --> 1:00:23.9
+So now Eclair is simply unable to fulfill the HTLC, even
+
+1:00:23.9 --> 1:00:26.3
+though it has the pre-image.
+
+1:00:26.6 --> 1:00:30.1
+But the problem here is that the downstream peer has
+
+1:00:30.1 --> 1:00:34.0
+already collected the money from Eclair, right?
+
+1:00:34.2 --> 1:00:39.4
+So once again, a similar scenario where Eclair gets double
+
+1:00:39.4 --> 1:00:43.6
+spent, pays the downstream peer, but the downstream peer,
+
+1:00:43.6 --> 1:00:46.5
+excuse me, pays the upstream peer, but the downstream peer
+
+1:00:46.5 --> 1:00:49.2
+can still fill back the HTLC on chain and claim back the
+
+1:00:49.2 --> 1:00:49.8
+money.
+
+1:00:50.4 --> 1:00:55.0
+So now Eclair always retains the original instruction.
+
+1:00:55.0 --> 1:00:59.8
+Even though there's a duplicate instruction, it will never
+
+1:00:59.8 --> 1:01:04.7
+delete the original instruction to never lose that state.
+
+1:01:05.4 --> 1:01:08.2
+The next two items are from the LDK repo.
+
+1:01:08.9 --> 1:01:12.6
+So the first one is one where it's not the node itself that
+
+1:01:12.6 --> 1:01:13.5
+'s at risk.
+
+1:01:14.0 --> 1:01:17.3
+It's his peer, it's its peer that can get their money
+
+1:01:17.3 --> 1:01:18.2
+locked.
+
+1:01:18.6 --> 1:01:24.2
+So here, when LDK restarts, no, this is specifically about
+
+1:01:24.2 --> 1:01:29.5
+when LDK restarts and wants to process HTLCs, it would have
+
+1:01:29.5 --> 1:01:34.6
+excluded channels undergoing cooperative close.
+
+1:01:34.8 --> 1:01:39.1
+However, a channel that is undergoing a cooperative close
+
+1:01:39.1 --> 1:01:42.9
+can still have HTLCs that require fulfillment or require
+
+1:01:42.9 --> 1:01:44.6
+being felt, right?
+
+1:01:44.6 --> 1:01:49.9
+So here, LDK would simply ignore all HTLCs from cooperative
+
+1:01:49.9 --> 1:01:55.0
+close channels, which, consequently, if at the same time
+
+1:01:55.0 --> 1:01:59.4
+the downstream peer would fail an HTLC and LDK was supposed
+
+1:01:59.4 --> 1:02:02.8
+to also fail the incoming HTLC,
+
+1:02:03.7 --> 1:02:06.5
+it would fail to do so if the channel was undergoing
+
+1:02:06.5 --> 1:02:07.8
+cooperative close.
+
+1:02:08.5 --> 1:02:12.3
+That means that the incoming channel peer would have to
+
+1:02:12.3 --> 1:02:19.4
+foreclose, would have to wait until foreclosure, excuse me,
+
+1:02:19.4 --> 1:02:22.3
+would have to wait until expiry to foreclose the channel to
+
+1:02:22.3 --> 1:02:23.7
+reclaim their money.
+
+1:02:24.0 --> 1:02:27.2
+So now, LDK simply makes sure to include channels
+
+1:02:27.2 --> 1:02:31.3
+undergoing shutdown or undergoing a cooperative close when
+
+1:02:31.3 --> 1:02:35.7
+restoring the information needed to resolve existing HTLCs.
+
+1:02:36.1 --> 1:02:38.6
+So that's the, I think that's the last one that covers
+
+1:02:38.6 --> 1:02:40.1
+these HTLC scenarios.
+
+1:02:40.8 --> 1:02:43.8
+So I know it can be a bit confusing, but now we're going to
+
+1:02:43.8 --> 1:02:46.5
+get to ones that are a bit easier to understand.
+
+1:02:47.2 --> 1:02:51.4
+The LDK 5087, this is an interesting potential privacy leak
+
+1:02:51.4 --> 1:02:55.4
+when sending an onion message over a blinded path and when
+
+1:02:55.4 --> 1:02:57.0
+you use dummy hops.
+
+1:02:57.0 --> 1:03:01.6
+So in newsletter 270, we covered how LDK added support for
+
+1:03:01.6 --> 1:03:06.0
+dummy hops on blind paths, which enables receivers to add
+
+1:03:06.0 --> 1:03:10.5
+arbitrary hops that serve no routing purpose but act as dec
+
+1:03:10.5 --> 1:03:11.1
+oys.
+
+1:03:11.7 --> 1:03:15.9
+This allows, this prevents a sender from guessing the
+
+1:03:15.9 --> 1:03:18.0
+position of the receiver.
+
+1:03:19.0 --> 1:03:19.1
+Right?
+
+1:03:19.6 --> 1:03:23.1
+LDK is at position 3, but with dummy hops, it can claim
+
+1:03:23.1 --> 1:03:25.2
+that it's at position 6.
+
+1:03:25.8 --> 1:03:31.5
+However, a sender could include message content TLB records
+
+1:03:31.5 --> 1:03:36.9
+that were targeted for the recipient, but he would include
+
+1:03:36.9 --> 1:03:38.9
+it at a different position.
+
+1:03:39.2 --> 1:03:43.5
+So for example, let's go again with the 3 and 5 scenario.
+
+1:03:44.1 --> 1:03:46.1
+The sender is position 1.
+
+1:03:46.4 --> 1:03:48.8
+There's a hop in between the sender and the receiver.
+
+1:03:49.0 --> 1:03:53.2
+And LDK is the receiver at position 3, but it adds two
+
+1:03:53.2 --> 1:03:54.5
+dummy hops, right?
+
+1:03:54.6 --> 1:03:58.0
+So it seems that the receiver is at position 5, but it
+
+1:03:58.0 --> 1:04:00.1
+actually is at position 3.
+
+1:04:00.6 --> 1:04:05.0
+So what the malicious sender does, it includes a message
+
+1:04:05.0 --> 1:04:10.0
+content TLB record at the third position, trying to guess
+
+1:04:10.0 --> 1:04:12.7
+that the receiver is at the third position.
+
+1:04:13.2 --> 1:04:17.2
+And the problem was that LDK was simply accepting it as if
+
+1:04:17.2 --> 1:04:19.2
+it was a correct message.
+
+1:04:19.4 --> 1:04:23.6
+So then the receiver, the sender, excuse me, gets basically
+
+1:04:23.6 --> 1:04:27.0
+confirmation that LDK is at position 3 and position 4 and 5
+
+1:04:27.0 --> 1:04:29.4
+are dummy and are not real, right?
+
+1:04:29.5 --> 1:04:33.4
+Because why else would a node at position 3 reply as if it
+
+1:04:33.4 --> 1:04:34.8
+was the receiver?
+
+1:04:35.5 --> 1:04:37.1
+So now the fix is simple.
+
+1:04:37.2 --> 1:04:41.1
+LDK simply rejects message content records at dummy hops.
+
+1:04:41.6 --> 1:04:45.4
+So even if it could interpret it because it is the receiver
+
+1:04:45.4 --> 1:04:49.4
+, it will act as if it's simply a node at level 3, see that
+
+1:04:49.4 --> 1:04:53.3
+this message content record was not destined for position 3
+
+1:04:53.3 --> 1:04:57.3
+, but instead for position 5, and fail, reject the message
+
+1:04:57.3 --> 1:05:00.2
+instead of actually accepting it.
+
+1:05:00.9 --> 1:05:06.7
+The next one from the LND repository, this is 11,068.
+
+1:05:07.4 --> 1:05:10.3
+So this one is about a missing check for auxiliary HLC
+
+1:05:10.3 --> 1:05:14.3
+signatures on experimental taproot overlay channels used
+
+1:05:14.3 --> 1:05:16.0
+for taproot assets.
+
+1:05:16.1 --> 1:05:16.9
+So what does this mean?
+
+1:05:16.9 --> 1:05:21.8
+It means that taproot overlay channels are channels used
+
+1:05:21.8 --> 1:05:25.9
+for taproot assets or other types of assets.
+
+1:05:26.5 --> 1:05:30.3
+So you're extending a simple taproot channel to be used for
+
+1:05:30.3 --> 1:05:34.7
+not just Bitcoin routing, but additional meta protocol
+
+1:05:34.7 --> 1:05:35.7
+assets.
+
+1:05:36.2 --> 1:05:41.3
+So in these channels, it's very important for a signer to
+
+1:05:41.3 --> 1:05:46.3
+not only sign the Bitcoin HDLCs as in a regular Lightning
+
+1:05:46.3 --> 1:05:51.4
+channel, but also provide additional signature entries for
+
+1:05:51.4 --> 1:05:56.4
+each non-dust HDLC alongside the usual Bitcoin signatures.
+
+1:05:56.6 --> 1:06:00.9
+So this is what allows the assets underlying, the
+
+1:06:00.9 --> 1:06:04.5
+underlying assets, the taproot assets, to be properly
+
+1:06:04.5 --> 1:06:06.3
+signed and routed.
+
+1:06:07.0 --> 1:06:13.8
+However, if previously, if LND is, for example, the one
+
+1:06:13.8 --> 1:06:18.4
+receiving the signature from the peer.
+
+1:06:18.4 --> 1:06:22.6
+So previously, if the peer sent a commitment that had the
+
+1:06:22.6 --> 1:06:26.8
+required Bitcoin signatures, but didn't have the auxiliary
+
+1:06:26.8 --> 1:06:30.9
+HDLC signatures, LND would incorrectly accept it.
+
+1:06:31.3 --> 1:06:36.0
+Now the fix is for LND to simply reject, to verify that the
+
+1:06:36.0 --> 1:06:39.6
+auxiliary signatures are present.
+
+1:06:40.0 --> 1:06:42.8
+And if they're not, it will reject the commitment and fore
+
+1:06:42.8 --> 1:06:44.0
+close the channel.
+
+1:06:44.0 --> 1:06:47.8
+But previously, it would accept it, which meant that if the
+
+1:06:47.8 --> 1:06:51.6
+channel was later forced closed, the missing signatures
+
+1:06:51.6 --> 1:06:56.2
+could prevent the affected asset HDLCs from being resolved
+
+1:06:56.2 --> 1:06:56.9
+on-chain.
+
+1:06:56.9 --> 1:07:01.2
+Because LND would simply not have the signatures of the
+
+1:07:01.2 --> 1:07:03.9
+peer for the auxiliary assets.
+
+1:07:04.6 --> 1:07:08.8
+So now LND simply makes sure that the signatures are
+
+1:07:08.8 --> 1:07:09.3
+present.
+
+1:07:09.6 --> 1:07:12.4
+If not, it rejects the commitment and forecloses the
+
+1:07:12.4 --> 1:07:13.2
+channel.
+
+1:07:13.2 --> 1:07:17.9
+So this, however, I want to note that this pull request
+
+1:07:17.9 --> 1:07:22.0
+doesn't include fixes for a peer that is sending a
+
+1:07:22.0 --> 1:07:25.5
+commitment without the signatures.
+
+1:07:25.8 --> 1:07:29.6
+It's about the peer verifying that the signatures are
+
+1:07:29.6 --> 1:07:33.8
+present, but not the check that prevents not properly
+
+1:07:33.8 --> 1:07:37.0
+signed commitment from being sent.
+
+1:07:37.3 --> 1:07:37.5
+Right.
+
+1:07:37.6 --> 1:07:40.0
+So that's probably work that will follow up.
+
+1:07:40.9 --> 1:07:44.5
+And the last two items are from RustBitcoin and BDK.
+
+1:07:45.3 --> 1:07:49.2
+The RustBitcoin item 16956.
+
+1:07:49.2 --> 1:07:52.5
+This is a very interesting one because this is something
+
+1:07:52.5 --> 1:07:54.7
+that I hadn't understood before.
+
+1:07:54.7 --> 1:08:01.8
+But technically, witness script and script hash can differ
+
+1:08:01.8 --> 1:08:05.4
+under certain conditions.
+
+1:08:05.5 --> 1:08:10.0
+For example, when a pay to witness script hash script
+
+1:08:10.0 --> 1:08:15.3
+contains an OP code separator, signature hashing must
+
+1:08:15.3 --> 1:08:19.4
+exclude everything up to and including the last separator.
+
+1:08:19.4 --> 1:08:26.2
+So it means that previously, when creating a signature,
+
+1:08:26.2 --> 1:08:31.8
+this RustBitcoin would accept a witness script.
+
+1:08:31.8 --> 1:08:35.4
+And a witness script is always the whole contents of the
+
+1:08:35.4 --> 1:08:36.1
+script.
+
+1:08:36.8 --> 1:08:41.1
+Where, like I said, a signature hash under the pay to
+
+1:08:41.1 --> 1:08:45.0
+script witness script hash situation that contains an OP
+
+1:08:45.0 --> 1:08:48.7
+code separator, differs from the witness script.
+
+1:08:49.2 --> 1:08:53.5
+But previously, it would accept a witness script, which in
+
+1:08:53.5 --> 1:08:57.2
+this specific scenario would differ from the required data
+
+1:08:57.2 --> 1:09:01.7
+for signature hashing, which means that it would produce an
+
+1:09:01.7 --> 1:09:02.9
+invalid signature.
+
+1:09:03.0 --> 1:09:07.2
+So now RustBitcoin introduces a new type called script code
+
+1:09:07.2 --> 1:09:11.7
+for the script data used in legacy and SegWit v0 signature
+
+1:09:11.7 --> 1:09:16.0
+hashing that differs from the full script being signed.
+
+1:09:16.9 --> 1:09:19.6
+And specifically, like I said, it's for the case where the
+
+1:09:19.6 --> 1:09:21.7
+OP code separator is present.
+
+1:09:22.8 --> 1:09:25.4
+So the API now accepts script code.
+
+1:09:25.4 --> 1:09:28.9
+You can sign your specific transactions with this,
+
+1:09:28.9 --> 1:09:33.2
+specifically for legacy and SegWit v0 signature hashing.
+
+1:09:34.0 --> 1:09:38.4
+But you as a caller must still identify the last executed
+
+1:09:38.4 --> 1:09:42.9
+separator and shorting the script yourself.
+
+1:09:43.4 --> 1:09:47.7
+Also, the PR also adds B2 witness public key hash script
+
+1:09:47.7 --> 1:09:50.4
+code, which is another edge case,
+
+1:09:51.2 --> 1:09:54.0
+which represents a fixed size allocation free
+
+1:09:54.0 --> 1:09:57.3
+representation of the standard script used to sign pay to
+
+1:09:57.3 --> 1:09:59.4
+witness public key hash inputs.
+
+1:10:00.5 --> 1:10:05.7
+So this is a, you know, very granular, detailed scenarios
+
+1:10:05.7 --> 1:10:10.5
+for applications that sign these specific types of
+
+1:10:10.5 --> 1:10:12.2
+transactions.
+
+1:10:12.7 --> 1:10:16.1
+They would previously result in invalid signatures, and now
+
+1:10:16.1 --> 1:10:19.9
+they will work even in the specific edge case scenarios.
+
+1:10:21.2 --> 1:10:24.6
+Finally, the last item, BDK2319.
+
+1:10:25.4 --> 1:10:29.7
+So this is a bug where an Electrum-backed wallet, so if you
+
+1:10:29.7 --> 1:10:35.3
+'re using the BDK component for Electrum with an Electrum
+
+1:10:35.3 --> 1:10:36.0
+server,
+
+1:10:36.7 --> 1:10:40.5
+here, if you had a transaction that would confirm, but then
+
+1:10:40.5 --> 1:10:42.9
+it would get re-org'd,
+
+1:10:43.5 --> 1:10:48.3
+so it would get unconfirmed, but it would get reconfirmed
+
+1:10:48.3 --> 1:10:51.4
+via another block after the reorg,
+
+1:10:51.9 --> 1:10:57.8
+BDK would fail to track that change because BDK was placing
+
+1:10:57.8 --> 1:11:03.2
+the block's header in its cache and was basically linking
+
+1:11:03.2 --> 1:11:08.4
+the transaction to the first block that it was included in.
+
+1:11:09.0 --> 1:11:10.0
+It would fail to update the block header in the block.
+
+1:11:10.0 --> 1:11:12.9
+It would fail to update the block header's cache, so it
+
+1:11:12.9 --> 1:11:16.9
+would still be looking at the transaction, see that the
+
+1:11:16.9 --> 1:11:19.1
+transaction was linked to this block,
+
+1:11:19.8 --> 1:11:23.3
+see that the block got reorg'd and the transaction was un
+
+1:11:23.3 --> 1:11:27.7
+confirmed, and still present the transaction as unconfirmed,
+
+1:11:28.1 --> 1:11:31.3
+even though it had now been included in another block.
+
+1:11:31.9 --> 1:11:35.0
+So now the fix is simply to refresh the header cache to
+
+1:11:35.0 --> 1:11:39.3
+catch that the transaction was included now in a new block,
+
+1:11:39.6 --> 1:11:42.9
+to basically make the link between the transaction and the
+
+1:11:42.9 --> 1:11:44.2
+new header block,
+
+1:11:44.9 --> 1:11:50.2
+and thus allow for a one block reorg to be properly, for a
+
+1:11:50.2 --> 1:11:53.9
+wallet that depends on BDK,
+
+1:11:54.6 --> 1:11:58.0
+to show to its user that the transaction was now included
+
+1:11:58.0 --> 1:12:00.2
+in a new block after a reorg.
+
+1:12:00.5 --> 1:12:02.8
+And that's the final item and completes the newsletter.
+
+1:12:03.5 --> 1:12:03.8
+Thank you.
+
+1:12:04.2 --> 1:12:05.9
+I was checking that last one.
+
+1:12:06.0 --> 1:12:08.8
+That sounded like something that an LLM scan would find.
+
+1:12:09.3 --> 1:12:11.3
+Not totally sure if it did.
+
+1:12:11.3 --> 1:12:15.1
+It did say that the PR was generated with cloud code, but
+
+1:12:15.1 --> 1:12:17.3
+that felt like a LLM scan one.
+
+1:12:17.5 --> 1:12:19.6
+But, Gustavo, thanks for getting us through the Notable
+
+1:12:19.6 --> 1:12:20.3
+Code segment,
+
+1:12:21.1 --> 1:12:24.2
+especially those Eclare PRs, because there was like three
+
+1:12:24.2 --> 1:12:26.7
+and two and whatever in those different ones.
+
+1:12:26.8 --> 1:12:27.9
+So appreciate that.
+
+1:12:28.0 --> 1:12:29.2
+We'll see the release soon.
+
+1:12:30.9 --> 1:12:31.1
+Yeah.
+
+1:12:31.6 --> 1:12:32.9
+Merch, anything else before we wrap up?
+
+1:12:34.2 --> 1:12:34.8
+All right.
+
+1:12:35.3 --> 1:12:38.6
+Well, thanks to my co-hosts, Merch and Gustavo.
+
+1:12:38.8 --> 1:12:42.4
+We also want to thank Waxwing for staying on with us,
+
+1:12:42.5 --> 1:12:44.1
+and Eric for joining us earlier.
+
+1:12:44.8 --> 1:12:45.7
+And for you all for listening.
+
+1:12:46.8 --> 1:12:47.0
+Cheers.

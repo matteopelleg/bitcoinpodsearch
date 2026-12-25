@@ -1,0 +1,2306 @@
+0:00:00.0 --> 0:00:03.6
+Welcome everyone to Bitcoin Optech newsletter number 350
+
+0:00:03.6 --> 0:00:04.2
+recap.
+
+0:00:04.9 --> 0:00:08.1
+Today we have nine interesting updates to Bitcoin ecosystem
+
+0:00:08.1 --> 0:00:08.8
+softwares,
+
+0:00:09.3 --> 0:00:12.9
+including a fuzz testing tool for Bitcoin implementations.
+
+0:00:13.1 --> 0:00:16.3
+We're going to cover the Bitcoin Core 29.0 release,
+
+0:00:16.5 --> 0:00:19.8
+and we have our regular notable code segment as well.
+
+0:00:20.4 --> 0:00:22.7
+I'm Mike Schmidt, contributor at Optech and executive
+
+0:00:22.7 --> 0:00:23.5
+director at Brink,
+
+0:00:23.7 --> 0:00:25.5
+funding Bitcoin subscribers.
+
+0:00:26.3 --> 0:00:26.5
+Murch?
+
+0:00:27.0 --> 0:00:28.3
+Hi, I'm Murch.
+
+0:00:28.3 --> 0:00:30.7
+I also volunteer at Optech,
+
+0:00:31.0 --> 0:00:36.6
+and I'm a co-founder and contributor at Localhost.
+
+0:00:37.2 --> 0:00:42.6
+Now we have our own Bitcoin contributor hub in the Bay Area
+
+0:00:42.6 --> 0:00:43.1
+.
+
+0:00:43.9 --> 0:00:44.3
+Amazing.
+
+0:00:45.2 --> 0:00:45.5
+Nicholas?
+
+0:00:46.4 --> 0:00:47.5
+Yeah, hi, I'm Nicholas.
+
+0:00:47.9 --> 0:00:49.8
+I work on Bitcoin Core at Brink,
+
+0:00:50.2 --> 0:00:53.2
+and mostly do security engineering things like buzzing.
+
+0:00:54.4 --> 0:00:57.2
+Well, Nicholas, thanks for joining us this week.
+
+0:00:57.2 --> 0:01:00.7
+We did not have any news items that we highlighted in the
+
+0:01:00.7 --> 0:01:01.7
+newsletter,
+
+0:01:01.9 --> 0:01:05.6
+so we're going to move right to the changes to clients and
+
+0:01:05.6 --> 0:01:09.2
+services software segment this month.
+
+0:01:10.2 --> 0:01:13.0
+Murch, I'm going to go a little bit out of order in de
+
+0:01:13.0 --> 0:01:15.4
+ference to Nicholas's time.
+
+0:01:15.5 --> 0:01:19.5
+So we'll do the fuzz testing tool for Bitcoin nodes.
+
+0:01:20.1 --> 0:01:23.5
+Fuzz-O-Modal is a framework for using fuzz testing to find
+
+0:01:23.5 --> 0:01:27.3
+bugs in different Bitcoin protocol implementations through
+
+0:01:27.3 --> 0:01:30.7
+external interfaces like P2P and RPC.
+
+0:01:31.5 --> 0:01:34.4
+Nicholas, you're the author of this tool.
+
+0:01:34.6 --> 0:01:37.7
+Maybe you can talk a little bit about the motivation for
+
+0:01:37.7 --> 0:01:40.8
+the tool and we can get into what it does and what it can
+
+0:01:40.8 --> 0:01:41.4
+do.
+
+0:01:42.5 --> 0:01:42.9
+Right.
+
+0:01:43.5 --> 0:01:47.4
+So one of the motivations for this tool was that a lot of
+
+0:01:47.4 --> 0:01:50.1
+the time when we want to have,
+
+0:01:50.2 --> 0:01:53.3
+well, most of the most common type of fuzz test that we
+
+0:01:53.3 --> 0:01:55.4
+currently have in Bitcoin Core
+
+0:01:55.4 --> 0:01:58.5
+usually tests like an isolated class or an isolated
+
+0:01:58.5 --> 0:01:59.9
+function on its own.
+
+0:02:00.3 --> 0:02:03.3
+And obviously that requires that those components are
+
+0:02:03.3 --> 0:02:05.9
+isolated, otherwise you can't test them in isolation.
+
+0:02:07.4 --> 0:02:10.1
+But historically, Bitcoin Core has various parts of the
+
+0:02:10.1 --> 0:02:13.0
+code base that aren't very modular.
+
+0:02:13.0 --> 0:02:16.7
+So before you can really fuzz test stuff, you'll have to
+
+0:02:16.7 --> 0:02:18.0
+refactor first.
+
+0:02:18.6 --> 0:02:22.2
+So part of the motivation for this tool was to do fuzz
+
+0:02:22.2 --> 0:02:26.8
+testing without having to do refactoring work prior.
+
+0:02:28.9 --> 0:02:33.2
+And I was somewhat inspired by the functional tests that we
+
+0:02:33.2 --> 0:02:34.4
+have already,
+
+0:02:34.6 --> 0:02:38.4
+which basically spin up a whole Bitcoin D instance and then
+
+0:02:38.4 --> 0:02:42.8
+test it through the RPC interface or the P2P port,
+
+0:02:43.0 --> 0:02:46.5
+basically any publicly public interface on Bitcoin D.
+
+0:02:47.4 --> 0:02:50.5
+So for this new tool, Fuzzomoto, I decided to do the same
+
+0:02:50.5 --> 0:02:51.5
+approach.
+
+0:02:51.5 --> 0:02:55.5
+So for a test, I'll actually run a Bitcoin D and then fuzz
+
+0:02:55.5 --> 0:02:58.8
+through the P2P port or the RPC interfaces.
+
+0:02:59.9 --> 0:03:02.7
+And the way to make that deterministic so that no state
+
+0:03:02.7 --> 0:03:06.5
+accumulates within the Bitcoin Core instance that you're
+
+0:03:06.5 --> 0:03:06.8
+testing,
+
+0:03:07.5 --> 0:03:10.4
+it's using something called snapshot fuzzing, where
+
+0:03:10.4 --> 0:03:13.1
+basically the test runs within a VM
+
+0:03:13.1 --> 0:03:16.9
+that has the ability to snapshot itself and then also reset
+
+0:03:16.9 --> 0:03:18.9
+quickly to that snapshot.
+
+0:03:18.9 --> 0:03:22.8
+So when I run a test case, it'll do all the things that the
+
+0:03:22.8 --> 0:03:23.8
+test does.
+
+0:03:23.8 --> 0:03:26.6
+And then at the end of the iteration, I'll reset the VM to
+
+0:03:26.6 --> 0:03:29.4
+the initial state so that the fuzzing is deterministic.
+
+0:03:30.6 --> 0:03:33.7
+And yeah, I'm heavily leaning on a tool here called Nix,
+
+0:03:33.7 --> 0:03:36.2
+which already implements all the snapshot fuzzing stuff.
+
+0:03:37.3 --> 0:03:40.4
+So it's basically just using that tool to achieve this.
+
+0:03:42.0 --> 0:03:44.4
+Am I right in assuming that there's some overhead in this
+
+0:03:44.4 --> 0:03:48.3
+orchestration process compared to how fuzzing would
+
+0:03:48.3 --> 0:03:49.6
+normally go?
+
+0:03:50.4 --> 0:03:50.6
+Yeah.
+
+0:03:50.9 --> 0:03:55.3
+So compared to the regular in-process fuzzing that we do,
+
+0:03:55.3 --> 0:03:57.9
+this is significantly slower.
+
+0:03:58.7 --> 0:04:01.7
+But still, well, in my early testing, it still seems fast
+
+0:04:01.7 --> 0:04:05.6
+enough to be practical, especially if we just add a bunch
+
+0:04:05.6 --> 0:04:06.2
+of CPU.
+
+0:04:06.8 --> 0:04:10.4
+It does seem like this can be a practical way of writing
+
+0:04:10.4 --> 0:04:11.1
+tests.
+
+0:04:11.3 --> 0:04:16.5
+And then once we have these kind of tests, hopefully it'll
+
+0:04:16.5 --> 0:04:19.7
+reduce the risk of the refactoring and putting the lower
+
+0:04:19.7 --> 0:04:21.2
+level tests in place.
+
+0:04:21.4 --> 0:04:25.1
+So this is not meant to replace the isolated tests.
+
+0:04:25.7 --> 0:04:28.4
+Because with the isolated tests, you can probably make
+
+0:04:28.4 --> 0:04:31.1
+stronger assertions on internal state than you can if you
+
+0:04:31.1 --> 0:04:32.7
+test from all the way outside.
+
+0:04:33.5 --> 0:04:35.4
+But if you have those higher level tests in place, those
+
+0:04:35.4 --> 0:04:38.3
+give us more assurances on doing the refactoring, putting
+
+0:04:38.3 --> 0:04:40.2
+the lower level tests in place.
+
+0:04:41.1 --> 0:04:44.5
+So if you could wave a magic wand, everything would not be
+
+0:04:44.5 --> 0:04:46.4
+done using Fuzzimoto.
+
+0:04:46.4 --> 0:04:50.6
+You would modularize the code and componentize it so that
+
+0:04:50.6 --> 0:04:53.6
+it could be tested in process fuzzing.
+
+0:04:54.3 --> 0:04:57.4
+But because there's challenges in refactoring the code,
+
+0:04:57.4 --> 0:05:00.3
+both in terms of effort and then risk that something, I
+
+0:05:00.3 --> 0:05:02.9
+guess, could go wrong during the refactor,
+
+0:05:03.6 --> 0:05:07.0
+you've come up with Fuzzimoto as a way to sort of fuzz test
+
+0:05:07.0 --> 0:05:10.8
+things that are not currently easily fuzz tested.
+
+0:05:11.0 --> 0:05:11.5
+Do I have that right?
+
+0:05:13.0 --> 0:05:17.6
+Well, I don't have any data on this, but I think the sort
+
+0:05:17.6 --> 0:05:22.5
+of integration style test that Fuzzimoto would be would
+
+0:05:22.5 --> 0:05:23.4
+still make sense,
+
+0:05:23.5 --> 0:05:27.5
+even if we had the like more isolated tests.
+
+0:05:28.0 --> 0:05:30.4
+And I mean, this is pretty much the same as having unit
+
+0:05:30.4 --> 0:05:31.7
+tests and integration tests.
+
+0:05:31.7 --> 0:05:35.5
+You want to have both because there could be bugs that only
+
+0:05:35.5 --> 0:05:38.3
+arise from, you know, the integration of the different
+
+0:05:38.3 --> 0:05:38.8
+components.
+
+0:05:38.8 --> 0:05:42.7
+So if you have isolated tests for an individual function,
+
+0:05:42.7 --> 0:05:44.2
+maybe you won't catch the bug.
+
+0:05:44.2 --> 0:05:46.6
+That only happens if you use that function with a bunch of
+
+0:05:46.6 --> 0:05:47.5
+other components.
+
+0:05:48.2 --> 0:05:51.7
+So I think the answer would be you probably still want to
+
+0:05:51.7 --> 0:05:53.2
+have both in any case.
+
+0:05:53.2 --> 0:05:54.2
+Okay.
+
+0:05:54.2 --> 0:05:58.5
+So Fuzzimoto, because I know there's the functional tests,
+
+0:05:58.5 --> 0:06:01.9
+which are sort of like integration-ish tests.
+
+0:06:02.5 --> 0:06:05.4
+You would still use Fuzzimoto even in the presence of
+
+0:06:05.4 --> 0:06:08.5
+having those functional end-to-end tests.
+
+0:06:10.4 --> 0:06:13.4
+Yeah, I think, well, what they add on top of the existing
+
+0:06:13.4 --> 0:06:17.0
+functional tests is that they remove, well, yeah, just like
+
+0:06:17.0 --> 0:06:19.8
+any first test, they basically remove bias from the test
+
+0:06:19.8 --> 0:06:20.7
+that you write.
+
+0:06:20.8 --> 0:06:23.6
+So you might find edge case bugs that you otherwise don't
+
+0:06:23.6 --> 0:06:24.1
+find.
+
+0:06:25.7 --> 0:06:26.3
+Makes sense.
+
+0:06:26.3 --> 0:06:26.3
+Makes sense.
+
+0:06:26.9 --> 0:06:28.5
+We mentioned in the write-up.
+
+0:06:28.8 --> 0:06:32.0
+Well, what we mentioned and didn't mention in the write-up
+
+0:06:32.0 --> 0:06:36.6
+is that this is not a Bitcoin Core-specific tool, or at
+
+0:06:36.6 --> 0:06:39.9
+least the end state of this tool is not Bitcoin Core-
+
+0:06:39.9 --> 0:06:40.9
+specific.
+
+0:06:41.1 --> 0:06:43.8
+Can you talk about how other implementations might be able
+
+0:06:43.8 --> 0:06:44.6
+to use this?
+
+0:06:45.4 --> 0:06:49.7
+Yeah, so I've created a few abstractions that basically
+
+0:06:49.7 --> 0:06:54.7
+would allow to harness any, well, currently any full node
+
+0:06:54.7 --> 0:06:55.4
+software.
+
+0:06:56.4 --> 0:06:59.1
+So something like BTCD or a Bitcoin-based node, you could
+
+0:06:59.1 --> 0:07:02.7
+also harness with this and then test those in the same way
+
+0:07:02.7 --> 0:07:05.1
+that you would test Bitcoin Core.
+
+0:07:06.5 --> 0:07:09.6
+The general approach of this would technically work for any
+
+0:07:09.6 --> 0:07:13.8
+type of software that has like an internet port open.
+
+0:07:14.5 --> 0:07:17.7
+But I'm trying to keep it scoped to, for now, Bitcoin full
+
+0:07:17.7 --> 0:07:19.5
+node software in the future.
+
+0:07:20.3 --> 0:07:22.9
+I think it would also be fun and make sense to include
+
+0:07:22.9 --> 0:07:25.1
+Lightning implementations.
+
+0:07:26.4 --> 0:07:26.9
+Yeah.
+
+0:07:28.0 --> 0:07:33.4
+And if somebody wrote the appropriate architecture for this
+
+0:07:33.4 --> 0:07:38.9
+to go against BTCD or Libitcoin, would that, I guess they
+
+0:07:38.9 --> 0:07:43.1
+could run that independently and surface any bugs, just
+
+0:07:43.1 --> 0:07:44.4
+like you're doing here.
+
+0:07:44.4 --> 0:07:45.4
+With Bitcoin Core.
+
+0:07:45.4 --> 0:07:45.4
+With Bitcoin Core.
+
+0:07:45.4 --> 0:07:45.4
+With Bitcoin Core.
+
+0:07:45.4 --> 0:07:49.4
+But is there a way to sort of compare?
+
+0:07:49.4 --> 0:07:52.6
+Like, would you run the same test at the same time against
+
+0:07:52.6 --> 0:07:56.2
+the different implementations and be able to see divergen
+
+0:07:56.2 --> 0:07:57.5
+ces in output?
+
+0:07:57.5 --> 0:07:59.8
+But would that be something that you could do with this
+
+0:07:59.8 --> 0:08:01.0
+tool or is that in scope?
+
+0:08:01.0 --> 0:08:01.5
+Yeah.
+
+0:08:01.5 --> 0:08:03.5
+So you could do both.
+
+0:08:03.5 --> 0:08:06.4
+If you could just run each implementation individually and
+
+0:08:06.4 --> 0:08:08.4
+just fuzz for crashes, for example.
+
+0:08:10.1 --> 0:08:12.9
+But yeah, you can also, this isn't currently implemented,
+
+0:08:12.9 --> 0:08:17.1
+but a future version of this will make it possible to test,
+
+0:08:17.1 --> 0:08:21.1
+let's say, Bitcoin D and BTCD against each other.
+
+0:08:21.1 --> 0:08:24.7
+So you can look for consensus bugs or just differences in
+
+0:08:24.7 --> 0:08:28.4
+behavior on the P2P layer, for example, which is also
+
+0:08:28.4 --> 0:08:32.2
+something that might be really nice for Bitcoin Core just
+
+0:08:32.2 --> 0:08:36.1
+on its own to make sure that we're not changing behavior
+
+0:08:36.1 --> 0:08:37.8
+unintended.
+
+0:08:38.1 --> 0:08:41.5
+So, like, maybe we change something in the P2P stuff that
+
+0:08:41.5 --> 0:08:44.1
+we weren't, you know, intending to change.
+
+0:08:44.1 --> 0:08:46.9
+And then if we had a test that basically compares the
+
+0:08:46.9 --> 0:08:50.0
+behavior of master to an older version, we could maybe
+
+0:08:50.0 --> 0:08:52.4
+catch those breaking changes as well.
+
+0:08:54.5 --> 0:08:56.4
+Yeah, which for something like, you know, consensus bugs
+
+0:08:56.4 --> 0:08:58.4
+would be very nice to have.
+
+0:08:59.7 --> 0:09:00.1
+Yeah.
+
+0:09:01.0 --> 0:09:02.9
+Merch, do you have any questions or comments?
+
+0:09:04.1 --> 0:09:06.2
+Well, I was going to jump in on the, isn't this for
+
+0:09:06.2 --> 0:09:10.1
+multiple implementations, but you've already covered the
+
+0:09:10.1 --> 0:09:12.0
+differential fuzzing.
+
+0:09:12.0 --> 0:09:15.8
+And, yeah, being able to compare an old version of Bitcoin
+
+0:09:15.8 --> 0:09:18.8
+Core with a new version of Bitcoin Core via the
+
+0:09:18.8 --> 0:09:22.5
+differential fuzzing to see that they behave the same way
+
+0:09:22.5 --> 0:09:23.4
+still.
+
+0:09:24.0 --> 0:09:27.3
+I hadn't considered that, but that's pretty useful too.
+
+0:09:28.9 --> 0:09:32.6
+Nicholas, if we have listeners that are technically adept
+
+0:09:32.6 --> 0:09:36.5
+and want to play around, what would you recommend them to
+
+0:09:36.5 --> 0:09:38.6
+do other than going to the repository?
+
+0:09:38.6 --> 0:09:41.5
+Like, are we talking about giant servers or a farm that
+
+0:09:41.5 --> 0:09:44.4
+they would need, or can they just run it locally and play
+
+0:09:44.4 --> 0:09:46.2
+with it on their own machine?
+
+0:09:46.5 --> 0:09:47.4
+How might that work?
+
+0:09:49.4 --> 0:09:55.1
+Well, all you need is an x86 machine.
+
+0:09:55.9 --> 0:09:58.6
+Well, yeah, x86 architecture.
+
+0:09:59.3 --> 0:10:00.9
+That should pretty much be it.
+
+0:10:01.0 --> 0:10:03.0
+It doesn't need to be anything crazy to run it.
+
+0:10:04.6 --> 0:10:05.6
+Yeah.
+
+0:10:05.6 --> 0:10:05.6
+Yeah.
+
+0:10:05.6 --> 0:10:09.2
+So, and I have steps in the readme which should explain how
+
+0:10:09.2 --> 0:10:12.5
+to get it running, but if anyone is having trouble, you can
+
+0:10:12.5 --> 0:10:13.3
+also ping me.
+
+0:10:13.8 --> 0:10:16.8
+And what sort of components are covered and not covered?
+
+0:10:16.8 --> 0:10:21.1
+And are you looking for folks to contribute other, I guess,
+
+0:10:21.1 --> 0:10:24.4
+I don't know if the word's component or integrations?
+
+0:10:24.4 --> 0:10:27.8
+Like, have you tested all of the RPCs or all of the P2P
+
+0:10:27.8 --> 0:10:31.3
+interfaces or is that like some percentage done and you're
+
+0:10:31.3 --> 0:10:33.3
+looking for contributions?
+
+0:10:34.9 --> 0:10:35.2
+Yeah.
+
+0:10:35.3 --> 0:10:37.0
+I mean, it's definitely not all done.
+
+0:10:38.5 --> 0:10:41.6
+Currently, I have, well, I have one test for, for example,
+
+0:10:41.6 --> 0:10:44.2
+for the contact block protocol.
+
+0:10:45.6 --> 0:10:48.1
+But yeah, there are other things in the P2P layer that I
+
+0:10:48.1 --> 0:10:50.6
+currently have not written tests for and am writing tests
+
+0:10:50.6 --> 0:10:51.4
+at the moment.
+
+0:10:52.5 --> 0:10:52.7
+Yeah.
+
+0:10:52.7 --> 0:10:56.1
+I mean, if someone is interested in contributing and you
+
+0:10:56.1 --> 0:10:59.6
+have experience with Rust or Bitcoin Core or Fuzzing, that
+
+0:10:59.6 --> 0:11:01.5
+'d be very much appreciated.
+
+0:11:01.6 --> 0:11:02.3
+Feel free to reach out.
+
+0:11:02.4 --> 0:11:04.7
+There's also a few open issues for stuff that I have
+
+0:11:04.7 --> 0:11:06.0
+planned to implement.
+
+0:11:06.6 --> 0:11:07.0
+Yeah.
+
+0:11:08.0 --> 0:11:08.4
+Awesome.
+
+0:11:09.0 --> 0:11:12.1
+Nicholas, thanks for walking us through this today.
+
+0:11:12.5 --> 0:11:15.0
+And we appreciate your time and understand if you have
+
+0:11:15.0 --> 0:11:17.0
+other things to do, you can draw.
+
+0:11:17.7 --> 0:11:18.5
+Thanks for having me.
+
+0:11:21.2 --> 0:11:21.7
+Okay.
+
+0:11:21.7 --> 0:11:24.2
+We're going to go back in order here now.
+
+0:11:24.2 --> 0:11:28.1
+And we covered Bitcoin Knots version 28.1.
+
+0:11:29.2 --> 0:11:32.9
+I thought there was a notable piece in this release that
+
+0:11:32.9 --> 0:11:37.4
+included support for signing messages, including for SegWit
+
+0:11:37.4 --> 0:11:42.1
+or Taproot addresses, and also adding verification for
+
+0:11:42.1 --> 0:11:44.7
+Electrum signed messages.
+
+0:11:45.3 --> 0:11:48.1
+And there, of course, are other changes in Knots, but I
+
+0:11:48.1 --> 0:11:51.8
+thought those were the most notable ones for our audience.
+
+0:11:52.3 --> 0:11:57.0
+Murch, what's your take on why it's been so long to get
+
+0:11:57.0 --> 0:12:02.4
+something like Bit322 or signing messages for SegWit and
+
+0:12:02.4 --> 0:12:07.3
+Taproot addresses into Core or more widely adopted?
+
+0:12:08.8 --> 0:12:13.9
+There's a lot of pushback on whether signing messages is a
+
+0:12:13.9 --> 0:12:18.4
+good idea because when it came out or in the context of
+
+0:12:18.4 --> 0:12:24.4
+regulators taking a second look at Bitcoin, some regulators
+
+0:12:24.4 --> 0:12:25.5
+started,
+
+0:12:25.9 --> 0:12:28.6
+well, for your tax report, you'll have to prove to us all
+
+0:12:28.6 --> 0:12:31.5
+the Bitcoins that you hold and you have to sign messages
+
+0:12:31.5 --> 0:12:32.8
+with each address.
+
+0:12:32.8 --> 0:12:37.2
+Or for withdrawing money, you have to sign a message for us
+
+0:12:37.2 --> 0:12:40.9
+that this is your address and things like that.
+
+0:12:41.3 --> 0:12:46.2
+So my understanding is that there were quite a few people
+
+0:12:46.2 --> 0:12:50.6
+concerned that it's being used for that, and maybe then it
+
+0:12:50.6 --> 0:12:52.0
+shouldn't be available at all.
+
+0:12:52.8 --> 0:12:56.9
+I'm on the fence here because on the one hand, it's very
+
+0:12:56.9 --> 0:13:01.6
+useful to build other stuff like audit tools or tools that
+
+0:13:01.6 --> 0:13:05.9
+show that services have liquidity.
+
+0:13:06.5 --> 0:13:09.8
+Although it's obviously hard to prove that they're actually
+
+0:13:09.8 --> 0:13:13.5
+not under the water or anything because it would be easy to
+
+0:13:13.5 --> 0:13:15.4
+hide other obligations.
+
+0:13:15.4 --> 0:13:21.7
+But yeah, so it's a tool that provides capabilities that
+
+0:13:21.7 --> 0:13:28.8
+are useful for proving stuff to other network participants.
+
+0:13:29.7 --> 0:13:34.8
+But it's then also used by regulators and oversight
+
+0:13:34.8 --> 0:13:40.7
+institutions to get more information on users.
+
+0:13:41.2 --> 0:13:42.3
+That makes sense.
+
+0:13:42.5 --> 0:13:46.2
+A bit of a double-edged sword so you at least understand
+
+0:13:46.2 --> 0:13:48.4
+the cons of that argument.
+
+0:13:48.8 --> 0:13:49.2
+Thanks, Merch.
+
+0:13:51.3 --> 0:13:54.4
+PSBT version 2 Explorer announced.
+
+0:13:54.8 --> 0:13:58.6
+So I think there's been a PSBT version 1, or is it, I guess
+
+0:13:58.6 --> 0:14:00.0
+, version 0?
+
+0:14:00.1 --> 0:14:00.7
+I don't remember.
+
+0:14:01.2 --> 0:14:05.9
+Explorer previously, which is a web interface that you can
+
+0:14:05.9 --> 0:14:09.2
+plop in a PSBT and it'll parse everything out for you in a
+
+0:14:09.2 --> 0:14:09.9
+web interface.
+
+0:14:09.9 --> 0:14:12.2
+So you can see what's in there.
+
+0:14:12.8 --> 0:14:16.6
+And so now we have a PSBT version 2 Explorer using a
+
+0:14:16.6 --> 0:14:19.4
+version 2 PSBT data format.
+
+0:14:21.3 --> 0:14:23.8
+Yeah, I clicked around in that a little bit.
+
+0:14:23.9 --> 0:14:27.5
+That looked really cool, but I didn't try it in detail.
+
+0:14:28.5 --> 0:14:31.6
+I want to say that it was the Unchained Capital folks that
+
+0:14:31.6 --> 0:14:34.2
+put out that piece as open source.
+
+0:14:34.2 --> 0:14:36.5
+So maybe something that they were using internally that
+
+0:14:36.5 --> 0:14:37.9
+they put out to the community.
+
+0:14:38.6 --> 0:14:41.0
+LNBits version 1.0.0.
+
+0:14:41.0 --> 0:14:45.4
+I think many folks have probably heard of LNBits over the
+
+0:14:45.4 --> 0:14:46.3
+years.
+
+0:14:46.4 --> 0:14:50.4
+I don't recall if we've covered them in Optech previously.
+
+0:14:50.7 --> 0:14:54.2
+And I thought that this 1.0.0 release was a good
+
+0:14:54.2 --> 0:14:55.7
+opportunity to do so.
+
+0:14:56.4 --> 0:15:00.3
+LNBits is a software that can plug in with a variety of
+
+0:15:00.3 --> 0:15:06.0
+Lightning wallets and can provide some accounting and other
+
+0:15:06.0 --> 0:15:10.5
+services on top of those wallets that you've plugged in.
+
+0:15:10.5 --> 0:15:13.9
+So if you're using a bunch of Lightning wallets and you
+
+0:15:13.9 --> 0:15:17.4
+want to have some unified functionality across some of
+
+0:15:17.4 --> 0:15:19.6
+those, check out LNBits.
+
+0:15:22.5 --> 0:15:28.4
+Mempool open source project version 3.2.0 released.
+
+0:15:28.9 --> 0:15:32.0
+This release adds support for a bunch of cool Optech-y
+
+0:15:32.0 --> 0:15:35.7
+stuff like V3 transactions, anchor outputs, the
+
+0:15:35.7 --> 0:15:39.4
+broadcasting of one parent, one child packages, and also
+
+0:15:39.4 --> 0:15:43.8
+has the ability to visualize Stratum mining pool jobs.
+
+0:15:44.2 --> 0:15:47.3
+And there's also a bunch of other goodies in there.
+
+0:15:47.7 --> 0:15:48.9
+So check that out.
+
+0:15:49.0 --> 0:15:50.3
+I thought that was worth surfacing.
+
+0:15:51.2 --> 0:15:54.4
+Yeah, I thought that the UTXO bubble chart is pretty cool
+
+0:15:54.4 --> 0:15:57.4
+when you look at an address with multiple UTXOs.
+
+0:15:58.9 --> 0:16:03.1
+It also shows that very clearly surfaces people that
+
+0:16:03.1 --> 0:16:07.1
+shouldn't be reusing addresses.
+
+0:16:08.9 --> 0:16:12.9
+And I also thought that there's a warning for address
+
+0:16:12.9 --> 0:16:14.9
+poisoning attacks now.
+
+0:16:15.8 --> 0:16:20.0
+And I saw that there was support for V3 transactions,
+
+0:16:20.0 --> 0:16:25.4
+anchor outputs, and apparently also the ability to package
+
+0:16:25.4 --> 0:16:26.9
+broadcast.
+
+0:16:27.7 --> 0:16:33.0
+And I didn't look into how that works, but I assume through
+
+0:16:33.0 --> 0:16:38.4
+the API that you can just push a transaction, just like old
+
+0:16:38.4 --> 0:16:43.5
+block explorers used to have a submit transaction API or
+
+0:16:43.5 --> 0:16:45.7
+even web interface.
+
+0:16:46.6 --> 0:16:50.9
+And I expect that you can push two transactions together
+
+0:16:50.9 --> 0:16:53.4
+there now in some manner.
+
+0:16:53.9 --> 0:16:58.8
+And I'm not sure how far the open source project release is
+
+0:16:58.8 --> 0:17:02.7
+behind the mempool.space version of it.
+
+0:17:03.1 --> 0:17:06.2
+But if it's something that you're interested in running
+
+0:17:06.2 --> 0:17:09.9
+yourself, this is a lot of good, interesting goodies.
+
+0:17:09.9 --> 0:17:13.4
+So if you are already running mempool locally, consider
+
+0:17:13.4 --> 0:17:16.3
+upgrading to get these additional features.
+
+0:17:17.2 --> 0:17:21.3
+Yeah, the website seems to be running 3.3-dev already.
+
+0:17:21.6 --> 0:17:23.7
+So they're a little ahead of the curve.
+
+0:17:23.9 --> 0:17:24.0
+Yeah.
+
+0:17:25.4 --> 0:17:28.5
+Coinbase MPC library released.
+
+0:17:28.9 --> 0:17:33.2
+So Coinbase open sourced their C++ library for securing
+
+0:17:33.2 --> 0:17:38.9
+keys for use in multi-party computation, MPC schemes.
+
+0:17:39.6 --> 0:17:42.4
+And they also, and I thought this was a little bit of a,
+
+0:17:42.4 --> 0:17:47.7
+hmm, they had a custom SECP256K1 implementation that is
+
+0:17:47.7 --> 0:17:49.0
+part of that.
+
+0:17:49.6 --> 0:17:54.5
+So I think a lot of the exchanges or custodians use MPC
+
+0:17:54.5 --> 0:17:59.6
+versus something like multi-sig because you can use MPC
+
+0:17:59.6 --> 0:18:04.9
+with a bunch of different altcoin chains, whereas multi-sig
+
+0:18:04.9 --> 0:18:08.7
+might not be possible on all of those other chains.
+
+0:18:08.9 --> 0:18:13.3
+So they've chosen MPC as their security mechanism.
+
+0:18:13.3 --> 0:18:17.3
+And so Coinbase has open sourced a library.
+
+0:18:17.5 --> 0:18:20.1
+I don't know if that means they're using it or not, but
+
+0:18:20.1 --> 0:18:22.7
+they've open sourced the C++ library for their MPC
+
+0:18:22.7 --> 0:18:24.0
+implementation.
+
+0:18:24.4 --> 0:18:28.1
+Merch, are you a little bit, yeah, my perspective, SECP
+
+0:18:28.1 --> 0:18:30.6
+implementation being part of that?
+
+0:18:30.6 --> 0:18:34.9
+My understanding is that Coinbase has been using single-sig
+
+0:18:34.9 --> 0:18:39.3
+basically for, well, at least since segwit activation.
+
+0:18:39.5 --> 0:18:43.4
+They rolled out native segwit v1 single-sig addresses, pay-
+
+0:18:43.4 --> 0:18:46.4
+to-witness public key hash at that time.
+
+0:18:46.5 --> 0:18:48.4
+And they were based on MPC already.
+
+0:18:49.0 --> 0:18:52.2
+So I assume this is an implementation of that scheme.
+
+0:18:54.9 --> 0:18:58.8
+I'm not wary of a LipsackP implementation.
+
+0:18:58.8 --> 0:19:03.1
+I would hope that Coinbase has sufficient funds to employ
+
+0:19:03.1 --> 0:19:06.4
+cryptographers that know how to do that.
+
+0:19:08.5 --> 0:19:13.8
+Merch, why is MPC not a popular solution for Bitcoin-only
+
+0:19:13.8 --> 0:19:16.7
+type wallets or custodians?
+
+0:19:17.1 --> 0:19:18.1
+What's the downside?
+
+0:19:18.4 --> 0:19:19.9
+I mean, Coinbase is using it.
+
+0:19:20.0 --> 0:19:22.3
+Some of the other custodians are using things like this.
+
+0:19:23.1 --> 0:19:25.1
+Give us the other side of that.
+
+0:19:26.3 --> 0:19:32.0
+My understanding was that MPC was very new cryptography
+
+0:19:32.0 --> 0:19:36.0
+when it came out in this use case early on.
+
+0:19:36.2 --> 0:19:39.4
+And people were a little worried that there would be
+
+0:19:39.4 --> 0:19:43.1
+security issues or vulnerabilities discovered.
+
+0:19:44.3 --> 0:19:47.9
+Now, I think it's been out for seven, eight years.
+
+0:19:48.1 --> 0:19:50.3
+And I haven't heard major failures.
+
+0:19:51.8 --> 0:19:56.3
+For ECTSA, it's somewhat complicated to implement.
+
+0:19:57.0 --> 0:19:59.0
+Two-party is pretty straightforward.
+
+0:19:59.4 --> 0:20:01.1
+Three-party gets complicated.
+
+0:20:01.4 --> 0:20:05.9
+And above that, I think it's more or less unimplemented.
+
+0:20:07.1 --> 0:20:11.6
+This is way easier with the Schnorr signatures, which is
+
+0:20:11.6 --> 0:20:14.0
+why we now have...
+
+0:20:14.0 --> 0:20:17.5
+Music is a form of multi-party computation, basically.
+
+0:20:19.5 --> 0:20:23.2
+With Schnorr signatures, this is going to be more
+
+0:20:23.2 --> 0:20:24.4
+widespread.
+
+0:20:24.8 --> 0:20:28.8
+But for ECTSA signatures, this is pretty complicated.
+
+0:20:29.3 --> 0:20:33.7
+And I think people wanted to stay away from that because
+
+0:20:33.7 --> 0:20:38.3
+the on-chain multi-sig is much, much simpler technically.
+
+0:20:38.5 --> 0:20:40.0
+Much easier to implement.
+
+0:20:40.6 --> 0:20:42.7
+It does cost more block space, of course.
+
+0:20:42.8 --> 0:20:45.0
+MPC looks like single-sig on the other hand.
+
+0:20:45.0 --> 0:20:49.5
+And so the advantage is you can pay less for your block
+
+0:20:49.5 --> 0:20:54.4
+space or require less block space to achieve equivalent
+
+0:20:54.4 --> 0:20:55.6
+results.
+
+0:20:57.2 --> 0:21:01.1
+And so, for example, Ethereum doesn't have a native multi-s
+
+0:21:01.1 --> 0:21:01.8
+ig.
+
+0:21:02.3 --> 0:21:06.4
+And MPC basically just plugs in a single-sig replacement
+
+0:21:06.4 --> 0:21:10.4
+that is actually under the hood constructed by multiple
+
+0:21:10.4 --> 0:21:11.5
+parties.
+
+0:21:11.7 --> 0:21:14.0
+So it works across the board for many different
+
+0:21:14.0 --> 0:21:15.2
+cryptocurrencies.
+
+0:21:15.7 --> 0:21:18.5
+And you only need one stack to operate everything.
+
+0:21:19.5 --> 0:21:22.3
+Lightning network liquidity tool released.
+
+0:21:23.0 --> 0:21:26.4
+The liquidity tool we mentioned here is Hydrus.
+
+0:21:27.0 --> 0:21:30.0
+And it takes a look at the state of the Lightning network.
+
+0:21:30.3 --> 0:21:35.2
+And it also factors in past performance of different
+
+0:21:35.2 --> 0:21:39.0
+channels and nodes to automatically open and close
+
+0:21:39.0 --> 0:21:41.8
+Lightning channels for your Lightning node.
+
+0:21:42.1 --> 0:21:45.0
+And currently, out of the box, it supports L&D.
+
+0:21:45.4 --> 0:21:48.0
+I believe that they have plans to support other Lightning
+
+0:21:48.0 --> 0:21:49.9
+implementations in the future.
+
+0:21:50.8 --> 0:21:54.2
+And so Hydrus will essentially look around the network,
+
+0:21:54.2 --> 0:21:57.6
+figure out when to open and close Lightning channels based
+
+0:21:57.6 --> 0:21:58.6
+on liquidity.
+
+0:21:59.1 --> 0:22:04.5
+And it also uses batching for those channel opens.
+
+0:22:05.3 --> 0:22:07.0
+And maybe channel closes as well.
+
+0:22:07.2 --> 0:22:08.3
+But it supports batch.
+
+0:22:08.8 --> 0:22:12.9
+That sounds like a great tool right now, especially with
+
+0:22:12.9 --> 0:22:14.6
+the low fee rates.
+
+0:22:15.3 --> 0:22:18.9
+Especially if it's fee rate sensitive and does it when one
+
+0:22:18.9 --> 0:22:22.8
+'s had per V-batch transactions are going through.
+
+0:22:24.8 --> 0:22:27.2
+Version storage service announced.
+
+0:22:28.0 --> 0:22:33.1
+Version storage service, abbreviated as VSS, is a framework
+
+0:22:33.1 --> 0:22:37.7
+for open source cloud storage for Lightning wallet data as
+
+0:22:37.7 --> 0:22:40.3
+well as Bitcoin wallet data.
+
+0:22:41.0 --> 0:22:43.9
+And the focus here is non-custodial wallets.
+
+0:22:44.5 --> 0:22:48.1
+There's obviously a need to be backing up Lightning state
+
+0:22:48.1 --> 0:22:52.5
+and information as well as Bitcoin wallet information.
+
+0:22:52.5 --> 0:22:57.8
+And so this is a cloud storage solution that does that in
+
+0:22:57.8 --> 0:23:00.0
+an easy-to-use way.
+
+0:23:01.0 --> 0:23:03.8
+I don't have the details on how they do that in the cloud
+
+0:23:03.8 --> 0:23:07.1
+in a privacy-preserving or encrypted way.
+
+0:23:07.4 --> 0:23:08.9
+But, Murch, did you get a chance to look at this one?
+
+0:23:09.5 --> 0:23:10.4
+I did not, no.
+
+0:23:12.1 --> 0:23:16.0
+I don't have anything to add.
+
+0:23:17.4 --> 0:23:17.8
+Okay.
+
+0:23:18.3 --> 0:23:22.9
+Well, maybe as a note of affiliation here, this was posted
+
+0:23:22.9 --> 0:23:26.0
+on the Lightning Dev Kit blog.
+
+0:23:26.4 --> 0:23:31.8
+So this isn't just a scheme out of nowhere to collect your
+
+0:23:31.8 --> 0:23:35.3
+backup data in some capacity.
+
+0:23:35.5 --> 0:23:38.3
+So check out that blog post for the details.
+
+0:23:39.8 --> 0:23:41.8
+If you're following along in order, we already talked about
+
+0:23:41.8 --> 0:23:45.4
+Fuzzomoto, which is the fuzz testing tool for Bitcoin nodes
+
+0:23:45.4 --> 0:23:46.4
+previously.
+
+0:23:46.8 --> 0:23:50.0
+So we'll move to the last item this week, which is Bitcoin
+
+0:23:50.0 --> 0:23:52.8
+control board components open sourced.
+
+0:23:54.1 --> 0:23:57.6
+This was actually called the brains control board.
+
+0:23:57.6 --> 0:24:01.7
+And now they're renaming or rebranding that to the Bitcoin
+
+0:24:01.7 --> 0:24:03.1
+control board.
+
+0:24:03.7 --> 0:24:07.3
+And as part of that, I think they're working with the 256
+
+0:24:07.3 --> 0:24:11.5
+foundation to get some of this appropriately open sourced.
+
+0:24:12.1 --> 0:24:15.3
+And they're open sourcing various components of the
+
+0:24:15.3 --> 0:24:20.5
+hardware and software of their BCB100 mining control board.
+
+0:24:20.8 --> 0:24:23.3
+I wanted to note that not everything is open source.
+
+0:24:23.6 --> 0:24:26.6
+The control board is open source, but the brains custom
+
+0:24:26.6 --> 0:24:28.9
+mining firmware is not open sourced.
+
+0:24:29.2 --> 0:24:32.9
+So not everything, but it's always good to see more of the
+
+0:24:32.9 --> 0:24:36.2
+mining industry and sourcing components.
+
+0:24:36.9 --> 0:24:42.4
+Yeah, that might be a nice synergy with projects like BitX
+
+0:24:42.4 --> 0:24:47.5
+that are working on other custom home build boards and
+
+0:24:47.5 --> 0:24:49.6
+mining hardware.
+
+0:24:50.3 --> 0:24:54.1
+I wonder whether, well, I'm not plugged into that community
+
+0:24:54.1 --> 0:24:57.9
+too much, but I was wondering whether that would be able to
+
+0:24:57.9 --> 0:25:00.5
+be combined with the BitX stuff maybe.
+
+0:25:02.1 --> 0:25:05.8
+I do not know the answer to that, but maybe someone can
+
+0:25:05.8 --> 0:25:09.7
+reply in the Twitter thread or on Nostar to us on this.
+
+0:25:10.1 --> 0:25:11.4
+Releases and release candidates.
+
+0:25:12.5 --> 0:25:15.3
+Merch Bitcoin Core 29.0.
+
+0:25:15.7 --> 0:25:19.4
+I know at the time of the podcast recording last week, it
+
+0:25:19.4 --> 0:25:22.2
+was officially released and you guys had mentioned it on
+
+0:25:22.2 --> 0:25:23.5
+the podcast last week.
+
+0:25:23.8 --> 0:25:27.4
+I did have a list of items that I thought were notable that
+
+0:25:27.4 --> 0:25:30.2
+I'll run through here, if that's okay.
+
+0:25:32.0 --> 0:25:32.4
+Okay.
+
+0:25:32.4 --> 0:25:37.1
+Bitcoin Core 29.0 dropped support for UPnP using LibNAT PMP
+
+0:25:37.1 --> 0:25:41.1
+and that was replaced with a custom implementation of PCP
+
+0:25:41.1 --> 0:25:42.2
+and NAT PMP.
+
+0:25:42.6 --> 0:25:45.9
+As a reminder, UPnP lets devices on a local network
+
+0:25:45.9 --> 0:25:49.3
+automatically open ports on the router, which is the
+
+0:25:49.3 --> 0:25:50.2
+purpose.
+
+0:25:50.9 --> 0:25:54.5
+The old UPnP libraries were sources of vulnerabilities and
+
+0:25:54.5 --> 0:25:57.9
+we've discussed one or more of those on this show
+
+0:25:57.9 --> 0:25:59.7
+previously as a CVE.
+
+0:25:59.7 --> 0:26:04.2
+And we also covered the PR to add the custom implementation
+
+0:26:04.2 --> 0:26:08.3
+and that was Bitcoin Core 30,043.
+
+0:26:08.5 --> 0:26:11.8
+And we talked about that in newsletter and podcast 323.
+
+0:26:12.1 --> 0:26:14.7
+The next item that I wanted to highlight from the release
+
+0:26:14.7 --> 0:26:16.9
+was improvements to orphan handling.
+
+0:26:17.7 --> 0:26:21.1
+And the Bitcoin Core node will now try to download missing
+
+0:26:21.1 --> 0:26:24.4
+parents of child transactions that are orphans from any
+
+0:26:24.4 --> 0:26:27.8
+peer that announced the orphan transaction, not just the
+
+0:26:27.8 --> 0:26:30.9
+first peer that announced that orphan transaction.
+
+0:26:31.4 --> 0:26:35.2
+And we covered this PR in more depth in the PR review club
+
+0:26:35.2 --> 0:26:39.5
+titled Track and Use All Potential Peers for Orphan Res
+
+0:26:39.5 --> 0:26:40.6
+olution.
+
+0:26:40.6 --> 0:26:45.0
+And that discussion was in newsletter 333 and we actually
+
+0:26:45.0 --> 0:26:48.9
+had Gloria, the PR's author on in podcast 333.
+
+0:26:49.8 --> 0:26:52.2
+So I'm using this release as an opportunity to point to a
+
+0:26:52.2 --> 0:26:55.3
+lot of those previous discussions for folks that are
+
+0:26:55.3 --> 0:26:57.2
+curious about the details.
+
+0:26:58.4 --> 0:27:01.8
+29.0 also adds a new policy for ephemeral dust, which
+
+0:27:01.8 --> 0:27:05.3
+allows zero free transactions with a dust output to appear
+
+0:27:05.3 --> 0:27:08.9
+in the mempool as long as they are simultaneously spent in
+
+0:27:08.9 --> 0:27:10.5
+a transaction package.
+
+0:27:10.6 --> 0:27:13.1
+So Merch is going to correct me.
+
+0:27:13.4 --> 0:27:16.6
+No, I'll just add something very important.
+
+0:27:17.3 --> 0:27:20.7
+They are only permitted on zero fee transactions.
+
+0:27:21.6 --> 0:27:22.1
+That's right.
+
+0:27:22.5 --> 0:27:25.1
+So maybe I missed you saying it.
+
+0:27:25.2 --> 0:27:29.4
+But the idea here is, of course, we don't want people to
+
+0:27:29.4 --> 0:27:34.0
+put ephemeral anchors into the UTXO set unless they will be
+
+0:27:34.0 --> 0:27:34.7
+spent.
+
+0:27:34.9 --> 0:27:38.5
+And one way of guaranteeing or almost guaranteeing that
+
+0:27:38.5 --> 0:27:41.8
+they will be spent is by adding the ephemeral anchor or
+
+0:27:41.8 --> 0:27:45.2
+permitting the ephemeral anchor only if there's only a
+
+0:27:45.2 --> 0:27:46.2
+single one.
+
+0:27:46.5 --> 0:27:48.7
+And it is on a zero fee transaction.
+
+0:27:49.0 --> 0:27:52.4
+So the fees have to be brought by the child transaction.
+
+0:27:53.7 --> 0:27:57.6
+So the end effect of this policy is that no dust will
+
+0:27:57.6 --> 0:28:02.2
+actually be added to the UTXO set, which is a positive.
+
+0:28:03.3 --> 0:28:06.2
+And the benefits of ephemeral dust include helping
+
+0:28:06.2 --> 0:28:11.3
+protocols like Lightning, Arc, Timeout Trees, BitVM2.
+
+0:28:12.3 --> 0:28:16.0
+And so I think those projects, at least from what I can
+
+0:28:16.0 --> 0:28:19.0
+tell, are excited about this change.
+
+0:28:19.5 --> 0:28:22.6
+If you're curious about the details around ephemeral dust,
+
+0:28:22.6 --> 0:28:25.7
+we did a PR review club in newsletter 328.
+
+0:28:25.9 --> 0:28:29.4
+And we had on Greg Sanders, who is the author of the PR on
+
+0:28:29.4 --> 0:28:32.6
+podcast 328 to explain the details.
+
+0:28:33.4 --> 0:28:37.2
+Yeah, and this works especially well with Pay2Anchor and in
+
+0:28:37.2 --> 0:28:40.0
+combination with the truck transactions.
+
+0:28:41.0 --> 0:28:43.7
+So the idea is to use all three to get there.
+
+0:28:44.4 --> 0:28:48.1
+Bitcoin Core 29.0 also included a change to mining.
+
+0:28:48.3 --> 0:28:52.2
+So due to a bug in the default block reserved wait for the
+
+0:28:52.2 --> 0:28:56.7
+block header transaction count and Coinbase transaction,
+
+0:28:57.2 --> 0:29:00.3
+was accidentally reserved that space twice.
+
+0:29:00.8 --> 0:29:04.0
+So 29 fixes that double reservation and frees up a bit more
+
+0:29:04.0 --> 0:29:07.9
+space by default for miners to include other transactions.
+
+0:29:08.9 --> 0:29:12.2
+We had Abubakar, who is the author of this PR, in the
+
+0:29:12.2 --> 0:29:13.2
+podcast.
+
+0:29:13.6 --> 0:29:18.1
+And this was 336 podcast to explain his work.
+
+0:29:18.6 --> 0:29:21.8
+And that was under the news item, investigating mining pool
+
+0:29:21.8 --> 0:29:24.7
+behavior before fixing a Bitcoin Core bug.
+
+0:29:25.2 --> 0:29:28.4
+So for the details of the motivation there, listen to Abub
+
+0:29:28.4 --> 0:29:29.6
+akar explain.
+
+0:29:31.0 --> 0:29:34.4
+There were also changes around RPCs, including test mempool
+
+0:29:34.4 --> 0:29:37.2
+accept, submit block, get mining info,
+
+0:29:37.2 --> 0:29:41.3
+get block, get block header, get blockchain info, get chain
+
+0:29:41.3 --> 0:29:43.7
+states, and get block template.
+
+0:29:44.4 --> 0:29:47.4
+So if any of those RPCs sound familiar to you, check out
+
+0:29:47.4 --> 0:29:49.8
+the release notes for what's been updated there.
+
+0:29:50.1 --> 0:29:50.3
+Merge?
+
+0:29:50.6 --> 0:29:55.0
+Yeah, so a bunch of these mining RPCs provide more
+
+0:29:55.0 --> 0:29:56.8
+information now.
+
+0:29:57.5 --> 0:30:00.7
+And if you're building block templates, there's new stuff.
+
+0:30:00.9 --> 0:30:03.8
+So I think especially miners will want to look at the
+
+0:30:03.8 --> 0:30:05.4
+release notes carefully,
+
+0:30:06.1 --> 0:30:10.1
+both with the 1000 Vbytes that are additionally available
+
+0:30:10.1 --> 0:30:13.8
+for block templates and with the RPCs.
+
+0:30:15.0 --> 0:30:17.8
+There's also a new RPC for get descriptor activity that we
+
+0:30:17.8 --> 0:30:19.4
+covered in the show.
+
+0:30:19.5 --> 0:30:22.2
+I don't have the reference there, but that essentially is
+
+0:30:22.2 --> 0:30:24.7
+an RPC to find all of the activity for a given set of
+
+0:30:24.7 --> 0:30:25.5
+descriptors.
+
+0:30:26.6 --> 0:30:31.2
+With under settings with 29.0, mempool full RBF is now on
+
+0:30:31.2 --> 0:30:32.5
+by default.
+
+0:30:33.3 --> 0:30:36.3
+So full replace by fee is now the default behavior without
+
+0:30:36.3 --> 0:30:38.1
+the need for signaling.
+
+0:30:38.6 --> 0:30:38.8
+Merge?
+
+0:30:39.5 --> 0:30:42.9
+I want to say that that was already the case for 28.
+
+0:30:44.6 --> 0:30:51.2
+What 29 changed was that full RBF setting was removed.
+
+0:30:52.0 --> 0:30:56.8
+It was not just on by default, but the setting is removed
+
+0:30:56.8 --> 0:31:00.6
+now because it has been so widely adopted by the network,
+
+0:31:00.8 --> 0:31:02.5
+it doesn't make sense to turn it off.
+
+0:31:03.6 --> 0:31:04.0
+I see.
+
+0:31:05.0 --> 0:31:06.2
+Oh, you're right.
+
+0:31:06.3 --> 0:31:07.5
+I misread the release notes.
+
+0:31:07.6 --> 0:31:10.3
+It does say starting with 28.0, it was set.
+
+0:31:10.6 --> 0:31:11.0
+Okay.
+
+0:31:11.2 --> 0:31:13.5
+Yeah, I thought the same thing, but then I just missed that
+
+0:31:13.5 --> 0:31:14.6
+in the release notes.
+
+0:31:15.1 --> 0:31:16.0
+Okay, strike that.
+
+0:31:16.3 --> 0:31:19.8
+With 29.0, the Bitcoin core build system has been migrated
+
+0:31:19.8 --> 0:31:21.2
+from AutoTools to CMake.
+
+0:31:21.6 --> 0:31:24.7
+Users who download the binaries won't even be aware of the
+
+0:31:24.7 --> 0:31:26.2
+build system change.
+
+0:31:26.6 --> 0:31:29.6
+But under the hood, there was a ton of work by Habasto and
+
+0:31:29.6 --> 0:31:33.2
+other members of the core team to make the switch to CMake
+
+0:31:33.2 --> 0:31:35.0
+for doing builds.
+
+0:31:35.1 --> 0:31:38.8
+There was a mailing list post from Corey Fields, I think
+
+0:31:38.8 --> 0:31:40.9
+last year, that noted, quote,
+
+0:31:41.3 --> 0:31:44.5
+maintaining AutoTools is a huge burden and it's only
+
+0:31:44.5 --> 0:31:48.7
+getting worse over time as it's virtually unmaintained.
+
+0:31:48.9 --> 0:31:52.1
+And he goes on to say also, quote, CMake is a perfectly
+
+0:31:52.1 --> 0:31:55.8
+reasonable choice for a modern free and open source build
+
+0:31:55.8 --> 0:31:59.0
+system with substantial momentum, unquote.
+
+0:31:59.2 --> 0:32:04.3
+We had Habasto on in podcast 3.16 to discuss the news item,
+
+0:32:04.3 --> 0:32:07.8
+Bitcoin core switch to CMake build system.
+
+0:32:08.4 --> 0:32:12.6
+So Habasto gets into some of the details and hard work that
+
+0:32:12.6 --> 0:32:15.7
+happened there in 3.16.
+
+0:32:16.4 --> 0:32:20.0
+Yeah, and maybe to just summarize a couple of the benefits.
+
+0:32:20.7 --> 0:32:25.1
+One thing is that it's much easier to cross-compile to
+
+0:32:25.1 --> 0:32:27.9
+different architectures.
+
+0:32:28.5 --> 0:32:32.8
+And so CMake is just much more widely supported now.
+
+0:32:33.7 --> 0:32:38.5
+And we get, what is it called, out-of-tree builds.
+
+0:32:39.6 --> 0:32:44.0
+I'm probably saying this wrong, but it's very easy to just
+
+0:32:44.0 --> 0:32:48.2
+have multiple configurations of Bitcoin core built in
+
+0:32:48.2 --> 0:32:49.2
+parallel.
+
+0:32:49.8 --> 0:32:53.4
+So for example, I have been setting up the fuzzing for the
+
+0:32:53.4 --> 0:32:55.7
+QA assets in the past few days.
+
+0:32:55.9 --> 0:33:01.3
+And where I used to need two copies of Bitcoin to build one
+
+0:33:01.3 --> 0:33:07.3
+fuzzer with sanitizers and one fuzzer without sanitizers,
+
+0:33:07.7 --> 0:33:10.5
+I can now just have those two configurations in two
+
+0:33:10.5 --> 0:33:13.3
+different build folders where I build.
+
+0:33:14.2 --> 0:33:16.3
+It's just nicer for developers.
+
+0:33:16.8 --> 0:33:20.3
+And I'm very happy that the developers put in all this
+
+0:33:20.3 --> 0:33:24.0
+effort to update us to this much better system.
+
+0:33:25.9 --> 0:33:28.5
+There were some items that I didn't pull out of the release
+
+0:33:28.5 --> 0:33:29.0
+notes,
+
+0:33:29.4 --> 0:33:32.3
+but these were ones that I thought were interesting to me
+
+0:33:32.3 --> 0:33:33.1
+anyways.
+
+0:33:33.4 --> 0:33:36.7
+Murch, did you have anything else to add on this release
+
+0:33:36.7 --> 0:33:37.3
+item?
+
+0:33:37.7 --> 0:33:38.9
+Yeah, I had one more.
+
+0:33:38.9 --> 0:33:44.0
+I thought it was notable that there was a fix for a port
+
+0:33:44.0 --> 0:33:48.4
+collision regarding Onion listing nodes.
+
+0:33:49.5 --> 0:33:53.6
+So if your node is listing on the Tor network, you were
+
+0:33:53.6 --> 0:33:59.1
+able to set the regular port, the clear net port,
+
+0:33:59.8 --> 0:34:03.2
+and the Onion port was always the same.
+
+0:34:03.6 --> 0:34:08.4
+And that meant if you wanted to run multiple full nodes on
+
+0:34:08.4 --> 0:34:11.3
+one system or in one IP range,
+
+0:34:11.7 --> 0:34:15.4
+sorry, on one IP, you would have the problem that the Onion
+
+0:34:15.4 --> 0:34:17.0
+nodes would clash.
+
+0:34:17.8 --> 0:34:19.2
+And now that was changed.
+
+0:34:19.3 --> 0:34:23.4
+If you set the Dash port startup option,
+
+0:34:24.1 --> 0:34:28.8
+the Onion port will be that port plus one instead of always
+
+0:34:28.8 --> 0:34:30.6
+8,334.
+
+0:34:30.9 --> 0:34:33.6
+And that PR that Murch just mentioned about the port
+
+0:34:33.6 --> 0:34:34.4
+collisions,
+
+0:34:34.4 --> 0:34:40.2
+that was from newsletter 335 and the PR is 3123.
+
+0:34:40.8 --> 0:34:44.0
+LND 0.19.0 Beta RC2.
+
+0:34:44.7 --> 0:34:49.9
+Murch, you did a great recap of this release candidate last
+
+0:34:49.9 --> 0:34:50.8
+week.
+
+0:34:51.9 --> 0:34:53.9
+So folks, check that out.
+
+0:34:54.3 --> 0:34:56.9
+I don't think I could do that justice.
+
+0:34:57.3 --> 0:35:01.1
+So refer back to podcast 349 for that.
+
+0:35:02.2 --> 0:35:04.2
+Notable code and documentation changes.
+
+0:35:04.4 --> 0:35:07.7
+LDK 3593 is a PR titled,
+
+0:35:08.1 --> 0:35:11.4
+Implement a Way to Do Bolt 12 Proof of Payment.
+
+0:35:12.3 --> 0:35:14.7
+So in Bolt 12 offers, when a payment is made,
+
+0:35:14.8 --> 0:35:17.9
+the person making the payment can receive cryptographic
+
+0:35:17.9 --> 0:35:19.5
+proof that the payment was completed.
+
+0:35:20.3 --> 0:35:21.6
+This is called a proof of payment.
+
+0:35:22.3 --> 0:35:24.8
+They can show the proof of payment after the payment
+
+0:35:24.8 --> 0:35:26.6
+without relying on the recipient
+
+0:35:26.6 --> 0:35:28.9
+to prove that that payment was made.
+
+0:35:29.3 --> 0:35:32.5
+So it's sort of like a receipt, but it's a receipt that can
+
+0:35:32.5 --> 0:35:33.4
+'t be faked.
+
+0:35:33.9 --> 0:35:37.5
+Before this PR, you could do proof of payment in LDK, but
+
+0:35:37.5 --> 0:35:38.9
+it was a bit more cumbersome.
+
+0:35:39.0 --> 0:35:43.6
+So this PR adds the Bolt 12 invoice to LDK's payment send
+
+0:35:43.6 --> 0:35:46.3
+event when the payment is completed,
+
+0:35:46.8 --> 0:35:48.6
+making it a little bit easier for you to do this proof of
+
+0:35:48.6 --> 0:35:49.2
+payment.
+
+0:35:49.5 --> 0:35:51.9
+And then a third party can verify that payment was made by
+
+0:35:51.9 --> 0:35:53.0
+showing the invoice
+
+0:35:53.0 --> 0:35:55.8
+and confirming that the payment hash matches the hash of
+
+0:35:55.8 --> 0:35:57.2
+the payment pre-inch.
+
+0:35:57.2 --> 0:35:58.7
+Bolt 1242.
+
+0:35:59.4 --> 0:36:02.4
+This is a change to the Lightning spec that makes the
+
+0:36:02.4 --> 0:36:07.6
+payment secret field mandatory in Bolt 11 invoices,
+
+0:36:07.9 --> 0:36:12.2
+and then marks that feature as assumed in the spec.
+
+0:36:12.2 --> 0:36:17.3
+The PR is related to the Bolt 4 part of the spec around
+
+0:36:17.3 --> 0:36:20.6
+Lightning routing onion specifications.
+
+0:36:21.4 --> 0:36:24.5
+Maybe to note what payment secrets are, there are extra
+
+0:36:24.5 --> 0:36:27.4
+pieces of data that are added to the Bolt 11 invoices
+
+0:36:27.4 --> 0:36:31.2
+that senders include in their Bolt 4 onion payments that
+
+0:36:31.2 --> 0:36:35.2
+allow the person receiving to only accept a payment from
+
+0:36:35.2 --> 0:36:36.7
+the intended sender,
+
+0:36:36.9 --> 0:36:40.6
+which helps prevent probing attacks against the receiving
+
+0:36:40.6 --> 0:36:43.3
+node when using multipath payments.
+
+0:36:43.9 --> 0:36:47.8
+Maybe to piggyback on that last explanation, the PR noted,
+
+0:36:48.5 --> 0:36:52.2
+This change improves protocol privacy by ensuring that all
+
+0:36:52.2 --> 0:36:55.9
+Lightning invoices contain a payment secret.
+
+0:36:56.5 --> 0:36:59.4
+The payment secret prevents intermediate nodes in the
+
+0:36:59.4 --> 0:37:03.1
+payment path from probing for the destination by generating
+
+0:37:03.1 --> 0:37:05.2
+their own payment onions.
+
+0:37:05.5 --> 0:37:06.2
+Unquote.
+
+0:37:06.9 --> 0:37:09.3
+Something else that I saw from the discussion that was
+
+0:37:09.3 --> 0:37:12.7
+interesting was that originally the payment secret field
+
+0:37:12.7 --> 0:37:14.5
+was optional in some cases
+
+0:37:14.5 --> 0:37:17.1
+in order to maintain backward compatibility at the time
+
+0:37:17.1 --> 0:37:18.9
+that it was initially rolled out.
+
+0:37:19.3 --> 0:37:22.6
+But now, after several years of wide adoption, the payment
+
+0:37:22.6 --> 0:37:24.8
+secret is required everywhere,
+
+0:37:25.2 --> 0:37:27.9
+and this feature has become standard across the Lightning
+
+0:37:27.9 --> 0:37:28.4
+network
+
+0:37:28.4 --> 0:37:31.5
+and should be considered a core part of the protocol rather
+
+0:37:31.5 --> 0:37:33.1
+than an optional feature.
+
+0:37:35.1 --> 0:37:37.4
+That wraps up the Notable Code segment.
+
+0:37:38.0 --> 0:37:42.5
+We did have a little correction from last week's newsletter
+
+0:37:42.5 --> 0:37:45.1
+, specifically around SwiftSync,
+
+0:37:45.5 --> 0:37:50.3
+and we noted a lot of, what was it, three categories of
+
+0:37:50.3 --> 0:37:53.5
+error in that SwiftSync write-up in this correction.
+
+0:37:54.2 --> 0:37:59.6
+Murch, you had on Ruben and Sebastian last week, and maybe
+
+0:37:59.6 --> 0:38:02.8
+you want to walk through a summary of, yeah.
+
+0:38:03.5 --> 0:38:07.8
+Yeah, we had the author and the implementer of this
+
+0:38:07.8 --> 0:38:14.0
+proposal, or a prototype of this proposal, on last week,
+
+0:38:14.0 --> 0:38:17.9
+and I was lucky enough to hear about the correction being
+
+0:38:17.9 --> 0:38:20.2
+written before we recorded.
+
+0:38:20.2 --> 0:38:24.3
+So, actually, we already were using the correct terminology
+
+0:38:24.3 --> 0:38:27.3
+and explaining it right in last week's recap.
+
+0:38:28.0 --> 0:38:32.2
+But in the newsletter, we called the structure to which we
+
+0:38:32.2 --> 0:38:35.8
+add and from which we deduct the UTXOs
+
+0:38:35.8 --> 0:38:40.9
+while we're processing the blockchain without building the
+
+0:38:40.9 --> 0:38:41.6
+UTXO set,
+
+0:38:42.2 --> 0:38:43.6
+a cryptographic accumulator.
+
+0:38:43.6 --> 0:38:46.6
+It is not a cryptographic accumulator.
+
+0:38:46.6 --> 0:38:50.6
+It is an aggregator.
+
+0:38:50.6 --> 0:38:55.4
+And I'm sure some people might know what that means.
+
+0:38:55.9 --> 0:39:01.9
+And then, or where exactly the difference lies in those two
+
+0:39:01.9 --> 0:39:02.8
+things.
+
+0:39:03.3 --> 0:39:09.8
+Anyway, there were also a couple other minor issues that
+
+0:39:09.8 --> 0:39:15.2
+were parallel block validation does not require assume
+
+0:39:15.2 --> 0:39:15.8
+valid.
+
+0:39:16.7 --> 0:39:23.3
+So, if you're not building the UTXO set, but only knowing,
+
+0:39:23.3 --> 0:39:27.3
+you only know which UTXOs to keep because you need them at
+
+0:39:27.3 --> 0:39:27.7
+the end,
+
+0:39:28.1 --> 0:39:32.4
+obviously, you can process blocks in any order and process
+
+0:39:32.4 --> 0:39:34.6
+transactions in any order
+
+0:39:34.6 --> 0:39:38.1
+because you only keep the UTXOs that are supposed to be in
+
+0:39:38.1 --> 0:39:40.4
+the UTXO set afterwards anyway.
+
+0:39:40.6 --> 0:39:44.6
+And the aggregator will allow you to deduct before you can
+
+0:39:44.6 --> 0:39:47.3
+add and still get the same result.
+
+0:39:48.1 --> 0:39:51.7
+So, you can do parallel block validation.
+
+0:39:53.0 --> 0:39:58.5
+And it was also stated that SwiftSync is able to validate
+
+0:39:58.5 --> 0:40:03.2
+blocks for similar reasons as UTXO,
+
+0:40:03.4 --> 0:40:07.5
+but that is not the case.
+
+0:40:10.5 --> 0:40:14.5
+Do you have it in your head?
+
+0:40:14.7 --> 0:40:15.4
+I don't.
+
+0:40:16.3 --> 0:40:20.3
+We can point to the third bullet in the correction and also
+
+0:40:20.3 --> 0:40:23.0
+to last week's discussion.
+
+0:40:24.0 --> 0:40:24.1
+Yeah.
+
+0:40:25.8 --> 0:40:26.8
+Anyway, yes.
+
+0:40:26.9 --> 0:40:29.8
+I think I basically explained why parallel validation is
+
+0:40:29.8 --> 0:40:31.4
+possible with SwiftSync.
+
+0:40:32.1 --> 0:40:36.1
+You don't actually store all the UTXOs and you don't have
+
+0:40:36.1 --> 0:40:37.0
+to consume UTXOs
+
+0:40:37.0 --> 0:40:40.5
+in order to process the inputs of later transactions.
+
+0:40:40.5 --> 0:40:46.0
+So, you can deduct and add transactions.
+
+0:40:46.6 --> 0:40:49.4
+But I think you would need to know the amounts of the
+
+0:40:49.4 --> 0:40:53.7
+inputs because the input amount is one of the things that
+
+0:40:53.7 --> 0:40:55.2
+goes into the aggregator.
+
+0:40:55.4 --> 0:40:59.5
+So, you might need extra data to process blocks in parallel
+
+0:40:59.5 --> 0:41:03.8
+because the input amounts would otherwise only be available
+
+0:41:03.8 --> 0:41:06.8
+through the UTXOs that are being consumed.
+
+0:41:07.7 --> 0:41:11.8
+And I don't, from the top of my head, remember how UTXOs is
+
+0:41:11.8 --> 0:41:12.9
+different.
+
+0:41:12.9 --> 0:41:15.3
+So, please refer to our write-up.
+
+0:41:16.1 --> 0:41:20.0
+And if you're listening to this podcast 350 without having
+
+0:41:20.0 --> 0:41:24.1
+listened to 349 and none of that made any sense,
+
+0:41:24.5 --> 0:41:30.8
+we did just put out 349 to your favorite podcast catcher.
+
+0:41:31.2 --> 0:41:32.3
+So, check that out.
+
+0:41:32.5 --> 0:41:36.6
+You can hear Ruben and Dave and Merge and Sebastian talking
+
+0:41:36.6 --> 0:41:40.6
+about SwiftSync, which was the topic of correction for this
+
+0:41:40.6 --> 0:41:41.1
+week.
+
+0:41:41.4 --> 0:41:43.4
+Thank you to Nicholas for joining us as a special guest
+
+0:41:43.4 --> 0:41:44.0
+this week.
+
+0:41:44.2 --> 0:41:47.3
+And thank you, Merge, as my co-host, for co-hosting this
+
+0:41:47.3 --> 0:41:49.4
+week and covering for me last week.
+
+0:41:49.7 --> 0:41:50.5
+We'll hear you next week.
+
+0:41:51.1 --> 0:41:52.1
+Thanks for your time.
+
+0:41:52.1 --> 0:41:52.1
+Thanks for your time.

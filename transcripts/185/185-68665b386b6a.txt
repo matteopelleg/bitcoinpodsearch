@@ -1,0 +1,5057 @@
+0:00:00.0 --> 0:00:04.1
+Welcome everyone to Bitcoin Optech newsletter number 354
+
+0:00:04.1 --> 0:00:06.5
+recap on Riverside. Today we're going
+
+0:00:06.5 --> 0:00:09.5
+to talk about a Bitcoin core vulnerability that's been
+
+0:00:09.5 --> 0:00:12.3
+recently disclosed. We have a draft BIP for
+
+0:00:12.3 --> 0:00:16.6
+64-bit arithmetic in Bitcoin. We have a new approach to
+
+0:00:16.6 --> 0:00:19.3
+recursive covenants. We're going
+
+0:00:19.3 --> 0:00:23.0
+to talk about the benefits to BitVM from the CTV and check-
+
+0:00:23.0 --> 0:00:25.9
+sig from stack proposals. And we have
+
+0:00:25.9 --> 0:00:29.3
+our usual releases and notable code segments as well. I'm
+
+0:00:29.3 --> 0:00:31.4
+Mike Schmidt, Optech contributor
+
+0:00:31.4 --> 0:00:37.0
+and Brink executive director. Merch? Hi, I'm Merch. I work
+
+0:00:37.0 --> 0:00:40.0
+at localhost and on Bitcoin stuff.
+
+0:00:40.7 --> 0:00:44.9
+Eugene? Eugene. I work on Bitcoin core and I'm supported by
+
+0:00:44.9 --> 0:00:49.6
+Brink. Chris? Hi, my name's Chris
+
+0:00:49.6 --> 0:00:53.5
+Stewart and I'm independent researcher on Bitcoin. Brown? I
+
+0:00:53.5 --> 0:00:55.7
+'m Bram Cohen. I created BitTorrent
+
+0:00:55.7 --> 0:00:57.9
+back in the day and I'm working on a blockchain gaming
+
+0:00:57.9 --> 0:00:58.5
+project.
+
+0:00:59.2 --> 0:01:04.8
+Robin? Hi, I'm Robin. I work at ZeroSync on BitVM and I'm
+
+0:01:04.8 --> 0:01:08.5
+also the Bitcoin researcher at Stanford.
+
+0:01:09.2 --> 0:01:12.8
+Awesome. Thank you all for joining us to represent your
+
+0:01:12.8 --> 0:01:16.2
+work and ideas this week. We have one news
+
+0:01:16.2 --> 0:01:20.1
+item which is titled vulnerability disclosure affecting old
+
+0:01:20.1 --> 0:01:22.7
+versions of Bitcoin core. Antoine
+
+0:01:22.7 --> 0:01:25.5
+hosted a vulnerability disclosure to the Bitcoin dev
+
+0:01:25.5 --> 0:01:28.4
+mailing list in accordance with Bitcoin core's
+
+0:01:28.4 --> 0:01:32.8
+recent security disclosure policy. The vulnerability is of
+
+0:01:32.8 --> 0:01:37.1
+low severity and was fixed in Bitcoin core 29.0.
+
+0:01:37.5 --> 0:01:41.9
+So versions before that are affected. Eugene, awesome that
+
+0:01:41.9 --> 0:01:44.3
+you found this bug and were able to join us
+
+0:01:44.3 --> 0:01:46.9
+today. What did you find this time?
+
+0:01:46.9 --> 0:01:55.2
+So this like it's the same bug as was reported earlier. It
+
+0:01:55.2 --> 0:02:00.3
+'s just that Peter Willa introduced rate limiting.
+
+0:02:00.3 --> 0:02:04.4
+And so now they're like if you wait enough time, you can
+
+0:02:04.4 --> 0:02:09.3
+overflow the 32 bit counter to defeat the rate limiting
+
+0:02:09.3 --> 0:02:11.9
+like over the course of like maybe a year.
+
+0:02:13.1 --> 0:02:16.1
+And that it's it's laid out in the in the disclosure that
+
+0:02:16.1 --> 0:02:19.9
+if you have like thousands of peers connecting like 1000
+
+0:02:19.9 --> 0:02:22.0
+peers connecting and they're spamming you with adder
+
+0:02:22.0 --> 0:02:25.3
+messages this entire time, it would take a very long time
+
+0:02:25.3 --> 0:02:26.6
+for your node to crash.
+
+0:02:26.6 --> 0:02:32.6
+So it is a very low severity bug. So yeah, the fix was done
+
+0:02:32.6 --> 0:02:36.8
+by Martin and it was a change from 32 bit counter in the
+
+0:02:36.8 --> 0:02:39.8
+adder man to a 64 bit counter or yeah.
+
+0:02:41.6 --> 0:02:46.3
+So it's it's low severity in that it would take a long time
+
+0:02:46.3 --> 0:02:51.2
+to occur and many parties doing something for a long period
+
+0:02:51.2 --> 0:02:52.1
+of time.
+
+0:02:52.2 --> 0:02:55.8
+But obviously that the fact that it would crash is severe,
+
+0:02:55.8 --> 0:02:59.1
+but it's just sort of like a less likely to happen type
+
+0:02:59.1 --> 0:03:00.0
+scenario.
+
+0:03:00.9 --> 0:03:04.7
+Right. And so it is very unlikely to happen. It would take
+
+0:03:04.7 --> 0:03:05.6
+a very long time.
+
+0:03:06.1 --> 0:03:09.1
+And your node would have to be I believe your node would
+
+0:03:09.1 --> 0:03:11.0
+have to be up the entire time.
+
+0:03:11.1 --> 0:03:14.8
+So if you restarted it to like do like an upgrade to like
+
+0:03:14.8 --> 0:03:19.5
+29.0, the attackers progress is basically lost.
+
+0:03:21.1 --> 0:03:25.8
+And there was actually one way to trigger the crash that
+
+0:03:25.8 --> 0:03:30.0
+wasn't really laid out in the disclosure by Antoine.
+
+0:03:30.5 --> 0:03:34.6
+And it was that if you gave a peer the adder permission
+
+0:03:34.6 --> 0:03:37.6
+flag, you could crash them as well.
+
+0:03:37.7 --> 0:03:40.5
+But that requires like social engineering. But anyways, the
+
+0:03:40.5 --> 0:03:42.1
+issue is fixed now completely.
+
+0:03:44.1 --> 0:03:48.1
+Okay. And for those curious about what Eugene was
+
+0:03:48.1 --> 0:03:53.4
+referencing about this other issue, it was in newsletter 3
+
+0:03:53.4 --> 0:03:59.7
+14 that we covered the before 22.0 disclosures in Bitcoin
+
+0:03:59.7 --> 0:04:00.5
+Core.
+
+0:04:01.7 --> 0:04:05.6
+And I believe, Eugene, were you on for that one?
+
+0:04:06.4 --> 0:04:07.6
+I don't think I was.
+
+0:04:07.9 --> 0:04:11.0
+Okay. Yeah, I guess Merchant was you and I talking about
+
+0:04:11.0 --> 0:04:12.4
+that particular one.
+
+0:04:14.9 --> 0:04:17.6
+How did you find this particular vulnerability?
+
+0:04:18.8 --> 0:04:22.2
+That one, I had literally printed out the adderman file and
+
+0:04:22.2 --> 0:04:24.6
+then just read it line by line.
+
+0:04:26.3 --> 0:04:30.8
+I think there could have, like, I think we could have
+
+0:04:30.8 --> 0:04:35.4
+written like a test or I could have written a test where
+
+0:04:35.4 --> 0:04:40.1
+you have a single node getting spammed over the course of
+
+0:04:40.1 --> 0:04:42.2
+some amount of time.
+
+0:04:42.3 --> 0:04:46.4
+The issue here is that a fuzzer would not catch this, like,
+
+0:04:46.4 --> 0:04:50.5
+because you're sending like billions of, you're not sending
+
+0:04:50.5 --> 0:04:54.3
+billions, you're sending like many adder messages.
+
+0:04:54.8 --> 0:04:57.5
+And the fuzzer, when we're writing fuzzers, we're trying to
+
+0:04:57.5 --> 0:04:59.6
+optimize for very quick execution.
+
+0:05:00.4 --> 0:05:02.3
+And so something like a fuzz test would not have caught
+
+0:05:02.3 --> 0:05:04.8
+this, at least how they're currently written.
+
+0:05:08.2 --> 0:05:10.6
+Merch, any questions or follow up?
+
+0:05:11.2 --> 0:05:11.8
+All right, great.
+
+0:05:12.6 --> 0:05:14.0
+Eugene, thanks for joining us today.
+
+0:05:14.1 --> 0:05:16.1
+You're welcome to stay on for the rest of the discussion or
+
+0:05:16.1 --> 0:05:18.3
+if you have things to do, we understand and you're free to
+
+0:05:18.3 --> 0:05:18.7
+drop.
+
+0:05:20.2 --> 0:05:20.9
+I'm going to drop.
+
+0:05:23.0 --> 0:05:25.2
+We're going to move to our monthly segment on changing
+
+0:05:25.2 --> 0:05:27.2
+consensus this week.
+
+0:05:27.2 --> 0:05:32.6
+First one is titled Proposed Bit for 64-Bit Arithmetic in
+
+0:05:32.6 --> 0:05:33.7
+Script.
+
+0:05:34.0 --> 0:05:37.2
+Chris, we've talked about this a few times with you.
+
+0:05:37.4 --> 0:05:41.3
+We highlighted your ideas on adding 64-bit numbers to
+
+0:05:41.3 --> 0:05:46.4
+Bitcoin Script in newsletters 285, 290, and 306.
+
+0:05:46.4 --> 0:05:50.0
+And I think we had you on as a guest for podcast 285 and 2
+
+0:05:50.0 --> 0:05:51.1
+90 as well.
+
+0:05:51.8 --> 0:05:55.0
+But this week, we covered your post to the Bitcoin Dev
+
+0:05:55.0 --> 0:05:58.4
+mailing list about a draft BIP for a software proposal for
+
+0:05:58.4 --> 0:06:01.9
+doing operations on 64-bit numbers in Bitcoin.
+
+0:06:01.9 --> 0:06:04.3
+In your email, you noted, quote,
+
+0:06:04.3 --> 0:06:14.6
+Maybe you can remind us why we would want something like
+
+0:06:14.6 --> 0:06:18.7
+amounts in script.
+
+0:06:18.9 --> 0:06:21.5
+And then maybe you can jump into some of the BIP details.
+
+0:06:22.0 --> 0:06:22.2
+Yeah.
+
+0:06:22.6 --> 0:06:26.7
+So things like allowing amounts in script would allow us to
+
+0:06:26.7 --> 0:06:30.0
+do interesting contracting schemes.
+
+0:06:30.2 --> 0:06:33.9
+Like, for instance, any covenant scheme kind of has two
+
+0:06:33.9 --> 0:06:35.4
+components to it.
+
+0:06:36.1 --> 0:06:39.5
+The first component is usually restricting where the funds
+
+0:06:39.5 --> 0:06:40.0
+go.
+
+0:06:40.5 --> 0:06:43.1
+And the second part of any covenant scheme is how much of
+
+0:06:43.1 --> 0:06:44.8
+the funds are going there.
+
+0:06:44.8 --> 0:06:48.6
+So I'm interested in the latter part, how much of the funds
+
+0:06:48.6 --> 0:06:50.8
+are going to a specific place.
+
+0:06:51.0 --> 0:06:54.6
+And to be able to do that programmably, we've got to be
+
+0:06:54.6 --> 0:06:59.8
+able to introduce logic either in validation.cpp or in the
+
+0:06:59.8 --> 0:07:03.7
+interpreter itself of restricting how much funds can flow
+
+0:07:03.7 --> 0:07:04.4
+places.
+
+0:07:04.8 --> 0:07:09.9
+I think in the 64-bit proposal, I have, I think, four
+
+0:07:09.9 --> 0:07:14.5
+different proposals that are currently out there as
+
+0:07:14.5 --> 0:07:19.1
+software proposals for laying out how to do different
+
+0:07:19.1 --> 0:07:21.7
+amount locks in Bitcoin.
+
+0:07:22.0 --> 0:07:24.4
+One is op-in-out amount.
+
+0:07:24.8 --> 0:07:27.5
+Another one is op-CTB, which is pretty popular.
+
+0:07:29.4 --> 0:07:31.8
+Let's see, I'm blanking on the other two right now.
+
+0:07:31.9 --> 0:07:33.1
+But they're in the document.
+
+0:07:33.6 --> 0:07:37.2
+And that's kind of 64-bit arithmetic has been talked about
+
+0:07:37.2 --> 0:07:40.3
+for a while now, introducing it into script.
+
+0:07:40.4 --> 0:07:44.7
+I think it's actually cited in BIP 341 or 342, the TAP
+
+0:07:44.7 --> 0:07:48.6
+script document of a future proposal we may want to add.
+
+0:07:49.4 --> 0:07:53.7
+And I think that this is, since a variety of software
+
+0:07:53.7 --> 0:07:58.9
+proposals now have actually introduced 64-bit support in
+
+0:07:58.9 --> 0:08:03.6
+small ways, such as OpVault, James O'Byrne, and Greg
+
+0:08:03.6 --> 0:08:05.2
+Sanders' BIP.
+
+0:08:05.5 --> 0:08:08.8
+And like I said earlier, op-CTB, I thought I'd factor all
+
+0:08:08.8 --> 0:08:11.9
+this stuff out, put it into a single document, and
+
+0:08:11.9 --> 0:08:16.5
+hopefully kind of encapsulate and modularize this precision
+
+0:08:16.5 --> 0:08:18.2
+enhancement in Bitcoin.
+
+0:08:18.9 --> 0:08:21.9
+And that's what I've done with posting it to the Bitcoin
+
+0:08:21.9 --> 0:08:26.3
+mailing list and putting in together the GraphBit proposal.
+
+0:08:28.3 --> 0:08:32.3
+Bram or Robin, I don't know if you as fellow scriptors have
+
+0:08:32.3 --> 0:08:36.2
+any feedback on Chris's general idea or if you had a chance
+
+0:08:36.2 --> 0:08:38.3
+to check out the draft bit.
+
+0:08:39.1 --> 0:08:42.2
+I slightly embarrassingly was not really aware that Bitcoin
+
+0:08:42.2 --> 0:08:46.1
+didn't really have good integer math support already.
+
+0:08:49.1 --> 0:08:51.1
+And Bram, you're not alone.
+
+0:08:51.8 --> 0:08:54.7
+You know, right now the support of precision, I think, is 2
+
+0:08:54.7 --> 0:08:56.0
+to the 31 minus 1.
+
+0:08:56.1 --> 0:08:59.7
+And to support Satoshi mathematical values, we need a 51-
+
+0:08:59.7 --> 0:09:02.3
+bit precision, if I remember correctly.
+
+0:09:02.4 --> 0:09:06.8
+So 64-bit gets us to be able to support the precision that
+
+0:09:06.8 --> 0:09:10.5
+would be required for doing math on Satoshi's.
+
+0:09:11.3 --> 0:09:13.8
+Rusty Russell, who has a kind of competing proposal, I'd
+
+0:09:13.8 --> 0:09:17.2
+call it, called the Great Script Restoration Project,
+
+0:09:18.0 --> 0:09:21.6
+he claims that 64-bit arithmetic could be done in the
+
+0:09:21.6 --> 0:09:29.0
+current script in a very ugly and, let's say, ingenious way
+
+0:09:29.0 --> 0:09:29.3
+.
+
+0:09:29.4 --> 0:09:32.3
+I've not checked it myself to make sure that his proof of
+
+0:09:32.3 --> 0:09:33.7
+concept is possible.
+
+0:09:34.1 --> 0:09:36.3
+However, I don't think that should prevent us from just
+
+0:09:36.3 --> 0:09:38.7
+natively supporting 64-bit arithmetic.
+
+0:09:39.5 --> 0:09:42.2
+There are, again, like I said, competing proposals for
+
+0:09:42.2 --> 0:09:45.1
+expanding precision to arbitrary amounts.
+
+0:09:45.6 --> 0:09:47.0
+I'm not necessarily against those.
+
+0:09:47.0 --> 0:09:51.0
+My BIP, the purpose is to be simple, straightforward, to
+
+0:09:51.0 --> 0:09:54.1
+the point, and hopefully not controversial.
+
+0:09:54.7 --> 0:09:58.4
+And it could be pulled into a wider software deployment if
+
+0:09:58.4 --> 0:10:01.7
+it makes sense, for instance, deploying one of these
+
+0:10:01.7 --> 0:10:02.5
+covenant opcodes.
+
+0:10:02.7 --> 0:10:05.5
+Yeah, you can kind of hack it with opcat just by putting
+
+0:10:05.5 --> 0:10:06.8
+zeros or whatever.
+
+0:10:09.2 --> 0:10:13.3
+Yeah, and I took a holistic approach to this proposal.
+
+0:10:13.7 --> 0:10:18.1
+All of the currently supported opcodes, such as op-add, op-
+
+0:10:18.1 --> 0:10:23.1
+sub, op-grader-than, all those comparison opcodes work with
+
+0:10:23.1 --> 0:10:24.6
+this proposal.
+
+0:10:24.7 --> 0:10:27.3
+They've all been upgraded to support 64-bit arithmetic, so
+
+0:10:27.3 --> 0:10:30.8
+it would be a very holistic, everything now supports the
+
+0:10:30.8 --> 0:10:31.8
+same precision,
+
+0:10:32.1 --> 0:10:35.0
+rather than kind of a piecemeal approach, which is kind of
+
+0:10:35.0 --> 0:10:37.6
+what OpVault was doing with introducing their re-vault
+
+0:10:37.6 --> 0:10:39.0
+amount onto the stack.
+
+0:10:39.7 --> 0:10:42.4
+I'm actually painfully aware of the limits of arithmetic
+
+0:10:42.4 --> 0:10:43.8
+and Bitcoin script.
+
+0:10:44.5 --> 0:10:48.9
+For BitVault, we have implemented 256-bit field
+
+0:10:48.9 --> 0:10:53.1
+multiplication using just addition, and that's like, I
+
+0:10:53.1 --> 0:10:57.2
+think, 70,000 opcodes or so for multiplication.
+
+0:10:58.6 --> 0:11:02.2
+And so the first thing I wondered, does your BIP support
+
+0:11:02.2 --> 0:11:03.5
+multiplication?
+
+0:11:04.6 --> 0:11:06.4
+It does not support op-code.
+
+0:11:06.5 --> 0:11:09.2
+Did you enable this by op-mull, or like, is that what you
+
+0:11:09.2 --> 0:11:11.8
+'re kind of thinking, is it an op-mull opcode, or are you
+
+0:11:11.8 --> 0:11:13.8
+thinking about a specific...
+
+0:11:14.9 --> 0:11:17.4
+No, so like, again, I'm a big believer in bits should be
+
+0:11:17.4 --> 0:11:20.0
+about one thing, one simple thing.
+
+0:11:20.5 --> 0:11:24.0
+I think op-mull could be enabled based off of this BIP if
+
+0:11:24.0 --> 0:11:27.6
+it was necessary, but I do view them as two separate things
+
+0:11:27.6 --> 0:11:31.9
+, and I like to keep bits simple, and hopefully that invites
+
+0:11:31.9 --> 0:11:35.0
+less contention into one specific BIP.
+
+0:11:36.0 --> 0:11:38.4
+I would still reduce our multiplication from 70k opcodes
+
+0:11:38.4 --> 0:11:42.0
+down to, like, roughly 35k opcodes, I guess, so it's still
+
+0:11:42.0 --> 0:11:42.6
+a win.
+
+0:11:43.1 --> 0:11:44.7
+Yeah, sounds like a win to me.
+
+0:11:46.0 --> 0:11:50.4
+Speaking of controversy or not, Chris, how has the feedback
+
+0:11:50.4 --> 0:11:53.9
+been to the mailing list post and the draft bid?
+
+0:11:54.4 --> 0:11:57.1
+I think, so when I last was on OpTec, there was a lot more
+
+0:11:57.1 --> 0:12:00.5
+controversy because I had, let's say, a wider scope to this
+
+0:12:00.5 --> 0:12:04.3
+BIP proposal, such as reworking the serialization format.
+
+0:12:05.0 --> 0:12:08.0
+Do we do signed versus unsigned numbers, for instance?
+
+0:12:08.2 --> 0:12:10.8
+Can Bitcoin script currently support signed numbers?
+
+0:12:11.2 --> 0:12:13.5
+There's some people that want to do just unsigned numbers.
+
+0:12:14.6 --> 0:12:18.8
+I got rid of all of the signed versus unsigned stuff or re
+
+0:12:18.8 --> 0:12:23.2
+working the serialization format in hopes to reducing the
+
+0:12:23.2 --> 0:12:27.5
+amount of controversy that could be introduced to oppose
+
+0:12:27.5 --> 0:12:28.5
+the PR.
+
+0:12:29.0 --> 0:12:31.1
+So now it strictly extends the precision.
+
+0:12:31.9 --> 0:12:35.6
+I have not had as much feedback on the mailing list about
+
+0:12:35.6 --> 0:12:38.7
+just this proposal that I posted last week.
+
+0:12:39.1 --> 0:12:41.3
+I've had a few people ask about the great script
+
+0:12:41.3 --> 0:12:44.4
+restoration project and why not go that direction.
+
+0:12:44.5 --> 0:12:46.8
+I am not aware of that being worked on currently.
+
+0:12:47.0 --> 0:12:50.4
+I have reached out to Rusty and I've not got a reply back.
+
+0:12:50.5 --> 0:12:53.1
+So it's kind of unclear to me what the state of that
+
+0:12:53.1 --> 0:12:54.0
+project is.
+
+0:12:55.3 --> 0:12:58.1
+And that's the main feedback that I've got so far.
+
+0:12:58.4 --> 0:12:59.7
+How do you deal with overflows?
+
+0:13:00.1 --> 0:13:02.1
+Like currently in Bitcoin script, if a four-byte number
+
+0:13:02.1 --> 0:13:04.4
+overflows, it becomes a five-byte number and then you
+
+0:13:04.4 --> 0:13:06.5
+cannot use it in arithmetic opcodes anymore?
+
+0:13:07.5 --> 0:13:09.8
+That's, we retain the overflow semantics.
+
+0:13:10.1 --> 0:13:13.1
+I actually have a Delving Bitcoin post about reworking the
+
+0:13:13.1 --> 0:13:14.6
+overflow semantics.
+
+0:13:14.7 --> 0:13:17.4
+If you're interested in that topic, please check it out.
+
+0:13:17.6 --> 0:13:19.7
+It has not got any responses yet.
+
+0:13:20.2 --> 0:13:22.3
+I think the Elements project is taking an interesting
+
+0:13:22.3 --> 0:13:24.3
+approach to dealing with overflows.
+
+0:13:24.9 --> 0:13:27.8
+The overflow handling was actually in my original Delving
+
+0:13:27.8 --> 0:13:31.0
+Bitcoin post about 12 to 18 months ago.
+
+0:13:31.1 --> 0:13:33.8
+And I got rid of it because I just wanted to focus strictly
+
+0:13:33.8 --> 0:13:37.9
+on extending precision to just support as a wide amount of
+
+0:13:37.9 --> 0:13:41.8
+use cases as possible that being asked for today.
+
+0:13:42.7 --> 0:13:45.4
+However, I think, you know, if we were going to do a
+
+0:13:45.4 --> 0:13:48.7
+software deployment with this BIP in it, maybe it makes
+
+0:13:48.7 --> 0:13:51.4
+sense to rework overflow semantics in a separate BIP and
+
+0:13:51.4 --> 0:13:52.8
+deploy them together.
+
+0:13:52.8 --> 0:13:56.7
+I don't think that, you know, this BIP that I currently
+
+0:13:56.7 --> 0:14:00.7
+have drafted excludes reworking overflow semantics.
+
+0:14:01.3 --> 0:14:03.0
+But I do think it's a separate topic to reproach and
+
+0:14:03.0 --> 0:14:06.0
+probably will invite more controversy, unfortunately.
+
+0:14:06.4 --> 0:14:09.4
+Do you have a suggestion for other overflow semantics?
+
+0:14:10.5 --> 0:14:14.2
+I'm a personal fan of the Elements overflow semantics.
+
+0:14:14.3 --> 0:14:17.5
+And what they do is after every arithmetic operation, they
+
+0:14:17.5 --> 0:14:20.8
+push a Boolean value onto the stack indicating if there was
+
+0:14:20.8 --> 0:14:22.1
+an overflow or not.
+
+0:14:22.7 --> 0:14:25.3
+That means, so maybe the downsides, if you want to look at
+
+0:14:25.3 --> 0:14:28.4
+it as this, is like you got to wrap everything in an op-if,
+
+0:14:28.4 --> 0:14:31.0
+op-else, you know, that kind of logic.
+
+0:14:31.0 --> 0:14:33.3
+Or you got op-drops everywhere if you want to be writing
+
+0:14:33.3 --> 0:14:34.1
+unsafe code.
+
+0:14:35.2 --> 0:14:38.0
+I, you know, I think we should, as Bitcoin protocol
+
+0:14:38.0 --> 0:14:41.3
+developers, we should give developers the tools to be able
+
+0:14:41.3 --> 0:14:43.3
+to write safe code if they want to.
+
+0:14:43.7 --> 0:14:46.9
+And if they want to just, you know, Vibe code or YOLO it as
+
+0:14:46.9 --> 0:14:50.6
+whatever the kids are calling it these days, they can.
+
+0:14:50.8 --> 0:14:54.0
+However, you know, if you're serious about things, you
+
+0:14:54.0 --> 0:14:57.3
+should, hopefully we can provide tools to those people to
+
+0:14:57.3 --> 0:14:58.9
+do things in a safe way.
+
+0:14:59.3 --> 0:15:01.9
+Why would you not just fail if it overflows?
+
+0:15:03.4 --> 0:15:07.1
+I mean, maybe you want to have, I think in that case, I
+
+0:15:07.1 --> 0:15:11.2
+just don't think we should make such broad assumptions of
+
+0:15:11.2 --> 0:15:14.6
+people's use cases of like, maybe in certain cases if it
+
+0:15:14.6 --> 0:15:16.6
+overflows, they want to do other logic.
+
+0:15:16.8 --> 0:15:19.9
+And if you give people an op-true on the stack or an op-fal
+
+0:15:19.9 --> 0:15:23.2
+se on the stack, you give it, you put it in the hands of the
+
+0:15:23.2 --> 0:15:26.6
+developer to handle that case rather than us being kind of
+
+0:15:26.6 --> 0:15:29.5
+dictating to developers, this is the way it must be done.
+
+0:15:29.6 --> 0:15:31.0
+You must fail if it overflows.
+
+0:15:31.5 --> 0:15:35.2
+It does introduce a lot of extra crud into the script
+
+0:15:35.2 --> 0:15:36.0
+though.
+
+0:15:36.0 --> 0:15:41.1
+And if it just fails for overflows because it's, well,
+
+0:15:41.1 --> 0:15:46.3
+underdefined or not possible, you, I think it might fit
+
+0:15:46.3 --> 0:15:52.0
+better with the Bitcoin philosophy that calculations should
+
+0:15:52.0 --> 0:15:57.0
+mostly happen outside of the on-protocol script.
+
+0:15:58.0 --> 0:16:02.4
+But, yeah, I haven't looked too deeply into this.
+
+0:16:02.5 --> 0:16:04.2
+This just popped up from general.
+
+0:16:04.3 --> 0:16:06.5
+In general, you want it to be safe by default and whatever
+
+0:16:06.5 --> 0:16:08.7
+'s running on chain is speed running, whatever it is that it
+
+0:16:08.7 --> 0:16:11.1
+'s trying to accomplish because you worked it out beforehand
+
+0:16:11.1 --> 0:16:11.4
+.
+
+0:16:12.3 --> 0:16:14.9
+And, I mean, this is getting a little off topic to this,
+
+0:16:14.9 --> 0:16:17.6
+but I would love to have this discussion on delving Bitcoin
+
+0:16:17.6 --> 0:16:19.1
+if you guys have accounts.
+
+0:16:19.2 --> 0:16:22.3
+I do have an overflow topic on there, has not received any
+
+0:16:22.3 --> 0:16:23.2
+responses.
+
+0:16:23.6 --> 0:16:27.3
+It pulled out all of the overflow replies that I got on the
+
+0:16:27.3 --> 0:16:31.5
+original 64-bit arithmetic post and tried to consolidate
+
+0:16:31.5 --> 0:16:34.7
+them into one place and to get an idea of where people
+
+0:16:34.7 --> 0:16:36.8
+stand on overflow stuff.
+
+0:16:36.8 --> 0:16:39.3
+And I think there should be a healthy debate had around
+
+0:16:39.3 --> 0:16:39.8
+this.
+
+0:16:39.9 --> 0:16:41.9
+If a bit comes out of it, that's great.
+
+0:16:42.0 --> 0:16:45.2
+Or maybe we just roll with what we have right now with the
+
+0:16:45.2 --> 0:16:49.0
+proposal, the 64-bit proposal that I currently have.
+
+0:16:49.2 --> 0:16:52.0
+I'm rolling with what we just have now because maybe there
+
+0:16:52.0 --> 0:16:55.0
+'s some controversy and we haven't come to consensus on how
+
+0:16:55.0 --> 0:16:56.1
+to best do this.
+
+0:16:56.2 --> 0:16:58.6
+And that's kind of the feedback that I'm hearing on this
+
+0:16:58.6 --> 0:16:59.7
+fall at the moment.
+
+0:17:00.6 --> 0:17:01.8
+Merch, any other follow-up?
+
+0:17:02.6 --> 0:17:03.0
+Oh, sorry.
+
+0:17:03.1 --> 0:17:03.5
+Go ahead, Robin.
+
+0:17:04.2 --> 0:17:07.4
+I just said I prefer the current semantics in comparison to
+
+0:17:07.4 --> 0:17:08.9
+, like, two items.
+
+0:17:10.9 --> 0:17:12.1
+That would make all I follow.
+
+0:17:12.6 --> 0:17:15.3
+Could you maybe explain what the current semantics are?
+
+0:17:17.0 --> 0:17:19.8
+So, oh, yeah.
+
+0:17:19.8 --> 0:17:23.5
+Yeah, so right now we support up to, I think it's 2 to the
+
+0:17:23.5 --> 0:17:26.3
+32 bits of precision for operands.
+
+0:17:26.5 --> 0:17:31.0
+So you can consume 2 to the 32 bits of precision for an
+
+0:17:31.0 --> 0:17:32.0
+operand.
+
+0:17:32.3 --> 0:17:36.2
+However, the result of an opcode can be up to 2 to the 63
+
+0:17:36.2 --> 0:17:38.6
+or basically 2 to the 64.
+
+0:17:39.2 --> 0:17:41.4
+And you can have that as a result.
+
+0:17:41.4 --> 0:17:45.2
+However, you cannot consume that result with another opcode
+
+0:17:45.2 --> 0:17:45.5
+.
+
+0:17:45.6 --> 0:17:50.1
+You would fail with a very cryptic error of script unknown
+
+0:17:50.1 --> 0:17:52.4
+error is how it's phrased.
+
+0:17:53.2 --> 0:17:56.8
+And your script would terminate execution and validation
+
+0:17:56.8 --> 0:17:57.9
+would fail.
+
+0:17:58.2 --> 0:18:02.7
+So this proposal, the 64-bit proposal, extends those
+
+0:18:02.7 --> 0:18:07.6
+numbers so that operands can now be 2 to the 64 bits.
+
+0:18:07.6 --> 0:18:12.7
+And then results of opcodes could be up to 2 to the 128
+
+0:18:12.7 --> 0:18:14.8
+minus 1, I believe.
+
+0:18:15.2 --> 0:18:17.7
+And check the document for the exact ranges.
+
+0:18:20.1 --> 0:18:23.9
+Also, taking a step back, regarding deployment, how would
+
+0:18:23.9 --> 0:18:26.2
+this be a software?
+
+0:18:26.4 --> 0:18:28.7
+Is it only enabled for a new version of Tabscript?
+
+0:18:28.7 --> 0:18:32.9
+Or how do you make sure that this doesn't break existing
+
+0:18:32.9 --> 0:18:37.2
+software, which would not be able to handle more than 32
+
+0:18:37.2 --> 0:18:37.7
+bits?
+
+0:18:38.5 --> 0:18:42.1
+So my understanding of Tabscript is anytime a new opcode is
+
+0:18:42.1 --> 0:18:46.6
+introduced, is you can redefine opcode semantics, existing
+
+0:18:46.6 --> 0:18:49.1
+opcode semantics, keyword there.
+
+0:18:49.6 --> 0:18:55.8
+So such as op-add, you could redefine opcode semantics with
+
+0:18:55.8 --> 0:19:00.5
+a new opcode to be 64 bits of precision.
+
+0:19:00.7 --> 0:19:04.7
+So just let's say hypothetically, we want to introduce this
+
+0:19:04.7 --> 0:19:05.7
+with opctv.
+
+0:19:06.4 --> 0:19:08.4
+And we roll out opctv.
+
+0:19:08.4 --> 0:19:11.4
+We deploy it in Tabscript, which is the key point here.
+
+0:19:11.9 --> 0:19:15.5
+There is proposals to deploy opctv as an op-nop, which I do
+
+0:19:15.5 --> 0:19:16.4
+not support.
+
+0:19:17.1 --> 0:19:20.0
+But let's assume we're deploying it as part of Tabscript.
+
+0:19:20.5 --> 0:19:25.6
+We can then rework precision of the existing arithmetic opc
+
+0:19:25.6 --> 0:19:31.5
+odes to be 64 bits with this new opctv semantics used in Tab
+
+0:19:31.5 --> 0:19:32.6
+script.
+
+0:19:32.8 --> 0:19:36.0
+Okay, so it would only apply to new opcodes.
+
+0:19:36.2 --> 0:19:39.2
+And therefore, nobody else would be handling those opcodes
+
+0:19:39.2 --> 0:19:40.9
+in a failing manner anyway.
+
+0:19:41.4 --> 0:19:43.0
+And that way, it could be a soft fork.
+
+0:19:43.9 --> 0:19:45.1
+That's exactly right.
+
+0:19:45.2 --> 0:19:48.0
+And you know, you truly succeed in Tabscript if you come
+
+0:19:48.0 --> 0:19:51.1
+across an op-6.s opcode that you don't understand.
+
+0:19:51.2 --> 0:19:52.6
+So we would leverage that.
+
+0:19:53.6 --> 0:19:54.6
+Great discussion.
+
+0:19:54.8 --> 0:19:57.9
+Chris, thanks for joining us and representing your ideas.
+
+0:19:57.9 --> 0:20:02.0
+We look forward to seeing how this progresses on delving as
+
+0:20:02.0 --> 0:20:03.8
+well as the draft bit.
+
+0:20:04.4 --> 0:20:06.1
+If I can segue up a little bit.
+
+0:20:06.1 --> 0:20:06.2
+Sure.
+
+0:20:06.3 --> 0:20:08.4
+I'm curious about Bram's proposal.
+
+0:20:08.5 --> 0:20:12.1
+I believe, Bram, in your proposal, you have an amount
+
+0:20:12.1 --> 0:20:14.7
+semantic or an amount lock in your proposal.
+
+0:20:14.9 --> 0:20:15.7
+Is that accurate?
+
+0:20:15.9 --> 0:20:19.1
+Well, you could avoid doing arithmetic because it's
+
+0:20:19.1 --> 0:20:23.9
+probably, in the normal case, usually just giving the same
+
+0:20:23.9 --> 0:20:26.3
+amount over and over again.
+
+0:20:27.0 --> 0:20:30.8
+But, yeah, there are places where you would want to, like,
+
+0:20:30.8 --> 0:20:34.2
+divide by two and do other bits of logic on that thing.
+
+0:20:34.5 --> 0:20:38.5
+So, yeah, when you're playing a game, you have payouts.
+
+0:20:38.7 --> 0:20:41.0
+So if the payout is just simply win-loss to one side or the
+
+0:20:41.0 --> 0:20:42.9
+other, then it's straightforward.
+
+0:20:43.8 --> 0:20:45.9
+Because you can just repeat the amount that you got.
+
+0:20:46.1 --> 0:20:48.9
+But in many games, the payout is not strictly one way or
+
+0:20:48.9 --> 0:20:49.7
+the other.
+
+0:20:49.9 --> 0:20:50.5
+It's somewhere in the middle.
+
+0:20:51.1 --> 0:20:54.0
+And you definitely want to be able to do arithmetic for
+
+0:20:54.0 --> 0:20:54.6
+that.
+
+0:20:55.9 --> 0:20:56.3
+Cool.
+
+0:20:56.4 --> 0:21:00.1
+And then, like, so with the amount semantic here, does it,
+
+0:21:00.1 --> 0:21:03.9
+so, like, say with CTV, sometimes you do this, like, hash-
+
+0:21:03.9 --> 0:21:07.4
+based kind of covenant where you lock the amount by a hash,
+
+0:21:07.4 --> 0:21:08.6
+essentially.
+
+0:21:09.0 --> 0:21:11.6
+With your proposal, is it, like, touching the script itself
+
+0:21:11.6 --> 0:21:14.5
+, the amount semantics, or is it just using, like, a hash-
+
+0:21:14.5 --> 0:21:15.3
+based lock?
+
+0:21:15.8 --> 0:21:18.3
+Well, my proposal is not fully baked, so it's not.
+
+0:21:19.4 --> 0:21:24.9
+But there's kind of two differences from OpsCTV.
+
+0:21:25.1 --> 0:21:27.3
+One is an approach, and one is a very subtle thing about
+
+0:21:27.3 --> 0:21:28.4
+the semantics of it.
+
+0:21:28.7 --> 0:21:32.1
+So in terms of approach, OpsCTV has this idea that you're
+
+0:21:32.1 --> 0:21:36.0
+hashing, like, quite a bit of stuff together because you're
+
+0:21:36.0 --> 0:21:38.7
+just going to pre-sign it in advance.
+
+0:21:38.7 --> 0:21:40.8
+So the amount of stuff that you're hashing together doesn't
+
+0:21:40.8 --> 0:21:41.6
+really matter.
+
+0:21:43.0 --> 0:21:45.7
+But if you're trying to make a script use that dynamically,
+
+0:21:45.7 --> 0:21:48.0
+it becomes a problem because if it only cares about one
+
+0:21:48.0 --> 0:21:50.2
+thing, it needs to be told all the other things and
+
+0:21:50.2 --> 0:21:51.7
+calculate the hash itself.
+
+0:21:52.3 --> 0:21:56.0
+So I'm proposing that you be able to say, I'm going to
+
+0:21:56.0 --> 0:21:58.7
+assert that I have one output.
+
+0:21:58.9 --> 0:22:00.5
+You're only talking about one output now.
+
+0:22:00.6 --> 0:22:04.5
+And you say this is a, like, pay-to-witness script hash,
+
+0:22:04.5 --> 0:22:08.2
+and here's its script hash, and this is its amount.
+
+0:22:08.4 --> 0:22:09.4
+And that's what you're stating.
+
+0:22:10.9 --> 0:22:13.6
+So that way you can have dynamic logic about covenants that
+
+0:22:13.6 --> 0:22:16.4
+'s only really worrying about its one path that it's taking
+
+0:22:16.4 --> 0:22:19.0
+through covenant land into the future and not having to
+
+0:22:19.0 --> 0:22:21.6
+think about all this other stuff that might be going on at
+
+0:22:21.6 --> 0:22:22.6
+the same time.
+
+0:22:23.1 --> 0:22:27.2
+The other subtle semantic point is that if this is done
+
+0:22:27.2 --> 0:22:30.4
+twice, it should require two outputs.
+
+0:22:30.7 --> 0:22:34.5
+So if you have two different things, both of which make the
+
+0:22:34.5 --> 0:22:38.5
+same claim as to there being an output with the same format
+
+0:22:38.5 --> 0:22:41.5
+, that means there needs to be two of them, not one of them.
+
+0:22:41.8 --> 0:22:44.9
+Otherwise, you could work around it if you don't have that
+
+0:22:44.9 --> 0:22:47.9
+requirement, but it's a really good idea to have that in
+
+0:22:47.9 --> 0:22:50.8
+there or security problems can happen very easily.
+
+0:22:51.6 --> 0:22:51.8
+All right.
+
+0:22:51.8 --> 0:22:54.0
+Maybe let's take all a step back.
+
+0:22:54.6 --> 0:22:57.3
+And, Mike, did you want to introduce the topic that we've
+
+0:22:57.3 --> 0:22:59.2
+already jumped in the middle of?
+
+0:23:00.2 --> 0:23:04.5
+Yeah, we kind of started there, but I'll say the changing
+
+0:23:04.5 --> 0:23:08.4
+consensus title here so that we have a place to put the
+
+0:23:08.4 --> 0:23:10.6
+show notes and whatnot.
+
+0:23:11.2 --> 0:23:15.2
+Proposed opcodes for enabling recursive covenants through
+
+0:23:15.2 --> 0:23:15.9
+quines.
+
+0:23:16.7 --> 0:23:18.9
+Ram, you posted to Delving Bitcoin about the idea we
+
+0:23:18.9 --> 0:23:22.4
+started discussing here, which is, quote, an idea for how
+
+0:23:22.4 --> 0:23:26.1
+to add a few simple opcodes to Bitcoin scripts, which would
+
+0:23:26.1 --> 0:23:28.9
+allow for recursive covenants to be implemented in a
+
+0:23:28.9 --> 0:23:30.7
+natural and straightforward way.
+
+0:23:30.8 --> 0:23:31.0
+Yeah.
+
+0:23:31.2 --> 0:23:31.6
+Unquote.
+
+0:23:32.2 --> 0:23:35.5
+Let's maybe high level 10,000 foot.
+
+0:23:35.6 --> 0:23:37.4
+What is your idea and what is a quine?
+
+0:23:37.4 --> 0:23:37.9
+All right.
+
+0:23:38.0 --> 0:23:42.6
+So I've been working on blockchain gaming, specifically
+
+0:23:42.6 --> 0:23:47.3
+playing games like poker over state channels, which is not
+
+0:23:47.3 --> 0:23:50.2
+quite possible in Bitcoin today.
+
+0:23:50.3 --> 0:23:51.5
+It's like close.
+
+0:23:51.6 --> 0:23:52.3
+It's not quite there.
+
+0:23:52.3 --> 0:23:56.4
+So the question is for that exact use case, what is the
+
+0:23:56.4 --> 0:24:00.2
+minimum set of opcodes you need to be able to add to
+
+0:24:00.2 --> 0:24:04.5
+Bitcoin scripts to allow that to be implemented?
+
+0:24:04.6 --> 0:24:07.2
+Which I have a pretty good idea of now because I'm almost
+
+0:24:07.2 --> 0:24:09.6
+shipping this project, building this thing.
+
+0:24:11.3 --> 0:24:15.1
+And it turns out when you're doing this, you writing quines
+
+0:24:15.1 --> 0:24:17.5
+is very central to it.
+
+0:24:17.5 --> 0:24:20.7
+So a quine, for those who have forgotten this ridiculous
+
+0:24:20.7 --> 0:24:23.8
+exercise they learned in their introductory computer
+
+0:24:23.8 --> 0:24:27.6
+science classes, is a program that outputs itself verbatim.
+
+0:24:28.9 --> 0:24:33.2
+And there's a fundamental trick to doing this where you it
+
+0:24:33.2 --> 0:24:36.0
+'s given a copy of itself.
+
+0:24:36.2 --> 0:24:40.6
+So you, like, to write one in something like Bitcoin script
+
+0:24:40.6 --> 0:24:44.8
+, you write a program which assumes that a string that is
+
+0:24:44.8 --> 0:24:48.0
+itself is sitting on the stack already.
+
+0:24:49.4 --> 0:24:53.8
+And then it takes that thing and modifies it to plop that
+
+0:24:53.8 --> 0:24:58.3
+string itself onto the stack before running it and then run
+
+0:24:58.3 --> 0:25:01.0
+the actual thing it was given.
+
+0:25:01.5 --> 0:25:03.7
+And that thing itself is then a quine.
+
+0:25:03.9 --> 0:25:07.5
+That resulting program is then a thing that outputs exactly
+
+0:25:07.5 --> 0:25:08.3
+itself.
+
+0:25:08.3 --> 0:25:11.1
+You've doubled its size in the process of doing it.
+
+0:25:12.1 --> 0:25:15.7
+But this is a very fundamental trick when you want to have
+
+0:25:15.7 --> 0:25:17.3
+a recursive covenant.
+
+0:25:18.4 --> 0:25:22.9
+And it turns out if you just use opcat and the slightly
+
+0:25:22.9 --> 0:25:28.2
+dumbed down opctv, maybe you could pull it off with opctv.
+
+0:25:28.3 --> 0:25:29.3
+I'm not 100% sure.
+
+0:25:30.1 --> 0:25:32.8
+You can write recursive covenants actually pretty
+
+0:25:32.8 --> 0:25:35.1
+straightforwardly this way.
+
+0:25:35.1 --> 0:25:37.4
+And you can have fairly sophisticated logic without
+
+0:25:37.4 --> 0:25:40.1
+actually adding in loops to Bitcoin logic or anything.
+
+0:25:40.1 --> 0:25:42.2
+Because in some sense you have loops.
+
+0:25:42.3 --> 0:25:44.2
+It's just you need to restart at the beginning.
+
+0:25:44.4 --> 0:25:45.2
+You need to spend the coin.
+
+0:25:45.2 --> 0:25:47.3
+And then when that one gets executed, it's starting over at
+
+0:25:47.3 --> 0:25:48.2
+the beginning again.
+
+0:25:49.0 --> 0:25:53.0
+So the proposal I gave is trying to be a little more clever
+
+0:25:53.0 --> 0:25:57.7
+than just saying, hey, you can do this using opcat and
+
+0:25:57.7 --> 0:25:59.8
+maybe sort of opctv.
+
+0:26:00.3 --> 0:26:03.2
+I'm proposing kind of a dumbed down variance of those where
+
+0:26:03.2 --> 0:26:06.6
+there's something that is like opctv but is just making a
+
+0:26:06.6 --> 0:26:10.1
+specification about a single output of the transaction that
+
+0:26:10.1 --> 0:26:11.0
+it's in.
+
+0:26:11.4 --> 0:26:14.6
+Also has the semantic change about what happens if there's
+
+0:26:14.6 --> 0:26:15.5
+two of them.
+
+0:26:15.7 --> 0:26:17.5
+If there's two of them, that means you need to have two
+
+0:26:17.5 --> 0:26:17.9
+outputs.
+
+0:26:18.4 --> 0:26:23.5
+But that's the thing that's like opctv.
+
+0:26:23.7 --> 0:26:27.3
+And then the other thing is this thing that's like opcat
+
+0:26:27.3 --> 0:26:28.7
+almost sort of.
+
+0:26:29.6 --> 0:26:30.8
+But it's hashing it.
+
+0:26:30.9 --> 0:26:32.3
+It's doing incremental hashing.
+
+0:26:32.7 --> 0:26:34.7
+So it has update and digest.
+
+0:26:34.7 --> 0:26:39.4
+That way rather than having to plop a copy of the entire
+
+0:26:39.4 --> 0:26:44.0
+program on the stack, you have to plop a copy of the part
+
+0:26:44.0 --> 0:26:48.0
+way hashed thing up to its end on the stack.
+
+0:26:49.4 --> 0:26:53.9
+And then there's another thing I'm suggesting where it's
+
+0:26:53.9 --> 0:26:58.4
+important here that you be able to modify a script to prep
+
+0:26:58.4 --> 0:26:59.9
+end stuff to it.
+
+0:26:59.9 --> 0:27:03.1
+Now, if you're using opcat, it's pretty easy to either
+
+0:27:03.1 --> 0:27:06.0
+append or prepend logic onto a Bitcoin script.
+
+0:27:06.1 --> 0:27:08.0
+It's hard to modify a Bitcoin script in general, but prep
+
+0:27:08.0 --> 0:27:09.9
+ending and appending are straightforward.
+
+0:27:11.3 --> 0:27:14.6
+If you're doing this trick with incremental hashing of
+
+0:27:14.6 --> 0:27:18.0
+things so you don't need a complete copy for quining, that
+
+0:27:18.0 --> 0:27:21.3
+runs into the problem that you're adding to the end of the
+
+0:27:21.3 --> 0:27:22.1
+string.
+
+0:27:22.7 --> 0:27:26.2
+So that will naturally append.
+
+0:27:26.5 --> 0:27:28.0
+And what you really want is to prepend.
+
+0:27:28.5 --> 0:27:31.4
+So I'm suggesting further having an opcode that has to be
+
+0:27:31.4 --> 0:27:34.2
+the first one that says, OK, that sounds weird.
+
+0:27:34.5 --> 0:27:37.2
+But the entire rest of the script, all the bytes are in
+
+0:27:37.2 --> 0:27:38.2
+reverse order.
+
+0:27:39.2 --> 0:27:41.6
+And that way, when you are appending to the end of the
+
+0:27:41.6 --> 0:27:45.4
+program as a string, you're prepending instructions that
+
+0:27:45.4 --> 0:27:47.8
+are going to be executed onto it.
+
+0:27:49.0 --> 0:27:51.2
+And it turns out these things, if you put these things
+
+0:27:51.2 --> 0:27:55.0
+together, it requires some clever programming to do.
+
+0:27:55.4 --> 0:27:57.5
+But it turns out this does not bloat up your programs all
+
+0:27:57.5 --> 0:27:59.9
+that much or make them terribly big and complicated.
+
+0:27:59.9 --> 0:28:04.0
+This is sufficient to have game coins.
+
+0:28:04.5 --> 0:28:09.6
+The Lightning-style channels can't quite support full-state
+
+0:28:09.6 --> 0:28:12.4
+channel support in Bitcoin.
+
+0:28:12.6 --> 0:28:15.1
+And it's not really to do with the channels themselves.
+
+0:28:15.4 --> 0:28:17.0
+It's to do with what they output.
+
+0:28:17.6 --> 0:28:21.2
+That they can output HTLCs because Bitcoin script supports
+
+0:28:21.2 --> 0:28:21.9
+HTLCs.
+
+0:28:22.5 --> 0:28:25.5
+But they can't output, like, game coins because Bitcoin
+
+0:28:25.5 --> 0:28:27.9
+script doesn't quite support game coins.
+
+0:28:28.1 --> 0:28:31.1
+So this is enough to make it so that you can have actual
+
+0:28:31.1 --> 0:28:32.1
+game coins.
+
+0:28:32.8 --> 0:28:36.1
+Game coins being another asset here that is being created?
+
+0:28:37.1 --> 0:28:40.7
+Game coin is a very covenant-restricted thing, which is a
+
+0:28:40.7 --> 0:28:42.4
+game in progress.
+
+0:28:42.6 --> 0:28:46.2
+So it's a coin where it's your turn, so you spend it.
+
+0:28:46.3 --> 0:28:47.1
+And now it's my turn.
+
+0:28:47.2 --> 0:28:48.7
+And now I spend that output.
+
+0:28:48.8 --> 0:28:50.9
+And then we alternate outputs until the game is done.
+
+0:28:50.9 --> 0:28:54.0
+And then the rewards are divvied out to us.
+
+0:28:54.1 --> 0:28:54.4
+Okay.
+
+0:28:54.5 --> 0:28:55.8
+Basically a state tracker?
+
+0:28:57.2 --> 0:28:57.6
+Yes.
+
+0:28:57.8 --> 0:29:00.1
+It turns out it's a really good idea for it to optim
+
+0:29:00.1 --> 0:29:03.0
+istically accept state updates that the two sites give.
+
+0:29:03.2 --> 0:29:05.6
+And then make it so that there's a slashing operation if
+
+0:29:05.6 --> 0:29:07.0
+someone attempts to cheat.
+
+0:29:07.6 --> 0:29:07.7
+Yeah.
+
+0:29:10.0 --> 0:29:10.5
+Okay.
+
+0:29:11.4 --> 0:29:14.9
+Given that we have other people here that are a little more
+
+0:29:14.9 --> 0:29:19.2
+into the covenants debate, do you want to translate for us?
+
+0:29:20.3 --> 0:29:21.3
+Who'd you ask that to?
+
+0:29:21.8 --> 0:29:25.9
+I was hoping Robin maybe, but he was not chomping at the
+
+0:29:25.9 --> 0:29:27.2
+bit, I guess.
+
+0:29:28.5 --> 0:29:29.1
+Translate what?
+
+0:29:30.1 --> 0:29:33.6
+Well, I thought that you, having thought about BitVM so
+
+0:29:33.6 --> 0:29:38.3
+much more, probably had a better take or gut reaction or
+
+0:29:38.3 --> 0:29:41.9
+thoughts on this proposal than I would.
+
+0:29:42.7 --> 0:29:44.8
+Well, I have a couple of high-level thoughts.
+
+0:29:45.1 --> 0:29:47.9
+I think, first of all, it is probably possible to implement
+
+0:29:47.9 --> 0:29:49.8
+poker on Bitcoin as it is today.
+
+0:29:49.8 --> 0:29:52.0
+I would bet that this is true.
+
+0:29:53.5 --> 0:29:56.2
+The other thing is, are you thinking about two-party poker
+
+0:29:56.2 --> 0:29:58.0
+or multi-party poker?
+
+0:29:58.2 --> 0:29:59.6
+Oh, this is strictly heads up.
+
+0:30:00.2 --> 0:30:02.3
+I don't even know how to make state channels work properly
+
+0:30:02.3 --> 0:30:04.0
+with more than two participants.
+
+0:30:04.5 --> 0:30:07.3
+I think for multi-party poker, the fundamental issue is
+
+0:30:07.3 --> 0:30:10.6
+even harder because even if you can implement everything
+
+0:30:10.6 --> 0:30:13.5
+perfectly, then your biggest problem is that you don't want
+
+0:30:13.5 --> 0:30:14.8
+the parties to collude.
+
+0:30:15.2 --> 0:30:20.2
+Yeah, even collusion at the state channel level, I don't
+
+0:30:20.2 --> 0:30:21.6
+know how to do.
+
+0:30:21.9 --> 0:30:25.1
+There's this research on envy-free cake cutting that terr
+
+0:30:25.1 --> 0:30:25.7
+ifies me.
+
+0:30:25.9 --> 0:30:26.8
+It's like, I don't know.
+
+0:30:27.1 --> 0:30:29.7
+If they share information about their cards, like let's say
+
+0:30:29.7 --> 0:30:33.1
+10 people and nine of them are colluding, then you have...
+
+0:30:33.1 --> 0:30:33.6
+Oh, yeah.
+
+0:30:33.6 --> 0:30:35.2
+Yeah, that's at the game level.
+
+0:30:35.8 --> 0:30:36.7
+But even at the...
+
+0:30:36.7 --> 0:30:38.5
+I think that's unsolvable in the blockchain setting.
+
+0:30:38.9 --> 0:30:40.3
+Yeah, right.
+
+0:30:40.5 --> 0:30:41.3
+But even the...
+
+0:30:41.3 --> 0:30:41.9
+But heads of course.
+
+0:30:42.1 --> 0:30:44.2
+The number of messages necessary to stop collusion at the
+
+0:30:44.2 --> 0:30:46.8
+state channel level, I don't know how to fix that either.
+
+0:30:46.9 --> 0:30:50.5
+So it gets ridiculous very fast.
+
+0:30:50.6 --> 0:30:52.4
+A part of the idea here is not to...
+
+0:30:52.4 --> 0:30:55.8
+Is to make it so we can avoid BitVM style stuff so that you
+
+0:30:55.8 --> 0:30:59.4
+can have just a few simple instructions of not big scripts
+
+0:30:59.4 --> 0:31:02.4
+that do exactly what you want and not have to do these
+
+0:31:02.4 --> 0:31:05.4
+hacks to allow things in Bitcoin script.
+
+0:31:05.4 --> 0:31:07.2
+I think there are also cryptography hacks.
+
+0:31:07.6 --> 0:31:09.8
+Like you can shuffle cards using cryptography.
+
+0:31:09.9 --> 0:31:10.7
+Oh, yeah.
+
+0:31:11.8 --> 0:31:15.0
+I'm implementing poker and it turns out nearly all the
+
+0:31:15.0 --> 0:31:19.0
+difficulties in mental poker have to do with card
+
+0:31:19.0 --> 0:31:20.9
+replacement value.
+
+0:31:21.5 --> 0:31:24.4
+So I'm just implementing a poker variant that uses an
+
+0:31:24.4 --> 0:31:25.6
+infinite deck.
+
+0:31:26.5 --> 0:31:27.0
+Oh, I see.
+
+0:31:27.4 --> 0:31:30.1
+So I could just use commit and reveal.
+
+0:31:30.9 --> 0:31:33.6
+Except that actually hints at if you want to implement the
+
+0:31:33.6 --> 0:31:38.1
+real thing, there's so few cards used in like Hold'em.
+
+0:31:39.2 --> 0:31:42.4
+Especially with just two players that you could do normal
+
+0:31:42.4 --> 0:31:45.8
+commit and reveal, but do collaborative computation a prior
+
+0:31:45.8 --> 0:31:48.4
+i before each hand to find out if you'll have a card
+
+0:31:48.4 --> 0:31:50.0
+collision in that hand.
+
+0:31:50.4 --> 0:31:52.1
+And if you will, you just skip it.
+
+0:31:52.5 --> 0:31:54.6
+And that makes it so all the on-chain stuff is really super
+
+0:31:54.6 --> 0:31:56.0
+cheap and straightforward.
+
+0:31:57.6 --> 0:31:59.0
+People have claimed to me that it would be totally
+
+0:31:59.0 --> 0:32:01.8
+practical to do this with SHA-256.
+
+0:32:02.0 --> 0:32:05.0
+I tried running some things and even their benchmarks were
+
+0:32:05.0 --> 0:32:06.9
+not very encouraging on that.
+
+0:32:06.9 --> 0:32:09.0
+But maybe someone will figure out how to make that work in
+
+0:32:09.0 --> 0:32:09.7
+the future.
+
+0:32:10.8 --> 0:32:13.8
+So the use case that you're tackling here is Satoshi's
+
+0:32:13.8 --> 0:32:17.1
+vision, which is poker and Bitcoin.
+
+0:32:17.5 --> 0:32:17.7
+Yeah.
+
+0:32:19.6 --> 0:32:22.3
+Have you given thought, like how generalizable is this
+
+0:32:22.3 --> 0:32:23.4
+approach?
+
+0:32:23.6 --> 0:32:26.5
+It sounds like it's generalizable, but given the fact that
+
+0:32:26.5 --> 0:32:28.8
+we're focused on state channel games.
+
+0:32:28.8 --> 0:32:33.2
+A game is like a very special case of a two-player protocol
+
+0:32:33.2 --> 0:32:33.6
+.
+
+0:32:34.4 --> 0:32:38.3
+So there are this general concept of we're going to have a
+
+0:32:38.3 --> 0:32:43.2
+protocol that's spoken between the two of us that's turn-
+
+0:32:43.2 --> 0:32:44.8
+based, that does something.
+
+0:32:45.1 --> 0:32:46.9
+And we're going to do it over a state channel.
+
+0:32:47.2 --> 0:32:49.7
+And then if there's an issue, we'll do it on-chain.
+
+0:32:49.8 --> 0:32:52.2
+But even when we're doing on-chain, the two parties don't
+
+0:32:52.2 --> 0:32:55.0
+introduce every single thing that they're doing on-chain.
+
+0:32:55.1 --> 0:32:58.8
+They just declare the state updates on-chain that are optim
+
+0:32:58.8 --> 0:33:00.4
+istically accepted.
+
+0:33:00.6 --> 0:33:02.3
+And then you can slash the other person if they try to
+
+0:33:02.3 --> 0:33:02.8
+cheat.
+
+0:33:02.9 --> 0:33:05.4
+And that is the one and only time there's an actual reveal
+
+0:33:05.4 --> 0:33:08.0
+of the actual logic of how this thing works in the thing.
+
+0:33:08.0 --> 0:33:12.6
+This is a very kind of powerful and general set of concepts
+
+0:33:12.6 --> 0:33:13.0
+.
+
+0:33:13.1 --> 0:33:14.5
+It's very fundamental to the whole thing.
+
+0:33:14.6 --> 0:33:17.9
+A lot of why I'm doing this is to learn stuff about state
+
+0:33:17.9 --> 0:33:19.9
+channels just in general.
+
+0:33:20.9 --> 0:33:24.8
+And those concepts are all very programmatic tricks.
+
+0:33:25.1 --> 0:33:27.4
+They don't involve adding much of anything to the
+
+0:33:27.4 --> 0:33:28.7
+underlying logic.
+
+0:33:28.9 --> 0:33:31.6
+That's why I'm proposing some very simple stuff that
+
+0:33:31.6 --> 0:33:34.2
+enables a lot of things because it turns out a little bit
+
+0:33:34.2 --> 0:33:36.9
+of programming trickery can really go a long way here.
+
+0:33:37.3 --> 0:33:40.2
+And the fact that there's no external data, right?
+
+0:33:41.1 --> 0:33:43.9
+There's randomness, I guess, in the cards, as you were
+
+0:33:43.9 --> 0:33:47.6
+mentioning, but you're not relying on price data.
+
+0:33:48.1 --> 0:33:49.8
+Randomness is done using commit and reveal.
+
+0:33:50.2 --> 0:33:54.2
+So I will say, okay, I'm thinking of some random junk and
+
+0:33:54.2 --> 0:33:55.7
+here's its hash.
+
+0:33:56.1 --> 0:33:58.1
+And then you say, okay, well, here's my random junk.
+
+0:33:58.2 --> 0:34:00.4
+And now I reveal my pre-image and we hash that together and
+
+0:34:00.4 --> 0:34:01.5
+that's our randomness.
+
+0:34:01.6 --> 0:34:03.9
+And neither of us could control that very well unless we
+
+0:34:03.9 --> 0:34:05.8
+colluded for it to not be very random.
+
+0:34:05.8 --> 0:34:08.4
+But we're both trying to make it random against the other
+
+0:34:08.4 --> 0:34:09.0
+person.
+
+0:34:09.6 --> 0:34:12.8
+So that's this very fundamental technique for having random
+
+0:34:12.8 --> 0:34:13.8
+ness in games.
+
+0:34:13.9 --> 0:34:16.3
+It's just that poker itself has card replacement value,
+
+0:34:16.3 --> 0:34:17.8
+which gets really involved.
+
+0:34:18.2 --> 0:34:19.4
+What needs to happen there.
+
+0:34:20.0 --> 0:34:23.1
+But basic randomness is pretty simple and straightforward.
+
+0:34:23.3 --> 0:34:26.5
+But yes, this doesn't require outside information.
+
+0:34:26.5 --> 0:34:29.9
+If you want to include outside information, you would
+
+0:34:29.9 --> 0:34:32.7
+either need it to be signed by somebody else.
+
+0:34:32.8 --> 0:34:35.5
+And like check sig from stack is really super useful there.
+
+0:34:36.3 --> 0:34:38.9
+And if you want to play like a game that involves words, it
+
+0:34:38.9 --> 0:34:42.0
+'s very, very helpful to have check sig from stack.
+
+0:34:42.3 --> 0:34:45.9
+Because then a third party can sign things attesting to
+
+0:34:45.9 --> 0:34:49.3
+what words are allowable words in the game that you're
+
+0:34:49.3 --> 0:34:50.2
+playing.
+
+0:34:51.2 --> 0:34:54.4
+And that's very helpful.
+
+0:34:54.4 --> 0:34:57.2
+So check sig from stack, I believe, is just a really useful
+
+0:34:57.2 --> 0:34:58.9
+and good thing just in general.
+
+0:35:01.0 --> 0:35:05.2
+But yeah, anything more than that, like interacting with
+
+0:35:05.2 --> 0:35:09.0
+something else on chain in real time would require some
+
+0:35:09.0 --> 0:35:13.2
+pretty involved notion of like coins having capabilities
+
+0:35:13.2 --> 0:35:16.9
+and being able to prove their capabilities to other ones
+
+0:35:16.9 --> 0:35:18.8
+and things like that.
+
+0:35:18.8 --> 0:35:21.6
+There are things like that that can be done, but that's
+
+0:35:21.6 --> 0:35:24.4
+like a couple orders of magnitude more stuff to add to
+
+0:35:24.4 --> 0:35:26.7
+Bitcoin scripts to make that possible.
+
+0:35:31.1 --> 0:35:34.8
+Chris, given your background in DLCs, do you have any
+
+0:35:34.8 --> 0:35:38.6
+thoughts on this idea?
+
+0:35:39.3 --> 0:35:42.3
+Yeah, I mean, I guess with DLCs, it requires a lot of
+
+0:35:42.3 --> 0:35:46.1
+coordination for defining the outcomes up front.
+
+0:35:46.8 --> 0:35:50.7
+I guess my question would be, I'm guessing you don't need
+
+0:35:50.7 --> 0:35:54.1
+to enumerate the possible outcomes up front.
+
+0:35:54.2 --> 0:35:57.6
+You don't need to exchange a bunch of digital signatures or
+
+0:35:57.6 --> 0:35:59.0
+adapter signatures.
+
+0:35:59.0 --> 0:36:01.8
+Well, kind of the point here is you can't enumerate the
+
+0:36:01.8 --> 0:36:03.0
+outcomes up front.
+
+0:36:03.2 --> 0:36:06.6
+If you can enumerate everything, then Bitcoin scripted like
+
+0:36:06.6 --> 0:36:08.5
+as it is today is sufficient.
+
+0:36:08.6 --> 0:36:11.0
+The problem is what if you're playing this like very free
+
+0:36:11.0 --> 0:36:13.6
+form game where you have no clue what's going to happen in
+
+0:36:13.6 --> 0:36:14.2
+the future.
+
+0:36:14.9 --> 0:36:18.4
+And that makes what your explanation makes sense to why DLC
+
+0:36:18.4 --> 0:36:20.7
+s wouldn't work in this case, Bram.
+
+0:36:21.0 --> 0:36:21.2
+Yeah.
+
+0:36:22.3 --> 0:36:23.1
+All right.
+
+0:36:23.6 --> 0:36:25.6
+We've had a few fun discussions already.
+
+0:36:26.5 --> 0:36:30.2
+Bram, do you want to hang on and talk about BitVM?
+
+0:36:30.7 --> 0:36:31.2
+Okay.
+
+0:36:32.2 --> 0:36:33.2
+It's up to you.
+
+0:36:33.5 --> 0:36:33.7
+Yeah.
+
+0:36:34.1 --> 0:36:34.9
+I got a few minutes here.
+
+0:36:35.4 --> 0:36:35.7
+Okay.
+
+0:36:36.3 --> 0:36:36.8
+All right.
+
+0:36:37.0 --> 0:36:37.3
+Great.
+
+0:36:37.6 --> 0:36:38.6
+Well, there's our segue.
+
+0:36:39.3 --> 0:36:42.7
+Description of benefits to BitVM from OpsiTV and ChexSig
+
+0:36:42.7 --> 0:36:43.7
+from Stack.
+
+0:36:43.9 --> 0:36:46.9
+Robin, you posted to Delving Bitcoin about how BitVM could
+
+0:36:46.9 --> 0:36:50.6
+be potentially improved if we get the CTV and ChexSig from
+
+0:36:50.6 --> 0:36:52.5
+Stack softworks activated.
+
+0:36:53.3 --> 0:36:56.6
+Maybe to frame things a bit for listeners, you can give
+
+0:36:56.6 --> 0:37:00.2
+listeners a quick reminder of what BitVM is, what BitVM
+
+0:37:00.2 --> 0:37:03.1
+bridges are, and then we can get into how they might be
+
+0:37:03.1 --> 0:37:04.7
+improved with these proposals.
+
+0:37:06.3 --> 0:37:06.6
+Okay.
+
+0:37:07.4 --> 0:37:10.5
+BitVM is essentially a scheme to enable arbitrary
+
+0:37:10.5 --> 0:37:13.1
+computation on top of Bitcoin.
+
+0:37:13.1 --> 0:37:40.3
+BitVM is essentially a snag verifier on Bitcoin.
+
+0:37:40.3 --> 0:37:45.3
+So you can verify these super powerful proofs.
+
+0:37:46.0 --> 0:37:49.1
+Just maybe not everybody knows what a snag is.
+
+0:37:49.2 --> 0:37:52.4
+Snag is like a proof of validity, and they are quite
+
+0:37:52.4 --> 0:37:56.1
+miraculous because they essentially allow you to compress
+
+0:37:56.1 --> 0:37:59.9
+infinite amount of computation into a succinct proof.
+
+0:38:00.6 --> 0:38:03.4
+And that is great for blockchain scalability, and it's in
+
+0:38:03.4 --> 0:38:05.6
+the altcoin world the hot topic.
+
+0:38:06.8 --> 0:38:09.3
+Yeah, since Bitcoin is so hard to change, we don't have a
+
+0:38:09.3 --> 0:38:14.0
+snag verifier on Bitcoin yet, but BitVM essentially enables
+
+0:38:14.0 --> 0:38:17.9
+a clunky workaround that allows us to verify snags on
+
+0:38:17.9 --> 0:38:18.3
+Bitcoin.
+
+0:38:18.3 --> 0:38:22.0
+And that allows us to build bridges, and that allows us to
+
+0:38:22.0 --> 0:38:25.6
+bridge the BTC asset to second layers or to other systems
+
+0:38:25.6 --> 0:38:26.7
+in general.
+
+0:38:27.7 --> 0:38:31.3
+And BitVM fundamentally relies on covenants.
+
+0:38:32.6 --> 0:38:36.6
+Currently, we emulate these covenants with a trusted setup.
+
+0:38:37.0 --> 0:38:40.0
+So there's like a trusted setup where you have like a large
+
+0:38:40.0 --> 0:38:42.0
+music, like an NFN multisig.
+
+0:38:43.1 --> 0:38:46.8
+And you have to trust that committee that they're actually
+
+0:38:46.8 --> 0:38:50.2
+honest and that at least one of them deletes their keys
+
+0:38:50.2 --> 0:38:51.8
+after the ceremony.
+
+0:38:52.1 --> 0:38:55.2
+And if that is the case, then the covenant is really safe.
+
+0:38:56.4 --> 0:38:58.7
+However, it is clunky.
+
+0:38:58.8 --> 0:39:02.2
+Even if there is an honest party in the covenant committee,
+
+0:39:02.2 --> 0:39:05.2
+then you still have that problem that you need that
+
+0:39:05.2 --> 0:39:07.9
+committee to set up the entire contract.
+
+0:39:08.2 --> 0:39:13.1
+And that is just clunky and makes the system harder to set
+
+0:39:13.1 --> 0:39:13.7
+up.
+
+0:39:13.9 --> 0:39:17.1
+It's something that we would love to get rid of.
+
+0:39:17.9 --> 0:39:20.5
+Also, of course, the trust assumption is not nice.
+
+0:39:21.2 --> 0:39:24.7
+And CTV seems to allow to get rid of that trusted setup.
+
+0:39:26.3 --> 0:39:29.0
+Initially, I thought it's not possible because CTV is
+
+0:39:29.0 --> 0:39:31.3
+designed to be so simple.
+
+0:39:31.9 --> 0:39:35.1
+And I thought it's not possible that we can use it for our
+
+0:39:35.1 --> 0:39:36.0
+use case.
+
+0:39:36.3 --> 0:39:40.3
+But Jeremy, he showed me quite a clever trick to emulate it
+
+0:39:40.3 --> 0:39:41.4
+, probably.
+
+0:39:41.9 --> 0:39:43.9
+I'm not entirely sure if it will actually work out in
+
+0:39:43.9 --> 0:39:45.8
+practice, but it's looking good.
+
+0:39:47.2 --> 0:39:49.4
+So the thing is, we need a special type of covenants,
+
+0:39:49.4 --> 0:39:53.0
+namely covenants that commit to sibling inputs.
+
+0:39:53.7 --> 0:39:55.9
+And that essentially expresses I have an input.
+
+0:39:56.1 --> 0:39:57.0
+Let's call it input A.
+
+0:39:57.2 --> 0:40:00.2
+And that input A is only spendable in conjunction with
+
+0:40:00.2 --> 0:40:00.9
+input B.
+
+0:40:00.9 --> 0:40:08.2
+And that is because in BitVM, we represent state in UTXOs.
+
+0:40:09.0 --> 0:40:12.6
+The existence of a UTXO represents a particular state in
+
+0:40:12.6 --> 0:40:13.7
+our system.
+
+0:40:14.8 --> 0:40:19.8
+And for example, having UTXOs representing state means you
+
+0:40:19.8 --> 0:40:24.6
+can make transactions conditional to be spendable only if
+
+0:40:24.6 --> 0:40:26.8
+that particular state was reached.
+
+0:40:27.1 --> 0:40:30.5
+This is essentially this thing where we have input A is
+
+0:40:30.5 --> 0:40:34.2
+only spendable with input B means you can spend this input
+
+0:40:34.2 --> 0:40:37.2
+only if a particular state was reached, which is
+
+0:40:37.2 --> 0:40:38.4
+represented by input B.
+
+0:40:38.8 --> 0:40:41.8
+And a very simple example for that is in our bridges, you
+
+0:40:41.8 --> 0:40:45.2
+can just simply withdraw money from the bridge if nobody
+
+0:40:45.2 --> 0:40:47.8
+challenged your withdrawal request.
+
+0:40:48.1 --> 0:40:51.5
+You make a withdrawal request that creates a UTXO.
+
+0:40:52.3 --> 0:40:55.5
+And to challenge you, they spend that UTXO.
+
+0:40:55.8 --> 0:40:58.2
+And if nobody challenged you, then it means this UTXO has
+
+0:40:58.2 --> 0:40:59.2
+been unspent.
+
+0:40:59.3 --> 0:41:01.0
+And that means no challenge occurred.
+
+0:41:01.1 --> 0:41:04.4
+And that means you can just go down the happy path and just
+
+0:41:04.4 --> 0:41:06.6
+withdraw money from the bridge.
+
+0:41:07.0 --> 0:41:09.7
+If somebody spent that particular UTXO, you cannot go down
+
+0:41:09.7 --> 0:41:12.6
+the happy path because you're missing that input B.
+
+0:41:12.8 --> 0:41:13.7
+So input B.
+
+0:41:14.5 --> 0:41:17.6
+And then you have to go down the unhappy path and actually
+
+0:41:17.6 --> 0:41:19.2
+provide your proof.
+
+0:41:19.3 --> 0:41:22.9
+And then you go to this challenge game where you actually
+
+0:41:22.9 --> 0:41:24.7
+run the stack verifier.
+
+0:41:25.8 --> 0:41:28.8
+And now CTV was designed to be super simple.
+
+0:41:29.3 --> 0:41:31.4
+It essentially just commits to transaction outputs.
+
+0:41:31.9 --> 0:41:34.3
+It does not commit to any transaction inputs.
+
+0:41:34.6 --> 0:41:36.6
+In general, you cannot commit to your own input because
+
+0:41:36.6 --> 0:41:38.1
+that would create a hash cycle.
+
+0:41:39.3 --> 0:41:42.2
+So CTV just omits all of the inputs because that's the most
+
+0:41:42.2 --> 0:41:44.5
+simple thing that you can do.
+
+0:41:45.6 --> 0:41:47.6
+And that's the reason why we thought we cannot do these
+
+0:41:47.6 --> 0:41:50.0
+input committing covenants with CTV.
+
+0:41:51.3 --> 0:41:53.1
+And now here comes the trick.
+
+0:41:53.7 --> 0:41:57.1
+CTV does commit to the script sig of all inputs.
+
+0:41:57.7 --> 0:42:00.3
+That is for some malleability issue.
+
+0:42:01.1 --> 0:42:04.3
+Like, I don't want to go too much into detail, but the fact
+
+0:42:04.3 --> 0:42:07.6
+is CTV does commit to the script sig of all inputs.
+
+0:42:08.5 --> 0:42:12.1
+And now the interesting thing is that if in our sibling we
+
+0:42:12.1 --> 0:42:15.8
+provide a signature in its script sig, then we essentially
+
+0:42:15.8 --> 0:42:17.5
+commit to that signature.
+
+0:42:18.3 --> 0:42:20.5
+And since that signature commits to the input, we can
+
+0:42:20.5 --> 0:42:22.0
+commit to the sibling.
+
+0:42:22.3 --> 0:42:22.9
+Does that make sense?
+
+0:42:23.9 --> 0:42:24.1
+Sorry.
+
+0:42:24.2 --> 0:42:25.1
+Did you say that?
+
+0:42:26.1 --> 0:42:28.7
+I'm a little confused at one thing you said.
+
+0:42:29.2 --> 0:42:32.8
+You said that it is impossible to commit to your own input
+
+0:42:32.8 --> 0:42:36.2
+because that would lead to a hash collision.
+
+0:42:37.1 --> 0:42:40.2
+But how can you commit hash cycle?
+
+0:42:40.4 --> 0:42:40.6
+Right.
+
+0:42:40.6 --> 0:42:40.9
+Thank you.
+
+0:42:41.5 --> 0:42:45.6
+How could you commit to the script sig, which signs the
+
+0:42:45.6 --> 0:42:46.4
+input?
+
+0:42:46.6 --> 0:42:48.5
+Then that seems weird.
+
+0:42:48.5 --> 0:42:51.0
+You commit to the script sig of your sibling.
+
+0:42:51.3 --> 0:42:52.0
+So you have instant.
+
+0:42:52.1 --> 0:42:52.9
+Oh, in another out.
+
+0:42:53.0 --> 0:42:54.5
+Make it spendable with input B.
+
+0:42:54.9 --> 0:42:56.3
+And input B has a signature.
+
+0:42:57.0 --> 0:43:00.5
+And in input A, you commit to the signature of input B.
+
+0:43:00.6 --> 0:43:02.1
+And does it in the same transaction?
+
+0:43:03.3 --> 0:43:03.6
+Yeah.
+
+0:43:03.8 --> 0:43:05.7
+This is how we try to make it atomic.
+
+0:43:05.8 --> 0:43:09.3
+How to make input A only spendable in conjunction with
+
+0:43:09.3 --> 0:43:10.1
+input B.
+
+0:43:10.2 --> 0:43:10.6
+I see.
+
+0:43:11.1 --> 0:43:11.5
+Carry on.
+
+0:43:12.5 --> 0:43:13.0
+Sorry.
+
+0:43:13.1 --> 0:43:14.5
+I have a question related.
+
+0:43:14.9 --> 0:43:16.1
+So you say script sig.
+
+0:43:16.8 --> 0:43:20.2
+Are you using script sig and witness interchangeably?
+
+0:43:20.3 --> 0:43:22.3
+Are you very intentionally saying script sig?
+
+0:43:22.7 --> 0:43:24.3
+I'm very intentionally saying script sig.
+
+0:43:24.3 --> 0:43:25.6
+It would not work with witness.
+
+0:43:25.9 --> 0:43:30.3
+Like for that malleability thing, CTV only commits to the
+
+0:43:30.3 --> 0:43:31.5
+script sig.
+
+0:43:31.6 --> 0:43:33.5
+It does not commit to the witness data.
+
+0:43:33.6 --> 0:43:35.3
+So it only commits to script sig.
+
+0:43:35.4 --> 0:43:38.8
+And that means also our input B, like input A and input B.
+
+0:43:38.9 --> 0:43:42.3
+The input B would have to be either a pay to script hash
+
+0:43:42.3 --> 0:43:45.0
+input or a legacy input.
+
+0:43:45.4 --> 0:43:45.8
+Okay.
+
+0:43:46.0 --> 0:43:46.7
+That's what I was getting.
+
+0:43:46.9 --> 0:43:47.5
+Witness input.
+
+0:43:47.8 --> 0:43:48.0
+Yeah.
+
+0:43:48.8 --> 0:43:50.0
+For communic...
+
+0:43:50.0 --> 0:43:53.2
+If you know, like the entire transaction that you're
+
+0:43:53.2 --> 0:43:55.7
+signing in principle, you could say,
+
+0:43:55.8 --> 0:43:58.2
+oh, well, I need to like look at a reveal of that and check
+
+0:43:58.2 --> 0:43:59.0
+the signature.
+
+0:43:59.0 --> 0:44:02.1
+And then the reveal of it gives me this whole scratch area
+
+0:44:02.1 --> 0:44:04.1
+that everything can use to communicate
+
+0:44:04.1 --> 0:44:07.4
+with each other because the transaction can have just junk
+
+0:44:07.4 --> 0:44:07.8
+in it.
+
+0:44:08.9 --> 0:44:09.3
+Yeah.
+
+0:44:10.3 --> 0:44:10.7
+Yeah.
+
+0:44:10.8 --> 0:44:12.4
+I think that's what we're currently doing.
+
+0:44:12.7 --> 0:44:15.1
+I'm not sure if I understood you correctly, but currently
+
+0:44:15.1 --> 0:44:17.1
+we are just pre-signing the transactions.
+
+0:44:17.5 --> 0:44:19.1
+This is how we emulate the covenants.
+
+0:44:21.8 --> 0:44:22.6
+Oh, yeah.
+
+0:44:24.1 --> 0:44:26.7
+We know up front how the transaction would look like, so we
+
+0:44:26.7 --> 0:44:28.2
+can pre-sign it.
+
+0:44:28.2 --> 0:44:28.7
+Yeah.
+
+0:44:28.9 --> 0:44:29.0
+Yeah.
+
+0:44:29.0 --> 0:44:33.4
+I mean, for having communication with another thing, you're
+
+0:44:33.4 --> 0:44:34.2
+...
+
+0:44:34.2 --> 0:44:36.8
+Oh, I'm thinking dynamically if it was being done
+
+0:44:36.8 --> 0:44:39.0
+dynamically, like where you didn't have
+
+0:44:39.0 --> 0:44:42.2
+to like enumerate everything in advance.
+
+0:44:42.5 --> 0:44:42.8
+Yeah.
+
+0:44:43.0 --> 0:44:45.8
+That's actually a drawback of the approach that we
+
+0:44:45.8 --> 0:44:47.9
+currently have, that we have to know
+
+0:44:47.9 --> 0:44:50.7
+specifically which transactions everybody will use and
+
+0:44:50.7 --> 0:44:52.2
+which inputs they will have.
+
+0:44:52.2 --> 0:44:55.5
+And it propagates like backwards through the entire graph
+
+0:44:55.5 --> 0:44:57.2
+of transactions and we have to
+
+0:44:57.2 --> 0:44:59.4
+know every specific input and you cannot change anything
+
+0:44:59.4 --> 0:44:59.9
+about it.
+
+0:44:59.9 --> 0:45:02.7
+And that leads to all kinds of dependencies that are
+
+0:45:02.7 --> 0:45:04.8
+actually not very nice in practice.
+
+0:45:06.7 --> 0:45:07.2
+Yeah.
+
+0:45:07.2 --> 0:45:10.3
+I think the proposal that I made would dovetail pretty
+
+0:45:10.3 --> 0:45:12.1
+nicely with this actually.
+
+0:45:12.3 --> 0:45:13.2
+This is just an approach.
+
+0:45:14.0 --> 0:45:14.1
+Yeah.
+
+0:45:14.1 --> 0:45:14.3
+Sure.
+
+0:45:14.3 --> 0:45:17.2
+If you have more sophisticated ways to do covenants, you
+
+0:45:17.2 --> 0:45:18.8
+can do it more dynamic, but
+
+0:45:18.8 --> 0:45:21.3
+currently we're doing it this way.
+
+0:45:21.7 --> 0:45:26.0
+And CTV does allow it to make it like slightly better, but
+
+0:45:26.0 --> 0:45:28.5
+once you have to commit to the
+
+0:45:28.5 --> 0:45:32.0
+signature, you already commit again to a transaction ID and
+
+0:45:32.0 --> 0:45:34.9
+the transaction ID represents the entire
+
+0:45:34.9 --> 0:45:38.1
+graph of rematch transactions.
+
+0:45:38.1 --> 0:45:38.5
+Right.
+
+0:45:38.6 --> 0:45:38.7
+Yeah.
+
+0:45:38.8 --> 0:45:42.0
+You get, you can, you wind up rapidly going into like, well
+
+0:45:42.0 --> 0:45:43.8
+, we really want capabilities
+
+0:45:43.8 --> 0:45:44.3
+now.
+
+0:45:45.7 --> 0:45:49.5
+And the most straightforward way to implement capabilities
+
+0:45:49.5 --> 0:45:52.2
+is to basically have backwards
+
+0:45:52.2 --> 0:45:53.1
+pointing covenants.
+
+0:45:53.2 --> 0:45:55.8
+You have these scripts that put restrictions on what they
+
+0:45:55.8 --> 0:45:57.3
+can do and you just assert that
+
+0:45:57.3 --> 0:45:59.7
+your parent had that thing or something else's parent had
+
+0:45:59.7 --> 0:46:00.4
+that thing.
+
+0:46:00.4 --> 0:46:03.4
+So you can recursively determine that it originally was det
+
+0:46:03.4 --> 0:46:03.7
+.
+
+0:46:04.6 --> 0:46:07.2
+It was generated by what it was supposed to have originally
+
+0:46:07.2 --> 0:46:08.7
+beaten generated by.
+
+0:46:08.7 --> 0:46:11.7
+That requires a lot of stuff be added, but to even start
+
+0:46:11.7 --> 0:46:13.5
+saying things like that, you need
+
+0:46:13.5 --> 0:46:17.9
+to be able to like piecemeal say very specific things about
+
+0:46:17.9 --> 0:46:20.6
+the transaction that you're a part
+
+0:46:20.6 --> 0:46:25.0
+of and like what your own script sig is and what other
+
+0:46:25.0 --> 0:46:27.9
+things script sigs are as well.
+
+0:46:30.9 --> 0:46:33.6
+Maybe, maybe I finished the story quickly.
+
+0:46:34.1 --> 0:46:40.2
+So we, we now have seen a way we have input A and we have
+
+0:46:40.2 --> 0:46:43.1
+input B and now in input A, we
+
+0:46:43.1 --> 0:46:48.0
+have CTV and that CTV hash commits to a signature and input
+
+0:46:48.0 --> 0:46:50.2
+B in the script sig of input B.
+
+0:46:50.6 --> 0:46:53.8
+And, um, now we thought everything is great.
+
+0:46:53.8 --> 0:46:58.1
+And, uh, I made that post and, uh, everybody in the BitVM
+
+0:46:58.1 --> 0:46:59.6
+community was super excited that
+
+0:46:59.6 --> 0:47:00.8
+we can finally do that.
+
+0:47:01.5 --> 0:47:05.0
+And, um, yeah, I made that post on dubbing Bitcoin and then
+
+0:47:05.0 --> 0:47:07.0
+, uh, Anthony Towns came along
+
+0:47:07.2 --> 0:47:11.6
+and he completely ripped it apart because, um, the funny
+
+0:47:11.6 --> 0:47:15.3
+thing is, uh, we, we wanted to use
+
+0:47:15.3 --> 0:47:20.4
+a pay to script hash output, but, um, there is that thing
+
+0:47:20.4 --> 0:47:23.6
+that, um, it turns out that, uh,
+
+0:47:25.1 --> 0:47:29.8
+you can spend this input A with a totally different input B
+
+0:47:29.8 --> 0:47:33.6
+if that input B is a legacy script input.
+
+0:47:34.2 --> 0:47:38.3
+And that is because, uh, we cannot commit to a specific
+
+0:47:38.3 --> 0:47:40.1
+script type for input B.
+
+0:47:40.1 --> 0:47:42.9
+Uh, we cannot force that input B is actually a pay to
+
+0:47:42.9 --> 0:47:44.2
+script hash input.
+
+0:47:44.7 --> 0:47:48.8
+And that means somebody can just use a legacy script input
+
+0:47:48.8 --> 0:47:51.1
+and replace that input B with like
+
+0:47:51.1 --> 0:47:52.4
+some input B prime.
+
+0:47:52.4 --> 0:47:54.1
+That is a legacy script input.
+
+0:47:54.5 --> 0:47:58.2
+And that means the redeemed script that is in the script
+
+0:47:58.2 --> 0:48:01.4
+sig of that in to which we committed
+
+0:48:01.4 --> 0:48:05.0
+in using CTV, this redeemed script is now interpreted as
+
+0:48:05.0 --> 0:48:07.0
+just like a regular data push.
+
+0:48:07.0 --> 0:48:10.4
+It's just an arbitrary byte string on the stack.
+
+0:48:10.4 --> 0:48:11.8
+And that means you can just drop it.
+
+0:48:11.8 --> 0:48:12.2
+Yeah.
+
+0:48:12.2 --> 0:48:16.4
+You can just, uh, when you say legacy, do you mean bare,
+
+0:48:16.4 --> 0:48:17.5
+bare outputs?
+
+0:48:18.5 --> 0:48:19.0
+Yes.
+
+0:48:19.0 --> 0:48:19.6
+Oh, okay.
+
+0:48:19.6 --> 0:48:22.6
+I thought you were talking about pay to public key hash and
+
+0:48:22.6 --> 0:48:23.7
+it was really confusing.
+
+0:48:24.5 --> 0:48:25.2
+No, no, no, no, no.
+
+0:48:25.2 --> 0:48:28.4
+That's the point that you have like the, the, the entire
+
+0:48:28.4 --> 0:48:33.0
+script is in the, the, in the input in, uh, in the, in the
+
+0:48:33.0 --> 0:48:33.5
+pub key.
+
+0:48:35.1 --> 0:48:37.0
+Is it called pub key script, right?
+
+0:48:37.0 --> 0:48:38.0
+That's, that's the name for it.
+
+0:48:38.0 --> 0:48:41.0
+Uh, uh, uh, I usually say output script and input script
+
+0:48:41.0 --> 0:48:42.7
+because I find those terms much
+
+0:48:42.7 --> 0:48:45.4
+clearer than script sake and script pub key.
+
+0:48:45.9 --> 0:48:50.0
+But, uh, so maybe just to, to lay out what, what was
+
+0:48:50.0 --> 0:48:51.4
+confusing me.
+
+0:48:51.4 --> 0:48:56.7
+Um, so legacy often refers to, to pay to public key hash,
+
+0:48:56.7 --> 0:48:58.9
+uh, in internet lingo.
+
+0:48:58.9 --> 0:49:04.9
+Um, but, uh, so I thought that, um, your, uh, uh, input B
+
+0:49:04.9 --> 0:49:08.8
+was either supposed to be a paid to public key hash or a
+
+0:49:08.8 --> 0:49:11.1
+paid to script hash, uh, input.
+
+0:49:11.7 --> 0:49:15.3
+And with paid to script hash, of course, uh, in the script
+
+0:49:15.3 --> 0:49:17.4
+sake, you push the redeem script.
+
+0:49:18.0 --> 0:49:21.7
+Uh, so in, in the paid to script hash output, you commit to
+
+0:49:21.7 --> 0:49:22.8
+a redeem script.
+
+0:49:22.8 --> 0:49:25.8
+And that has to be shown then in the input script and
+
+0:49:25.8 --> 0:49:29.7
+usually requires signatures or other script arguments in
+
+0:49:29.7 --> 0:49:30.8
+order to make it pass.
+
+0:49:31.4 --> 0:49:35.5
+And, um, I, I'm still not 100% sure whether you only commit
+
+0:49:35.5 --> 0:49:40.1
+to the signature or the entire input script, but presumably
+
+0:49:40.1 --> 0:49:42.0
+the entire input script with CTV.
+
+0:49:42.0 --> 0:49:46.4
+Uh, and now I was like, how would you replace a paid to
+
+0:49:46.4 --> 0:49:47.7
+script hash?
+
+0:49:48.4 --> 0:49:48.9
+Sorry.
+
+0:49:48.9 --> 0:49:48.9
+Sorry.
+
+0:49:50.2 --> 0:49:51.5
+Now, now I was confused.
+
+0:49:51.5 --> 0:49:54.0
+How would you ever replace a paid to script hash output
+
+0:49:54.0 --> 0:49:56.1
+with a paid to public key hash output?
+
+0:49:56.1 --> 0:49:57.3
+That didn't make sense to me.
+
+0:49:57.3 --> 0:49:58.5
+And that's where you lost me.
+
+0:49:58.5 --> 0:50:01.2
+So, uh, we're talking about paid to script hash and bare
+
+0:50:01.2 --> 0:50:02.0
+outputs.
+
+0:50:02.9 --> 0:50:03.4
+Bare script.
+
+0:50:03.4 --> 0:50:03.8
+Yeah.
+
+0:50:04.3 --> 0:50:06.2
+Paid to script outputs, essentially.
+
+0:50:06.2 --> 0:50:06.4
+Yeah.
+
+0:50:07.3 --> 0:50:11.4
+Um, and the thing is, Robin, can you just say again, quick,
+
+0:50:11.4 --> 0:50:13.4
+what the data is in input B?
+
+0:50:13.4 --> 0:50:16.7
+I follow you with the, the clever thing that AJ Towns
+
+0:50:16.7 --> 0:50:20.1
+points out, but like, what is that data meant to verify?
+
+0:50:20.1 --> 0:50:22.0
+And bit VM again, input B.
+
+0:50:23.4 --> 0:50:26.7
+Um, yeah, well, very general.
+
+0:50:26.7 --> 0:50:30.6
+It's just, we want to make input a only spendable with
+
+0:50:30.6 --> 0:50:31.5
+input B.
+
+0:50:32.7 --> 0:50:36.4
+Um, that is like the high level primitive that we need in a
+
+0:50:36.4 --> 0:50:37.4
+couple of places.
+
+0:50:37.4 --> 0:50:37.9
+Yeah.
+
+0:50:37.9 --> 0:50:38.3
+Yeah.
+
+0:50:38.3 --> 0:50:38.6
+Usually.
+
+0:50:38.6 --> 0:50:39.3
+Yeah.
+
+0:50:39.3 --> 0:50:44.0
+You said you use the existence of input B as a marker for
+
+0:50:44.0 --> 0:50:46.8
+being in a specific state in the bit VM,
+
+0:50:46.8 --> 0:50:47.2
+right?
+
+0:50:47.2 --> 0:50:51.4
+So if the input doesn't exist, you can't use input A
+
+0:50:51.4 --> 0:50:53.8
+because input B has to be spent with it.
+
+0:50:54.3 --> 0:50:57.8
+And thus, uh, if you are not in that state, you simply
+
+0:50:57.8 --> 0:50:59.2
+cannot use input A.
+
+0:51:00.2 --> 0:51:05.1
+So then you could fraudulently say input B exists if input
+
+0:51:05.1 --> 0:51:08.3
+B's output script was not a P2SH script.
+
+0:51:08.3 --> 0:51:09.0
+Is that correct?
+
+0:51:10.5 --> 0:51:14.1
+Uh, yeah.
+
+0:51:14.1 --> 0:51:14.7
+Like kinda.
+
+0:51:14.9 --> 0:51:15.3
+Yeah.
+
+0:51:17.0 --> 0:51:20.6
+So the, the, the, uh, maybe just to make it a bit more
+
+0:51:20.6 --> 0:51:23.5
+concrete, but we want that, uh, like input A would be, um,
+
+0:51:23.5 --> 0:51:25.9
+the deposit, the money that is actually in the bridge.
+
+0:51:26.3 --> 0:51:28.8
+And input B would be some state that represents, yeah, you
+
+0:51:28.8 --> 0:51:30.7
+are actually allowed to take the money out of the bridge
+
+0:51:30.7 --> 0:51:31.1
+right now.
+
+0:51:32.2 --> 0:51:36.4
+So you can execute this withdrawal transaction only if
+
+0:51:36.4 --> 0:51:39.8
+input B exists, which represents you are allowed to take it
+
+0:51:39.8 --> 0:51:39.8
+.
+
+0:51:40.6 --> 0:51:44.0
+And, um, now, I have, now the, the, the thing is, um, we
+
+0:51:44.0 --> 0:51:49.9
+cannot really commit to the transaction ID of input B.
+
+0:51:51.2 --> 0:51:53.7
+We can only indirectly commit to it by committing to a
+
+0:51:53.7 --> 0:51:55.1
+signature to it.
+
+0:51:55.7 --> 0:51:58.9
+However, we cannot really enforce that the signature is
+
+0:51:58.9 --> 0:52:01.4
+interpreted as a signature.
+
+0:52:01.4 --> 0:52:05.0
+We, we thought we can enforce that, but it's not the case
+
+0:52:05.0 --> 0:52:08.1
+because you can just replace the, the pay to script hash
+
+0:52:08.1 --> 0:52:11.0
+input, which certainly would, uh, interpret it as a
+
+0:52:11.0 --> 0:52:11.4
+signature.
+
+0:52:12.6 --> 0:52:15.7
+And you replace that with a, um, um, bear script input,
+
+0:52:15.7 --> 0:52:18.6
+which can interpret it as it wants.
+
+0:52:18.6 --> 0:52:21.0
+Now it can just interpret it as arbitrary data and then it
+
+0:52:21.0 --> 0:52:23.0
+can just drop it and it doesn't have to use it as a
+
+0:52:23.0 --> 0:52:23.8
+signature.
+
+0:52:24.5 --> 0:52:28.2
+And, um, that totally bypasses the entire hack.
+
+0:52:28.2 --> 0:52:31.8
+So input B becomes more or less arbitrary as long as it is
+
+0:52:31.8 --> 0:52:33.1
+a legacy script.
+
+0:52:33.1 --> 0:52:34.2
+Okay.
+
+0:52:34.2 --> 0:52:35.4
+That clarifies it for me.
+
+0:52:35.4 --> 0:52:35.9
+Thank Robin.
+
+0:52:35.9 --> 0:52:36.4
+Yeah.
+
+0:52:37.7 --> 0:52:42.2
+And, um, now the next hack, how to fix it.
+
+0:52:42.2 --> 0:52:47.1
+That's again, Jeremy's magic is that we can kind of fix it
+
+0:52:47.1 --> 0:52:52.4
+by, um, using legacy script for input B or like bear script
+
+0:52:52.4 --> 0:52:55.8
+for, for, uh, for input B.
+
+0:52:55.8 --> 0:53:01.6
+And, um, that is essentially possible because we can have,
+
+0:53:01.6 --> 0:53:03.8
+um, non-standard legacy.
+
+0:53:03.8 --> 0:53:05.7
+Legacy, let, let, let, let me call it legacy script.
+
+0:53:05.7 --> 0:53:07.5
+That's just the word that I'm using.
+
+0:53:07.5 --> 0:53:12.9
+Um, we can use non-standard legacy script and, um, in non-
+
+0:53:12.9 --> 0:53:15.5
+standard legacy script, we are not,
+
+0:53:15.5 --> 0:53:18.8
+uh, we can use, uh, non push up codes in the unlocking
+
+0:53:18.8 --> 0:53:19.5
+script.
+
+0:53:19.5 --> 0:53:19.5
+Yeah.
+
+0:53:19.5 --> 0:53:24.5
+Usually you can only provide just data in the unlocking
+
+0:53:24.5 --> 0:53:29.0
+script, but in legacy script, you can also have, um, opc
+
+0:53:29.0 --> 0:53:29.4
+odes.
+
+0:53:29.4 --> 0:53:32.3
+You can have like check sick, for example, which is kind of
+
+0:53:32.3 --> 0:53:32.9
+weird.
+
+0:53:32.9 --> 0:53:35.0
+Usually you don't want that in the, in the unlocking script
+
+0:53:35.0 --> 0:53:35.2
+.
+
+0:53:35.2 --> 0:53:36.3
+It's kind of absurd.
+
+0:53:36.3 --> 0:53:39.5
+Uh, it's, it usually doesn't make any sense to have any
+
+0:53:39.5 --> 0:53:43.4
+other opcode than like signatures, uh, yeah, signature data
+
+0:53:43.4 --> 0:53:45.5
+pushes and stuff like that in the, in the unlocking script.
+
+0:53:46.4 --> 0:53:50.0
+But, um, it is allowed in legacy script in non-standard
+
+0:53:50.0 --> 0:53:51.4
+legacy script.
+
+0:53:52.0 --> 0:53:55.2
+And that means, um, it would always be a signature check,
+
+0:53:55.2 --> 0:53:59.0
+no matter what kind of input you, you feed into it, it
+
+0:53:59.0 --> 0:54:00.8
+would always be a signature check.
+
+0:54:00.8 --> 0:54:04.2
+And that means the signature has to be validated.
+
+0:54:04.2 --> 0:54:07.8
+And, and, and that re-enables our hack essentially.
+
+0:54:09.0 --> 0:54:14.2
+So just, just, uh, try to, to follow, um, you are
+
+0:54:14.2 --> 0:54:19.4
+committing to a specific input script with the, uh, actual
+
+0:54:19.4 --> 0:54:20.0
+withdrawal.
+
+0:54:20.7 --> 0:54:24.0
+And, uh, usually the input script can of course be provided
+
+0:54:24.0 --> 0:54:26.1
+arbitrarily by the spender.
+
+0:54:26.1 --> 0:54:28.3
+It just has to fulfill the output script.
+
+0:54:29.0 --> 0:54:32.2
+And then you wouldn't be able to rely that they actually
+
+0:54:32.2 --> 0:54:33.7
+end up using an object.
+
+0:54:33.7 --> 0:54:35.2
+SIG in the input script.
+
+0:54:35.7 --> 0:54:39.7
+But since the other output actually commits to a specific
+
+0:54:39.7 --> 0:54:45.6
+input script, you can, um, expect this specific input
+
+0:54:45.6 --> 0:54:48.2
+script to be used in the other input.
+
+0:54:48.2 --> 0:54:52.8
+And therefore it will be forced to be an object SIG in
+
+0:54:52.8 --> 0:54:53.8
+there.
+
+0:54:53.8 --> 0:54:55.8
+Is it, is that roughly in, okay.
+
+0:54:55.8 --> 0:54:56.4
+Yeah.
+
+0:54:56.4 --> 0:54:56.4
+Yeah.
+
+0:54:56.4 --> 0:54:56.4
+Yeah.
+
+0:54:56.4 --> 0:55:01.4
+You essentially commit to that object SIG op code in CTV
+
+0:55:01.4 --> 0:55:03.4
+now in the CTV hash.
+
+0:55:04.8 --> 0:55:07.4
+Uh, there's of course, um, we've, we've been trying for a
+
+0:55:07.4 --> 0:55:10.9
+decade to get rid of bare scripts, but, um, it's
+
+0:55:10.9 --> 0:55:14.7
+interesting that that ends up being the solution here.
+
+0:55:14.7 --> 0:55:14.8
+Okay.
+
+0:55:15.9 --> 0:55:16.2
+Okay.
+
+0:55:16.2 --> 0:55:16.3
+Okay.
+
+0:55:16.3 --> 0:55:19.6
+We would get, if we would get rid of bare script, uh, of
+
+0:55:19.6 --> 0:55:22.5
+bare script, then you would solve the other issue.
+
+0:55:22.5 --> 0:55:25.4
+Then we could use pay to script hash again, because in a
+
+0:55:25.4 --> 0:55:28.8
+packet with anything else other than bare script.
+
+0:55:29.2 --> 0:55:32.4
+That is an interesting proposal that would of course be
+
+0:55:32.4 --> 0:55:36.6
+confiscatory, which, uh, would get a whole nother crowd up
+
+0:55:36.6 --> 0:55:39.0
+in arms and raising pitchforks.
+
+0:55:40.8 --> 0:55:44.6
+It's, it seems like this would be relatively easy to fix
+
+0:55:44.6 --> 0:55:47.5
+just via a number of different methods.
+
+0:55:47.8 --> 0:55:50.6
+If you could like extend Bitcoin script to be able to make
+
+0:55:50.6 --> 0:55:53.8
+just more assertions about the inputs to the transaction.
+
+0:55:53.8 --> 0:55:57.4
+So yeah, maybe we should just replace Bitcoin script.
+
+0:55:59.0 --> 0:55:59.3
+Yeah.
+
+0:55:59.3 --> 0:56:00.9
+That's what Anthony Tan says all the time.
+
+0:56:02.9 --> 0:56:03.6
+Uh, all right.
+
+0:56:03.6 --> 0:56:03.9
+All right.
+
+0:56:03.9 --> 0:56:03.9
+All right.
+
+0:56:03.9 --> 0:56:06.4
+I think we really got into the details here.
+
+0:56:06.4 --> 0:56:10.5
+Um, can we maybe, uh, dive or.
+
+0:56:10.8 --> 0:56:15.0
+Undive a little bit and track back to towards the surface.
+
+0:56:15.6 --> 0:56:21.7
+Um, I think we were, you were explaining what BitVM is and
+
+0:56:21.7 --> 0:56:28.8
+then, uh, by Chris and, uh, yeah, I, I'm not entirely sure
+
+0:56:28.8 --> 0:56:29.5
+how we got here.
+
+0:56:30.7 --> 0:56:33.1
+Uh, I don't know, but, um, like the other thing that I
+
+0:56:33.1 --> 0:56:35.2
+haven't mentioned yet is like check stick from stack.
+
+0:56:35.7 --> 0:56:39.0
+Um, and check from stack makes bit VM, uh, way more
+
+0:56:39.0 --> 0:56:42.2
+efficient in general because, um, currently we're using
+
+0:56:42.2 --> 0:56:45.3
+these lamp port signatures, um, to introduce state into
+
+0:56:45.3 --> 0:56:45.9
+Bitcoin script.
+
+0:56:46.5 --> 0:56:49.8
+Essentially they work such that party A signs some value
+
+0:56:49.8 --> 0:56:51.0
+using lamp port signatures.
+
+0:56:51.0 --> 0:56:53.8
+And then party B can observe the signature in the
+
+0:56:53.8 --> 0:56:58.0
+blockchain and, uh, use it in, in, in their script to set a
+
+0:56:58.0 --> 0:57:00.7
+particular value to exactly the value that party A signed.
+
+0:57:01.8 --> 0:57:03.2
+And, um, lamp port signatures.
+
+0:57:04.0 --> 0:57:04.4
+Sorry.
+
+0:57:04.4 --> 0:57:05.8
+You're post quantum already.
+
+0:57:06.9 --> 0:57:07.1
+Yeah.
+
+0:57:07.1 --> 0:57:07.2
+Yeah.
+
+0:57:07.2 --> 0:57:07.4
+Yeah.
+
+0:57:07.4 --> 0:57:07.4
+Yeah.
+
+0:57:07.4 --> 0:57:08.7
+Big VM is post quantum.
+
+0:57:13.4 --> 0:57:14.3
+Actually, it's not at all.
+
+0:57:14.3 --> 0:57:16.8
+Not really, but okay.
+
+0:57:16.8 --> 0:57:20.2
+Um, and you can just break them, right?
+
+0:57:20.2 --> 0:57:20.6
+Yeah.
+
+0:57:20.6 --> 0:57:22.4
+You can just spend it with a key path.
+
+0:57:23.0 --> 0:57:25.2
+Um, okay.
+
+0:57:25.2 --> 0:57:26.3
+So, so, so right.
+
+0:57:26.3 --> 0:57:28.9
+It's just compressed a lot, uh, by using check stick from
+
+0:57:28.9 --> 0:57:29.4
+stack.
+
+0:57:29.4 --> 0:57:31.0
+Like you'd get a factor of 10 roughly.
+
+0:57:31.6 --> 0:57:34.7
+Um, you would get more, but, um, we can only sign 32 bit
+
+0:57:34.7 --> 0:57:35.4
+values.
+
+0:57:35.4 --> 0:57:39.4
+Um, or like check stick from stack allows to sign arbitrary
+
+0:57:39.4 --> 0:57:42.1
+values, 32 bytes or whatever you want.
+
+0:57:42.1 --> 0:57:45.3
+But, uh, since we want to work on these, uh, messages, uh,
+
+0:57:45.3 --> 0:57:47.4
+we want to use them in arithmetic opcodes.
+
+0:57:47.4 --> 0:57:50.4
+We are restricted to 32 bit, um, messages.
+
+0:57:50.7 --> 0:57:54.0
+So that's why we only get like a roughly 10 X improve.
+
+0:57:54.6 --> 0:57:56.9
+So it sounds like you're going to write another blog post
+
+0:57:56.9 --> 0:57:57.7
+next week.
+
+0:57:57.7 --> 0:58:01.8
+How 64 byte, uh, bit arithmetic would also be beneficial to
+
+0:58:01.8 --> 0:58:02.3
+bit.
+
+0:58:02.3 --> 0:58:02.5
+Yeah.
+
+0:58:04.1 --> 0:58:05.8
+It would certainly be beneficial.
+
+0:58:05.8 --> 0:58:06.2
+Yeah.
+
+0:58:06.2 --> 0:58:07.9
+In particular with check stick from stack.
+
+0:58:08.5 --> 0:58:08.9
+All right.
+
+0:58:08.9 --> 0:58:17.1
+So, um, maybe, uh, going a little more overview here.
+
+0:58:17.1 --> 0:58:20.8
+So, uh, Bram needs up cat definitely.
+
+0:58:20.8 --> 0:58:25.3
+And would also love object stick from stack in order to be
+
+0:58:25.3 --> 0:58:27.6
+able to play poker on the Bitcoin blockchain.
+
+0:58:28.1 --> 0:58:30.5
+And BitVM would love Ops DTV.
+
+0:58:31.0 --> 0:58:32.4
+You can defend yourself in a sec.
+
+0:58:33.7 --> 0:58:34.6
+Just give me a sec.
+
+0:58:37.0 --> 0:58:37.3
+Jeez.
+
+0:58:39.3 --> 0:58:42.2
+Uh, and, uh, BitVM would benefit also from all the things
+
+0:58:42.2 --> 0:58:45.7
+we've discussed, uh, up CTV, up tech stick from stack, uh,
+
+0:58:45.7 --> 0:58:47.9
+64, uh, bit arithmetic.
+
+0:58:48.6 --> 0:58:52.4
+Uh, generally the, the thing is just a script is so limited
+
+0:58:52.4 --> 0:58:56.2
+right now that, uh, if you're trying to do anything more
+
+0:58:56.2 --> 0:59:00.8
+abstract, uh, it, it tends to really blow the opcodes up.
+
+0:59:00.8 --> 0:59:04.2
+Uh, uh, sorry, Bram, what were you gonna say?
+
+0:59:04.2 --> 0:59:04.4
+Yeah.
+
+0:59:04.4 --> 0:59:07.8
+I'm advocating for a, a slightly dumbed down thing actually
+
+0:59:07.8 --> 0:59:12.3
+, cause you don't need full blown, um, uh, up cat and like
+
+0:59:12.3 --> 0:59:17.4
+up CTV might be just a little bit off for, for, for what I
+
+0:59:17.4 --> 0:59:18.2
+'m proposing to it.
+
+0:59:18.2 --> 0:59:19.1
+Right.
+
+0:59:19.1 --> 0:59:22.0
+Um, yeah.
+
+0:59:22.4 --> 0:59:27.2
+So, uh, Robin explained the benefits for, for BitVM and Bit
+
+0:59:27.2 --> 0:59:31.7
+VM itself would of course allow all sorts of layer two
+
+0:59:31.7 --> 0:59:36.6
+construction site chains, um, rollups and so forth.
+
+0:59:37.2 --> 0:59:42.3
+Um, Mike, did you have more to, to tie this all together?
+
+0:59:43.1 --> 0:59:45.6
+Yeah, no, I think you, you did a good job summarizing.
+
+0:59:45.6 --> 0:59:51.7
+It sounds like there is this script sig hack that, that
+
+0:59:51.7 --> 0:59:57.8
+Jeremy informed Robin about that CTV could be used to, uh,
+
+0:59:57.8 --> 0:59:59.8
+benefit BitVM.
+
+0:59:59.8 --> 1:00:04.8
+But AJ countered pointing out downsides to that approach,
+
+1:00:04.8 --> 1:00:09.5
+but then Jeremy came back in with another way to, uh,
+
+1:00:09.5 --> 1:00:12.4
+remedy that downside.
+
+1:00:12.8 --> 1:00:16.6
+And so there are benefits that remain in that approach.
+
+1:00:16.8 --> 1:00:20.0
+And, and then Robin got into some of the concrete
+
+1:00:20.0 --> 1:00:23.7
+improvements also that check sig from stack brings to BitVM
+
+1:00:23.7 --> 1:00:27.8
+as well, which are outside, I guess, of that, that hack and
+
+1:00:27.8 --> 1:00:31.5
+, uh, or that script sig hack and that concern that benefits
+
+1:00:31.5 --> 1:00:32.5
+remain.
+
+1:00:33.1 --> 1:00:35.8
+Actually, uh, I do have a followup question for Robin.
+
+1:00:35.8 --> 1:00:39.8
+So bare script, of course, would mean that the transactions
+
+1:00:39.8 --> 1:00:42.6
+are non-standard at that point, right?
+
+1:00:43.1 --> 1:00:46.9
+So, um, would you propose that one specific construction
+
+1:00:46.9 --> 1:00:50.5
+would become standard or have you thought about how that
+
+1:00:50.5 --> 1:00:54.2
+would be eventually used on the network or is that too far
+
+1:00:54.2 --> 1:00:55.0
+away yet?
+
+1:00:56.4 --> 1:01:00.2
+Um, yeah, like we, we, we rely in a couple of ways on, uh,
+
+1:01:00.2 --> 1:01:03.0
+non-standard transactions.
+
+1:01:03.0 --> 1:01:06.2
+So, uh, that requirement isn't that bad in particular for
+
+1:01:06.2 --> 1:01:07.6
+these two transactions.
+
+1:01:07.6 --> 1:01:10.9
+Uh, it's the case that they are not really time critical.
+
+1:01:11.5 --> 1:01:14.7
+So if it would take a very long time to get them in, uh, it
+
+1:01:14.7 --> 1:01:16.1
+'s, it's still fine.
+
+1:01:16.4 --> 1:01:19.6
+So you can go to slip stream or whatever, even though they
+
+1:01:19.6 --> 1:01:21.7
+only have 5% hashing power.
+
+1:01:22.8 --> 1:01:25.3
+Um, so yeah, but of course it's, it's not nice that they're
+
+1:01:25.3 --> 1:01:26.5
+non-standard.
+
+1:01:26.5 --> 1:01:29.8
+Um, we, we try to work around the non-standardness as much
+
+1:01:29.8 --> 1:01:32.9
+as possible, but in that case, it seems impossible.
+
+1:01:32.9 --> 1:01:36.3
+So if I, if I could propose a fork, uh, if I could propose,
+
+1:01:36.3 --> 1:01:40.0
+propose a change, then, uh, rather make best good, deprec
+
+1:01:40.0 --> 1:01:40.7
+ated.
+
+1:01:40.7 --> 1:01:41.7
+Okay.
+
+1:01:41.7 --> 1:01:42.7
+Okay.
+
+1:01:42.7 --> 1:01:48.0
+So wait, could you, could you, uh, say that again?
+
+1:01:48.0 --> 1:01:52.4
+If you had the choice between op CTV and op check safe from
+
+1:01:52.4 --> 1:01:58.0
+stack or making bare sick, uh, bare script outputs, non, uh
+
+1:01:58.0 --> 1:02:02.2
+, invalid, you'd prefer making bare script invalid?
+
+1:02:02.6 --> 1:02:04.6
+Oh, that wouldn't be an either or choice for me.
+
+1:02:04.6 --> 1:02:08.3
+Uh, like CTV, uh, like certainly I would choose CTV, but
+
+1:02:08.3 --> 1:02:11.3
+the bare script thing is completely irrelevant for us
+
+1:02:11.3 --> 1:02:12.0
+without CTV.
+
+1:02:12.0 --> 1:02:13.0
+Okay.
+
+1:02:13.0 --> 1:02:17.2
+So, so basically, um, you'd like all three of them make
+
+1:02:17.2 --> 1:02:19.0
+bare scripts invalid or.
+
+1:02:19.0 --> 1:02:20.0
+Yeah.
+
+1:02:20.0 --> 1:02:23.1
+Well, I think it would be quite contentious because, uh,
+
+1:02:23.1 --> 1:02:26.6
+like, I think what, what you could argue for is that you,
+
+1:02:26.6 --> 1:02:31.0
+um, disallow to spend to a bare script, but spending from
+
+1:02:31.0 --> 1:02:33.0
+is confiscating money.
+
+1:02:33.0 --> 1:02:34.0
+Right.
+
+1:02:34.0 --> 1:02:34.0
+And then people will go mad.
+
+1:02:34.0 --> 1:02:39.5
+Well, there is this theoretic, um, problem that someone
+
+1:02:39.5 --> 1:02:43.8
+could have a pre-signed transaction that spends to a bare S
+
+1:02:43.8 --> 1:02:44.0
+IG.
+
+1:02:44.0 --> 1:02:48.4
+Uh, but yeah, I, I, I, I, I'm, I'm more with the people
+
+1:02:48.4 --> 1:02:52.8
+that say, um, making pre-signed transactions that are set
+
+1:02:52.8 --> 1:02:57.6
+more than one year into the future seems just very, um,
+
+1:02:57.6 --> 1:02:59.0
+unreliable.
+
+1:02:59.0 --> 1:03:01.8
+And I don't think that people actually entrusted huge
+
+1:03:01.8 --> 1:03:04.0
+amounts of money to that sort of script.
+
+1:03:04.0 --> 1:03:06.0
+Hopefully not.
+
+1:03:06.0 --> 1:03:07.0
+Hopefully not.
+
+1:03:07.0 --> 1:03:08.0
+All right.
+
+1:03:08.0 --> 1:03:11.6
+It sounds like, uh, we, we, uh, covered our changing
+
+1:03:11.6 --> 1:03:15.0
+consensus, um, section pretty well this time.
+
+1:03:15.0 --> 1:03:19.2
+Uh, did anyone have any calls to action or anything to add
+
+1:03:19.2 --> 1:03:20.0
+to this?
+
+1:03:20.0 --> 1:03:21.0
+Yeah.
+
+1:03:21.0 --> 1:03:23.0
+Activate CTV and check-seek from stack.
+
+1:03:23.0 --> 1:03:24.0
+It's time.
+
+1:03:24.0 --> 1:03:26.0
+Stop talking about up return.
+
+1:03:26.0 --> 1:03:29.4
+Stop talking about SUDs versus, uh, bitcoins or SUDs versus
+
+1:03:29.4 --> 1:03:30.0
+bids.
+
+1:03:30.0 --> 1:03:33.0
+Uh, let's talk about covenants.
+
+1:03:33.0 --> 1:03:34.0
+Okay.
+
+1:03:34.0 --> 1:03:39.0
+I, I, I absolutely agree about stop talking about up return
+
+1:03:39.0 --> 1:03:41.0
+and all the other things.
+
+1:03:41.0 --> 1:03:42.0
+Yeah.
+
+1:03:42.0 --> 1:03:43.0
+I think they would be more productive.
+
+1:03:43.0 --> 1:03:44.0
+Yeah.
+
+1:03:44.0 --> 1:03:47.4
+Uh, I, I'm not so sure about up CTV because I think it
+
+1:03:47.4 --> 1:03:50.0
+might not do exactly the right thing.
+
+1:03:50.0 --> 1:03:52.0
+I think it might be just a little bit off.
+
+1:03:52.0 --> 1:03:56.1
+That gets, we can do another round of bike shedding for two
+
+1:03:56.1 --> 1:03:57.0
+or three years.
+
+1:03:57.0 --> 1:03:59.0
+Just activate CTV now.
+
+1:03:59.0 --> 1:04:02.0
+And, uh, most people will be kinda happy.
+
+1:04:02.0 --> 1:04:04.7
+I wouldn't be like super happy, but it's like way better
+
+1:04:04.7 --> 1:04:06.0
+than what we have so far.
+
+1:04:06.0 --> 1:04:10.6
+So it's, it would be cool, but of course we can also argue
+
+1:04:10.6 --> 1:04:12.0
+about, uh, activating TX session
+
+1:04:12.0 --> 1:04:14.0
+instead, but I think that would take another two years.
+
+1:04:14.0 --> 1:04:18.3
+It's possible that like Jeremy or someone could like get,
+
+1:04:18.3 --> 1:04:20.0
+go deep in the weeds of exactly what
+
+1:04:20.0 --> 1:04:23.2
+op CTV does today and point out to me that there's some
+
+1:04:23.2 --> 1:04:25.0
+hack for doing exactly what I'm wanting,
+
+1:04:25.0 --> 1:04:27.5
+what I'm wanting, but I'm not, I really don't know about
+
+1:04:27.5 --> 1:04:28.0
+that.
+
+1:04:28.0 --> 1:04:29.0
+While I have you both here.
+
+1:04:29.0 --> 1:04:30.0
+I'm convinced.
+
+1:04:30.0 --> 1:04:36.1
+Have you, either of you looked at check contract verify, uh
+
+1:04:36.1 --> 1:04:39.0
+, previously known as Matt M-A-T-T.
+
+1:04:39.0 --> 1:04:45.5
+Well, um, because op vault has been mentioned a few times
+
+1:04:45.5 --> 1:04:48.0
+and maybe I can pull it up very briefly,
+
+1:04:48.0 --> 1:04:53.0
+Mike, but, uh, we do have a BIPs update, uh, at the bottom,
+
+1:04:53.0 --> 1:04:57.0
+which, uh, BIPs 1848.
+
+1:04:57.0 --> 1:05:03.4
+And, um, it actually moves up vault, uh, BIP 345 to
+
+1:05:03.4 --> 1:05:05.0
+withdrawn.
+
+1:05:05.0 --> 1:05:09.2
+And the argument of the up vault authors here is that up
+
+1:05:09.2 --> 1:05:12.0
+check contract verify a new BIP that
+
+1:05:12.0 --> 1:05:16.1
+just got merged, uh, does almost all the things up vault
+
+1:05:16.1 --> 1:05:18.0
+does and does it better.
+
+1:05:18.0 --> 1:05:22.2
+Uh, so they, they throw their support to up check contract
+
+1:05:22.2 --> 1:05:23.0
+verify.
+
+1:05:23.0 --> 1:05:25.5
+So if you haven't looked at it yet, maybe that one would be
+
+1:05:25.5 --> 1:05:27.0
+interesting to you as well.
+
+1:05:27.0 --> 1:05:30.2
+Oh, I should probably also emphasize that for the tricks I
+
+1:05:30.2 --> 1:05:32.0
+'m talking about, it does turn
+
+1:05:32.0 --> 1:05:35.4
+out that this, like the bytes of this script are in reverse
+
+1:05:35.4 --> 1:05:37.0
+order thing and being able to
+
+1:05:37.0 --> 1:05:40.0
+like reverse the bytes in a script so that you can cat it
+
+1:05:40.0 --> 1:05:42.0
+or hash it properly is important
+
+1:05:42.0 --> 1:05:43.0
+for that.
+
+1:05:43.0 --> 1:05:46.4
+I know that sounds really weird, but that's actually does
+
+1:05:46.4 --> 1:05:48.0
+something meaningful.
+
+1:05:48.0 --> 1:05:51.0
+Robin, did you have any thoughts on CCV?
+
+1:05:51.0 --> 1:05:54.0
+Um, yeah, I think it's a cool proposal.
+
+1:05:54.0 --> 1:05:56.0
+Um, I actually cited it in the BitVM white paper.
+
+1:05:56.0 --> 1:05:59.0
+It's was kind of like an inspiration for, for, for BitVM.
+
+1:05:59.0 --> 1:06:03.2
+Um, yeah, I think that would make everything way easier, of
+
+1:06:03.2 --> 1:06:04.0
+course.
+
+1:06:04.0 --> 1:06:06.0
+Um, then we could get totally rid of BitVM.
+
+1:06:06.0 --> 1:06:08.9
+BitVM is just a clunky workaround to enable things that
+
+1:06:08.9 --> 1:06:12.0
+should actually be activated by proper soft
+
+1:06:12.0 --> 1:06:13.0
+soft forks.
+
+1:06:13.0 --> 1:06:17.2
+And, uh, so I would be happy if I would have not to write
+
+1:06:17.2 --> 1:06:19.0
+like crazy scripts anymore, like
+
+1:06:19.0 --> 1:06:21.0
+70,000 of codes for a modif.
+
+1:06:21.0 --> 1:06:25.8
+So between the CTV and check sick from stack, you actually
+
+1:06:25.8 --> 1:06:27.0
+want check contract verify.
+
+1:06:27.0 --> 1:06:28.0
+Yeah.
+
+1:06:28.0 --> 1:06:33.0
+I mean, there are always like two dimensions, right?
+
+1:06:33.0 --> 1:06:37.2
+There is on the one hand, the dimension of how much does it
+
+1:06:37.2 --> 1:06:39.0
+enable in practice, like the technical
+
+1:06:39.0 --> 1:06:40.0
+dimension essentially.
+
+1:06:40.0 --> 1:06:42.0
+And on the other hand, there's the political dimension.
+
+1:06:42.0 --> 1:06:44.9
+And I feel like the political dimension or like, it's, it's
+
+1:06:44.9 --> 1:06:46.0
+just way more likely that
+
+1:06:46.0 --> 1:06:50.0
+we can get CTV than, uh, check contract verify.
+
+1:06:50.0 --> 1:06:54.0
+I think we need a lot of bike shedding first to, to, to,
+
+1:06:54.0 --> 1:06:54.0
+cause.
+
+1:06:54.0 --> 1:06:59.4
+It is of course way younger and not as, uh, well, there,
+
+1:06:59.4 --> 1:07:01.0
+there's a few little things that
+
+1:07:01.0 --> 1:07:03.0
+need to be fleshed out still.
+
+1:07:03.0 --> 1:07:06.4
+And, uh, I think nobody's really heard about it yet and so
+
+1:07:06.4 --> 1:07:07.0
+forth.
+
+1:07:07.0 --> 1:07:08.0
+Yeah.
+
+1:07:08.0 --> 1:07:09.0
+Okay.
+
+1:07:09.0 --> 1:07:10.0
+All right.
+
+1:07:10.0 --> 1:07:13.9
+Maybe, maybe we can move on to the, uh, releases and
+
+1:07:13.9 --> 1:07:16.0
+release candidate section.
+
+1:07:16.0 --> 1:07:17.0
+Mike.
+
+1:07:17.0 --> 1:07:18.0
+Yeah.
+
+1:07:18.0 --> 1:07:19.0
+Yeah.
+
+1:07:19.0 --> 1:07:20.0
+That sounds good.
+
+1:07:20.0 --> 1:07:21.0
+Yeah.
+
+1:07:21.0 --> 1:07:22.0
+Thanks for joining us, Robin.
+
+1:07:22.0 --> 1:07:23.0
+Thanks for joining us, Bram.
+
+1:07:23.0 --> 1:07:24.0
+Thanks for having me.
+
+1:07:24.0 --> 1:07:25.0
+Bye.
+
+1:07:25.0 --> 1:07:26.0
+Bye.
+
+1:07:26.0 --> 1:07:28.0
+Releases and release candidates.
+
+1:07:28.0 --> 1:07:32.0
+We have L and D 0.19.0 beta RC four.
+
+1:07:32.0 --> 1:07:35.6
+And I actually saw this morning that as of a couple of days
+
+1:07:35.6 --> 1:07:38.0
+ago, there's L and D 0.19.0 beta
+
+1:07:38.0 --> 1:07:39.0
+RC five.
+
+1:07:39.0 --> 1:07:43.5
+From what I can tell the Delta between those two RCs look
+
+1:07:43.5 --> 1:07:45.0
+to me like just an update in the
+
+1:07:45.0 --> 1:07:47.0
+release notes, but.
+
+1:07:47.0 --> 1:07:49.6
+Uh, the update, uh, in the release notes is a breaking
+
+1:07:49.6 --> 1:07:50.0
+change.
+
+1:07:50.0 --> 1:07:54.3
+Noting that the L and CLI list channels and L and CLI close
+
+1:07:54.3 --> 1:07:56.0
+channels commands, the output
+
+1:07:56.0 --> 1:07:57.0
+from those has changed.
+
+1:07:57.0 --> 1:08:01.6
+They renamed, uh, the channel Chan underscore ID field,
+
+1:08:01.6 --> 1:08:04.0
+which was actually this short channel
+
+1:08:04.0 --> 1:08:07.0
+identifier to SC ID.
+
+1:08:07.0 --> 1:08:11.1
+So if you're using L and D and you're parsing output,
+
+1:08:11.1 --> 1:08:15.0
+looking for Chan ID, you might want
+
+1:08:15.0 --> 1:08:17.0
+to take a look at that as it's a breaking change.
+
+1:08:17.0 --> 1:08:20.0
+And for summary of the rest of that release, check back to
+
+1:08:20.0 --> 1:08:22.0
+podcast three 49, where we went
+
+1:08:22.0 --> 1:08:24.0
+through that verbally.
+
+1:08:24.0 --> 1:08:27.0
+Notable code and documentation changes.
+
+1:08:27.0 --> 1:08:33.0
+Bitcoin core 32,155, which is a PR titled minor.
+
+1:08:33.0 --> 1:08:36.0
+Time lock the coin base to the mind blocks height.
+
+1:08:36.0 --> 1:08:37.0
+Merch.
+
+1:08:37.0 --> 1:08:39.1
+Why do we want to time lock the coin base transaction to
+
+1:08:39.1 --> 1:08:40.0
+the block height?
+
+1:08:40.0 --> 1:08:44.1
+I have not looked too deeply into this pull request, but it
+
+1:08:44.1 --> 1:08:47.0
+seems obvious that this is related
+
+1:08:47.0 --> 1:08:52.0
+to the consensus cleanup proposal, uh, as it introduces the
+
+1:08:52.0 --> 1:08:55.0
+semantics required by the consensus cleanup
+
+1:08:55.0 --> 1:08:56.0
+into Bitcoin core now.
+
+1:08:56.0 --> 1:09:00.2
+So if you were to build a block with a Bitcoin core, which
+
+1:09:00.2 --> 1:09:02.0
+doesn't really work.
+
+1:09:02.0 --> 1:09:05.5
+It doesn't really happen because you'd be CPU mining and it
+
+1:09:05.5 --> 1:09:07.0
+doesn't really give you a block
+
+1:09:07.0 --> 1:09:09.0
+on the main chain.
+
+1:09:09.0 --> 1:09:13.4
+And now the format of the coin base transaction would be,
+
+1:09:13.4 --> 1:09:17.0
+uh, correct regarding the consensus
+
+1:09:17.0 --> 1:09:18.0
+cleanup.
+
+1:09:18.0 --> 1:09:20.6
+This is of course permitted already because it's a soft
+
+1:09:20.6 --> 1:09:21.0
+fork.
+
+1:09:21.0 --> 1:09:27.1
+So it's just sort of a, I read it as a demonstration of how
+
+1:09:27.1 --> 1:09:30.0
+coin base transaction should be shaped
+
+1:09:30.0 --> 1:09:33.5
+with the consensus cleanup, hopefully coming up sometime in
+
+1:09:33.5 --> 1:09:36.0
+the next decades.
+
+1:09:36.0 --> 1:09:37.0
+Okay.
+
+1:09:37.0 --> 1:09:38.0
+Perfect.
+
+1:09:38.0 --> 1:09:43.1
+Bitcoin core 28,000, 7, 10 PR titled remove the legacy
+
+1:09:43.1 --> 1:09:45.0
+wallet and BDB dependency.
+
+1:09:45.0 --> 1:09:49.6
+This PR is the final step of the legacy wallet and Berkeley
+
+1:09:49.6 --> 1:09:51.0
+database removal project.
+
+1:09:51.0 --> 1:09:55.5
+Tracking issue 20,000, 160 for those following along at
+
+1:09:55.5 --> 1:09:56.0
+home.
+
+1:09:56.0 --> 1:10:01.0
+The, that project began in 2020 with two related goals.
+
+1:10:01.0 --> 1:10:04.4
+First phasing out the legacy wallet type in favor of
+
+1:10:04.4 --> 1:10:06.0
+descriptor wallets.
+
+1:10:06.0 --> 1:10:09.8
+And along with that, but slightly tangential, uh, is the
+
+1:10:09.8 --> 1:10:13.0
+second goal, which is to remove the Berkeley database
+
+1:10:13.0 --> 1:10:17.0
+wallet storage format in favor of SQL light.
+
+1:10:17.0 --> 1:10:21.2
+The project has had dozens of commits over these last five
+
+1:10:21.2 --> 1:10:22.0
+years.
+
+1:10:22.0 --> 1:10:27.3
+And this particular PR removes a bunch of the legacy wallet
+
+1:10:27.3 --> 1:10:31.0
+, RPCs documentation around them and tests around them.
+
+1:10:32.0 --> 1:10:37.0
+And so right now only a bare minimum of the legacy wallet
+
+1:10:37.0 --> 1:10:39.0
+code remains in the Bitcoin core project.
+
+1:10:39.0 --> 1:10:42.4
+And that is in order to perform wallet migrations from a
+
+1:10:42.4 --> 1:10:46.0
+potentially old legacy wallet that someone might have to
+
+1:10:46.0 --> 1:10:46.0
+the new version.
+
+1:10:46.0 --> 1:10:48.0
+To the new version in the future.
+
+1:10:48.0 --> 1:10:53.1
+And the PR noted, the migration code will probably be
+
+1:10:53.1 --> 1:10:56.0
+around for a long time slash forever.
+
+1:10:56.0 --> 1:10:57.0
+Unquote.
+
+1:10:57.0 --> 1:10:58.0
+Merch.
+
+1:10:58.0 --> 1:11:00.0
+Yeah, hopefully forever.
+
+1:11:00.0 --> 1:11:04.0
+The point is, uh, Bitcoin core, uh, has the forever wallet.
+
+1:11:04.0 --> 1:11:09.2
+And if you have funds in a legacy wallet, uh, we wouldn't
+
+1:11:09.2 --> 1:11:15.0
+want you to need to try and dig up an ancient version of
+
+1:11:15.0 --> 1:11:15.0
+Bitcoin core
+
+1:11:15.0 --> 1:11:18.0
+Bitcoin core in order to be able to, to open your wallet.
+
+1:11:18.0 --> 1:11:24.0
+So, um, if I actually wrote a implementation of Berkeley DB
+
+1:11:24.0 --> 1:11:27.8
+, a read only implementation that only implements the things
+
+1:11:27.8 --> 1:11:32.7
+that we actually need in Bitcoin core, uh, that can read
+
+1:11:32.7 --> 1:11:37.0
+legacy wallets and transfer them into descriptor wallets.
+
+1:11:37.0 --> 1:11:44.1
+So, um, uh, you will also not be able to load legacy wall
+
+1:11:44.1 --> 1:11:50.0
+ets at all anymore, except to migrate them.
+
+1:11:50.0 --> 1:11:57.4
+So, um, we are now in the total only descriptor wallets
+
+1:11:57.4 --> 1:12:03.0
+territory with Bitcoin core releases.
+
+1:12:03.0 --> 1:12:07.2
+So, uh, you will only have descriptor wallets that are
+
+1:12:07.2 --> 1:12:12.0
+running on, uh, uh, in Bitcoin core wallet.
+
+1:12:12.0 --> 1:12:16.1
+Berkeley DB was a open source wallet until I think 2013 or
+
+1:12:16.1 --> 1:12:19.8
+so when it was, uh, purchased by Oracle and taken, uh,
+
+1:12:19.8 --> 1:12:22.0
+private, uh, closed source.
+
+1:12:22.0 --> 1:12:25.0
+So we have long wanted to get rid of that.
+
+1:12:25.0 --> 1:12:29.0
+It's been basically unmaintained for over 10 years.
+
+1:12:29.0 --> 1:12:35.1
+Uh, so being able to just have a read only implementation
+
+1:12:35.1 --> 1:12:39.0
+that we control ourselves, uh, clean set up nicely for us.
+
+1:12:39.0 --> 1:12:44.3
+And yeah, overall descriptor wallets just have a, um,
+
+1:12:44.3 --> 1:12:46.0
+better format.
+
+1:12:46.0 --> 1:12:51.0
+Uh, it uses SQ light under the hood instead of Berkeley DB.
+
+1:12:51.0 --> 1:12:55.6
+And it has the descriptor format, which is a better way of
+
+1:12:55.6 --> 1:13:00.1
+describing X pubs because you, you get all the information
+
+1:13:00.1 --> 1:13:01.0
+in one, uh, description.
+
+1:13:01.0 --> 1:13:05.0
+So overall, uh, this is all for the better.
+
+1:13:05.0 --> 1:13:08.1
+And I think it removed something like 12,000 lines of code
+
+1:13:08.1 --> 1:13:12.8
+from Bitcoin core, which, um, is, uh, Bitcoin core is, I
+
+1:13:12.8 --> 1:13:15.0
+think about 180,000 lines of code.
+
+1:13:15.0 --> 1:13:20.0
+Uh, 12,000 is a significant chunk of that.
+
+1:13:20.0 --> 1:13:23.7
+And yeah, it's a lot of this really, really old code that
+
+1:13:23.7 --> 1:13:27.0
+we're very happy not to have to look at anymore.
+
+1:13:27.0 --> 1:13:32.3
+Core lightning 8272 is a poor quest that removes DNS seeds
+
+1:13:32.3 --> 1:13:35.0
+for peer lookups as a fallback.
+
+1:13:35.0 --> 1:13:36.0
+This.
+
+1:13:36.0 --> 1:13:39.6
+So, uh, in core lightning that one of the commits in this
+
+1:13:39.6 --> 1:13:44.0
+PR notes that quote, DNS seeds have been down slash offline
+
+1:13:44.0 --> 1:13:45.0
+for a while.
+
+1:13:45.0 --> 1:13:48.2
+And this code, which is blocking has been a source of
+
+1:13:48.2 --> 1:13:49.0
+trouble.
+
+1:13:49.0 --> 1:13:52.8
+We should probably use a canned set of known nodes if we
+
+1:13:52.8 --> 1:13:55.0
+want to bootstrap unquote.
+
+1:13:55.0 --> 1:13:58.0
+So that is what this PR does.
+
+1:13:58.0 --> 1:14:00.6
+And it also fixes an issue where core lightning could
+
+1:14:00.6 --> 1:14:04.5
+potentially have multiple reconnects attempting at the same
+
+1:14:04.5 --> 1:14:08.0
+time, which also causes issues.
+
+1:14:08.0 --> 1:14:11.8
+L and D Katie three 30 titled by modal path, finding
+
+1:14:11.8 --> 1:14:14.0
+probability improvements.
+
+1:14:14.0 --> 1:14:18.0
+The PR fixes an estimating issue when routing, when the
+
+1:14:18.0 --> 1:14:21.0
+channel capacity is more than 1 million sats.
+
+1:14:21.0 --> 1:14:25.4
+It also adds a fallback probability that is used if the bim
+
+1:14:25.4 --> 1:14:29.0
+odal path finding model is not applicable.
+
+1:14:29.0 --> 1:14:32.4
+And finally, quote, fixes are added such that the
+
+1:14:32.4 --> 1:14:36.4
+probability is evaluated quicker and to be more accurate in
+
+1:14:36.4 --> 1:14:38.0
+outdated scenarios.
+
+1:14:38.0 --> 1:14:39.0
+Unquote.
+
+1:14:39.0 --> 1:14:40.0
+Unquote.
+
+1:14:40.0 --> 1:14:44.3
+I think it closes, uh, two or three different issues that
+
+1:14:44.3 --> 1:14:46.0
+were open in L and D.
+
+1:14:46.0 --> 1:14:49.7
+So if you're curious about more of the details there, check
+
+1:14:49.7 --> 1:14:51.0
+out the pull request.
+
+1:14:52.0 --> 1:14:54.0
+So, Rust Bitcoin 44, 58.
+
+1:14:54.0 --> 1:14:58.0
+This is a PR around lock times in Rust Bitcoin.
+
+1:14:58.0 --> 1:15:03.0
+It's a change to the API to break what was one variable or
+
+1:15:03.0 --> 1:15:08.1
+one type, which is MTP and height into two different
+
+1:15:08.1 --> 1:15:10.0
+separate types instead.
+
+1:15:10.0 --> 1:15:13.4
+So instead of one type that represents both the median time
+
+1:15:13.4 --> 1:15:17.0
+past and the block height, there's two separate types now.
+
+1:15:17.0 --> 1:15:20.9
+And while conceptually, this is a simple idea of just
+
+1:15:20.9 --> 1:15:25.2
+splitting one variable into its two component pieces, it
+
+1:15:25.2 --> 1:15:28.8
+was, according to the author, quote, a more involved PR
+
+1:15:28.8 --> 1:15:30.0
+than I had expected.
+
+1:15:30.0 --> 1:15:33.8
+Um, and if there's a bunch of interesting internal details
+
+1:15:33.8 --> 1:15:37.4
+and considerations around the change that I don't think it
+
+1:15:37.4 --> 1:15:41.0
+'s worth getting into on this podcast, but check out the PR
+
+1:15:41.0 --> 1:15:43.0
+description and commit messages.
+
+1:15:43.0 --> 1:15:47.2
+And I should also note that it is a breaking change to the
+
+1:15:47.2 --> 1:15:51.4
+API, but the author notes, quote, I believe the resulting
+
+1:15:51.4 --> 1:15:54.0
+API is much more consistent and discoverable.
+
+1:15:54.0 --> 1:16:01.0
+BIPs 1848, we talked about this one a little bit earlier.
+
+1:16:01.0 --> 1:16:04.0
+Do you want to call that a closed case merge?
+
+1:16:04.0 --> 1:16:11.6
+Yeah, well, just BIP 345, the up-walk BIP was updated to
+
+1:16:11.6 --> 1:16:17.0
+withdrawn again and object contract verify a new BIP.
+
+1:16:17.0 --> 1:16:19.0
+I think it was 443.
+
+1:16:19.0 --> 1:16:21.0
+It just got merged.
+
+1:16:21.0 --> 1:16:23.0
+I think it'll be in the next newsletter.
+
+1:16:23.0 --> 1:16:27.0
+Two more BIPs PRs.
+
+1:16:27.0 --> 1:16:32.0
+We have 1841, which merges BIP 172.
+
+1:16:32.0 --> 1:16:36.2
+Merch, I know as our BIPs editor, you've taken a look at
+
+1:16:36.2 --> 1:16:37.0
+these.
+
+1:16:37.0 --> 1:16:39.3
+What are we, what are we trying to achieve here with, and
+
+1:16:39.3 --> 1:16:43.0
+maybe you want to tie in BIP 177, which is PR as well.
+
+1:16:43.0 --> 1:16:46.0
+Yeah, let me start with BIPs 1821.
+
+1:16:46.0 --> 1:16:51.3
+It's kind of funny that all three of these are in reverse
+
+1:16:51.3 --> 1:16:53.0
+order of time.
+
+1:16:53.0 --> 1:16:59.0
+So 1821 adds BIP 177, a fairly new informational BIP.
+
+1:16:59.0 --> 1:17:05.1
+This is proposing that we should essentially relabel what
+
+1:17:05.1 --> 1:17:08.0
+we call bitcoins in Bitcoin.
+
+1:17:08.0 --> 1:17:14.4
+The original definition of a Bitcoin is 100,000 of the
+
+1:17:14.4 --> 1:17:17.0
+atomic units in Bitcoin.
+
+1:17:17.0 --> 1:17:23.1
+Of course, at the protocol level, we account in, actually,
+
+1:17:23.1 --> 1:17:26.0
+but Satoshi did call these atoms in the code.
+
+1:17:26.0 --> 1:17:30.5
+So they're unsplittable integer values that we use at the
+
+1:17:30.5 --> 1:17:32.0
+protocol level.
+
+1:17:32.0 --> 1:17:35.0
+Colloquial, they're today called Satoshis.
+
+1:17:35.0 --> 1:17:42.3
+So this informational BIP proposes that we should stop
+
+1:17:42.3 --> 1:17:50.0
+calling 100 million of the atoms Bitcoin.
+
+1:17:50.0 --> 1:17:54.0
+We should instead call the atoms themselves Bitcoin.
+
+1:17:54.0 --> 1:17:57.8
+So essentially, it is asking the community to start
+
+1:17:57.8 --> 1:18:02.0
+referring to what we call today Satoshis as Bitcoins.
+
+1:18:02.0 --> 1:18:07.3
+Naturally, people have very strong feelings about that and
+
+1:18:07.3 --> 1:18:11.0
+have been already debating that on social media.
+
+1:18:11.0 --> 1:18:19.0
+And I believe that BIP 172, another BIP that came out very
+
+1:18:19.0 --> 1:18:23.0
+briefly after, was a reaction to BIP 177,
+
+1:18:23.0 --> 1:18:28.0
+where it instead proposes another informational BIP, which
+
+1:18:28.0 --> 1:18:36.0
+formally defines Satoshis as the correct term for the atoms
+
+1:18:36.0 --> 1:18:38.0
+in the Bitcoin protocol,
+
+1:18:38.0 --> 1:18:42.4
+and describes how to use the term and how Bitcoin amounts
+
+1:18:42.4 --> 1:18:47.0
+should be formatted when talking about Satoshis.
+
+1:18:47.0 --> 1:18:55.0
+So basically, BIP 172 and 177 are directly opposing here.
+
+1:18:55.0 --> 1:18:59.5
+And they both, well, probably only one of them can be
+
+1:18:59.5 --> 1:19:02.0
+adopted by the community.
+
+1:19:02.0 --> 1:19:04.0
+As of yet, they're both drafts.
+
+1:19:04.0 --> 1:19:07.0
+So argue away.
+
+1:19:07.0 --> 1:19:12.0
+And please don't argue in the BIP's repository.
+
+1:19:12.0 --> 1:19:15.9
+I have to ask you, as somebody who's authored a terminology
+
+1:19:15.9 --> 1:19:19.0
+, BIP, what is your personal opinion?
+
+1:19:19.0 --> 1:19:24.1
+Well, to correct that, I have a draft that I haven't even
+
+1:19:24.1 --> 1:19:28.3
+opened a poll request to the BIP's repository for a
+
+1:19:28.3 --> 1:19:29.0
+terminology BIP,
+
+1:19:29.0 --> 1:19:31.8
+which I really should write or finish writing at some point
+
+1:19:31.8 --> 1:19:32.0
+.
+
+1:19:32.0 --> 1:19:41.9
+I think it will be very difficult to herd cats in the way
+
+1:19:41.9 --> 1:19:49.0
+that a organically adopted term gets replaced.
+
+1:19:49.0 --> 1:19:52.6
+I do get the point that people are making that if we could
+
+1:19:52.6 --> 1:19:58.3
+magically switch over and just start calling atoms of the
+
+1:19:58.3 --> 1:19:59.0
+Bitcoin protocol,
+
+1:19:59.0 --> 1:20:02.0
+Bitcoin, which we'll call Bitcoins instead of Satoshis,
+
+1:20:02.0 --> 1:20:06.1
+that might be an overall better world to be in because it
+
+1:20:06.1 --> 1:20:09.0
+gets rid of the unit bias.
+
+1:20:09.0 --> 1:20:13.7
+On the other hand, it gets to really, really large numbers
+
+1:20:13.7 --> 1:20:19.0
+for amounts that we currently see quite frequently.
+
+1:20:19.0 --> 1:20:22.0
+I think it's like a Bitcoin is like a Bitcoin is in a
+
+1:20:22.0 --> 1:20:25.0
+hundred million Bitcoins in that new world.
+
+1:20:25.0 --> 1:20:28.2
+If you are talking about several hundred Bitcoins or
+
+1:20:28.2 --> 1:20:35.3
+something, it becomes billions and even small amounts like
+
+1:20:35.3 --> 1:20:40.5
+one dollar is currently around, I don't know, 980 or so s
+
+1:20:40.5 --> 1:20:45.0
+ats or Bitcoins in that proposed world.
+
+1:20:45.0 --> 1:20:52.8
+I think it takes a very open mind to just jump in and
+
+1:20:52.8 --> 1:20:56.8
+consider what that new world would look like and whether
+
+1:20:56.8 --> 1:20:58.0
+that would be a better world.
+
+1:20:58.0 --> 1:21:02.4
+And if people agree on that, I think there's a whole nother
+
+1:21:02.4 --> 1:21:05.6
+debate whether the transition from the current use of the
+
+1:21:05.6 --> 1:21:08.0
+terms to that new world is doable.
+
+1:21:08.0 --> 1:21:12.0
+And I think that's where most of my gripes come from.
+
+1:21:12.0 --> 1:21:18.4
+I could see that there's arguments for having, if we were
+
+1:21:18.4 --> 1:21:21.1
+in a position to have already adopted the new terminology,
+
+1:21:21.1 --> 1:21:23.0
+that it would be a better world.
+
+1:21:23.0 --> 1:21:26.2
+But I think the transition there would be extremely
+
+1:21:26.2 --> 1:21:28.0
+confusing and difficult.
+
+1:21:28.0 --> 1:21:31.0
+It would mean updating every software.
+
+1:21:31.0 --> 1:21:35.3
+It would mean updating the understanding of everyone's
+
+1:21:35.3 --> 1:21:38.0
+person, how much value a Bitcoin roughly would be.
+
+1:21:38.0 --> 1:21:45.7
+I think that's the part that most people are concerned
+
+1:21:45.7 --> 1:21:51.0
+about, not the final outcome as much.
+
+1:21:51.0 --> 1:21:55.2
+Well, we'll see what the social medias think about these
+
+1:21:55.2 --> 1:21:58.0
+ideas, as well as the idea of bits.
+
+1:21:58.0 --> 1:22:01.0
+That's also been something people have discussed.
+
+1:22:01.0 --> 1:22:02.0
+Yeah, right.
+
+1:22:02.0 --> 1:22:06.6
+In this context, BIP-176 has gotten some more attention
+
+1:22:06.6 --> 1:22:08.0
+recently again.
+
+1:22:08.0 --> 1:22:13.0
+This is an older BIP, I believe by Jimmy Song, that just
+
+1:22:13.0 --> 1:22:17.8
+tried to formally introduce the term "bits" for 100 Satosh
+
+1:22:17.8 --> 1:22:23.0
+is and sort of advocated for the adoption of that term.
+
+1:22:23.0 --> 1:22:31.2
+And yeah, so BIP-172, 176 and 177 are all in the repository
+
+1:22:31.2 --> 1:22:32.0
+now.
+
+1:22:32.0 --> 1:22:33.0
+Feel free to read there.
+
+1:22:33.0 --> 1:22:38.2
+Please do note the BIP's repository neither collects nor
+
+1:22:38.2 --> 1:22:43.1
+tracks nor is the place to discuss whether or not proposals
+
+1:22:43.1 --> 1:22:44.0
+will be adopted.
+
+1:22:45.0 --> 1:22:48.2
+They're merely a place to present your proposals when they
+
+1:22:48.2 --> 1:22:51.0
+'re reasonably mature and on topic.
+
+1:22:51.0 --> 1:22:53.0
+Well said.
+
+1:22:53.0 --> 1:22:56.8
+Well, we want to thank our special guests, Robin, Bram,
+
+1:22:56.8 --> 1:22:59.5
+Chris, and Eugene for joining us today and talking about
+
+1:22:59.5 --> 1:23:02.1
+the work that they've been doing and the research they've
+
+1:23:02.1 --> 1:23:03.0
+been executing.
+
+1:23:03.0 --> 1:23:05.7
+Thank you to Merch as co-host and for everyone for
+
+1:23:05.7 --> 1:23:07.0
+listening this week.
+
+1:23:07.0 --> 1:23:08.0
+Cheers.
+
+1:23:08.0 --> 1:23:10.0
+Thank you for your time.

@@ -1,0 +1,4193 @@
+0:00:00.0 --> 0:00:04.0
+Welcome everyone to Bitcoin Optech newsletter number 284 on
+
+0:00:04.0 --> 0:00:05.2
+Twitter Spaces.
+
+0:00:05.8 --> 0:00:09.6
+Today we're going to be talking about V3 relay policy and
+
+0:00:09.6 --> 0:00:10.2
+fees,
+
+0:00:10.9 --> 0:00:14.8
+LN Symmetry, a Bitcoin Core PR review club, and more.
+
+0:00:15.7 --> 0:00:18.1
+I'm Mike Schmidt. I'm a contributor at Optech and also
+
+0:00:18.1 --> 0:00:19.7
+executive director at Brink,
+
+0:00:19.8 --> 0:00:21.9
+where we fund Bitcoin open source developers.
+
+0:00:22.4 --> 0:00:22.6
+Merch?
+
+0:00:23.4 --> 0:00:27.6
+Hi, I'm Merch, and I work at ChainCard Labs on Bitenta.
+
+0:00:28.3 --> 0:00:28.9
+Dave?
+
+0:00:29.6 --> 0:00:32.7
+Hi, I'm Dave. I'm co-author of the Optech newsletter and of
+
+0:00:32.7 --> 0:00:34.5
+Mastering Bitcoin 30th Edition.
+
+0:00:35.1 --> 0:00:35.4
+Gloria?
+
+0:00:36.3 --> 0:00:40.0
+Hello, I'm Gloria. I work on Bitcoin Core, mostly mempool
+
+0:00:40.0 --> 0:00:42.7
+and transaction relay stuff.
+
+0:00:43.6 --> 0:00:43.9
+Greg?
+
+0:00:45.0 --> 0:00:48.6
+I'm Greg, or Instagibs. I'm with Spiral, and I do research,
+
+0:00:48.8 --> 0:00:52.2
+which is kind of cross between mempool policy work, and I
+
+0:00:52.2 --> 0:00:53.7
+'ve also done lightning work,
+
+0:00:53.8 --> 0:00:56.0
+so kind of the intersection of smart contracts and mempools
+
+0:00:56.0 --> 0:00:56.1
+.
+
+0:00:56.7 --> 0:00:58.5
+Well, thank you all for joining us.
+
+0:00:58.5 --> 0:01:00.6
+We have some interesting discussions this week.
+
+0:01:00.6 --> 0:01:03.4
+We'll go through the newsletter sequentially, starting with
+
+0:01:03.4 --> 0:01:07.8
+discussion about LN Anchors and V3 transaction relay
+
+0:01:07.8 --> 0:01:08.7
+proposal.
+
+0:01:09.5 --> 0:01:13.2
+So, last week we discussed V3 transaction relay in the
+
+0:01:13.2 --> 0:01:16.9
+context of transaction pinning and pinning costs,
+
+0:01:17.5 --> 0:01:20.5
+and the fact that V3 could drastically cut down on the
+
+0:01:20.5 --> 0:01:24.7
+maximum fee costs that an attacker can force upon an honest
+
+0:01:24.7 --> 0:01:25.3
+user,
+
+0:01:25.9 --> 0:01:31.3
+something like from 100x to only about 1.5 to 2 to 3x.
+
+0:01:32.2 --> 0:01:35.4
+This week, some of that discussion has continued, and in
+
+0:01:35.4 --> 0:01:38.3
+the newsletter we've split the discussion into five
+
+0:01:38.3 --> 0:01:39.4
+different parts.
+
+0:01:40.0 --> 0:01:43.3
+Gloria, maybe you can provide a quick elevator pitch on V3
+
+0:01:43.3 --> 0:01:46.0
+policy for folks that aren't familiar,
+
+0:01:46.0 --> 0:01:49.1
+and then we can tie that into this discussion of endogenous
+
+0:01:49.1 --> 0:01:51.4
+, exogenous, and out-of-band fees.
+
+0:01:52.7 --> 0:01:56.0
+Sure, yeah, and feel free to jump in, Greg.
+
+0:01:56.7 --> 0:02:00.6
+We were actually discussing rebranding V3 to priority
+
+0:02:00.6 --> 0:02:02.1
+transactions.
+
+0:02:03.4 --> 0:02:05.3
+Credit to Greg for coming up with that.
+
+0:02:05.5 --> 0:02:10.0
+It kind of stems from a multi-year-long discussion about RB
+
+0:02:10.0 --> 0:02:13.1
+F pinning, especially in Lightning.
+
+0:02:13.1 --> 0:02:19.1
+So, there were quite a few posts by Blumat and Greg and T-B
+
+0:02:19.1 --> 0:02:24.5
+ast and Antoine about the various pinning attacks that
+
+0:02:24.5 --> 0:02:28.1
+plague LN users,
+
+0:02:28.9 --> 0:02:33.3
+that kind of weaken its security when they try to go on-
+
+0:02:33.3 --> 0:02:34.3
+chain.
+
+0:02:35.0 --> 0:02:38.7
+And so, we spent some time kind of collecting all the griev
+
+0:02:38.7 --> 0:02:42.8
+ances and limitations and trying to categorize them and come
+
+0:02:42.8 --> 0:02:44.6
+up with solutions.
+
+0:02:45.2 --> 0:02:47.7
+And so, that's kind of where the discussion started.
+
+0:02:48.0 --> 0:02:54.5
+And one of the categories of solutions was to try to create
+
+0:02:54.5 --> 0:02:59.5
+an opt-in policy where users could be like,
+
+0:02:59.7 --> 0:03:03.9
+this is a transaction in which I'm not interested in
+
+0:03:03.9 --> 0:03:08.3
+spending the outputs before they're confirmed,
+
+0:03:08.6 --> 0:03:12.2
+but I am very, very interested in getting this confirmed in
+
+0:03:12.2 --> 0:03:13.4
+a timely manner.
+
+0:03:14.3 --> 0:03:17.5
+And this kind of stems from the idea that we have these
+
+0:03:17.5 --> 0:03:20.4
+pretty permissive package limits,
+
+0:03:20.6 --> 0:03:23.5
+like ancestor and descendant limits in mental policy, and
+
+0:03:23.5 --> 0:03:26.3
+they're not always suitable for the use case.
+
+0:03:27.1 --> 0:03:31.3
+So, the biggest kind of pinning problem that priority
+
+0:03:31.3 --> 0:03:35.1
+transactions are trying to address is,
+
+0:03:35.2 --> 0:03:38.8
+well, you have 101 virtual bytes of descendants that you
+
+0:03:38.8 --> 0:03:39.5
+can have.
+
+0:03:40.3 --> 0:03:43.2
+In Lightning, you're not actually really trying to spend
+
+0:03:43.2 --> 0:03:45.1
+these unconfirmed outputs,
+
+0:03:45.5 --> 0:03:47.1
+these outputs before they confirm.
+
+0:03:47.6 --> 0:03:50.9
+And that permissive descendant limit can sometimes really,
+
+0:03:50.9 --> 0:03:55.0
+really hurt you because an attacker can attach a lot,
+
+0:03:55.2 --> 0:03:59.6
+a very big, low fee rate, but high fee transaction to
+
+0:03:59.6 --> 0:04:03.3
+increase the amount of money you might have to spend
+
+0:04:03.3 --> 0:04:06.6
+in order to replace that much more than what you were
+
+0:04:06.6 --> 0:04:10.0
+planning on spending just to confirm your transaction,
+
+0:04:10.2 --> 0:04:11.4
+to fee bump it, I mean.
+
+0:04:13.2 --> 0:04:18.3
+So, yeah, that's kind of where V3 priority transactions
+
+0:04:18.3 --> 0:04:19.6
+comes from.
+
+0:04:21.0 --> 0:04:25.0
+This discussion, I think it started with Peter Todd posting
+
+0:04:25.0 --> 0:04:27.9
+on the PR itself with kind of a number of issues.
+
+0:04:27.9 --> 0:04:32.3
+And I think Antoine's idea was, you know, some of these are
+
+0:04:32.3 --> 0:04:34.7
+kind of general design questions
+
+0:04:34.7 --> 0:04:40.1
+that maybe are better suited for delving instead of the PR.
+
+0:04:40.3 --> 0:04:42.7
+And some of these are kind of just about Ellen anchors in
+
+0:04:42.7 --> 0:04:43.3
+general.
+
+0:04:43.9 --> 0:04:48.3
+So, some of the discussion is just like CPFP is more ex
+
+0:04:48.3 --> 0:04:51.4
+ogenous fees compared to RBF.
+
+0:04:52.0 --> 0:04:54.8
+Does that, or I guess now I'm starting to summarize,
+
+0:04:54.8 --> 0:04:56.8
+or I don't know if you wanted Harding to talk about this
+
+0:04:56.8 --> 0:04:57.3
+instead.
+
+0:04:59.0 --> 0:05:00.6
+Yeah, just like, is CPFP good?
+
+0:05:00.9 --> 0:05:02.9
+Is Ellen anchors a good design?
+
+0:05:03.2 --> 0:05:04.2
+Can it be better?
+
+0:05:04.7 --> 0:05:05.5
+Et cetera, et cetera.
+
+0:05:05.8 --> 0:05:10.7
+And so, kind of starting to zoom out a bit and talk about
+
+0:05:10.7 --> 0:05:14.2
+kind of more broader things than just the V3 proposal
+
+0:05:14.2 --> 0:05:14.9
+itself.
+
+0:05:15.8 --> 0:05:16.7
+Anything I missed?
+
+0:05:17.3 --> 0:05:18.3
+No, that was great.
+
+0:05:18.4 --> 0:05:18.8
+That's great.
+
+0:05:18.8 --> 0:05:22.6
+And that leads into my question for Dave here,
+
+0:05:23.0 --> 0:05:26.5
+to kind of frame up these parts of the newsletter,
+
+0:05:26.6 --> 0:05:28.9
+these five different parts of the discussion,
+
+0:05:29.3 --> 0:05:32.2
+all kind of involving these terms.
+
+0:05:32.5 --> 0:05:37.2
+And Dave, we have endogenous fees, exogenous fees, and out-
+
+0:05:37.2 --> 0:05:38.1
+of-band fees.
+
+0:05:38.4 --> 0:05:41.4
+How would you summarize each of those terms
+
+0:05:41.4 --> 0:05:44.1
+before we jump into some of the parts of the discussion?
+
+0:05:44.9 --> 0:05:50.1
+Well, credit to Greg for the exogenous and endogenous fees.
+
+0:05:51.1 --> 0:05:53.8
+He's the first person I saw using those terms, and I liked
+
+0:05:53.8 --> 0:05:54.2
+them,
+
+0:05:54.4 --> 0:05:55.6
+so I used them in the newsletter.
+
+0:05:56.6 --> 0:06:01.9
+So, exogenous fees would be fees that are paid outside of
+
+0:06:01.9 --> 0:06:05.2
+the core of the transaction you want to put on chain.
+
+0:06:05.9 --> 0:06:08.0
+So, there's some data you want to put on chain,
+
+0:06:08.3 --> 0:06:12.7
+and you have to pay a fee, of course, to miners to
+
+0:06:12.7 --> 0:06:14.9
+encourage them to put that in their blocks and put it on
+
+0:06:14.9 --> 0:06:15.3
+chain.
+
+0:06:16.1 --> 0:06:17.9
+And how do you pay that fee?
+
+0:06:18.2 --> 0:06:22.5
+Well, an endogenous fee, that starts with E-N,
+
+0:06:23.0 --> 0:06:28.5
+that would be a fee that's fundamental to the transaction
+
+0:06:28.5 --> 0:06:29.2
+itself.
+
+0:06:29.4 --> 0:06:33.1
+So, for our normal transactions that we spend every day on
+
+0:06:33.1 --> 0:06:33.8
+Bitcoin,
+
+0:06:34.1 --> 0:06:35.8
+we're paying endogenous fees.
+
+0:06:35.9 --> 0:06:39.3
+We're just including a fee, an implicit fee, in that
+
+0:06:39.3 --> 0:06:40.2
+transaction,
+
+0:06:40.7 --> 0:06:43.7
+and sending it to the relay network, and relay networks are
+
+0:06:43.7 --> 0:06:44.4
+sending it to miners.
+
+0:06:44.9 --> 0:06:47.0
+And miners are looking at that fee and deciding whether
+
+0:06:47.0 --> 0:06:49.2
+they want to include that transaction in their blocks.
+
+0:06:49.8 --> 0:06:53.2
+However, Bitcoin provides a number of different methods
+
+0:06:53.2 --> 0:06:59.1
+that allow you to decide what fee you want to use after the
+
+0:06:59.1 --> 0:06:59.2
+fact
+
+0:06:59.2 --> 0:07:03.9
+to create the core of your transaction without having that
+
+0:07:03.9 --> 0:07:06.3
+fee included and then include it later.
+
+0:07:06.7 --> 0:07:09.8
+And a really simple one is child pays for parent.
+
+0:07:10.0 --> 0:07:13.1
+That would be you send the transaction you want to get
+
+0:07:13.1 --> 0:07:14.0
+confirmed,
+
+0:07:14.5 --> 0:07:16.7
+and then you send a second transaction that spends one of
+
+0:07:16.7 --> 0:07:18.8
+its outputs, a child transaction.
+
+0:07:19.1 --> 0:07:23.8
+And you make that child transaction pay extra fees in order
+
+0:07:23.8 --> 0:07:28.3
+to encourage miners to also mine its parent,
+
+0:07:28.5 --> 0:07:30.0
+which is required by the protocol.
+
+0:07:30.4 --> 0:07:32.7
+If you want to get the child fees, you also have to mine
+
+0:07:32.7 --> 0:07:33.6
+the parent.
+
+0:07:34.1 --> 0:07:39.7
+But another way to do that is using the SIG hash flags,
+
+0:07:39.7 --> 0:07:47.7
+changing what inputs the transaction commits to, allowing
+
+0:07:47.7 --> 0:07:49.3
+you to add an input later on.
+
+0:07:49.7 --> 0:07:51.9
+So you have the core of your transaction, the data you want
+
+0:07:51.9 --> 0:07:52.6
+to put on chain,
+
+0:07:53.0 --> 0:07:56.4
+but you also allow someone to add extra transactions to it,
+
+0:07:57.0 --> 0:08:00.8
+extra inputs to it later, and those extra inputs can pay a
+
+0:08:00.8 --> 0:08:01.5
+fee.
+
+0:08:01.7 --> 0:08:04.2
+You also allow them to add extra outputs later so they can
+
+0:08:04.2 --> 0:08:05.9
+get their change back if they have any.
+
+0:08:07.1 --> 0:08:10.0
+And those are the two main methods, although you can think
+
+0:08:10.0 --> 0:08:13.6
+of other methods for paying fees exogenously.
+
+0:08:13.6 --> 0:08:15.8
+So again, outside of the core of the protocol.
+
+0:08:16.9 --> 0:08:21.0
+And finally, Mike alluded to the out-of-band fees.
+
+0:08:21.4 --> 0:08:25.5
+And this is the difference between paying a miner in a
+
+0:08:25.5 --> 0:08:29.9
+transaction using the implicit fee mechanism
+
+0:08:29.9 --> 0:08:34.8
+versus paying an individual miner or a small group of
+
+0:08:34.8 --> 0:08:38.7
+miners independently, not using a transaction.
+
+0:08:39.1 --> 0:08:43.0
+So a good example of this is, for example, the mining pool
+
+0:08:43.0 --> 0:08:45.4
+via BTC allows you to,
+
+0:08:45.5 --> 0:08:49.1
+I think you use a credit card to pay them to what they call
+
+0:08:49.1 --> 0:08:51.2
+accelerated transactions.
+
+0:08:51.2 --> 0:08:54.0
+So you tell them the TX ID of a transaction and you use
+
+0:08:54.0 --> 0:08:57.2
+your credit card to pay them 10 bucks.
+
+0:08:57.9 --> 0:08:58.9
+And they will,
+
+0:08:58.9 --> 0:09:04.5
+they will use their hash power to confirm that transaction,
+
+0:09:05.0 --> 0:09:08.6
+regardless of what fee it pays through the protocol.
+
+0:09:09.4 --> 0:09:12.5
+And out-of-band fees are really bad for mining decentral
+
+0:09:12.5 --> 0:09:19.7
+ization because it's easy for a large mining pool to offer
+
+0:09:19.7 --> 0:09:20.7
+that as a service
+
+0:09:20.7 --> 0:09:25.5
+and grab those fees, for example, via a credit card.
+
+0:09:25.5 --> 0:09:26.8
+But it's very small firms.
+
+0:09:26.8 --> 0:09:29.7
+It's very hard for small mining pools to offer the same
+
+0:09:29.7 --> 0:09:30.5
+service.
+
+0:09:30.8 --> 0:09:33.3
+You know, via BTC, I don't think, are there like a 20% of
+
+0:09:33.3 --> 0:09:34.2
+hash rate right now?
+
+0:09:34.8 --> 0:09:41.0
+So within 12 blocks, you're almost guaranteed to have that
+
+0:09:41.0 --> 0:09:43.2
+transaction confirmed.
+
+0:09:44.0 --> 0:09:45.1
+Maybe it's 15 blocks.
+
+0:09:46.3 --> 0:09:50.3
+Whereas somebody with 1% of hash rate probably can't offer
+
+0:09:50.3 --> 0:09:54.4
+that guarantee for about 200 or 250 blocks.
+
+0:09:54.8 --> 0:09:58.7
+So you're not likely to go out and find a small miner and
+
+0:09:58.7 --> 0:10:03.5
+offer to pay them $10 via a credit card transaction
+
+0:10:03.5 --> 0:10:06.9
+just so you can wait 250 blocks for your transaction to be
+
+0:10:06.9 --> 0:10:07.7
+confirmed.
+
+0:10:10.3 --> 0:10:14.8
+And if small miners are making less money than large miners
+
+0:10:14.8 --> 0:10:17.9
+proportionately to their hash rate,
+
+0:10:18.2 --> 0:10:20.9
+then there's just a very strong incentive to be a large
+
+0:10:20.9 --> 0:10:22.6
+miner and not a small miner.
+
+0:10:22.7 --> 0:10:24.5
+We drive all the small miners out of Bitcoin.
+
+0:10:25.2 --> 0:10:28.3
+And there's only a few large miners who need to be
+
+0:10:28.3 --> 0:10:31.9
+corrupted in order to begin censoring Bitcoin transactions
+
+0:10:31.9 --> 0:10:33.6
+at a protocol level,
+
+0:10:34.0 --> 0:10:36.5
+which, again, that breaks Bitcoin, centers of resistance,
+
+0:10:36.5 --> 0:10:40.0
+which breaks a whole bunch of properties in Bitcoin that we
+
+0:10:40.0 --> 0:10:43.6
+either like or absolutely depend on.
+
+0:10:44.9 --> 0:10:46.7
+And so I'll get to the first bullet point here, and then I
+
+0:10:46.7 --> 0:10:49.7
+'ll hand it back to you, Mike, to decide who's to talk next.
+
+0:10:49.8 --> 0:10:55.0
+So I think the really interesting insight from Peter Todd's
+
+0:10:55.0 --> 0:10:59.0
+post, something that I haven't heard before,
+
+0:10:59.5 --> 0:11:08.1
+is that if we depend too much on exogenous fees, fees that
+
+0:11:08.1 --> 0:11:12.4
+are added to the core of a transaction after the fact,
+
+0:11:13.2 --> 0:11:17.4
+we create an incentive for people to pay fees out of band.
+
+0:11:17.4 --> 0:11:22.3
+Because if the core of a transaction can be broadcast and
+
+0:11:22.3 --> 0:11:28.6
+can be confirmed without the extra data necessary to add
+
+0:11:28.6 --> 0:11:29.7
+extra fees,
+
+0:11:29.8 --> 0:11:34.4
+whether that's a child transaction or that's extra inputs
+
+0:11:34.4 --> 0:11:37.6
+being added through a SIG hash flag,
+
+0:11:38.1 --> 0:11:44.1
+then it would be more efficient for miners to not include
+
+0:11:44.1 --> 0:11:49.0
+the extra fee information and collect fees out of band.
+
+0:11:49.7 --> 0:11:52.5
+So if you can imagine two different versions of a
+
+0:11:52.5 --> 0:11:56.8
+transaction, we'll think of the child pays per parent
+
+0:11:56.8 --> 0:11:57.8
+example.
+
+0:11:58.2 --> 0:12:01.9
+There's one version where you only send the version with
+
+0:12:01.9 --> 0:12:03.6
+the parent to the miner,
+
+0:12:04.1 --> 0:12:08.0
+and you pay the miner fees using your credit card.
+
+0:12:08.6 --> 0:12:11.2
+And there's a version you send both the parent and the
+
+0:12:11.2 --> 0:12:12.5
+child to the miner,
+
+0:12:12.9 --> 0:12:16.1
+and you use the regular transaction fee mechanism in
+
+0:12:16.1 --> 0:12:17.9
+Bitcoin to pay the fees.
+
+0:12:18.4 --> 0:12:22.0
+And in the second example, you could be using a fair bit
+
+0:12:22.0 --> 0:12:25.7
+more space, block space, than the first version.
+
+0:12:25.9 --> 0:12:29.3
+So in the first version, the miner could, say, include
+
+0:12:29.3 --> 0:12:33.7
+twice as many transactions, in theory, in a block,
+
+0:12:35.4 --> 0:12:39.2
+parent-style transactions, as a different miner who has to
+
+0:12:39.2 --> 0:12:42.9
+include both the parent and the child transaction in their
+
+0:12:42.9 --> 0:12:43.3
+blocks.
+
+0:12:43.3 --> 0:12:48.0
+And that creates an incentive for a large miner who can
+
+0:12:48.0 --> 0:12:51.7
+guarantee relatively fast confirmation
+
+0:12:51.7 --> 0:12:55.8
+to offer a discount to people who are willing to pay fees
+
+0:12:55.8 --> 0:12:56.6
+out of band,
+
+0:12:56.7 --> 0:12:59.2
+because they can include twice as many transactions in
+
+0:12:59.2 --> 0:13:00.0
+their block.
+
+0:13:00.5 --> 0:13:03.5
+They can offer, for example, Peter gives the example of a
+
+0:13:03.5 --> 0:13:07.4
+25% discount to have you, on fees,
+
+0:13:07.6 --> 0:13:10.7
+to have you pay using a credit card, rather than using Bit
+
+0:13:10.7 --> 0:13:12.5
+coins in the transactions.
+
+0:13:13.4 --> 0:13:15.9
+And, you know, this is a really interesting idea.
+
+0:13:16.0 --> 0:13:18.6
+It's something I haven't seen before people talk about,
+
+0:13:18.6 --> 0:13:21.7
+this potential risk of exasinous fees.
+
+0:13:21.9 --> 0:13:25.3
+But I think it is worth noting that even in Peter's post,
+
+0:13:25.3 --> 0:13:28.1
+and even more so, I think, in follow-up discussions,
+
+0:13:28.5 --> 0:13:31.2
+this is clearly on a spectrum.
+
+0:13:32.2 --> 0:13:36.9
+How much extra space in a block is taken up by the extra
+
+0:13:36.9 --> 0:13:41.1
+transactions or inputs or whatever it takes
+
+0:13:41.1 --> 0:13:44.9
+to pay the exasinous fees relative to the, again, that core
+
+0:13:44.9 --> 0:13:46.4
+of the transaction,
+
+0:13:47.0 --> 0:13:49.1
+the data that you absolutely need to go and chain.
+
+0:13:50.5 --> 0:13:55.8
+Peter focuses on an example where the extra data to pay the
+
+0:13:55.8 --> 0:13:59.5
+fees roughly doubles the size of the transaction
+
+0:13:59.5 --> 0:14:01.8
+over that fundamental core.
+
+0:14:03.5 --> 0:14:04.9
+And he thinks that's really bad.
+
+0:14:05.6 --> 0:14:09.1
+But on the other hand, there's examples where he thinks, it
+
+0:14:09.1 --> 0:14:11.2
+seems, it seems in his post,
+
+0:14:11.3 --> 0:14:15.1
+where he feels comfortable with that when it only
+
+0:14:15.1 --> 0:14:18.5
+represents, say, 10% of the data.
+
+0:14:18.8 --> 0:14:22.1
+The fee-paying data only adds an extra 10% to the size of
+
+0:14:22.1 --> 0:14:23.4
+the transaction.
+
+0:14:25.1 --> 0:14:26.1
+And so there's a spectrum here.
+
+0:14:26.1 --> 0:14:29.1
+There's no, I don't see anywhere in this discussion anybody
+
+0:14:29.1 --> 0:14:31.5
+drawing a bright line and saying,
+
+0:14:31.7 --> 0:14:35.0
+this is an unsafe level and this is a safe level.
+
+0:14:35.4 --> 0:14:37.7
+So I think it's something that needs to be discussed and
+
+0:14:37.7 --> 0:14:38.7
+thought about.
+
+0:14:39.4 --> 0:14:41.1
+And yeah, that's it.
+
+0:14:41.2 --> 0:14:43.1
+I'll hand back to you, Mike.
+
+0:14:43.8 --> 0:14:47.6
+Dave, if I'm to sort of paraphrase or summarize, I think
+
+0:14:47.6 --> 0:14:50.8
+maybe folks would have thought,
+
+0:14:51.3 --> 0:14:56.6
+hey, if you're paying the transaction fee in Bitcoin, that
+
+0:14:56.6 --> 0:14:58.4
+'s good and fine.
+
+0:14:59.0 --> 0:15:01.9
+And maybe if there's something being paid on a credit card
+
+0:15:01.9 --> 0:15:04.3
+out of band, that's a little funky.
+
+0:15:04.3 --> 0:15:07.4
+And it sounds like this discussion is maybe saying, well,
+
+0:15:07.4 --> 0:15:13.2
+maybe not everything, every fee paid in Bitcoin is kosher.
+
+0:15:13.5 --> 0:15:17.2
+Maybe there's some risk if you're bringing external, these
+
+0:15:17.2 --> 0:15:21.4
+exogenous outside of the transaction fees,
+
+0:15:21.9 --> 0:15:25.9
+that is potentially introducing some risk as well.
+
+0:15:26.1 --> 0:15:28.3
+That's how I'm understanding it.
+
+0:15:28.4 --> 0:15:29.2
+Is that right, Dave?
+
+0:15:32.1 --> 0:15:35.8
+Yeah, basically, it's if we build protocols that depend on
+
+0:15:35.8 --> 0:15:40.0
+this type of behavior and we create an incentive for people
+
+0:15:40.0 --> 0:15:41.9
+to pay out of band fees,
+
+0:15:42.1 --> 0:15:44.8
+then there's a risk that people will pay out of band fees.
+
+0:15:45.1 --> 0:15:47.6
+And if too many people pay out of band fees, then it puts
+
+0:15:47.6 --> 0:15:50.3
+Bitcoin's mining decentralization at risk.
+
+0:15:51.1 --> 0:15:55.4
+Instagibs, the next point here mentions ephemeral anchors.
+
+0:15:55.6 --> 0:15:58.3
+And I also see you have your hand up, so maybe you want to
+
+0:15:58.3 --> 0:16:01.2
+comment generally or specific to ephemeral anchors.
+
+0:16:02.1 --> 0:16:02.9
+More generally.
+
+0:16:03.8 --> 0:16:05.4
+First, I would say this write-up is great.
+
+0:16:05.5 --> 0:16:07.0
+I just read it while you guys were talking.
+
+0:16:08.5 --> 0:16:10.4
+So I think this is pretty fair representation of the
+
+0:16:10.4 --> 0:16:11.0
+arguments.
+
+0:16:11.2 --> 0:16:14.6
+One point that I don't see here is kind of this major point
+
+0:16:14.6 --> 0:16:16.8
+that I think I've made elsewhere,
+
+0:16:16.8 --> 0:16:21.0
+is that in a number of smart contract cases, it's really
+
+0:16:21.0 --> 0:16:23.9
+strange credulity that you're going to have endogenous fees
+
+0:16:23.9 --> 0:16:24.5
+, right?
+
+0:16:24.9 --> 0:16:28.0
+I guess this leaks into LN symmetry as well.
+
+0:16:28.0 --> 0:16:30.5
+But there's many cases where you just simply can't do it.
+
+0:16:30.9 --> 0:16:34.2
+Or maybe you need really, really heavy covenants and state
+
+0:16:34.2 --> 0:16:35.9
+machine logic to do it.
+
+0:16:36.0 --> 0:16:36.7
+Maybe you could.
+
+0:16:37.2 --> 0:16:40.4
+But I think that makes it really difficult to think about.
+
+0:16:40.4 --> 0:16:47.9
+And then second is that exogenous fees can also happen.
+
+0:16:48.3 --> 0:16:51.3
+Or I guess, sorry, out of band is a form of exogenous.
+
+0:16:51.5 --> 0:16:54.4
+So let's say out of band fees can also happen in a bunch of
+
+0:16:54.4 --> 0:16:57.8
+scenarios like mempool.space transaction accelerator,
+
+0:16:58.0 --> 0:17:01.2
+which most people are going to be using for simple payments
+
+0:17:01.2 --> 0:17:02.3
+that can't RBF.
+
+0:17:02.7 --> 0:17:05.5
+So I think there's also a danger in saying let's not
+
+0:17:05.5 --> 0:17:10.0
+improve RBF today, which for like general usage,
+
+0:17:10.0 --> 0:17:13.0
+where if we're too focused on one protocol, right, exactly
+
+0:17:13.0 --> 0:17:16.7
+how Lightning Network has spec'd out today, exactly, right,
+
+0:17:16.8 --> 0:17:18.5
+we might lose some of the bigger picture.
+
+0:17:18.8 --> 0:17:20.5
+So I just caution a little bit of focusing too much
+
+0:17:20.5 --> 0:17:21.4
+Lightning Network.
+
+0:17:21.6 --> 0:17:23.8
+It is important, important use case, but there's also other
+
+0:17:23.8 --> 0:17:24.4
+use cases.
+
+0:17:24.7 --> 0:17:24.9
+All right.
+
+0:17:25.1 --> 0:17:26.0
+I'll cede my time.
+
+0:17:26.4 --> 0:17:26.9
+Gloria?
+
+0:17:28.4 --> 0:17:32.3
+Yeah, I basically very similar to what Greg said.
+
+0:17:32.4 --> 0:17:35.9
+I think the argument of like incentive, yes, out of band
+
+0:17:35.9 --> 0:17:39.3
+payments are pretty toxic to decentralization.
+
+0:17:39.6 --> 0:17:43.6
+But this argument of like incentivizing it, like when we're
+
+0:17:43.6 --> 0:17:47.4
+talking about, I guess, in a market sense, it's like, okay,
+
+0:17:47.4 --> 0:17:51.1
+we have this decentralized way of communicating to minors,
+
+0:17:51.1 --> 0:17:54.2
+your priority and paying them fees, and it's inefficient.
+
+0:17:55.2 --> 0:17:55.5
+Right?
+
+0:17:55.5 --> 0:17:59.9
+Like we've spent a lot of time talking about how fee bump
+
+0:17:59.9 --> 0:18:04.0
+ing mechanisms today are not useful enough and not
+
+0:18:04.0 --> 0:18:07.6
+expressive enough and not efficient enough.
+
+0:18:07.6 --> 0:18:10.5
+And that's why people might be interested in using
+
+0:18:10.5 --> 0:18:14.1
+something much more efficient and more centralized, which
+
+0:18:14.1 --> 0:18:15.1
+is very natural.
+
+0:18:15.9 --> 0:18:20.3
+But it's, this is also something that we can improve, right
+
+0:18:20.3 --> 0:18:20.7
+?
+
+0:18:20.8 --> 0:18:25.2
+Like with ephemeral anchors, one of the biggest
+
+0:18:25.2 --> 0:18:30.5
+improvements there is reducing dramatically the size and
+
+0:18:30.5 --> 0:18:37.0
+bytes of that kind of output input step of doing that CPFP.
+
+0:18:37.9 --> 0:18:42.3
+And that should take away a lot of the friction of using
+
+0:18:42.3 --> 0:18:46.9
+these in band, whatever the opposite of out of band is,
+
+0:18:46.9 --> 0:18:49.1
+ways of paying minors.
+
+0:18:49.6 --> 0:18:54.3
+And so I think the solution is to make our decentralized
+
+0:18:54.3 --> 0:19:00.9
+thing more efficient, instead of kind of demonizing this
+
+0:19:00.9 --> 0:19:04.9
+like various ways of doing it.
+
+0:19:06.7 --> 0:19:08.1
+Merch, I saw you had your hand up.
+
+0:19:08.4 --> 0:19:13.1
+Yeah, I wanted to sort of approach this from a different
+
+0:19:13.1 --> 0:19:18.0
+angle in saying that there is disincentive, but there is
+
+0:19:18.0 --> 0:19:21.8
+also a few disincentives of using out of band payments.
+
+0:19:22.4 --> 0:19:26.6
+First, you always pay whether the miner actually succeeds
+
+0:19:26.6 --> 0:19:30.9
+or not at finding a block, and you only pay the ones that
+
+0:19:30.9 --> 0:19:32.7
+you choose to hire.
+
+0:19:32.7 --> 0:19:35.9
+So if you're paying any miner out of band to get your
+
+0:19:35.9 --> 0:19:39.8
+transaction accelerated, you need to pay upfront, and that
+
+0:19:39.8 --> 0:19:42.7
+money is gone, whatever success or not.
+
+0:19:43.4 --> 0:19:46.0
+And I know that memple.space is trying to sort of be a
+
+0:19:46.0 --> 0:19:49.6
+middleman there and gives you back the fees, so that would
+
+0:19:49.6 --> 0:19:51.4
+be slightly different.
+
+0:19:51.7 --> 0:19:55.6
+But in general, this is only an interesting product to sell
+
+0:19:55.6 --> 0:19:58.6
+for miners if they make more money that way.
+
+0:19:59.1 --> 0:20:03.2
+However, if you do an in-band bump, a reprioritization
+
+0:20:03.2 --> 0:20:07.9
+where you offer more fees on the network itself, you bid on
+
+0:20:07.9 --> 0:20:09.7
+everybody's block space.
+
+0:20:10.0 --> 0:20:13.2
+Well, if you only hire a single mining pool, you only bid
+
+0:20:13.2 --> 0:20:14.7
+on their block space.
+
+0:20:14.8 --> 0:20:17.7
+So you'll have to wait longer, you pay more, and you have
+
+0:20:17.7 --> 0:20:20.5
+the additional friction of needing to go out of band
+
+0:20:20.5 --> 0:20:23.2
+instead of communicating directly in network.
+
+0:20:23.4 --> 0:20:26.4
+So there's also a few things that push back on this
+
+0:20:26.4 --> 0:20:29.5
+incentive of saving a little bit of block space.
+
+0:20:30.6 --> 0:20:32.5
+A quick disclaimer here.
+
+0:20:33.6 --> 0:20:36.4
+Obviously, we're talking about some of Peter Todd's ideas,
+
+0:20:36.4 --> 0:20:38.3
+and Peter Todd is not here.
+
+0:20:38.8 --> 0:20:40.2
+Same thing with last week.
+
+0:20:40.9 --> 0:20:43.7
+I've asked Peter to join both weeks, and I think he wants
+
+0:20:43.7 --> 0:20:46.3
+to join, but it's just been bad timing for him.
+
+0:20:46.4 --> 0:20:49.6
+I think he was traveling during both of these spaces.
+
+0:20:49.9 --> 0:20:52.9
+So we're trying to represent his ideas as best we can.
+
+0:20:54.3 --> 0:20:58.2
+Another point brought up in the newsletter here was the
+
+0:20:58.2 --> 0:21:03.1
+necessity to keep an extra UTXO in your wallet and the
+
+0:21:03.1 --> 0:21:04.2
+downsides of that,
+
+0:21:04.7 --> 0:21:08.7
+and having that UTXO essentially sitting around waiting for
+
+0:21:08.7 --> 0:21:09.8
+fee bumping.
+
+0:21:10.9 --> 0:21:15.0
+Does anybody have any comments on that particular criticism
+
+0:21:15.0 --> 0:21:15.3
+?
+
+0:21:16.8 --> 0:21:17.6
+Go ahead, Marge.
+
+0:21:18.2 --> 0:21:18.7
+Yes.
+
+0:21:19.6 --> 0:21:24.4
+So the alternative that Peter proposes is that we assign 50
+
+0:21:24.4 --> 0:21:29.6
+different versions of higher fee rate replacements of each
+
+0:21:29.6 --> 0:21:30.6
+other.
+
+0:21:31.1 --> 0:21:35.1
+So we have to, A, manage, well, sign a lot more, manage a
+
+0:21:35.1 --> 0:21:36.5
+lot more estate,
+
+0:21:36.6 --> 0:21:39.4
+especially if we have multiple transactions that build on
+
+0:21:39.4 --> 0:21:41.0
+top of each other with splicing.
+
+0:21:41.0 --> 0:21:43.4
+I think that could be more complicated.
+
+0:21:44.4 --> 0:21:50.4
+And if you have to have the funds for larger commitment
+
+0:21:50.4 --> 0:21:55.5
+transactions on hand for your RBFs to remain valid,
+
+0:21:56.2 --> 0:21:58.6
+then you also have to tie up funds here.
+
+0:21:58.7 --> 0:22:01.3
+Because if you have a commitment transaction in which you
+
+0:22:01.3 --> 0:22:03.2
+do not have to tie up the funds up front,
+
+0:22:03.3 --> 0:22:07.0
+but can deliver them upon trying to close the channel,
+
+0:22:07.0 --> 0:22:11.7
+you do not have to tie up funds for the larger RBFs during
+
+0:22:11.7 --> 0:22:14.8
+the signing of 50 variants.
+
+0:22:15.6 --> 0:22:20.3
+But I just don't see how it's that significantly different,
+
+0:22:20.3 --> 0:22:21.0
+to be honest.
+
+0:22:22.4 --> 0:22:25.2
+Yeah, I'll just say the whole topic's complicated,
+
+0:22:25.4 --> 0:22:27.5
+and there's actually very few right answers and wrong
+
+0:22:27.5 --> 0:22:28.1
+answers.
+
+0:22:28.3 --> 0:22:31.4
+So it's like a lot of judgment calls and design goals that
+
+0:22:31.4 --> 0:22:32.4
+are competing.
+
+0:22:32.4 --> 0:22:37.2
+So this is why I would say we don't stop methods of
+
+0:22:37.2 --> 0:22:41.2
+investigation just because we have an opinion about one
+
+0:22:41.2 --> 0:22:44.1
+specific instantiation of one specific smart contract.
+
+0:22:44.3 --> 0:22:46.1
+That's my big point, I guess.
+
+0:22:46.7 --> 0:22:49.6
+Greg, one of the bullets here harkens back to last week's
+
+0:22:49.6 --> 0:22:50.3
+discussion,
+
+0:22:50.3 --> 0:22:54.9
+where Peter Todd describes a pinning attack against uses of
+
+0:22:54.9 --> 0:22:56.7
+ephemeral anchors.
+
+0:22:57.5 --> 0:23:01.3
+Maybe you can summarize that briefly and comment on it.
+
+0:23:01.8 --> 0:23:05.0
+Is this the one that I had in the BIP for a while?
+
+0:23:06.0 --> 0:23:08.5
+Like, so, okay, we'll talk about pinning in general, I
+
+0:23:08.5 --> 0:23:09.2
+guess.
+
+0:23:09.7 --> 0:23:14.1
+The pinning problem, to recap, is that the package,
+
+0:23:14.1 --> 0:23:17.3
+the kind of overall transaction package that you might have
+
+0:23:17.3 --> 0:23:20.2
+to RBF can be up to 101 kilovirtual bytes.
+
+0:23:21.3 --> 0:23:24.3
+This is, you know, more than two orders of magnitude larger
+
+0:23:24.3 --> 0:23:28.2
+than what you typically need to do to make a small payment,
+
+0:23:28.2 --> 0:23:29.0
+right?
+
+0:23:29.2 --> 0:23:33.3
+So if you do like a, let's see, do I have a calculator?
+
+0:23:33.7 --> 0:23:35.0
+Get the object calculator out.
+
+0:23:35.4 --> 0:23:38.9
+If you have like two inputs, one output, that's, you know,
+
+0:23:38.9 --> 0:23:43.4
+200 virtual bytes or something like that versus 101 kilov
+
+0:23:43.4 --> 0:23:44.6
+irtual bytes.
+
+0:23:44.8 --> 0:23:48.4
+So that's one, two, two orders of magnitude plus 5x.
+
+0:23:48.7 --> 0:23:52.2
+So basically you've got, you know, 500x pinning, right?
+
+0:23:52.3 --> 0:23:53.4
+Something like that.
+
+0:23:54.6 --> 0:23:58.5
+And the V3 idea is basically that we can't really get
+
+0:23:58.5 --> 0:24:01.7
+around the free relay problem,
+
+0:24:01.7 --> 0:24:04.8
+which means we can't just toss absolute fees out of the mem
+
+0:24:04.8 --> 0:24:05.7
+pool safely.
+
+0:24:06.1 --> 0:24:08.5
+What we can do is kind of have prior restraint, right?
+
+0:24:09.0 --> 0:24:11.7
+So instead, this child transaction can be small.
+
+0:24:11.7 --> 0:24:15.1
+And we picked an arbitrary number, one kilovirtual byte,
+
+0:24:15.1 --> 0:24:18.5
+which is 100 times smaller than the maximum, right?
+
+0:24:18.7 --> 0:24:21.7
+And so you still have this wiggle room, this 200 virtual
+
+0:24:21.7 --> 0:24:25.8
+byte, let's say, as an example, 200 virtual byte to 1,000
+
+0:24:25.8 --> 0:24:27.4
+virtual byte wiggle room.
+
+0:24:27.4 --> 0:24:30.4
+And that's where in my primal anchors BIP, I say it's about
+
+0:24:30.4 --> 0:24:32.6
+500x pinning to 5x pinning.
+
+0:24:32.9 --> 0:24:36.8
+So you still have, depending on the mempool weather and how
+
+0:24:36.8 --> 0:24:40.5
+things are shaking out, you have about up to 5x pinning
+
+0:24:40.5 --> 0:24:41.1
+possible.
+
+0:24:41.7 --> 0:24:43.9
+The practical pinning is probably smaller.
+
+0:24:44.3 --> 0:24:46.3
+Peter, Todd, and Gloria were arguing about these numbers.
+
+0:24:46.5 --> 0:24:49.6
+I'm not too interested in that, personally, since they're
+
+0:24:49.6 --> 0:24:53.4
+hyper-specific, and they're hyper-focusing on one protocol.
+
+0:24:53.7 --> 0:24:54.6
+It's fine to talk about.
+
+0:24:55.3 --> 0:24:57.4
+But that's kind of the upper limits, and there's practical
+
+0:24:57.4 --> 0:24:58.1
+lower limits.
+
+0:24:58.2 --> 0:25:00.0
+It's more like, you know, it really depends on what you're
+
+0:25:00.0 --> 0:25:00.7
+doing, I guess.
+
+0:25:01.1 --> 0:25:02.6
+So it gets smaller depending on what you're doing.
+
+0:25:02.9 --> 0:25:04.3
+I don't know if that's satisfactory, but.
+
+0:25:05.2 --> 0:25:07.6
+Any comments from our other guests?
+
+0:25:08.0 --> 0:25:08.7
+Dave says, good.
+
+0:25:09.9 --> 0:25:14.6
+Is there any other feedback about what Peter Todd suggests
+
+0:25:14.6 --> 0:25:17.6
+in terms of pre-signed fee bumps?
+
+0:25:18.5 --> 0:25:20.6
+We kind of touched on it, but does anybody have any further
+
+0:25:20.6 --> 0:25:21.8
+commentary there?
+
+0:25:22.5 --> 0:25:23.0
+Go ahead, Dave.
+
+0:25:24.8 --> 0:25:26.7
+I think there were.
+
+0:25:27.4 --> 0:25:30.8
+First of all, I think we want to qualify the worst case.
+
+0:25:30.8 --> 0:25:36.4
+So the Lightning Network Protocol currently allows, like,
+
+0:25:36.4 --> 0:25:39.2
+983 HTLCs in a channel.
+
+0:25:39.9 --> 0:25:42.9
+And every one of these has to be pre-signed.
+
+0:25:43.2 --> 0:25:49.2
+And if we do 50 variations of incremental RBF fee bumps,
+
+0:25:49.2 --> 0:25:52.1
+which I guess I should take a step back and explain.
+
+0:25:53.7 --> 0:25:59.8
+Peter Todd's suggestion for changing exogenous fees into
+
+0:25:59.8 --> 0:26:05.6
+endogenous fees is just to when two people in Lightning
+
+0:26:05.6 --> 0:26:09.5
+Channel or another protocol are negotiating the
+
+0:26:09.5 --> 0:26:12.2
+transactions, their off-chain transactions,
+
+0:26:12.2 --> 0:26:19.1
+they sign the fees on that transaction at 50 different fee
+
+0:26:19.1 --> 0:26:23.3
+rates, each about 10% difference, which will give them a
+
+0:26:23.3 --> 0:26:27.9
+range between 10 sats per vbyte to 1,000 sats per vbyte.
+
+0:26:28.4 --> 0:26:29.9
+And they can go outside that range.
+
+0:26:30.0 --> 0:26:32.7
+You can go higher if they need to with just a small
+
+0:26:32.7 --> 0:26:35.7
+increase in the number of different versions.
+
+0:26:35.7 --> 0:26:40.3
+So we'll use 50 different versions as a rough sketch there.
+
+0:26:42.3 --> 0:26:44.4
+But if you have 50 different versions of your main
+
+0:26:44.4 --> 0:26:49.9
+commitment transaction, and you also have to sign for each
+
+0:26:49.9 --> 0:26:56.0
+of those a different version of the spend from the output,
+
+0:26:56.7 --> 0:27:00.7
+you're looking at tens of thousands of different signatures
+
+0:27:00.7 --> 0:27:04.3
+you have to generate for a completely full channel.
+
+0:27:05.1 --> 0:27:08.8
+Now, Peter Todd has argued that a completely full channel
+
+0:27:08.8 --> 0:27:12.8
+is not something we see in the wild on Lightning right now.
+
+0:27:12.8 --> 0:27:15.0
+And I believe that's a reasonable criticism.
+
+0:27:15.6 --> 0:27:18.3
+But that's where the spec allows.
+
+0:27:18.6 --> 0:27:21.1
+And I think that's worth considering that this is a
+
+0:27:21.1 --> 0:27:24.0
+completely unreasonable number of signatures.
+
+0:27:24.8 --> 0:27:29.1
+Using the examples that Peter Todd offered in his post, it
+
+0:27:29.1 --> 0:27:33.0
+would take about 12 seconds to sign every different version
+
+0:27:33.0 --> 0:27:34.6
+of that transaction.
+
+0:27:35.6 --> 0:27:37.3
+And that's for a single hop.
+
+0:27:37.5 --> 0:27:40.1
+So we're looking at possibly several minutes to relay a
+
+0:27:40.1 --> 0:27:43.6
+transaction across the latent network if every channel had
+
+0:27:43.6 --> 0:27:45.7
+all of its HTLC slots full.
+
+0:27:46.7 --> 0:27:48.5
+Again, that's not entirely realistic.
+
+0:27:49.2 --> 0:27:53.3
+But I think it's worth thinking about as the cost of this.
+
+0:27:53.3 --> 0:27:58.7
+And then I was looking at this and thinking, like, even in
+
+0:27:58.7 --> 0:28:03.6
+the best case, which Peter analyzes to be about five
+
+0:28:03.6 --> 0:28:07.6
+milliseconds per hop, which is really short, right?
+
+0:28:07.6 --> 0:28:12.0
+That's a really small additional time to be able to do
+
+0:28:12.0 --> 0:28:14.7
+these pre-sized feed bumps.
+
+0:28:14.7 --> 0:28:18.8
+I think that as Lightning improves and as people find
+
+0:28:18.8 --> 0:28:23.1
+techniques to reduce the amount of time it takes to relay
+
+0:28:23.1 --> 0:28:27.6
+transactions across Lightning network, five milliseconds
+
+0:28:27.6 --> 0:28:30.0
+might end up looking like a big difference.
+
+0:28:30.3 --> 0:28:32.0
+There's ideas out there.
+
+0:28:32.3 --> 0:28:35.0
+One of them I'm a big fan of is called stockless payments.
+
+0:28:35.8 --> 0:28:39.6
+And that could make it so that somebody who takes an extra
+
+0:28:39.6 --> 0:28:43.6
+five milliseconds to route a payment, a forwarding node of
+
+0:28:43.6 --> 0:28:47.5
+Lightning, would earn much less revenue than a node that
+
+0:28:47.5 --> 0:28:51.6
+used exogenous fees and didn't require those extra 50
+
+0:28:51.6 --> 0:28:53.0
+signing sessions.
+
+0:28:53.0 --> 0:28:58.1
+So I just think that there's reasons to believe that end
+
+0:28:58.1 --> 0:29:04.1
+ogenous fees, even if they're not, I'm sorry, exogenous fees
+
+0:29:04.1 --> 0:29:09.5
+, even if they're not strictly necessary, they might be
+
+0:29:09.5 --> 0:29:11.2
+preferable.
+
+0:29:11.6 --> 0:29:14.2
+So this is something we're going to have to design for.
+
+0:29:14.3 --> 0:29:17.1
+I think just coming back to Greg's earlier point, I think
+
+0:29:17.1 --> 0:29:18.5
+he's got his hand up too.
+
+0:29:19.1 --> 0:29:20.5
+Yeah, I agree.
+
+0:29:20.9 --> 0:29:23.3
+So one point is like, this is where it's helpful to make a
+
+0:29:23.3 --> 0:29:24.1
+spec, right?
+
+0:29:25.1 --> 0:29:26.8
+You don't really know where the pain points are unless you
+
+0:29:26.8 --> 0:29:29.7
+try to implement it, which we'll circle back down symmetry
+
+0:29:29.7 --> 0:29:30.3
+on that.
+
+0:29:31.2 --> 0:29:33.4
+Second, or there's two points I can make and kind of
+
+0:29:33.4 --> 0:29:37.7
+mitigate and or help here is that in practice, HTLCs are ca
+
+0:29:37.7 --> 0:29:39.0
+pped by nodes.
+
+0:29:39.0 --> 0:29:41.2
+So maybe the spec would want to revisit the total number,
+
+0:29:41.2 --> 0:29:41.7
+right?
+
+0:29:42.1 --> 0:29:46.0
+I think Core Lightning, Eclair do 30 tops.
+
+0:29:46.2 --> 0:29:47.5
+I'm guessing L&D does something similar.
+
+0:29:48.2 --> 0:29:52.2
+And also reducing this HTLC max also reduces another pin
+
+0:29:52.2 --> 0:29:54.6
+where in either case, right?
+
+0:29:54.7 --> 0:29:59.7
+With kind of endogenous or exogenous RBF, CPFP, where a rev
+
+0:29:59.7 --> 0:30:04.8
+oked commitment transaction can be larger because it's like,
+
+0:30:04.8 --> 0:30:08.2
+let's say you cap, you know, 30 HTLCs.
+
+0:30:08.4 --> 0:30:11.3
+Then if the current commitment transaction has no HTLCs,
+
+0:30:11.3 --> 0:30:14.4
+you have to compete against that larger transaction at any
+
+0:30:14.4 --> 0:30:16.9
+number of fee rates that was pre-signed, right?
+
+0:30:17.5 --> 0:30:19.8
+So there's still a pinning vector there.
+
+0:30:20.1 --> 0:30:22.2
+And that's, I would call it a bug in the LN spec because
+
+0:30:22.2 --> 0:30:24.6
+there are other ways of designing the transaction that
+
+0:30:24.6 --> 0:30:26.0
+would have avoided this.
+
+0:30:27.0 --> 0:30:29.1
+The key problem here is that your adversary gets to pick
+
+0:30:29.1 --> 0:30:31.4
+the size of the transaction you're competing against, which
+
+0:30:31.4 --> 0:30:32.0
+is a problem.
+
+0:30:33.3 --> 0:30:35.4
+But that's kind of like one note is that this is like
+
+0:30:35.4 --> 0:30:38.0
+another pin that you have to handle.
+
+0:30:38.2 --> 0:30:41.2
+And in practice, it looks like you get something like 1.3
+
+0:30:41.2 --> 0:30:43.0
+kilovirtual bytes, I think.
+
+0:30:43.4 --> 0:30:44.6
+You can double check my math.
+
+0:30:44.7 --> 0:30:47.0
+I use your transaction size calculator on Optik.
+
+0:30:48.5 --> 0:30:49.6
+This is just something to think about.
+
+0:30:49.8 --> 0:30:53.8
+And then last is that for the HTLC pre-signing problem,
+
+0:30:53.8 --> 0:30:58.1
+this is where something like any prevout or CTP plus check-
+
+0:30:58.1 --> 0:31:02.3
+sick from stack really simplifies things because the spec,
+
+0:31:02.3 --> 0:31:06.0
+basically what you can do is have the pre-signed
+
+0:31:06.0 --> 0:31:09.5
+transaction be unbound to any specific TX ID.
+
+0:31:11.6 --> 0:31:14.8
+So in the LN spec, you'd basically say, add this HTLC, add
+
+0:31:14.8 --> 0:31:18.0
+this HTLC, and you'd include the signatures up front.
+
+0:31:18.7 --> 0:31:21.5
+And then the signatures would live for the entire lifetime
+
+0:31:21.5 --> 0:31:22.9
+of each HTLC or PTLC.
+
+0:31:23.6 --> 0:31:26.4
+And so I think that's something that people also overlook
+
+0:31:26.4 --> 0:31:30.2
+that would greatly simplify these protocols, regardless of
+
+0:31:30.2 --> 0:31:31.6
+how we want to go.
+
+0:31:31.6 --> 0:31:35.1
+In wrapping up, there was one portion of the conclusion
+
+0:31:35.1 --> 0:31:38.9
+section of the newsletter, which linked to Rusty Russell's
+
+0:31:38.9 --> 0:31:42.3
+blog post recently about stacking transactions.
+
+0:31:43.1 --> 0:31:46.2
+Admittedly, I have not read this blog post, but Dave, I saw
+
+0:31:46.2 --> 0:31:49.9
+you and Greg both responded to his tweet about this.
+
+0:31:50.3 --> 0:31:53.7
+Is there something that either of you feel comfortable
+
+0:31:53.7 --> 0:31:57.6
+summarizing with regards to stacking transactions and
+
+0:31:57.6 --> 0:31:59.6
+potentially covenants?
+
+0:32:00.2 --> 0:32:01.1
+You want to try, David?
+
+0:32:03.5 --> 0:32:08.3
+I think Rusty is just thinking about this idea of how to
+
+0:32:08.3 --> 0:32:14.4
+minimize the size difference between, again, that core of
+
+0:32:14.4 --> 0:32:17.4
+the transaction that contains the data that you need to put
+
+0:32:17.4 --> 0:32:22.4
+on chain and the part of the transaction that carries the
+
+0:32:22.4 --> 0:32:24.9
+fees that you might need to decide on afterwards.
+
+0:32:24.9 --> 0:32:28.0
+I didn't look too closely at his blog post, so I can't
+
+0:32:28.0 --> 0:32:29.9
+summarize it effectively.
+
+0:32:29.9 --> 0:32:33.4
+But I just felt like, you know, some brainstorming that he
+
+0:32:33.4 --> 0:32:36.5
+'s putting out there for other people to read and think
+
+0:32:36.5 --> 0:32:40.1
+about in context of this and in context of data protocols.
+
+0:32:40.1 --> 0:32:42.1
+Maybe Greg has more.
+
+0:32:42.1 --> 0:32:43.1
+Yeah.
+
+0:32:43.1 --> 0:32:46.5
+So I think if you followed any of these flexible SIGCHHASH
+
+0:32:46.5 --> 0:32:50.1
+proposals like SIGCHHASH group or anything TXHASH or things
+
+0:32:50.1 --> 0:32:54.0
+like that, basically it allows you to, let's say you could
+
+0:32:54.0 --> 0:32:55.1
+combine commitment transactions.
+
+0:32:55.1 --> 0:32:56.3
+You could stack them together, right?
+
+0:32:56.3 --> 0:32:57.3
+You can imagine this.
+
+0:32:57.3 --> 0:33:00.7
+So if we had SIGCHHASH is flexible enough, we could get rid
+
+0:33:00.7 --> 0:33:04.3
+of a bunch of overhead and then pay exogenous fees, right?
+
+0:33:04.3 --> 0:33:07.2
+But you could maybe just have one extra input, one extra
+
+0:33:07.2 --> 0:33:10.3
+output for change, pay for, you know, and smart contracts
+
+0:33:10.3 --> 0:33:11.3
+at the same time.
+
+0:33:11.3 --> 0:33:14.1
+So he's kind of thinking about like, what would be the best
+
+0:33:14.1 --> 0:33:16.3
+and what's like a safe way of doing this?
+
+0:33:16.3 --> 0:33:19.5
+And what's the most compact way of doing this to reduce the
+
+0:33:19.5 --> 0:33:22.5
+amount of effect you get from this exogenous fee kind of
+
+0:33:22.5 --> 0:33:24.3
+incentives misalignment?
+
+0:33:24.3 --> 0:33:28.1
+And my only other comment to that was like, yeah, that'd be
+
+0:33:28.1 --> 0:33:31.6
+great, but we still have to figure out how to do anti-pin
+
+0:33:31.6 --> 0:33:35.2
+ning because when you, as soon as you batch these smart
+
+0:33:35.2 --> 0:33:38.2
+contracts, then you can think of an attacker that like, let
+
+0:33:38.2 --> 0:33:40.7
+'s say everyone's going to get paid, you know, 0.1 Bitcoin
+
+0:33:40.7 --> 0:33:42.3
+or something in the smart contract.
+
+0:33:42.3 --> 0:33:45.3
+If they can stick together, you know, 100 of these.
+
+0:33:45.3 --> 0:33:49.0
+Pay one Bitcoin in fees, no one single contract user is
+
+0:33:49.0 --> 0:33:52.3
+going to pay more than 0.1 Bitcoin fees.
+
+0:33:52.3 --> 0:33:55.3
+So they'd have to like collaboratively RBF it.
+
+0:33:55.3 --> 0:33:57.7
+And that seems, you know, this is like kind of a hostage
+
+0:33:57.7 --> 0:33:58.3
+problem.
+
+0:33:58.3 --> 0:34:00.3
+So that's like something we have to figure out too.
+
+0:34:00.3 --> 0:34:02.3
+And I would love to solve it.
+
+0:34:02.3 --> 0:34:05.3
+So I've been thinking more about this stuff, but, you know,
+
+0:34:05.3 --> 0:34:09.2
+right now I'd say smart contracting needs to be unbatched
+
+0:34:09.2 --> 0:34:11.3
+to be unpinnable for now.
+
+0:34:11.3 --> 0:34:14.7
+Dave did a great job of breaking down this discussion into
+
+0:34:14.7 --> 0:34:18.7
+these different parts for the newsletter, but there's also
+
+0:34:18.7 --> 0:34:23.0
+a lot of additional information available linking off to
+
+0:34:23.0 --> 0:34:27.3
+delving Bitcoin, linking off to previous discussions on
+
+0:34:27.3 --> 0:34:28.3
+GitHub.
+
+0:34:28.3 --> 0:34:32.3
+And so, and then obviously the Rusty Russell post.
+
+0:34:32.3 --> 0:34:35.1
+So if you're curious about any of this, feel free to dig
+
+0:34:35.1 --> 0:34:37.6
+into that because I think we've really only kind of
+
+0:34:37.6 --> 0:34:40.3
+scratched the surface here in a summary fashion.
+
+0:34:40.3 --> 0:34:41.3
+Gloria.
+
+0:34:41.3 --> 0:34:44.3
+I just wanted to pre-shill.
+
+0:34:44.3 --> 0:34:47.3
+I'm working on a gigantic document to index all of the
+
+0:34:47.3 --> 0:34:50.3
+discussions that have happened over the years.
+
+0:34:50.3 --> 0:34:53.3
+It's taking way longer than I thought it would.
+
+0:34:53.3 --> 0:34:56.3
+Big props to Harding who does this all the time.
+
+0:34:56.3 --> 0:35:01.3
+But I'll try to post that sometime in the next few days.
+
+0:35:01.3 --> 0:35:02.3
+Awesome.
+
+0:35:02.3 --> 0:35:07.2
+Moving on to the second news item this week, LN Symmetry
+
+0:35:07.2 --> 0:35:09.3
+research implementation.
+
+0:35:09.3 --> 0:35:13.1
+Greg, you've posted to Delving Bitcoin about an LN Symmetry
+
+0:35:13.1 --> 0:35:18.0
+, previously known as L2, proof of concept in Core Lightning
+
+0:35:18.0 --> 0:35:18.3
+.
+
+0:35:18.3 --> 0:35:20.7
+I know this is something you've been working on for some
+
+0:35:20.7 --> 0:35:21.3
+time now.
+
+0:35:21.3 --> 0:35:24.8
+We noted five highlights from your work that you've posted
+
+0:35:24.8 --> 0:35:28.2
+about, and we can get into those, but maybe you can just
+
+0:35:28.2 --> 0:35:30.3
+provide a quick overview of the project to start.
+
+0:35:30.3 --> 0:35:31.3
+Right.
+
+0:35:31.3 --> 0:35:34.3
+So the original proposal was, hey, there's this L2 paper.
+
+0:35:34.3 --> 0:35:37.2
+Sounds good, but it's just, you know, there's some, a bit
+
+0:35:37.2 --> 0:35:39.7
+of script studio code and there's no actual discussion
+
+0:35:39.7 --> 0:35:42.3
+about what the nitty gritty details will look like.
+
+0:35:42.3 --> 0:35:47.0
+So I, with Rusty Russell, we kind of came up with this plan
+
+0:35:47.0 --> 0:35:47.3
+.
+
+0:35:47.3 --> 0:35:51.5
+So I rejoined Blockstream at the time and started working
+
+0:35:51.5 --> 0:35:53.3
+on this along the way.
+
+0:35:53.3 --> 0:35:56.1
+You know, I wanted to get to a point where all the major
+
+0:35:56.1 --> 0:35:59.3
+technical, major technical hurdles have been cleared.
+
+0:35:59.3 --> 0:36:01.8
+So we can have a better idea of what works, what doesn't
+
+0:36:01.8 --> 0:36:02.3
+work.
+
+0:36:02.3 --> 0:36:05.3
+You know, what software changes would you need?
+
+0:36:05.3 --> 0:36:06.3
+We need mempool changes.
+
+0:36:06.3 --> 0:36:09.6
+And that's kind of where maybe I didn't express this
+
+0:36:09.6 --> 0:36:13.4
+properly in my write up, but a lot of the anti-pinning work
+
+0:36:13.4 --> 0:36:17.7
+kind of was reflected in this because I realized with,
+
+0:36:17.7 --> 0:36:19.9
+without penalty transactions, you really need to get that
+
+0:36:19.9 --> 0:36:20.3
+part of the story.
+
+0:36:20.3 --> 0:36:21.3
+Right.
+
+0:36:21.3 --> 0:36:24.1
+And that's actually, and if it wasn't made clear that Ellen
+
+0:36:24.1 --> 0:36:27.3
+symmetry also uses V3 and ephemeral anchors or priority
+
+0:36:27.3 --> 0:36:29.5
+transactions, whatever you want to call it, as a key
+
+0:36:29.5 --> 0:36:30.3
+component.
+
+0:36:30.3 --> 0:36:34.5
+So this kind of smart contract doesn't have endogenous fees
+
+0:36:34.5 --> 0:36:36.3
+almost by definition.
+
+0:36:36.3 --> 0:36:38.3
+So, yeah.
+
+0:36:38.3 --> 0:36:42.0
+I saw in your post that you noted that you broadcasted
+
+0:36:42.0 --> 0:36:46.1
+channel opens and closes using Ellen symmetry on Bitcoin In
+
+0:36:46.1 --> 0:36:47.3
+quisition Cygnet.
+
+0:36:47.3 --> 0:36:50.4
+Is Ellen symmetry something currently that you're running
+
+0:36:50.4 --> 0:36:53.3
+there or that other folks can run there or can be expected
+
+0:36:53.3 --> 0:36:54.3
+to be run there?
+
+0:36:54.3 --> 0:36:58.8
+So what prompted this was AJ was aware of my work, AJ Towns
+
+0:36:58.8 --> 0:37:01.3
+, and he's like, hey, did you not tell anyone else about it?
+
+0:37:01.3 --> 0:37:03.9
+And I was like, oh, yeah, I probably should put a post
+
+0:37:03.9 --> 0:37:06.3
+together or something recapping the project.
+
+0:37:06.3 --> 0:37:09.3
+So I ran it.
+
+0:37:09.3 --> 0:37:13.3
+I, you know, I spun up two nodes on the Inquisition Cygnet.
+
+0:37:13.3 --> 0:37:18.3
+I did all the transactions and then close them normally.
+
+0:37:18.3 --> 0:37:19.3
+Right. So, well, not normally, unilaterally.
+
+0:37:19.3 --> 0:37:20.3
+Right.
+
+0:37:20.3 --> 0:37:22.1
+Because the interesting part is when things fall apart and
+
+0:37:22.1 --> 0:37:24.3
+you have to have the smart contracts execute.
+
+0:37:24.3 --> 0:37:30.3
+So you have the channel opening the the update period,
+
+0:37:30.3 --> 0:37:33.3
+meaning like the claims, the challenge and then the
+
+0:37:33.3 --> 0:37:34.3
+response as well.
+
+0:37:34.3 --> 0:37:36.3
+Challenge response and then settlement.
+
+0:37:36.3 --> 0:37:40.0
+And then I don't think I had HGLC's auto settle, but the
+
+0:37:40.0 --> 0:37:43.3
+code is there to do it and it's got test coverage.
+
+0:37:43.3 --> 0:37:45.3
+So I would expect that to work.
+
+0:37:45.3 --> 0:37:46.3
+Yeah.
+
+0:37:46.3 --> 0:37:49.2
+So the I put down, you know, once I finished the
+
+0:37:49.2 --> 0:37:52.8
+implementation, I got more sucked into the mempool side of
+
+0:37:52.8 --> 0:37:55.8
+things because I was like, okay, we have to, we have to
+
+0:37:55.8 --> 0:37:59.3
+make things easier to RBF and CFE and all of the above.
+
+0:37:59.3 --> 0:38:02.1
+So I put that down, but it looks like there's some more
+
+0:38:02.1 --> 0:38:05.7
+current interest by AJ towns himself. He's started running
+
+0:38:05.7 --> 0:38:09.9
+nodes and showing me crashed, you know, crashes. Cause it's
+
+0:38:09.9 --> 0:38:11.3
+like stuff. I didn't fix, you know?
+
+0:38:11.3 --> 0:38:14.1
+And then, like, he tried to cooperative clothes and I did
+
+0:38:14.1 --> 0:38:16.3
+not implement that. So.
+
+0:38:16.3 --> 0:38:22.3
+And also others to they're talking about future soft works,
+
+0:38:22.3 --> 0:38:25.9
+whether, like, you need any prep out or can you see TV plus
+
+0:38:25.9 --> 0:38:28.3
+check through from stack those kind of conversations.
+
+0:38:28.3 --> 0:38:30.6
+Um, so that's kind of the current state of things. We got
+
+0:38:30.6 --> 0:38:34.3
+code that should work has functional tests with the HGLC
+
+0:38:34.3 --> 0:38:38.0
+state machine coverage and all those good, all those
+
+0:38:38.0 --> 0:38:38.3
+goodies.
+
+0:38:38.3 --> 0:38:41.3
+If you want me to dive in and more, let me know.
+
+0:38:41.3 --> 0:38:43.5
+Yeah. To piggyback on, on what you just mentioned there
+
+0:38:43.5 --> 0:38:48.3
+about soft works, you noted quote, I hope this work helps
+
+0:38:48.3 --> 0:38:51.9
+de-risk conversations about future soft works and channel
+
+0:38:51.9 --> 0:38:52.3
+designs.
+
+0:38:52.3 --> 0:38:54.3
+Maybe unpack that a little bit for us.
+
+0:38:54.3 --> 0:38:59.0
+Right. So if we want to do a soft work, we should be sure
+
+0:38:59.0 --> 0:39:00.3
+it's actually the thing we want.
+
+0:39:00.3 --> 0:39:04.0
+I think that'd be the, it'd be such a catastrophic mistake
+
+0:39:04.0 --> 0:39:06.3
+if we had a soft work that wasn't actually usable.
+
+0:39:06.3 --> 0:39:09.2
+Um, so proving out these designs is the most important
+
+0:39:09.2 --> 0:39:10.3
+thing, I think.
+
+0:39:10.3 --> 0:39:14.3
+Um, as far as, so that's like the soft work side of things.
+
+0:39:14.3 --> 0:39:18.3
+Um, the channel design side of things is I looked, I looked
+
+0:39:18.3 --> 0:39:20.3
+at the LN spec from top to bottom.
+
+0:39:20.3 --> 0:39:23.4
+I said, what would I change? Right. And so a lot of it was
+
+0:39:23.4 --> 0:39:24.3
+simplifications.
+
+0:39:24.3 --> 0:39:28.7
+So like, uh, there's this concept in today's lightning
+
+0:39:28.7 --> 0:39:32.8
+where the commitment transaction is what we call things in
+
+0:39:32.8 --> 0:39:35.6
+AJ, uh, thing that he, word that he made layered
+
+0:39:35.6 --> 0:39:36.3
+transactions.
+
+0:39:36.3 --> 0:39:39.4
+So the commitment transaction has all the HLCs, you know,
+
+0:39:39.4 --> 0:39:40.3
+right there.
+
+0:39:40.3 --> 0:39:43.6
+Uh, so during this challenge and response period, like all
+
+0:39:43.6 --> 0:39:45.3
+this stuff is being exposed. Right.
+
+0:39:45.3 --> 0:39:51.3
+And so as a knockdown result, uh, your node should probably
+
+0:39:51.3 --> 0:39:54.3
+remember all the previous HLCs forever. Right.
+
+0:39:54.3 --> 0:39:59.6
+Because if an HDLC was in a revoked transaction, uh, you
+
+0:39:59.6 --> 0:40:03.1
+know, that your adversary wants to play, you need to be
+
+0:40:03.1 --> 0:40:08.0
+able to open the commitment to that script hash and spend
+
+0:40:08.0 --> 0:40:09.3
+it in the, with, with your revocation key.
+
+0:40:09.3 --> 0:40:12.3
+Um, there's also this like pinning thing I talked about,
+
+0:40:12.3 --> 0:40:14.6
+the kind of expose it lets your adversary pick the size of
+
+0:40:14.6 --> 0:40:15.3
+a transaction, which isn't great.
+
+0:40:15.3 --> 0:40:21.8
+Um, the big benefit you get there is that you can reduce
+
+0:40:21.8 --> 0:40:26.2
+the delta, the expiry delta meaning like the latency to
+
+0:40:26.2 --> 0:40:27.3
+going on chain.
+
+0:40:27.3 --> 0:40:32.1
+If it fails per hop, uh, significantly, uh, because the
+
+0:40:32.1 --> 0:40:35.6
+current design allows you to essentially commit on chain
+
+0:40:35.6 --> 0:40:39.3
+instantly that they shall see timed out or succeeded.
+
+0:40:39.3 --> 0:40:42.7
+Uh, while still allowing a revocation period where you can
+
+0:40:42.7 --> 0:40:44.3
+be challenged, right?
+
+0:40:44.3 --> 0:40:47.3
+So you can say, Hey, this commitment transaction was legit.
+
+0:40:47.3 --> 0:40:51.3
+This HLC success transaction was legit, but then it sits
+
+0:40:51.3 --> 0:40:55.4
+there and has to wait for your, the counter party to
+
+0:40:55.4 --> 0:40:57.3
+respond to say, Hey, did you wrote this is revoked?
+
+0:40:57.3 --> 0:40:58.3
+I'm taking the funds, right?
+
+0:40:58.3 --> 0:41:02.4
+So this kind of like layered setting is I think kind of a
+
+0:41:02.4 --> 0:41:03.3
+mistake.
+
+0:41:03.3 --> 0:41:05.6
+I would say it's, so this is kind of my most opinionated
+
+0:41:05.6 --> 0:41:07.3
+thing is I think that was a mistake.
+
+0:41:07.3 --> 0:41:11.0
+Um, I think we're optimizing for something people don't
+
+0:41:11.0 --> 0:41:13.3
+actually optimize for in reality.
+
+0:41:13.3 --> 0:41:16.4
+Um, like a Claire when they're doing route funding, they
+
+0:41:16.4 --> 0:41:19.2
+don't really, as far as I know, they don't even wait, like
+
+0:41:19.2 --> 0:41:20.3
+in their, in their objective function.
+
+0:41:20.3 --> 0:41:23.3
+They don't even put the expiry delta in their function.
+
+0:41:23.3 --> 0:41:25.7
+As far as I know, they have like a hard cutoff and then
+
+0:41:25.7 --> 0:41:28.2
+they don't, didn't worry about it versus something like
+
+0:41:28.2 --> 0:41:29.3
+spec simplicity.
+
+0:41:29.3 --> 0:41:30.3
+Right?
+
+0:41:30.3 --> 0:41:32.3
+Like how simple is the spec to read?
+
+0:41:32.3 --> 0:41:34.3
+How can we think about what hits the chain?
+
+0:41:34.3 --> 0:41:36.3
+What does the adversary allowed to put on the chain?
+
+0:41:36.3 --> 0:41:37.3
+Right?
+
+0:41:37.3 --> 0:41:38.3
+These things become a lot simpler.
+
+0:41:38.3 --> 0:41:41.4
+So for example, if we didn't have this commitment
+
+0:41:41.4 --> 0:41:43.3
+transaction, the way it is, we could.
+
+0:41:43.3 --> 0:41:46.4
+Waving wave pinning for now, you could get rid of all the
+
+0:41:46.4 --> 0:41:48.3
+pre-signed HLC transactions.
+
+0:41:48.3 --> 0:41:50.8
+So that's like one, you don't want one signature per
+
+0:41:50.8 --> 0:41:52.3
+commitment transaction.
+
+0:41:52.3 --> 0:41:54.3
+And it's constant size.
+
+0:41:54.3 --> 0:41:56.3
+I think you can see where some benefits show up here.
+
+0:41:56.3 --> 0:41:59.5
+Now I put a asterisk here because you do for pinning
+
+0:41:59.5 --> 0:42:04.8
+reasons, we need to somehow fix the case where the success
+
+0:42:04.8 --> 0:42:07.3
+direction doesn't pin the timeout direction.
+
+0:42:07.3 --> 0:42:10.0
+So like op expire would fix this as an example, if you
+
+0:42:10.0 --> 0:42:12.7
+somehow got that to work, but we got to figure out how to
+
+0:42:12.7 --> 0:42:14.3
+stop that pinning direction.
+
+0:42:14.3 --> 0:42:16.9
+But if you just ignore pinning for now for the HLC
+
+0:42:16.9 --> 0:42:19.3
+resolution, that's where we would get.
+
+0:42:19.3 --> 0:42:20.3
+I think that's pretty powerful.
+
+0:42:20.3 --> 0:42:21.3
+Like as an idea.
+
+0:42:21.3 --> 0:42:23.3
+I'll stop.
+
+0:42:23.3 --> 0:42:25.3
+One of the other highlights.
+
+0:42:25.3 --> 0:42:28.6
+One of the other highlights from your post was around
+
+0:42:28.6 --> 0:42:32.2
+penalties and the conclusion that penalties do not seem
+
+0:42:32.2 --> 0:42:33.3
+necessary.
+
+0:42:33.3 --> 0:42:37.3
+But I guess folks were not sure that that was the case.
+
+0:42:37.3 --> 0:42:39.3
+Maybe you want to drill in on that a little bit.
+
+0:42:39.3 --> 0:42:40.3
+I thought that was interesting.
+
+0:42:40.3 --> 0:42:42.3
+So I think, I'm not sure what I wrote.
+
+0:42:42.3 --> 0:42:44.7
+I think penalties are more important when things don't work
+
+0:42:44.7 --> 0:42:45.3
+correctly.
+
+0:42:45.3 --> 0:42:46.3
+Right?
+
+0:42:46.3 --> 0:42:49.5
+So when we're not good at RBFing, not good at propagating
+
+0:42:49.5 --> 0:42:52.4
+transactions, the penalty is sort of like a wild card, I
+
+0:42:52.4 --> 0:42:53.3
+would call it.
+
+0:42:54.3 --> 0:42:59.2
+But in reality, this penalty is essentially 1% of channel
+
+0:42:59.2 --> 0:43:00.3
+balance.
+
+0:43:00.3 --> 0:43:00.3
+Right?
+
+0:43:00.3 --> 0:43:04.7
+This is the default reserve value that each participant can
+
+0:43:04.7 --> 0:43:06.3
+'t actually spend.
+
+0:43:06.3 --> 0:43:08.5
+So there's this value you can't actually spend called a
+
+0:43:08.5 --> 0:43:09.3
+channel reserve.
+
+0:43:09.3 --> 0:43:13.1
+That's reserved for the case where an adversary drains all
+
+0:43:13.1 --> 0:43:17.8
+your, you know, value into HLCs through like circular
+
+0:43:17.8 --> 0:43:19.3
+routing and then plays a revoked commitment.
+
+0:43:19.3 --> 0:43:20.3
+Right?
+
+0:43:20.3 --> 0:43:24.0
+So really what you're getting is a 1% penalty against the
+
+0:43:24.0 --> 0:43:27.6
+attacker, no matter how much more they're putting through
+
+0:43:27.6 --> 0:43:29.3
+and stealing from you.
+
+0:43:29.3 --> 0:43:30.3
+Right?
+
+0:43:30.3 --> 0:43:33.5
+So like they could steal like 99% of your liquidity in HLCs
+
+0:43:33.5 --> 0:43:35.3
+, but aha, I burned their 1%.
+
+0:43:35.3 --> 0:43:37.3
+Well, congratulations, I guess.
+
+0:43:37.3 --> 0:43:40.6
+It's kind of, I think our time is probably better spent
+
+0:43:40.6 --> 0:43:44.1
+making things work correctly instead of trying to penalize
+
+0:43:44.1 --> 0:43:46.3
+things for working incorrectly.
+
+0:43:46.3 --> 0:43:49.8
+So that was kind of my design kind of ethos when building
+
+0:43:49.8 --> 0:43:50.3
+this.
+
+0:43:50.3 --> 0:43:54.8
+I'd rather RBFing and bumping and paying fees basically be
+
+0:43:54.8 --> 0:43:56.3
+like reliable.
+
+0:43:56.3 --> 0:43:58.3
+So the chance of that is zero.
+
+0:43:58.3 --> 0:43:59.3
+Right?
+
+0:43:59.3 --> 0:44:00.3
+If you're online, right?
+
+0:44:00.3 --> 0:44:03.6
+There is an argument about like, if you go offline and you
+
+0:44:03.6 --> 0:44:06.8
+'re never going to go offline anymore, your account of party
+
+0:44:06.8 --> 0:44:09.3
+kind of has no distance of to try to cheat.
+
+0:44:09.3 --> 0:44:11.3
+So maybe they will.
+
+0:44:11.3 --> 0:44:14.1
+That's like the remaining argument there, which, you know,
+
+0:44:14.1 --> 0:44:16.6
+there's no right or wrong answers, but philosophically
+
+0:44:16.6 --> 0:44:20.8
+speaking, I'd rather we simplify the spec, make it easy to
+
+0:44:20.8 --> 0:44:23.9
+reason about and don't pun it and don't add punishments
+
+0:44:23.9 --> 0:44:25.3
+that they don't actually punish what we want to.
+
+0:44:25.3 --> 0:44:26.3
+Right?
+
+0:44:26.3 --> 0:44:28.5
+When you're saying like Ellen penalty, oh, you take all
+
+0:44:28.5 --> 0:44:31.0
+their balance, a competent adversary will only lose 1% of
+
+0:44:31.0 --> 0:44:32.3
+the balance getting caught.
+
+0:44:32.3 --> 0:44:36.3
+So I think designing for 100% is kind of silly.
+
+0:44:37.3 --> 0:44:38.3
+Merch?
+
+0:44:38.3 --> 0:44:40.6
+It's going to punter simple bugs and like people that didn
+
+0:44:40.6 --> 0:44:42.3
+'t actually want to do the thing they did.
+
+0:44:43.3 --> 0:44:45.7
+Merch, Dave or Gloria, any questions or comments on Ellen
+
+0:44:45.7 --> 0:44:48.3
+symmetry and what Greg's talking about?
+
+0:44:50.3 --> 0:44:54.0
+First, I just want to say a huge thank you for working on a
+
+0:44:54.0 --> 0:44:56.3
+proof of content implementation.
+
+0:44:56.3 --> 0:44:59.3
+It sounds like you learned a lot and that we are all the
+
+0:44:59.3 --> 0:45:02.6
+rest of us are learning a lot, you know, as proxies through
+
+0:45:02.6 --> 0:45:04.3
+through your learning.
+
+0:45:05.3 --> 0:45:08.3
+And it's just amazing having this software out there.
+
+0:45:08.3 --> 0:45:11.1
+And the other thing I wanted to say is that I did miss
+
+0:45:11.1 --> 0:45:14.3
+something important in my write up that I didn't realize
+
+0:45:14.3 --> 0:45:18.6
+until I was going back to the post again yesterday that
+
+0:45:18.6 --> 0:45:22.6
+Greg also in addition to doing proof of content
+
+0:45:22.6 --> 0:45:23.3
+implementation.
+
+0:45:24.3 --> 0:45:29.4
+Greg also did a rough revision of the bolts, the lightning
+
+0:45:29.4 --> 0:45:34.3
+specification to kind of match his implementation.
+
+0:45:34.3 --> 0:45:37.6
+So you can actually go through the bolts and see the
+
+0:45:37.6 --> 0:45:41.0
+amazing simplifications that are at least in theory
+
+0:45:41.0 --> 0:45:42.3
+possible from L2.
+
+0:45:43.3 --> 0:45:45.8
+It's I think it's a really strong validation of the idea
+
+0:45:45.8 --> 0:45:46.3
+here.
+
+0:45:46.3 --> 0:45:49.3
+So like I'm sorry for not writing that out.
+
+0:45:49.3 --> 0:45:50.3
+Yeah, go check.
+
+0:45:50.3 --> 0:45:52.3
+I mean, are you talking about the L2 spec?
+
+0:45:52.3 --> 0:45:53.3
+The symmetry spec?
+
+0:45:54.3 --> 0:45:55.3
+Yes.
+
+0:45:55.3 --> 0:45:57.3
+Yeah, that was the first thing I did was write the spec.
+
+0:45:58.3 --> 0:46:00.4
+And then I went and implemented and then I came back and
+
+0:46:00.4 --> 0:46:01.3
+fixed the spec.
+
+0:46:01.3 --> 0:46:03.3
+And I think this is very important, right?
+
+0:46:03.3 --> 0:46:05.7
+We have ideas, make the ideas concrete, try to think
+
+0:46:05.7 --> 0:46:06.3
+through it.
+
+0:46:06.3 --> 0:46:11.6
+And then like, so one of the big I mentioned, the expiry
+
+0:46:11.6 --> 0:46:17.3
+delta stacking issue was actually worse than I thought from
+
+0:46:17.3 --> 0:46:18.3
+the trade offs larger than I thought.
+
+0:46:18.3 --> 0:46:19.3
+Right.
+
+0:46:19.3 --> 0:46:21.6
+And this is like something that no one actually worked
+
+0:46:21.6 --> 0:46:24.1
+through until you actually try to program the state machine
+
+0:46:24.1 --> 0:46:24.3
+.
+
+0:46:24.3 --> 0:46:27.3
+And that's like, oh, there's this actual gotcha here.
+
+0:46:27.3 --> 0:46:30.0
+And no one people that thought a lot harder about it than
+
+0:46:30.0 --> 0:46:32.9
+me didn't catch it because they didn't actually try to make
+
+0:46:32.9 --> 0:46:33.3
+it.
+
+0:46:33.3 --> 0:46:36.3
+So it's the Gibbs.
+
+0:46:36.3 --> 0:46:37.3
+Thanks for joining us.
+
+0:46:37.3 --> 0:46:40.3
+You're welcome to stay on as we wrap up the newsletter.
+
+0:46:40.3 --> 0:46:42.3
+Any call to action for the audience?
+
+0:46:42.3 --> 0:46:44.3
+Do you want people playing with this yet?
+
+0:46:44.3 --> 0:46:47.2
+Or what would you have folks do or not do based on your
+
+0:46:47.2 --> 0:46:48.3
+proof of concept?
+
+0:46:48.3 --> 0:46:52.3
+Well, it looks like a couple of people who are interested.
+
+0:46:52.3 --> 0:46:54.9
+So a couple of people seem to be picking it back up again
+
+0:46:54.9 --> 0:46:57.1
+now that I published this, which I should have done a while
+
+0:46:57.1 --> 0:46:57.3
+ago.
+
+0:46:57.3 --> 0:46:58.3
+My bad.
+
+0:46:58.3 --> 0:47:01.3
+So they're taking a look at what's there.
+
+0:47:01.3 --> 0:47:04.6
+I know I think AJ wants to get this running like nodes
+
+0:47:04.6 --> 0:47:06.3
+running constantly.
+
+0:47:06.3 --> 0:47:09.7
+I know there's I'm getting pinged by people who are
+
+0:47:09.7 --> 0:47:12.3
+interested in CTV plus check from stack.
+
+0:47:12.3 --> 0:47:15.6
+So I suggested, hey, if you think it's a substitute for any
+
+0:47:15.6 --> 0:47:18.5
+private, it's pretty, I mean, I don't want to say easy, but
+
+0:47:18.5 --> 0:47:21.4
+I can show you the spots where you switch out, you know,
+
+0:47:21.4 --> 0:47:23.3
+the thing for what you need.
+
+0:47:23.3 --> 0:47:26.5
+And so at least in an idea perspective, it's simple to
+
+0:47:26.5 --> 0:47:27.3
+switch out.
+
+0:47:27.3 --> 0:47:30.3
+But the important thing is, yeah, validation.
+
+0:47:30.3 --> 0:47:32.9
+So I think if you're interested in ping me personally, DM
+
+0:47:32.9 --> 0:47:35.5
+me, I can put you in connection with other people who are
+
+0:47:35.5 --> 0:47:36.3
+interested.
+
+0:47:36.3 --> 0:47:38.3
+I don't want to like docs people who are even damning me.
+
+0:47:38.3 --> 0:47:40.3
+So we have a question from the audience.
+
+0:47:40.3 --> 0:47:42.3
+Chris, thanks for joining us.
+
+0:47:42.3 --> 0:47:43.3
+Hey, what's up?
+
+0:47:43.3 --> 0:47:44.3
+What's up, guys?
+
+0:47:44.3 --> 0:47:45.3
+Thanks for having me.
+
+0:47:45.3 --> 0:47:47.3
+I think, Greg, you pretty much already answered this.
+
+0:47:47.3 --> 0:47:49.3
+But just to be clear.
+
+0:47:49.3 --> 0:47:53.6
+So there's this new software possibly proposal called Allen
+
+0:47:53.6 --> 0:47:56.3
+Hans, which is CTV plus CSFS plus internal key.
+
+0:47:56.3 --> 0:47:59.8
+It sounds like you'd be okay with that change because it
+
+0:47:59.8 --> 0:48:04.3
+sounds like it would work pretty well with Allen symmetry.
+
+0:48:04.3 --> 0:48:06.3
+Do you think it would work better than APO?
+
+0:48:06.3 --> 0:48:10.3
+Or do you think, like, would you be equally happy with
+
+0:48:10.3 --> 0:48:12.3
+either APO or Allen Hans?
+
+0:48:12.3 --> 0:48:15.3
+I don't weigh too much in it.
+
+0:48:15.3 --> 0:48:18.3
+I just say, like, I'm not too opinionated, I guess.
+
+0:48:18.3 --> 0:48:20.5
+I think people have been thinking about this stuff more
+
+0:48:20.5 --> 0:48:21.3
+than me recently.
+
+0:48:21.3 --> 0:48:25.4
+So if it works, it works and it might simplify a couple of
+
+0:48:25.4 --> 0:48:26.3
+things.
+
+0:48:26.3 --> 0:48:29.3
+It's also nice that you just get these knock on effects.
+
+0:48:29.3 --> 0:48:30.3
+Right.
+
+0:48:30.3 --> 0:48:33.3
+So in Allen symmetry, I end up doing a CTV emulation.
+
+0:48:33.3 --> 0:48:36.5
+So you could like save a few bites there by using actual C
+
+0:48:36.5 --> 0:48:38.3
+TV, which is kind of nice.
+
+0:48:38.3 --> 0:48:40.3
+It does what's on the tin, right?
+
+0:48:40.3 --> 0:48:42.3
+It's just easier to analyze in the spec.
+
+0:48:42.3 --> 0:48:44.4
+That's actually kind of an annoying part because if you're
+
+0:48:44.4 --> 0:48:46.3
+doing the APO covenant, you have to take like a non scheme.
+
+0:48:46.3 --> 0:48:48.8
+And my non scheme is kind of, you know, it's like it's a
+
+0:48:48.8 --> 0:48:50.3
+lot of words for things that should be simple.
+
+0:48:50.3 --> 0:48:53.3
+So it'd be nice to remove some of that complexity.
+
+0:48:53.3 --> 0:48:59.3
+And then even if we don't do Allen symmetry or whatever,
+
+0:48:59.3 --> 0:49:03.3
+either one of those would give you the reattachable HTLCs
+
+0:49:03.3 --> 0:49:03.3
+or PTLCs.
+
+0:49:03.3 --> 0:49:07.8
+And if you've looked at my PTLC write up, it makes things
+
+0:49:07.8 --> 0:49:09.3
+so much simpler.
+
+0:49:09.3 --> 0:49:12.7
+So anything that fixes that problem would fix a lot of
+
+0:49:12.7 --> 0:49:15.3
+smart contract spec work, I think.
+
+0:49:15.3 --> 0:49:17.3
+Cool. Thanks.
+
+0:49:17.3 --> 0:49:18.3
+Thanks.
+
+0:49:18.3 --> 0:49:23.3
+And if you want to look up alternative specs or not specs,
+
+0:49:23.3 --> 0:49:27.4
+I guess, designs of channels that use APO like structure,
+
+0:49:27.4 --> 0:49:30.3
+you can look up a dark D A R I C.
+
+0:49:30.3 --> 0:49:32.3
+It's by Pedro.
+
+0:49:32.3 --> 0:49:33.3
+What's his face?
+
+0:49:33.3 --> 0:49:34.3
+I forget his last name.
+
+0:49:34.3 --> 0:49:35.3
+Pedro Munez.
+
+0:49:35.3 --> 0:49:38.3
+I think that uses that.
+
+0:49:38.3 --> 0:49:40.3
+And that's like a penalty based one.
+
+0:49:40.3 --> 0:49:43.3
+So, you know, there's a lot of things you could do.
+
+0:49:43.3 --> 0:49:46.6
+And I think these general covenant D like primitives or
+
+0:49:46.6 --> 0:49:51.0
+detachable signatures and commitments to DIC structure is
+
+0:49:51.0 --> 0:49:52.3
+quite useful in general.
+
+0:49:52.3 --> 0:49:55.3
+Thanks again for joining us, Greg.
+
+0:49:55.3 --> 0:49:57.3
+You're welcome to stay on or if you have things to do.
+
+0:49:57.3 --> 0:49:59.3
+I got a hop though.
+
+0:49:59.3 --> 0:50:00.3
+Thank you.
+
+0:50:00.3 --> 0:50:01.3
+All right.
+
+0:50:01.3 --> 0:50:02.3
+Cheers.
+
+0:50:02.3 --> 0:50:06.7
+So, this is our monthly segment on a Bitcoin Core PR review
+
+0:50:06.7 --> 0:50:07.3
+club.
+
+0:50:07.3 --> 0:50:13.3
+This month, we've highlighted Nuke Adjusted Time: Attempt 2
+
+0:50:13.3 --> 0:50:17.3
+, which is a PR by Nicholas, which was hosted.
+
+0:50:17.3 --> 0:50:21.3
+This PR review club was hosted by Sticky's who's joined us.
+
+0:50:21.3 --> 0:50:24.6
+So, Stefan, you didn't get a chance to introduce yourself
+
+0:50:24.6 --> 0:50:25.3
+earlier.
+
+0:50:25.3 --> 0:50:29.0
+So, maybe you want to introduce yourself now and we can
+
+0:50:29.0 --> 0:50:32.3
+talk about why we would want to nuke adjusted time.
+
+0:50:32.3 --> 0:50:33.3
+Yeah.
+
+0:50:33.3 --> 0:50:35.9
+Well, how about we talk a little bit about median time
+
+0:50:35.9 --> 0:50:40.3
+passed and general restrictions on block times so far.
+
+0:50:41.3 --> 0:50:42.3
+Okay.
+
+0:50:42.3 --> 0:50:43.3
+Yeah.
+
+0:50:43.3 --> 0:50:45.2
+Murch, why don't you start with that and I will try to
+
+0:50:45.2 --> 0:50:46.3
+coordinate with Stefan.
+
+0:50:46.3 --> 0:50:47.3
+Yeah.
+
+0:50:47.3 --> 0:50:51.3
+So, generally blocks are restricted in their timestamp.
+
+0:50:51.3 --> 0:50:55.1
+We need that because we use the timestamp to adjust the
+
+0:50:55.1 --> 0:50:58.3
+difficulty every 2016 blocks.
+
+0:50:58.3 --> 0:51:03.3
+So, we require that generally the timestamps go up.
+
+0:51:03.3 --> 0:51:07.2
+And to that end, we look at something we call the median
+
+0:51:07.2 --> 0:51:12.0
+time passed, which is the median timestamp of the last 11
+
+0:51:12.0 --> 0:51:12.3
+blocks,
+
+0:51:12.3 --> 0:51:20.5
+which generally means it's about 60 minutes of the current
+
+0:51:20.5 --> 0:51:23.3
+time if blocks come every 10 minutes.
+
+0:51:23.3 --> 0:51:27.2
+And we require that a block must be bigger than the median
+
+0:51:27.2 --> 0:51:33.3
+time passed, which means that the timestamp of blocks
+
+0:51:33.3 --> 0:51:35.3
+generally has to move forward.
+
+0:51:35.3 --> 0:51:40.3
+Now, lying by putting your blocks in the past isn't super
+
+0:51:40.3 --> 0:51:45.5
+useful because that will make the difficulty explode over
+
+0:51:45.5 --> 0:51:46.3
+time.
+
+0:51:46.3 --> 0:51:50.0
+So, the other variant is, oh, and we can make this a
+
+0:51:50.0 --> 0:51:51.3
+consensus rule.
+
+0:51:51.3 --> 0:51:55.0
+So, we do require this in blocks for blocks to be valid in
+
+0:51:55.0 --> 0:51:56.3
+the first place.
+
+0:51:56.3 --> 0:52:06.1
+On the other side, maybe somebody's time on the computer is
+
+0:52:06.1 --> 0:52:07.3
+off.
+
+0:52:07.3 --> 0:52:08.9
+They had a time shift or the data is wrong on their
+
+0:52:08.9 --> 0:52:10.8
+computer and therefore they're in summertime instead of
+
+0:52:10.8 --> 0:52:11.3
+wintertime.
+
+0:52:11.3 --> 0:52:15.9
+So, it can occasionally happen that a computer system is
+
+0:52:15.9 --> 0:52:19.3
+off by an hour or, well, usually not too much.
+
+0:52:19.3 --> 0:52:23.3
+So, we do permit blocks to be slightly set in the future
+
+0:52:23.3 --> 0:52:25.3
+and still accept them.
+
+0:52:25.3 --> 0:52:28.4
+But we don't want people to be able to set the time
+
+0:52:28.4 --> 0:52:32.9
+extremely far into the future because if they were able to
+
+0:52:32.9 --> 0:52:36.9
+keep increasing the timestamps on blocks, they would
+
+0:52:36.9 --> 0:52:39.3
+actually be able to affect a difficulty decrease.
+
+0:52:39.3 --> 0:52:43.8
+So, if they can just keep having the timestamp run away
+
+0:52:43.8 --> 0:52:47.2
+into the future, they might be able to mine a lot more
+
+0:52:47.2 --> 0:52:49.3
+blocks than they're supposed to.
+
+0:52:49.3 --> 0:52:54.7
+So, we have this restriction on the timestamp that it has
+
+0:52:54.7 --> 0:52:59.8
+to be roughly at least at most one hour in the past and no
+
+0:52:59.8 --> 0:53:03.3
+more than two hours of your network adjusted time.
+
+0:53:03.3 --> 0:53:07.3
+Because we don't know which computer's clock is off.
+
+0:53:07.3 --> 0:53:09.3
+It might be your own clock.
+
+0:53:09.3 --> 0:53:12.3
+It might be your peers' clocks.
+
+0:53:12.3 --> 0:53:16.7
+So, we actually do not trust our own clock alone, but we
+
+0:53:16.7 --> 0:53:20.9
+also look at the timestamps that our peers attach to their
+
+0:53:20.9 --> 0:53:23.3
+messages on the network.
+
+0:53:23.3 --> 0:53:26.3
+So, every peer-to-peer message has a timestamp.
+
+0:53:26.3 --> 0:53:31.8
+And we look at our peers' times and adjust our own guess at
+
+0:53:31.8 --> 0:53:37.3
+what the correct time is by our peers' message times.
+
+0:53:37.3 --> 0:53:38.3
+Yeah.
+
+0:53:38.3 --> 0:53:41.3
+Dave, did I miss anything?
+
+0:53:41.3 --> 0:53:44.3
+Two things.
+
+0:53:44.3 --> 0:53:48.4
+In the original protocol, we also didn't want miners
+
+0:53:48.4 --> 0:53:52.8
+setting their blocked times forward because they could also
+
+0:53:52.8 --> 0:53:56.3
+take transactions that were time-locked in the future.
+
+0:53:56.3 --> 0:54:01.3
+We've mostly fixed that with BIF-113, median time passed
+
+0:54:01.3 --> 0:54:03.3
+using for time-locks.
+
+0:54:03.3 --> 0:54:07.5
+But still, if we could get six or more miners moving their
+
+0:54:07.5 --> 0:54:10.9
+time forward too far, they could start taking transactions
+
+0:54:10.9 --> 0:54:12.9
+that were time-locked in the future, which would be
+
+0:54:12.9 --> 0:54:14.3
+problematic in all sorts of ways.
+
+0:54:14.3 --> 0:54:18.4
+And the other thing is, it's not a team like you said that
+
+0:54:18.4 --> 0:54:22.2
+all peer-to-peer messages have timestamps, but I think it's
+
+0:54:22.2 --> 0:54:26.0
+only version messages that have a node's current time in it
+
+0:54:26.0 --> 0:54:26.3
+.
+
+0:54:26.3 --> 0:54:29.3
+But besides that, I think you've been doing great.
+
+0:54:29.3 --> 0:54:30.3
+Thanks for the correction.
+
+0:54:30.3 --> 0:54:33.3
+Let's do a quick check and see if Stickies can speak.
+
+0:54:33.3 --> 0:54:34.3
+Stickies?
+
+0:54:34.3 --> 0:54:36.3
+Hello, does it work now?
+
+0:54:36.3 --> 0:54:37.3
+Yeah, we got you.
+
+0:54:37.3 --> 0:54:38.3
+Who are you?
+
+0:54:38.3 --> 0:54:39.3
+Introduce yourself.
+
+0:54:39.3 --> 0:54:41.3
+Sorry for the issues.
+
+0:54:41.3 --> 0:54:42.3
+So my name is Stefan or Stickies V.
+
+0:54:42.3 --> 0:54:45.4
+I'm a Bitcoin Core contributor and I also co-host the Re
+
+0:54:45.4 --> 0:54:47.3
+view Club along with Gloria.
+
+0:54:47.3 --> 0:54:50.3
+And yeah, I'm funded by Brinkrant as well.
+
+0:54:50.3 --> 0:54:54.3
+And that's pretty much me.
+
+0:54:54.3 --> 0:54:58.3
+So yeah, I hosted last week's Review Club.
+
+0:54:58.3 --> 0:55:00.3
+It's a very sensational title.
+
+0:55:00.3 --> 0:55:03.3
+We're trying to not make it too sensational of a change.
+
+0:55:03.3 --> 0:55:05.1
+I might have missed some of the things that you said, Merge
+
+0:55:05.1 --> 0:55:07.3
+, so apologies if I'm repeating.
+
+0:55:07.3 --> 0:55:11.0
+But I figured also maybe I want to give a quick recap on
+
+0:55:11.0 --> 0:55:14.6
+why it's important that we have this concept of time in the
+
+0:55:14.6 --> 0:55:15.3
+first place.
+
+0:55:15.3 --> 0:55:18.4
+And I think the main requirement that we have is difficulty
+
+0:55:18.4 --> 0:55:19.3
+adjustment.
+
+0:55:19.3 --> 0:55:22.3
+Without time, we can't actually do a difficult adjustment.
+
+0:55:22.3 --> 0:55:25.3
+So the blockchain would be able to run reliably.
+
+0:55:25.3 --> 0:55:28.0
+And then because we already have this hard requirements, we
+
+0:55:28.0 --> 0:55:30.5
+'ve also been able to add functionality like time logs that
+
+0:55:30.5 --> 0:55:31.3
+also use time.
+
+0:55:31.3 --> 0:55:33.3
+Now time is also difficult.
+
+0:55:33.3 --> 0:55:34.3
+It's inherently relative.
+
+0:55:34.3 --> 0:55:36.9
+And we also have the usual problems of like clocks drifting
+
+0:55:36.9 --> 0:55:39.3
+, synchronizing being difficult and so forth.
+
+0:55:39.3 --> 0:55:42.3
+And it's also exogenous to the blockchain.
+
+0:55:42.3 --> 0:55:45.3
+It's not an inherent concept within Bitcoin.
+
+0:55:45.3 --> 0:55:47.3
+So we need to come to consensus on it.
+
+0:55:47.3 --> 0:55:50.3
+And essentially, it's like an Oracle problem to fix.
+
+0:55:50.3 --> 0:55:52.5
+So because we need it, because it's not like a single
+
+0:55:52.5 --> 0:55:54.3
+source of truth, we commit to it.
+
+0:55:54.3 --> 0:55:58.3
+And that's why time is in the block header.
+
+0:55:58.3 --> 0:56:00.9
+And that's also why we need to deal with this whole valid
+
+0:56:00.9 --> 0:56:05.3
+ating time in the first place and why this PR is relevant.
+
+0:56:05.3 --> 0:56:09.0
+I think the explanation of network just at times already
+
+0:56:09.0 --> 0:56:10.3
+pretty complete.
+
+0:56:10.3 --> 0:56:13.5
+I think a couple of good points to add is that, like Hard
+
+0:56:13.5 --> 0:56:16.3
+ing said, it's only done on the handshake.
+
+0:56:16.3 --> 0:56:19.4
+So it's only used for whenever we connect to a new peer, we
+
+0:56:19.4 --> 0:56:22.4
+calculate the offset with that peer at connection time or
+
+0:56:22.4 --> 0:56:23.3
+at the handshake time.
+
+0:56:23.3 --> 0:56:25.3
+And then afterwards, there's no more corrections.
+
+0:56:25.3 --> 0:56:28.3
+It's also been a couple of bugs with it in the past.
+
+0:56:28.3 --> 0:56:31.7
+For example, it was meant to be on a rolling 200 peers
+
+0:56:31.7 --> 0:56:32.3
+basis.
+
+0:56:32.3 --> 0:56:35.2
+For the past 200 peers, we would keep it offset to
+
+0:56:35.2 --> 0:56:37.3
+calculate the network adjustment.
+
+0:56:37.3 --> 0:56:40.7
+But actually, it turned out we only stored the first 200
+
+0:56:40.7 --> 0:56:41.3
+peers.
+
+0:56:41.3 --> 0:56:44.4
+And then as soon as the cache was fully, basically, stopped
+
+0:56:44.4 --> 0:56:45.3
+updating it.
+
+0:56:45.3 --> 0:56:47.3
+That was one issue.
+
+0:56:47.3 --> 0:56:49.4
+It was never fixed because it did allow for different
+
+0:56:49.4 --> 0:56:51.3
+vulnerabilities, which was never disclosed.
+
+0:56:51.3 --> 0:56:54.3
+So I don't have too much details on that.
+
+0:56:54.3 --> 0:56:58.3
+And also, it's actually 199 as opposed to 100 nodes.
+
+0:56:58.3 --> 0:57:00.3
+But that's not, I guess, a huge problem.
+
+0:57:00.3 --> 0:57:04.3
+And then finally, in the initial version of this network
+
+0:57:04.3 --> 0:57:05.3
+just at times,
+
+0:57:05.3 --> 0:57:08.3
+we looked at both inbound and outbound peers.
+
+0:57:08.3 --> 0:57:10.6
+But obviously, given that inbound peers can be spammed
+
+0:57:10.6 --> 0:57:11.3
+quite easily,
+
+0:57:11.3 --> 0:57:13.9
+that makes it much easier for an attacker to manipulate
+
+0:57:13.9 --> 0:57:14.3
+that.
+
+0:57:14.3 --> 0:57:18.8
+But I think three years ago, Martin fixed this by only
+
+0:57:18.8 --> 0:57:22.3
+having the network adjustment be based on outbound peers,
+
+0:57:22.3 --> 0:57:25.3
+which makes it much more robust than we have now.
+
+0:57:25.3 --> 0:57:29.2
+So basically, the goal of this PR is just nuke just the
+
+0:57:29.2 --> 0:57:31.3
+time from the code base.
+
+0:57:31.3 --> 0:57:34.3
+The initial goal was to remove it completely, I think.
+
+0:57:34.3 --> 0:57:38.9
+But based on review or feedback, basically, what Nicholas
+
+0:57:38.9 --> 0:57:41.6
+did was remove it from everything except from a warning
+
+0:57:41.6 --> 0:57:42.3
+system.
+
+0:57:42.3 --> 0:57:45.6
+So we remove the dependency on things like block validity,
+
+0:57:45.6 --> 0:57:49.0
+block template generation, but also some checks like
+
+0:57:49.0 --> 0:57:51.3
+whether or not we're still in IBD,
+
+0:57:51.3 --> 0:57:54.2
+and for calculating how many block header commitments we
+
+0:57:54.2 --> 0:57:55.3
+store and so forth.
+
+0:57:55.3 --> 0:57:58.6
+We replaced all of those network adjusted time checks with
+
+0:57:58.6 --> 0:58:00.3
+local system clock checks.
+
+0:58:00.3 --> 0:58:04.0
+And then we still show a warning to the user whenever we
+
+0:58:04.0 --> 0:58:07.6
+observe that their clock is out of sync with network too
+
+0:58:07.6 --> 0:58:08.3
+much.
+
+0:58:08.3 --> 0:58:11.6
+And this, of course, remains relevant because if the user's
+
+0:58:11.6 --> 0:58:14.3
+local system clock is too much out of sync,
+
+0:58:14.3 --> 0:58:15.9
+then that means that they can fall out of consensus with
+
+0:58:15.9 --> 0:58:19.3
+network, which is potentially a very big problem.
+
+0:58:21.3 --> 0:58:25.3
+So I think this PR has a lot of benefits.
+
+0:58:25.3 --> 0:58:27.3
+It has some drawbacks as well.
+
+0:58:27.3 --> 0:58:30.3
+Benefits are, for example, it's a cleaner call base.
+
+0:58:30.3 --> 0:58:34.3
+We can remove some dependencies on code we no longer need.
+
+0:58:35.3 --> 0:58:39.4
+We also remove the attack factor where Bitcoin nodes can
+
+0:58:39.4 --> 0:58:42.4
+make you fall out of consensus by manipulating your time
+
+0:58:42.4 --> 0:58:43.3
+maliciously.
+
+0:58:44.3 --> 0:58:48.0
+But then it also increases dependency on your local system
+
+0:58:48.0 --> 0:58:48.3
+clock.
+
+0:58:48.3 --> 0:58:51.0
+Because if you happen to be wrong, if your own clock is
+
+0:58:51.0 --> 0:58:53.3
+wrong, then you may fall out of consensus
+
+0:58:53.3 --> 0:58:56.2
+and your kind of benevolent peers will not be able to help
+
+0:58:56.2 --> 0:58:58.3
+you get on the correct time anymore.
+
+0:58:59.3 --> 0:59:01.6
+And then your local system clock, of course, can be
+
+0:59:01.6 --> 0:59:05.3
+vulnerable through various ways, including NTP attacks.
+
+0:59:05.3 --> 0:59:07.6
+But then, of course, it is a kind of you're in charge of
+
+0:59:07.6 --> 0:59:09.3
+hardening your own system in theory.
+
+0:59:09.3 --> 0:59:12.3
+So maybe that's not really your responsibility that core
+
+0:59:12.3 --> 0:59:13.3
+needs to take on.
+
+0:59:14.3 --> 0:59:17.7
+And then finally, we have this common security assumption
+
+0:59:17.7 --> 0:59:21.3
+in Bitcoin that we don't require a majority of honest nodes
+
+0:59:21.3 --> 0:59:21.3
+.
+
+0:59:21.3 --> 0:59:23.3
+We just require a single honest node.
+
+0:59:23.3 --> 0:59:26.5
+For example, when it comes to validating what the current
+
+0:59:26.5 --> 0:59:28.3
+chain with the most proof of work is,
+
+0:59:28.3 --> 0:59:30.3
+we just need a single node to tell us that.
+
+0:59:30.3 --> 0:59:35.2
+But in this case, we actually did need a majority of honest
+
+0:59:35.2 --> 0:59:37.3
+ad-bath nodes in order not to fall out of sync,
+
+0:59:37.3 --> 0:59:41.0
+which I think is a pretty big breach with just the
+
+0:59:41.0 --> 0:59:42.3
+assumptions.
+
+0:59:42.3 --> 0:59:46.3
+So cleaning it up, in my view, is a perfect win.
+
+0:59:46.3 --> 0:59:48.9
+So we're still keeping the network adjustment time logic
+
+0:59:48.9 --> 0:59:51.3
+around, but only to warn.
+
+0:59:51.3 --> 0:59:54.4
+And I think one of the main topics in reviewing this was we
+
+0:59:54.4 --> 0:59:57.3
+are in some ways touching consensus logic,
+
+0:59:57.3 --> 1:00:01.6
+because having a wrong view of time can make you fall out
+
+1:00:01.6 --> 1:00:03.3
+of sync with networks.
+
+1:00:03.3 --> 1:00:06.1
+And then, naturally, the question comes up, is this a soft
+
+1:00:06.1 --> 1:00:07.3
+fork or a hard fork?
+
+1:00:07.3 --> 1:00:09.3
+But essentially, it is neither.
+
+1:00:09.3 --> 1:00:11.3
+We're not really changing consensus.
+
+1:00:11.3 --> 1:00:13.3
+This is purely a network acceptance rule.
+
+1:00:13.3 --> 1:00:17.7
+And even though it touches consensus, it's not a consensus
+
+1:00:17.7 --> 1:00:18.3
+rule.
+
+1:00:18.3 --> 1:00:19.3
+Interesting.
+
+1:00:19.3 --> 1:00:21.3
+Okay.
+
+1:00:21.3 --> 1:00:25.0
+So the validity of a block header's timestamp is now not
+
+1:00:25.0 --> 1:00:27.3
+based on this network adjusted time,
+
+1:00:27.3 --> 1:00:31.5
+which was sort of this algorithm that used pure time to
+
+1:00:31.5 --> 1:00:37.6
+sort of come up with what would be compared to the medium
+
+1:00:37.6 --> 1:00:39.3
+time pass for the block's timestamp.
+
+1:00:39.3 --> 1:00:43.2
+Now, instead, we're just only using system time of the
+
+1:00:43.2 --> 1:00:48.3
+local nodes, of that node's system time to compare validity
+
+1:00:48.3 --> 1:00:49.3
+of the timestamp.
+
+1:00:49.3 --> 1:00:53.3
+So then you point out that since you're relying on that,
+
+1:00:53.3 --> 1:00:58.4
+and that could be wrong or could be updated maliciously or
+
+1:00:58.4 --> 1:00:59.3
+unintentionally,
+
+1:00:59.3 --> 1:01:03.3
+that you could cause some blocks that are valid to the rest
+
+1:01:03.3 --> 1:01:06.4
+of the network to not be valid to your particular node
+
+1:01:06.4 --> 1:01:08.3
+because your system time is off.
+
+1:01:08.3 --> 1:01:09.3
+Yes, exactly.
+
+1:01:09.3 --> 1:01:11.9
+We use a combination of median time pass for the lower
+
+1:01:11.9 --> 1:01:15.2
+bounds of block validity and system time for the upper
+
+1:01:15.2 --> 1:01:15.3
+bounds,
+
+1:01:15.3 --> 1:01:17.3
+depending on the direction you look at.
+
+1:01:17.3 --> 1:01:18.3
+Merch?
+
+1:01:18.3 --> 1:01:25.7
+So if your system time were running low by two hours, as in
+
+1:01:25.7 --> 1:01:28.3
+you think it's earlier than it is,
+
+1:01:28.3 --> 1:01:32.3
+you would perhaps reject blocks that are valid.
+
+1:01:32.3 --> 1:01:36.4
+Would I be right to assume that these blocks are only
+
+1:01:36.4 --> 1:01:40.8
+temporarily rejected and would get accepted as soon as your
+
+1:01:40.8 --> 1:01:45.3
+local time has caught up fast enough?
+
+1:01:45.3 --> 1:01:46.3
+Yes, exactly.
+
+1:01:46.3 --> 1:01:50.2
+We have different ways of classifying when our node finds
+
+1:01:50.2 --> 1:01:51.3
+an invalid block.
+
+1:01:51.3 --> 1:01:53.6
+And there's a special label also to indicate that it is
+
+1:01:53.6 --> 1:01:55.3
+because of time being too far apart.
+
+1:01:55.3 --> 1:01:58.7
+And if we see it again when it does match with our own
+
+1:01:58.7 --> 1:02:00.3
+clock, then we will exit the block again.
+
+1:02:00.3 --> 1:02:03.3
+So it's not a permanent fork.
+
+1:02:03.3 --> 1:02:06.3
+We're true Dave, any questions for Stickies?
+
+1:02:06.3 --> 1:02:07.3
+Go ahead, Dave.
+
+1:02:07.3 --> 1:02:11.3
+Not so much a question, but I thought this was really,
+
+1:02:11.3 --> 1:02:16.3
+really interesting for the item that Stickies highlighted.
+
+1:02:16.3 --> 1:02:19.2
+The question we have on the newsletter, does this PR change
+
+1:02:19.2 --> 1:02:20.3
+consensus behavior?
+
+1:02:20.3 --> 1:02:23.3
+Is it a soft fork, a hard fork or neither?
+
+1:02:23.3 --> 1:02:27.9
+And this was just kind of a mind bender to me because I've
+
+1:02:27.9 --> 1:02:30.9
+been telling people for years that one of Bitcoin's
+
+1:02:30.9 --> 1:02:35.7
+consensus rules is that blocks could not be more than two
+
+1:02:35.7 --> 1:02:37.3
+hours in the future, according to your local clock.
+
+1:02:37.3 --> 1:02:40.3
+And I was just ignoring adjusted time.
+
+1:02:40.3 --> 1:02:41.3
+I knew about it.
+
+1:02:41.3 --> 1:02:44.3
+It's always been kind of a weird, icky thing.
+
+1:02:44.3 --> 1:02:46.3
+I'm glad it's hopefully going away.
+
+1:02:46.3 --> 1:02:52.5
+But there's an argument here by Peter Villa that this is
+
+1:02:52.5 --> 1:02:55.3
+not a consensus rule.
+
+1:02:55.3 --> 1:02:59.0
+And I remember when I was reviewing this PR, this write-up
+
+1:02:59.0 --> 1:03:03.3
+was done by Larry Rien, and I saw this and I was just like,
+
+1:03:03.3 --> 1:03:03.3
+what?
+
+1:03:03.3 --> 1:03:04.3
+No, that's a consensus rule.
+
+1:03:04.3 --> 1:03:06.3
+I swear, I know it is.
+
+1:03:06.3 --> 1:03:09.3
+And you carefully think about this logic.
+
+1:03:09.3 --> 1:03:12.3
+And, you know, Peter is, of course, right.
+
+1:03:12.3 --> 1:03:14.3
+This isn't a consensus rule.
+
+1:03:14.3 --> 1:03:18.3
+This is a local node acceptance policy.
+
+1:03:18.3 --> 1:03:22.6
+And, you know, I'm still kind of grappling with this in my
+
+1:03:22.6 --> 1:03:23.3
+head.
+
+1:03:23.3 --> 1:03:27.7
+I think it's just an interesting way to think about things
+
+1:03:27.7 --> 1:03:32.4
+is that, you know, consensus can only be about things where
+
+1:03:32.4 --> 1:03:35.8
+we all have the same data and we're all using the same
+
+1:03:35.8 --> 1:03:36.3
+rules.
+
+1:03:36.3 --> 1:03:40.0
+But when it comes to our individual clocks and our nodes,
+
+1:03:40.0 --> 1:03:42.3
+we don't all have the same data.
+
+1:03:42.3 --> 1:03:44.3
+Every clock is unique.
+
+1:03:44.3 --> 1:03:48.2
+And so we can't have consensus about what time it is
+
+1:03:48.2 --> 1:03:49.3
+currently.
+
+1:03:49.3 --> 1:03:54.0
+And so any rule that depends on our current clocks isn't
+
+1:03:54.0 --> 1:03:55.3
+consensus.
+
+1:03:55.3 --> 1:04:00.3
+There's no way to make this fully a consensus rule that we
+
+1:04:00.3 --> 1:04:01.3
+know of.
+
+1:04:01.3 --> 1:04:02.3
+It's just a really interesting thing.
+
+1:04:02.3 --> 1:04:05.3
+I think it's something I'm going to be pointing out for
+
+1:04:05.3 --> 1:04:06.3
+years to come.
+
+1:04:06.3 --> 1:04:10.0
+You know, think about this rule and think about why this
+
+1:04:10.0 --> 1:04:11.3
+isn't consensus.
+
+1:04:11.3 --> 1:04:15.8
+So I was really enjoyed reading this PR review club write
+
+1:04:15.8 --> 1:04:16.3
+up.
+
+1:04:16.3 --> 1:04:19.3
+Well, Stikis, thanks for joining us.
+
+1:04:19.3 --> 1:04:20.3
+Larry, thanks for doing the write up.
+
+1:04:20.3 --> 1:04:24.2
+And Nicholas, thanks for the PR and great points on the
+
+1:04:24.2 --> 1:04:25.3
+discussion.
+
+1:04:25.3 --> 1:04:27.3
+Stikis, thanks for joining us.
+
+1:04:27.3 --> 1:04:28.3
+You're welcome to stay on.
+
+1:04:28.3 --> 1:04:31.3
+We're just going to talk about a one L and D PR.
+
+1:04:32.3 --> 1:04:33.9
+Appreciate you joining us last minute to walk us through
+
+1:04:33.9 --> 1:04:34.3
+this.
+
+1:04:35.3 --> 1:04:36.3
+My pleasure.
+
+1:04:36.3 --> 1:04:37.3
+Thanks for having me.
+
+1:04:39.3 --> 1:04:41.3
+Sorry, go ahead.
+
+1:04:41.3 --> 1:04:43.3
+Do it.
+
+1:04:43.3 --> 1:04:46.5
+If there are any other people that want to ask questions or
+
+1:04:46.5 --> 1:04:47.3
+comment,
+
+1:04:47.3 --> 1:04:51.3
+now is a good time to start looking for the request speaker
+
+1:04:51.3 --> 1:04:51.3
+access button
+
+1:04:52.3 --> 1:04:55.3
+because we'll be done after just a single PR.
+
+1:04:56.3 --> 1:04:58.9
+No releases or release candidates highlighted in the
+
+1:04:58.9 --> 1:05:00.3
+newsletter this week.
+
+1:05:00.3 --> 1:05:03.3
+And just one notable code change.
+
+1:05:03.3 --> 1:05:08.3
+And this is to the L and D repository L and D 8308.
+
+1:05:08.3 --> 1:05:13.6
+This PR mostly smoothens out some of the issues between
+
+1:05:13.6 --> 1:05:15.3
+core lightning and L and D,
+
+1:05:15.3 --> 1:05:19.3
+some of the interoperability having to do with the min
+
+1:05:19.3 --> 1:05:22.3
+final CLTV expiry delta field.
+
+1:05:23.3 --> 1:05:28.5
+And from the bolt, the min final CLTV expiry delta is the
+
+1:05:28.5 --> 1:05:33.4
+minimum difference between HTLC CLTV timeout and the
+
+1:05:33.4 --> 1:05:35.3
+current block height.
+
+1:05:35.3 --> 1:05:39.4
+And we talked a little bit about this last week in 283 on
+
+1:05:39.4 --> 1:05:43.0
+the core lightning side of things where core lightning was
+
+1:05:43.0 --> 1:05:49.3
+rejecting nine CLTV deltas or CLTV deltas of nine from L
+
+1:05:49.3 --> 1:05:50.3
+and D.
+
+1:05:50.3 --> 1:05:53.7
+And the remedy on the CLN side was to explicitly start
+
+1:05:53.7 --> 1:05:57.3
+requesting that value to be 18 instead of nine.
+
+1:05:57.3 --> 1:06:01.4
+And now on the L and D side of things, they are bumping one
+
+1:06:01.4 --> 1:06:06.9
+of their previous CLTV delta defaults that was previously
+
+1:06:06.9 --> 1:06:08.3
+nine to 18.
+
+1:06:08.3 --> 1:06:13.9
+And one note from the PR says, quote, this only affects
+
+1:06:13.9 --> 1:06:17.8
+external invoices, which do not supply the min final CLTV
+
+1:06:17.8 --> 1:06:19.3
+expiry parameter.
+
+1:06:19.3 --> 1:06:23.1
+L and D has not allowed the creation of invoices with a
+
+1:06:23.1 --> 1:06:27.8
+lower min final CLTV expiry delta value less than 18 blocks
+
+1:06:27.8 --> 1:06:30.3
+since L and D 0.11.0.
+
+1:06:30.3 --> 1:06:34.2
+And I think there was some commentary from the L and D team
+
+1:06:34.2 --> 1:06:38.5
+back in 2020 that says we still retain the behavior of
+
+1:06:38.5 --> 1:06:41.8
+using nine if no CLTV is present for backwards
+
+1:06:41.8 --> 1:06:43.3
+compatibility on both sender and receiver side.
+
+1:06:43.3 --> 1:06:47.0
+So that was sort of the genesis of this as they left that
+
+1:06:47.0 --> 1:06:49.3
+default a few years ago at nine.
+
+1:06:49.3 --> 1:06:54.3
+And then core lightning was not requesting specifically 18.
+
+1:06:54.3 --> 1:06:57.4
+And so now they both sort of amended some of their defaults
+
+1:06:57.4 --> 1:07:00.5
+to make sure that this interoperability doesn't happen any
+
+1:07:00.5 --> 1:07:01.3
+further.
+
+1:07:01.3 --> 1:07:05.5
+I'm sure a lightning person would butcher that summary, but
+
+1:07:05.5 --> 1:07:07.3
+Merch or Dave, any commentary?
+
+1:07:07.3 --> 1:07:13.3
+I can't wait for both 12 offers to hopefully make all this
+
+1:07:13.3 --> 1:07:14.3
+go away.
+
+1:07:14.3 --> 1:07:19.2
+The reason not to include a parameter in the and an L and I
+
+1:07:19.2 --> 1:07:27.3
+'m sorry, a bolt 11 invoice for this is it makes the invoice
+
+1:07:27.3 --> 1:07:28.3
+a little bit smaller.
+
+1:07:28.3 --> 1:07:29.3
+It saves some space.
+
+1:07:29.3 --> 1:07:35.3
+But if we have bolt 12 offers the size of the offer that
+
+1:07:35.3 --> 1:07:40.9
+the text you need to copy and paste or the QR code that you
+
+1:07:40.9 --> 1:07:43.3
+need to scan that remains constant.
+
+1:07:43.3 --> 1:07:46.4
+And then your note can go out and request all the details
+
+1:07:46.4 --> 1:07:49.4
+from the remote node and get all this information in the
+
+1:07:49.4 --> 1:07:50.3
+background.
+
+1:07:50.3 --> 1:07:55.3
+So these sort of, you know, minor compatibility issues,
+
+1:07:55.3 --> 1:07:57.3
+hopefully a lot of them go away.
+
+1:07:57.3 --> 1:07:59.3
+So I'm really looking forward to that.
+
+1:07:59.3 --> 1:08:02.5
+I don't see any questions from the audience or speaker
+
+1:08:02.5 --> 1:08:03.3
+requests.
+
+1:08:03.3 --> 1:08:05.3
+So I think we can wrap up.
+
+1:08:05.3 --> 1:08:10.2
+Thank you to Dave and Gloria and Greg and Sticky's for
+
+1:08:10.2 --> 1:08:12.3
+joining us as special guests this week.
+
+1:08:12.3 --> 1:08:15.3
+And thanks always to my co-host Merch.
+
+1:08:15.3 --> 1:08:17.3
+And thank you all for joining.
+
+1:08:17.3 --> 1:08:18.3
+Cheers.
+
+1:08:18.3 --> 1:08:19.3
+Cheers.
+
+1:08:19.3 --> 1:08:20.0
+Hear you next week.

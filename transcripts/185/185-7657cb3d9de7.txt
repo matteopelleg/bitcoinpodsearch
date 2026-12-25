@@ -1,0 +1,3989 @@
+0:00:00.0 --> 0:00:03.6
+Welcome everyone to Bitcoin Optech newsletter number 360
+
+0:00:03.6 --> 0:00:04.1
+recap.
+
+0:00:04.7 --> 0:00:06.5
+Today we're going to be talking about fingerprinting
+
+0:00:06.5 --> 0:00:08.4
+Bitcoin core nodes on the Bitcoin network.
+
+0:00:08.7 --> 0:00:11.4
+We're going to talk about descriptors and BIP380.
+
+0:00:12.0 --> 0:00:15.7
+We have some questions from the Stack Exchange about
+
+0:00:15.7 --> 0:00:17.5
+blocking NOTS nodes,
+
+0:00:17.8 --> 0:00:20.6
+OPCAT, compact blocks, and selfish mining.
+
+0:00:21.1 --> 0:00:23.5
+This week, Merch and I are joined by two guests.
+
+0:00:23.9 --> 0:00:25.6
+Daniela, do you want to introduce yourself?
+
+0:00:26.6 --> 0:00:28.9
+Yeah. Hi, everyone. I'm Daniela Brazzoni.
+
+0:00:28.9 --> 0:00:30.9
+I work on Bitcoin core full-time.
+
+0:00:31.3 --> 0:00:33.7
+I have a grant from HRF and OpenSats.
+
+0:00:34.1 --> 0:00:37.1
+And I've been in the Bitcoin space for a while.
+
+0:00:37.2 --> 0:00:39.2
+I've worked on many different projects.
+
+0:00:39.5 --> 0:00:41.4
+So you might have heard of me already.
+
+0:00:42.0 --> 0:00:43.6
+I'm so happy to be here.
+
+0:00:43.8 --> 0:00:44.8
+So yeah. Hi, everyone.
+
+0:00:45.6 --> 0:00:47.1
+Excellent. Thanks for your time.
+
+0:00:47.2 --> 0:00:50.0
+I know we had Nyoma on a minute ago.
+
+0:00:50.1 --> 0:00:50.9
+I think she dropped.
+
+0:00:51.2 --> 0:00:54.3
+Maybe when she gets back in, she can introduce herself.
+
+0:00:54.3 --> 0:00:58.8
+But we'll jump into your related news item here, which is
+
+0:00:58.8 --> 0:00:59.8
+the first one from the newsletter,
+
+0:01:00.4 --> 0:01:03.8
+titled Fingerprinting Nodes Using Adder Messages.
+
+0:01:04.4 --> 0:01:06.6
+Daniela, you posted to Delving Bitcoin about some
+
+0:01:06.6 --> 0:01:10.2
+fingerprinting research that you and Nyoma had conducted.
+
+0:01:11.0 --> 0:01:14.1
+It's been a while since we covered what fingerprinting of
+
+0:01:14.1 --> 0:01:15.6
+nodes on the network is.
+
+0:01:15.6 --> 0:01:18.3
+I think Merch has given some good explanations in the past.
+
+0:01:18.5 --> 0:01:21.7
+But maybe perhaps as a lead-in for the audience, to give
+
+0:01:21.7 --> 0:01:25.3
+them some context, you can explain that high-level concept
+
+0:01:25.3 --> 0:01:27.2
+of fingerprinting first.
+
+0:01:27.4 --> 0:01:30.1
+And then we can get into the specific fingerprinting
+
+0:01:30.1 --> 0:01:33.1
+technique that you used in this research that you published
+
+0:01:33.1 --> 0:01:33.4
+.
+
+0:01:34.5 --> 0:01:35.3
+Yes, of course.
+
+0:01:35.4 --> 0:01:38.9
+So the main protagonists here are nodes that are running on
+
+0:01:38.9 --> 0:01:40.3
+multiple networks.
+
+0:01:40.8 --> 0:01:43.5
+So, for example, if you have a Bitcoin node and you run it
+
+0:01:43.5 --> 0:01:46.9
+on ClearNet and Tor, that's the kind of network that we're
+
+0:01:46.9 --> 0:01:48.3
+trying to fingerprint.
+
+0:01:49.3 --> 0:01:53.4
+And in general, in theory, let's say, this node that is
+
+0:01:53.4 --> 0:01:57.7
+running on ClearNet and Tor, for the Bitcoin network, it
+
+0:01:57.7 --> 0:01:59.7
+appears as two separate nodes.
+
+0:02:00.2 --> 0:02:02.9
+The network shouldn't know that it's actually the same one.
+
+0:02:03.0 --> 0:02:06.2
+They just see an IP address, an Onion address, and they
+
+0:02:06.2 --> 0:02:07.2
+have no clue.
+
+0:02:07.4 --> 0:02:10.0
+They shouldn't have a clue that it's the same one.
+
+0:02:10.4 --> 0:02:13.7
+But there's various ways to actually find out.
+
+0:02:14.2 --> 0:02:17.2
+And one of them is what we're going to actually look into
+
+0:02:17.2 --> 0:02:17.8
+today.
+
+0:02:18.2 --> 0:02:21.0
+And so what we were able to do is we were able to find that
+
+0:02:21.0 --> 0:02:23.5
+some nodes, they seem like different.
+
+0:02:23.5 --> 0:02:29.0
+But in reality, behind those two interfaces, there was just
+
+0:02:29.0 --> 0:02:30.1
+one node.
+
+0:02:30.9 --> 0:02:31.7
+And so, yeah.
+
+0:02:32.5 --> 0:02:33.6
+Okay, excellent.
+
+0:02:34.3 --> 0:02:37.8
+Now, how exactly can you figure that out?
+
+0:02:37.8 --> 0:02:41.0
+Maybe we can get into the technique now, you know, so we
+
+0:02:41.0 --> 0:02:44.5
+understand that there's the ability to use some information
+
+0:02:44.5 --> 0:02:48.1
+to identify that a node is both addresses on the network.
+
+0:02:48.5 --> 0:02:50.8
+Like, okay, so how can you do something like that?
+
+0:02:51.7 --> 0:02:52.6
+Yes, absolutely.
+
+0:02:52.8 --> 0:02:56.6
+So our focus was actually to show that it's possible.
+
+0:02:57.1 --> 0:03:00.5
+And if you look into it, you won't really find a lot of
+
+0:03:00.5 --> 0:03:04.2
+results like, oh, we fingerprinted thousands of nodes
+
+0:03:04.2 --> 0:03:08.1
+because we didn't want to lift everyone's privacy.
+
+0:03:08.1 --> 0:03:10.7
+But we wanted to show that it's possible and relatively
+
+0:03:10.7 --> 0:03:11.2
+easy.
+
+0:03:11.8 --> 0:03:15.9
+And this fingerprint attack uses other messages, which are
+
+0:03:15.9 --> 0:03:20.0
+some messages that the Bitcoin nodes send in the network.
+
+0:03:20.4 --> 0:03:22.9
+So obviously, there's a Bitcoin network.
+
+0:03:23.1 --> 0:03:26.5
+And so nodes that connect to that need to know the network
+
+0:03:26.5 --> 0:03:29.8
+addresses of other nodes so that they can choose better
+
+0:03:29.8 --> 0:03:32.9
+peers if they need to, add some connections.
+
+0:03:32.9 --> 0:03:36.8
+And so the network has a whole way of communicating
+
+0:03:36.8 --> 0:03:39.1
+addresses to each other.
+
+0:03:39.5 --> 0:03:43.3
+And one way to do that is through getaddr and add messages.
+
+0:03:44.0 --> 0:03:47.6
+So getaddr is a message that is used to say, hey, peer,
+
+0:03:47.6 --> 0:03:51.1
+please, can you send me some network addresses?
+
+0:03:52.0 --> 0:03:55.5
+And so, for example, when one node initiates a connection
+
+0:03:55.5 --> 0:03:59.7
+to a peer, they will send them a getaddr message just so
+
+0:03:59.7 --> 0:04:03.8
+they can get to know other network addresses in the network
+
+0:04:03.8 --> 0:04:04.1
+.
+
+0:04:04.8 --> 0:04:09.3
+And the response to that getaddr is an adder message, which
+
+0:04:09.3 --> 0:04:13.7
+is what we were mostly looking into in this research.
+
+0:04:13.7 --> 0:04:17.7
+And an addr message is composed of usually a thousand
+
+0:04:17.7 --> 0:04:21.4
+addresses that are paired with a timestamp.
+
+0:04:21.7 --> 0:04:24.0
+So if I send you an addr message, it will contain a
+
+0:04:24.0 --> 0:04:27.6
+thousand network addresses for every address, a timestamp.
+
+0:04:28.0 --> 0:04:31.9
+That timestamp has various meanings, but it's usually we
+
+0:04:31.9 --> 0:04:33.9
+mean it as a last scene.
+
+0:04:34.2 --> 0:04:37.0
+So last time I've heard about that node in the network,
+
+0:04:37.0 --> 0:04:38.8
+last time I've connected to it.
+
+0:04:39.0 --> 0:04:42.2
+There's various usage, but last scene is a good way to
+
+0:04:42.2 --> 0:04:43.9
+summarize it, I think.
+
+0:04:45.6 --> 0:04:48.2
+But when you have the same node that runs on multiple
+
+0:04:48.2 --> 0:04:53.2
+network and you start looking into the other messages, you
+
+0:04:53.2 --> 0:04:56.5
+will notice that they're not identical, but they're a bit,
+
+0:04:56.5 --> 0:04:59.4
+they're similar because their timestamps are often similar.
+
+0:05:00.0 --> 0:05:01.1
+So let's say I'm a node.
+
+0:05:01.1 --> 0:05:04.4
+I'm running on clearnet and on tour and I get asked on cle
+
+0:05:04.4 --> 0:05:05.7
+arnet and on tour.
+
+0:05:07.9 --> 0:05:10.9
+I receive a getaddr, so I need to send addresses back.
+
+0:05:11.4 --> 0:05:15.5
+I won't send the same exact adder message, but I will, in
+
+0:05:15.5 --> 0:05:19.6
+both cases, reply with a thousand addresses.
+
+0:05:19.9 --> 0:05:24.7
+And if one address ends up in both responses, it will have
+
+0:05:24.7 --> 0:05:26.5
+the same timestamp.
+
+0:05:27.4 --> 0:05:30.6
+Um, so what we did is we basically looked at, um, add
+
+0:05:30.6 --> 0:05:34.3
+responses from various nodes and looking at the
+
+0:05:34.3 --> 0:05:36.3
+similarities in address and timestamps.
+
+0:05:36.3 --> 0:05:39.2
+We were able to say, okay, these two nodes, they're
+
+0:05:39.2 --> 0:05:40.6
+probably unrelated.
+
+0:05:40.8 --> 0:05:43.4
+These two instead, they're probably the same.
+
+0:05:43.5 --> 0:05:45.6
+These two, I'm pretty sure they're the same.
+
+0:05:46.3 --> 0:05:49.9
+So basically, uh, you look at the response that you get
+
+0:05:49.9 --> 0:05:53.5
+from another peer that when you ask it to give you more
+
+0:05:53.5 --> 0:05:56.1
+addresses of nodes on the network.
+
+0:05:56.1 --> 0:06:00.8
+And if the timestamps for the last scene for those peers or
+
+0:06:00.8 --> 0:06:05.3
+the other nodes that are being passed matches across, um,
+
+0:06:05.3 --> 0:06:09.7
+two nodes that are in different networks, very likely that
+
+0:06:09.7 --> 0:06:13.0
+indicates that it's actually the same node on two networks.
+
+0:06:13.7 --> 0:06:17.7
+Um, I was wondering, why do we even want to pass that
+
+0:06:17.7 --> 0:06:19.1
+information?
+
+0:06:19.5 --> 0:06:20.6
+What does it add?
+
+0:06:20.7 --> 0:06:22.3
+It's, it's untrusted, right?
+
+0:06:22.6 --> 0:06:24.8
+They could just pass us whatever they want.
+
+0:06:25.0 --> 0:06:28.1
+Why not just pass the addresses in the first place?
+
+0:06:28.9 --> 0:06:29.6
+Yes, absolutely.
+
+0:06:29.9 --> 0:06:32.8
+That's, um, actually something that we have wondered as
+
+0:06:32.8 --> 0:06:36.1
+well, because one of the solutions we were thinking about
+
+0:06:36.1 --> 0:06:39.0
+is, okay, can we just remove timestamps?
+
+0:06:39.5 --> 0:06:42.5
+But, um, before that, let's look into a bit more what they
+
+0:06:42.5 --> 0:06:45.6
+are and then, yeah, then maybe we, we might remove them.
+
+0:06:46.0 --> 0:06:49.4
+Um, so every node has an internal state, uh, and it's a
+
+0:06:49.4 --> 0:06:52.3
+structure that it's called Adraman.
+
+0:06:52.4 --> 0:06:53.7
+It means address manager.
+
+0:06:54.2 --> 0:06:57.2
+And so the Adraman of nodes contains all the addresses and
+
+0:06:57.2 --> 0:07:00.3
+a timestamp that it's interpreted as a last scene.
+
+0:07:00.3 --> 0:07:04.1
+And it's used by Bitcoin Core as a sign of how fresh an
+
+0:07:04.1 --> 0:07:05.2
+address is.
+
+0:07:05.6 --> 0:07:09.0
+So if the last scene of an address is five minutes ago,
+
+0:07:09.0 --> 0:07:11.3
+then the address is quite fresh.
+
+0:07:11.6 --> 0:07:14.5
+And so it probably means that the node is still up and
+
+0:07:14.5 --> 0:07:15.3
+running.
+
+0:07:15.6 --> 0:07:18.5
+While if I have an address with a timestamp that is one
+
+0:07:18.5 --> 0:07:21.0
+month ago, then maybe I didn't know.
+
+0:07:21.0 --> 0:07:22.0
+It's not that fresh.
+
+0:07:22.0 --> 0:07:24.7
+Maybe the node is not there anymore.
+
+0:07:24.8 --> 0:07:25.5
+I don't know really.
+
+0:07:25.9 --> 0:07:30.2
+Um, so, um, Bitcoin Core nodes have these internal state
+
+0:07:30.2 --> 0:07:34.4
+and they use timestamps, um, to make some decisions, but
+
+0:07:34.4 --> 0:07:36.9
+then there's also timestamps on the peer to peer network.
+
+0:07:37.1 --> 0:07:37.8
+So yeah.
+
+0:07:37.8 --> 0:07:40.6
+When, when a peer tells me about all the network addresses,
+
+0:07:40.6 --> 0:07:43.2
+they know they send me some timestamps, but I don't trust
+
+0:07:43.2 --> 0:07:43.6
+them.
+
+0:07:43.6 --> 0:07:45.1
+As I said, they're unverified.
+
+0:07:45.5 --> 0:07:48.4
+Um, if I were a malicious peer, I could just send anyone
+
+0:07:48.4 --> 0:07:51.4
+addresses with just random numbers, random timestamps or
+
+0:07:51.4 --> 0:07:52.8
+very old timestamps.
+
+0:07:53.2 --> 0:07:57.8
+Um, so Bitcoin Core has some, um, guards in place.
+
+0:07:57.8 --> 0:08:00.6
+I would say so that if I receive an address with the timest
+
+0:08:00.6 --> 0:08:03.4
+amp, I don't, first of all, I check that the timestamp makes
+
+0:08:03.4 --> 0:08:03.9
+sense.
+
+0:08:03.9 --> 0:08:06.2
+I check that it's not in the future, that it's not too much
+
+0:08:06.2 --> 0:08:06.9
+in the past.
+
+0:08:07.1 --> 0:08:09.8
+If it is, I will set it to a random default.
+
+0:08:09.9 --> 0:08:11.7
+I think it's about a few days ago.
+
+0:08:12.2 --> 0:08:16.4
+Um, but yeah, internally timestamps, although they are used
+
+0:08:16.4 --> 0:08:20.6
+to choose, for example, which addresses evict from the,
+
+0:08:20.6 --> 0:08:22.1
+from the address manager.
+
+0:08:22.6 --> 0:08:26.2
+Um, they're not used to make life and death choices.
+
+0:08:26.2 --> 0:08:29.7
+They're not used to, um, decide which peer to connect to.
+
+0:08:29.7 --> 0:08:32.6
+For example, they're just used to, you know, get an idea of
+
+0:08:32.6 --> 0:08:33.9
+how fresh an address is.
+
+0:08:34.0 --> 0:08:36.1
+And they're refreshed in various ways.
+
+0:08:36.3 --> 0:08:40.5
+So when I connect to a peer, if, um, the timestamp I have
+
+0:08:40.5 --> 0:08:44.6
+in the ad run is old, I will just update it by old.
+
+0:08:44.6 --> 0:08:47.2
+I think it's older than 20 minutes ago.
+
+0:08:47.4 --> 0:08:47.9
+Not sure.
+
+0:08:47.9 --> 0:08:49.3
+I will have to double check.
+
+0:08:49.6 --> 0:08:51.3
+So there's some ways to refresh that.
+
+0:08:51.4 --> 0:08:54.2
+If I see an address on the network, uh, because a peer
+
+0:08:54.2 --> 0:08:57.2
+itself announcing their address, I will refresh their
+
+0:08:57.2 --> 0:08:58.1
+timestamp.
+
+0:08:58.5 --> 0:09:01.5
+Um, but in general, they're not used to make very important
+
+0:09:01.5 --> 0:09:03.5
+decisions because they come from an
+
+0:09:03.5 --> 0:09:06.7
+untrusted source, which is our peers in the peer to peer
+
+0:09:06.7 --> 0:09:07.4
+network.
+
+0:09:07.9 --> 0:09:13.3
+So I'm wondering, um, do we sort, uh, by timestamp and
+
+0:09:13.3 --> 0:09:16.7
+select by timestamp for what we pass to other peers?
+
+0:09:16.7 --> 0:09:20.4
+Or do we randomly sample disregarding the timestamp?
+
+0:09:21.0 --> 0:09:22.4
+Um, it's randomly sampled.
+
+0:09:22.6 --> 0:09:24.7
+There's still some conditions.
+
+0:09:24.9 --> 0:09:28.6
+Um, I don't remember exactly, but the timestamp can be too
+
+0:09:28.6 --> 0:09:29.1
+old.
+
+0:09:29.1 --> 0:09:32.1
+So if it's, I think it's more than 30 days old.
+
+0:09:32.1 --> 0:09:33.9
+I won't send that to my peers.
+
+0:09:34.4 --> 0:09:37.3
+Um, another important thing that Bitcoin core has is a
+
+0:09:37.3 --> 0:09:39.1
+cache that is per network.
+
+0:09:39.4 --> 0:09:44.1
+So, uh, before Bitcoin core 0.21, this cache didn't exist.
+
+0:09:44.3 --> 0:09:47.7
+So, um, whatever get adder you would receive, you would
+
+0:09:47.7 --> 0:09:50.8
+just pick a thousand addresses from your adjuvant and reply
+
+0:09:50.8 --> 0:09:51.2
+with that.
+
+0:09:51.5 --> 0:09:54.8
+So an attacker could just spin up a lot of notes.
+
+0:09:55.0 --> 0:09:56.5
+Attacks to the, um, uh, sorry.
+
+0:09:56.5 --> 0:09:57.9
+Connect to the victim.
+
+0:09:58.5 --> 0:10:02.2
+Continue asking at adder with newer nodes and the weak new
+
+0:10:02.2 --> 0:10:05.3
+would just basically say all the addresses in their adju
+
+0:10:05.3 --> 0:10:05.5
+vant.
+
+0:10:05.5 --> 0:10:08.8
+And that was obviously a privacy leak that, um, you know,
+
+0:10:08.8 --> 0:10:12.2
+by itself, maybe not so bad, but you could mix it with
+
+0:10:12.2 --> 0:10:14.5
+other privacy leaks and it could be problematic.
+
+0:10:14.8 --> 0:10:17.3
+So what Bitcoin core has right now, it's a cache.
+
+0:10:17.6 --> 0:10:21.7
+So, um, every about 24 hours, it gets refreshed.
+
+0:10:21.8 --> 0:10:25.1
+And so a thousand addresses get decided randomly and they
+
+0:10:25.1 --> 0:10:26.5
+get into this cache.
+
+0:10:26.5 --> 0:10:30.1
+And every time, uh, the node receives a get adder request,
+
+0:10:30.1 --> 0:10:32.5
+it will send that cache as a response.
+
+0:10:32.7 --> 0:10:35.8
+So if you connect it to my node and you, you would ask a
+
+0:10:35.8 --> 0:10:38.9
+get adder 10 times today, even from different nodes, et
+
+0:10:38.9 --> 0:10:41.6
+cetera, you would still receive exactly the same response
+
+0:10:41.6 --> 0:10:45.4
+because there's a cache to actually protect, um, the, to
+
+0:10:45.4 --> 0:10:47.7
+avoid leaking too many addresses.
+
+0:10:48.1 --> 0:10:50.8
+Um, and how addresses get into that cache is we just pick
+
+0:10:50.8 --> 0:10:53.7
+them randomly and we make sure not to send to all the
+
+0:10:53.7 --> 0:10:54.7
+addresses.
+
+0:10:55.7 --> 0:10:58.5
+We have Nyoma now who's been able to join us.
+
+0:10:58.5 --> 0:11:00.9
+Nyoma, do you want to introduce yourself quickly?
+
+0:11:01.4 --> 0:11:03.8
+Uh, and then we can get your, your thoughts on this
+
+0:11:03.8 --> 0:11:05.9
+research you've put together.
+
+0:11:07.0 --> 0:11:07.9
+Yeah, sure.
+
+0:11:08.0 --> 0:11:09.0
+Um, hi everyone.
+
+0:11:09.1 --> 0:11:13.6
+My name is Nyoma and I'm also a Bitcoin core contributor.
+
+0:11:13.6 --> 0:11:17.5
+And, um, together with Daniela, we did work on this, um,
+
+0:11:17.5 --> 0:11:20.1
+attack, like trying to recreate it.
+
+0:11:20.6 --> 0:11:25.5
+Um, yeah, I think, uh, from what I've heard, Daniela has
+
+0:11:25.5 --> 0:11:30.4
+mostly like covered, um, a big bunch of what, what we are
+
+0:11:30.4 --> 0:11:31.2
+up to.
+
+0:11:31.7 --> 0:11:32.8
+Um, yeah.
+
+0:11:32.8 --> 0:11:37.1
+So we, at the moment we, from the surface, we can say, okay
+
+0:11:37.1 --> 0:11:41.2
+, timestamp don't really play like a big, a big role.
+
+0:11:41.7 --> 0:11:45.1
+Um, and yes, we can try and remove them.
+
+0:11:45.1 --> 0:11:49.9
+Um, but it's also kind of difficult to determine, okay,
+
+0:11:49.9 --> 0:11:54.1
+does that mean that, um, then we are not able to tell which
+
+0:11:54.1 --> 0:11:58.7
+addresses are terrible or, um, haven't been connected to
+
+0:11:58.7 --> 0:12:00.1
+the network for too long?
+
+0:12:00.5 --> 0:12:04.6
+And what exactly does that mean for the network?
+
+0:12:05.0 --> 0:12:08.4
+Because we're also trying to avoid a scenario where, um, a
+
+0:12:08.4 --> 0:12:12.0
+node could be connected to a lot of peers that are just not
+
+0:12:12.0 --> 0:12:14.7
+, you know, in the network anymore.
+
+0:12:15.1 --> 0:12:17.3
+Um, so those are also like some of the things that we're
+
+0:12:17.3 --> 0:12:18.3
+thinking about.
+
+0:12:19.2 --> 0:12:23.2
+Yeah, maybe related to that is, so our nodes make eight
+
+0:12:23.2 --> 0:12:28.0
+regular outbound connections, two blocks only connections.
+
+0:12:28.3 --> 0:12:31.5
+And there's the feeler connection, which exactly goes
+
+0:12:31.5 --> 0:12:34.9
+through the unverified nodes and just tries to ping.
+
+0:12:35.1 --> 0:12:38.4
+There's a Bitcoin node respond on this IP.
+
+0:12:38.6 --> 0:12:42.8
+And then to refresh the timestamps or see whether, whether
+
+0:12:42.8 --> 0:12:45.0
+these addresses are useful.
+
+0:12:45.0 --> 0:12:45.3
+Right.
+
+0:12:45.6 --> 0:12:50.4
+So, um, I think we just sample randomly give a thousand and
+
+0:12:50.4 --> 0:12:54.6
+then we, um, the, the peer who receives the get adder
+
+0:12:54.6 --> 0:12:59.3
+message, they have to verify that data themselves.
+
+0:12:59.8 --> 0:13:03.7
+So, um, from what it sounds like and what you two have
+
+0:13:03.7 --> 0:13:08.2
+described, um, I'm very curious whether there's any redeem
+
+0:13:08.2 --> 0:13:13.3
+ing qualities with, for passing the, the, uh, the dates, the
+
+0:13:13.3 --> 0:13:14.8
+timestamps at all.
+
+0:13:17.7 --> 0:13:19.7
+Um, one thing that I just remember that Martin commented is
+
+0:13:19.7 --> 0:13:25.0
+that timestamps are useful, um, when addresses, uh, sorry,
+
+0:13:25.0 --> 0:13:27.7
+when nodes self-announce.
+
+0:13:28.0 --> 0:13:31.3
+So, um, I think once a day, not sure, but every now and
+
+0:13:31.3 --> 0:13:34.5
+then, no, it's just self-announce the network.
+
+0:13:34.6 --> 0:13:36.0
+They say, this is my address.
+
+0:13:36.4 --> 0:13:39.0
+And they put a timestamp near that address because they use
+
+0:13:39.0 --> 0:13:40.1
+an adder message.
+
+0:13:40.6 --> 0:13:45.0
+Um, and in this way, um, the address of new nodes, it gets
+
+0:13:45.0 --> 0:13:47.1
+around in the network.
+
+0:13:47.2 --> 0:13:48.4
+This message is sent.
+
+0:13:48.7 --> 0:13:51.9
+Um, and for example, let's, let's say I'm Daniela.
+
+0:13:52.0 --> 0:13:53.1
+I want to self-announce.
+
+0:13:53.2 --> 0:13:55.6
+I write my network IP and my timestamp.
+
+0:13:55.9 --> 0:13:57.3
+I send it to all my peers.
+
+0:13:57.7 --> 0:14:00.7
+Then my peers, some of them will rely this message.
+
+0:14:00.7 --> 0:14:02.0
+Some of them won't.
+
+0:14:02.5 --> 0:14:05.5
+Um, so that message will get to my peers' peers.
+
+0:14:06.0 --> 0:14:09.4
+And in this way, it will, it will continue, uh, just, um,
+
+0:14:09.4 --> 0:14:10.9
+going around in the network.
+
+0:14:11.3 --> 0:14:14.1
+But of course we don't want to flood the network with my
+
+0:14:14.1 --> 0:14:14.9
+address.
+
+0:14:15.1 --> 0:14:18.4
+So what nodes do is, uh, when they self-announce, they set
+
+0:14:18.4 --> 0:14:21.5
+the timestamp to the time when they self-announce.
+
+0:14:21.8 --> 0:14:25.6
+So to right now, and the peers relay the self-announcement
+
+0:14:25.6 --> 0:14:28.3
+only if it's less than 10 minutes older.
+
+0:14:28.5 --> 0:14:31.9
+So for 10 minutes, my address will just go around in the
+
+0:14:31.9 --> 0:14:32.7
+network.
+
+0:14:32.7 --> 0:14:36.5
+Um, and after 10 minutes, peers will just stop relaying it
+
+0:14:36.5 --> 0:14:39.0
+so that they don't, um, flood the internet.
+
+0:14:39.0 --> 0:14:42.0
+So in this specific case, the timestamps are useful.
+
+0:14:42.0 --> 0:14:45.7
+So, um, we can just say, okay, from now on the other
+
+0:14:45.7 --> 0:14:49.5
+message doesn't have the timestamp anymore because it's
+
+0:14:49.5 --> 0:14:54.8
+also used in this, um, in, in, in, in, in this, um, self-
+
+0:14:54.8 --> 0:14:55.7
+announcement phase.
+
+0:14:56.1 --> 0:14:59.9
+Um, um, however, we could maybe think about, um, substit
+
+0:14:59.9 --> 0:15:03.2
+uting them in the Archman instead of having a timestamp,
+
+0:15:03.2 --> 0:15:04.9
+maybe having some other variables.
+
+0:15:05.3 --> 0:15:08.2
+Maybe, uh, we're replying to a guitar that we can think
+
+0:15:08.2 --> 0:15:11.4
+about having some nice defaults that don't leak that much
+
+0:15:11.4 --> 0:15:12.8
+info about our networks.
+
+0:15:13.2 --> 0:15:15.3
+Um, yeah.
+
+0:15:15.3 --> 0:15:17.5
+It could also, sorry, go ahead.
+
+0:15:18.1 --> 0:15:21.5
+Um, yeah, so, um, in regards to Martin's comment as well,
+
+0:15:21.5 --> 0:15:24.8
+um, this was definitely like one of those circumstances
+
+0:15:24.8 --> 0:15:29.0
+where we were thinking, okay, we might use, um, M last
+
+0:15:29.0 --> 0:15:34.3
+success, which is a variable, um, or last try, I think.
+
+0:15:34.6 --> 0:15:38.0
+So, yeah, that's what we want to test next.
+
+0:15:38.9 --> 0:15:42.3
+Like substituting, um, end time with some of these other
+
+0:15:42.3 --> 0:15:46.6
+variables and check the performance of what appears in the
+
+0:15:46.6 --> 0:15:47.6
+network.
+
+0:15:48.1 --> 0:15:51.4
+We touched on one of the mitigations that we mentioned in
+
+0:15:51.4 --> 0:15:54.5
+the newsletter, which was removing the timestamps
+
+0:15:54.5 --> 0:15:55.6
+completely.
+
+0:15:56.4 --> 0:15:58.2
+And I think we're sort of getting into maybe other
+
+0:15:58.2 --> 0:15:59.7
+potential mitigations.
+
+0:15:59.9 --> 0:16:03.3
+One that we mentioned in the newsletter was randomizing the
+
+0:16:03.3 --> 0:16:06.7
+timestamps, keep the timestamps, but randomize them
+
+0:16:06.7 --> 0:16:10.2
+somewhat so that this tack isn't as obvious, I guess.
+
+0:16:11.3 --> 0:16:13.2
+Maybe, Naoma, do you want to comment on that particular
+
+0:16:13.2 --> 0:16:16.0
+mitigation and the other ones you're looking into?
+
+0:16:16.6 --> 0:16:17.4
+Yeah, yeah.
+
+0:16:17.4 --> 0:16:20.3
+So that's, um, that's the obvious one.
+
+0:16:20.5 --> 0:16:23.0
+And that's the first, the first one we thought about.
+
+0:16:23.2 --> 0:16:28.8
+So we are thinking as, um, a node is replying like inside
+
+0:16:28.8 --> 0:16:34.4
+the cache response, then we called randomize within a few
+
+0:16:34.4 --> 0:16:35.1
+days.
+
+0:16:35.1 --> 0:16:39.6
+So, um, not just a few hours because that wouldn't work or
+
+0:16:39.6 --> 0:16:40.9
+a few seconds.
+
+0:16:40.9 --> 0:16:45.1
+So we choose like a day's range and then randomize.
+
+0:16:45.9 --> 0:16:49.7
+So if for a dual node home, let's say it's in IPv4 and Tor,
+
+0:16:49.7 --> 0:16:53.5
+um, that essentially means that we are going to randomize
+
+0:16:53.5 --> 0:16:56.1
+for the two different networks.
+
+0:16:56.1 --> 0:17:06.7
+So each cache interface network is going to be randomize.
+
+0:17:06.7 --> 0:17:09.4
+So the chances of like us having that overlap of address
+
+0:17:09.4 --> 0:17:13.1
+timestamps, like being similar, um, is almost completely
+
+0:17:13.1 --> 0:17:14.2
+eliminated.
+
+0:17:15.8 --> 0:17:20.0
+So, um, um, if you randomize them, you're, of course,
+
+0:17:20.0 --> 0:17:24.0
+losing the information about how old things are to some
+
+0:17:24.0 --> 0:17:24.9
+degree.
+
+0:17:24.9 --> 0:17:29.7
+I mean, it would affect the newer, um, um, addresses more
+
+0:17:29.7 --> 0:17:33.0
+than it would affect the old addresses.
+
+0:17:33.0 --> 0:17:36.2
+Because if it's 25 days or 30 days, that's probably not a
+
+0:17:36.2 --> 0:17:37.2
+huge difference.
+
+0:17:37.2 --> 0:17:41.1
+But if it's an hour versus three days, that, that might
+
+0:17:41.1 --> 0:17:44.4
+affect how quickly something is picked up.
+
+0:17:45.2 --> 0:17:50.6
+Um, I was wondering now, uh, going back to the self-ann
+
+0:17:50.6 --> 0:17:53.1
+ouncement mechanism.
+
+0:17:53.4 --> 0:17:56.9
+When you self-announce, you're only sending, um, very few
+
+0:17:56.9 --> 0:17:57.8
+addresses.
+
+0:17:58.1 --> 0:18:00.6
+I think maybe only your address by itself.
+
+0:18:00.9 --> 0:18:03.8
+And then you want to timestamp to actually be accurate in
+
+0:18:03.8 --> 0:18:08.8
+order to, to give a small window in which it is actively
+
+0:18:08.8 --> 0:18:10.2
+relayed to peers.
+
+0:18:10.7 --> 0:18:15.5
+But, um, um, the peers that receive your self-announcement,
+
+0:18:15.5 --> 0:18:19.3
+do they forward the solitary address as well?
+
+0:18:19.3 --> 0:18:22.7
+Or do they pack it into the bigger announcements?
+
+0:18:25.1 --> 0:18:26.9
+I have to say, I don't remember.
+
+0:18:27.2 --> 0:18:28.4
+I should double check.
+
+0:18:29.7 --> 0:18:31.8
+Sorry, trying to put you on the spot here.
+
+0:18:33.6 --> 0:18:34.0
+Yeah.
+
+0:18:35.9 --> 0:18:36.3
+Yeah.
+
+0:18:36.4 --> 0:18:38.9
+I'm also not, not very sure about that.
+
+0:18:39.5 --> 0:18:40.5
+Um, yeah.
+
+0:18:41.2 --> 0:18:41.4
+Okay.
+
+0:18:41.4 --> 0:18:41.8
+Sorry.
+
+0:18:42.0 --> 0:18:44.7
+Um, back to, to randomizing the addresses.
+
+0:18:45.0 --> 0:18:49.0
+Uh, how would that benefit or be better than just say,
+
+0:18:49.0 --> 0:18:53.9
+whenever you, um, create a get adder cache, you set all the
+
+0:18:53.9 --> 0:18:58.1
+addresses to the date at which you created the cache plus
+
+0:18:58.1 --> 0:18:59.6
+24 hours.
+
+0:18:59.9 --> 0:19:03.8
+And then until you update your adder cache, that's the
+
+0:19:03.8 --> 0:19:05.8
+timestamp that you use.
+
+0:19:05.8 --> 0:19:07.9
+So everything is like one day old.
+
+0:19:08.7 --> 0:19:15.0
+Um, and then, uh, after 24 hours, it's almost 48 hours.
+
+0:19:15.0 --> 0:19:18.2
+And then you update your cache and everything's 24 hours
+
+0:19:18.2 --> 0:19:20.6
+old again, since we're not relying on it.
+
+0:19:20.6 --> 0:19:24.1
+Um, and these big packages don't have that 10 minute window
+
+0:19:24.1 --> 0:19:25.6
+for self announcements.
+
+0:19:26.2 --> 0:19:28.3
+Um, do we lose a lot?
+
+0:19:28.8 --> 0:19:30.6
+Is, is randomizing really better?
+
+0:19:32.3 --> 0:19:33.4
+I'm not sure really.
+
+0:19:33.4 --> 0:19:34.8
+Um, I think so.
+
+0:19:34.8 --> 0:19:37.8
+One thing we really want to do is to gather feedback from
+
+0:19:37.8 --> 0:19:38.7
+other devs.
+
+0:19:38.7 --> 0:19:40.9
+So this is actually really useful.
+
+0:19:40.9 --> 0:19:43.8
+Like I, I think you have a preference and that makes a lot
+
+0:19:43.8 --> 0:19:44.5
+of sense.
+
+0:19:44.8 --> 0:19:48.7
+I think, um, randomizing might just be a bit easier, like,
+
+0:19:48.7 --> 0:19:50.0
+like, sorry.
+
+0:19:50.3 --> 0:19:54.3
+A smaller change to the code, but in both cases, we would
+
+0:19:54.3 --> 0:19:58.6
+really need to, um, study how this would affect the network
+
+0:19:58.6 --> 0:19:58.6
+.
+
+0:19:58.6 --> 0:20:02.2
+How, how older nodes might react to this, for example.
+
+0:20:02.7 --> 0:20:07.5
+Um, so yeah, I think there's still a lot of open questions
+
+0:20:07.5 --> 0:20:11.5
+and, um, the idea of removing timestamps, it's not
+
+0:20:11.5 --> 0:20:12.7
+something we just came up.
+
+0:20:13.0 --> 0:20:17.1
+It's something we saw in an, I think, IOC meeting from 2020
+
+0:20:17.1 --> 0:20:17.5
+.
+
+0:20:17.6 --> 0:20:22.4
+And so Bitcoin developers say, is saying, oh, we could just
+
+0:20:22.4 --> 0:20:23.6
+remove timestamps.
+
+0:20:24.0 --> 0:20:26.6
+Um, so yeah, it's, it's definitely something that we need
+
+0:20:26.6 --> 0:20:29.3
+to think about more and we're looking for input on that,
+
+0:20:29.3 --> 0:20:32.7
+but it's, and they don't seem to provide that much value.
+
+0:20:32.9 --> 0:20:35.6
+So removing them could be definitely an option.
+
+0:20:36.1 --> 0:20:36.7
+It's interesting.
+
+0:20:36.7 --> 0:20:40.3
+We have, uh, a PR later in the newsletter on a topic we've
+
+0:20:40.3 --> 0:20:45.0
+covered previously, which is also time related fingerprint
+
+0:20:45.0 --> 0:20:49.9
+leaks and involving timing on the lightning network that we
+
+0:20:49.9 --> 0:20:50.8
+'ll get to later.
+
+0:20:50.9 --> 0:20:55.5
+So this is not the same, but time related fingerprinting
+
+0:20:55.5 --> 0:20:57.0
+for Bitcoin nodes.
+
+0:20:57.0 --> 0:21:00.0
+Um, so any merch, anything.
+
+0:21:00.4 --> 0:21:01.9
+I had one more question actually.
+
+0:21:02.4 --> 0:21:08.0
+So let's assume that there were no fingerprinty timestamp
+
+0:21:08.0 --> 0:21:11.9
+data on our, um, get adder messages anymore.
+
+0:21:12.4 --> 0:21:16.3
+And we are still running a node on clear net and tour.
+
+0:21:17.2 --> 0:21:22.1
+Um, I assume we have significantly more than 1000.
+
+0:21:22.5 --> 0:21:23.1
+Nodes.
+
+0:21:23.5 --> 0:21:26.7
+Wouldn't we still leak that it's the same node just by
+
+0:21:26.7 --> 0:21:29.2
+having a extraordinary overlap.
+
+0:21:29.2 --> 0:21:35.0
+In our random 1000 nodes that we announce, or, um, have you
+
+0:21:35.0 --> 0:21:40.0
+looked into whether even without timestamp data nodes would
+
+0:21:40.0 --> 0:21:44.8
+be fingerprintable, uh, versus like having a node that is
+
+0:21:44.8 --> 0:21:49.0
+on both nets networks versus having two random nodes on
+
+0:21:49.0 --> 0:21:50.6
+clear net and tour.
+
+0:21:50.8 --> 0:21:53.3
+Can you distinguish them without timestamps?
+
+0:21:54.7 --> 0:21:55.3
+Hmm.
+
+0:21:56.3 --> 0:21:56.7
+Yeah.
+
+0:21:56.7 --> 0:21:56.7
+Yeah.
+
+0:21:56.7 --> 0:22:01.5
+Um, I think if, if we were to remove the element of like,
+
+0:22:01.5 --> 0:22:07.2
+okay, now we don't have timestamps, um, there are other
+
+0:22:07.2 --> 0:22:12.2
+metadata that we could use that still exist in other
+
+0:22:12.2 --> 0:22:12.8
+responses.
+
+0:22:13.6 --> 0:22:17.8
+So in that way we can say, okay, we can still come up with
+
+0:22:17.8 --> 0:22:21.3
+some form of overlap of like pairs.
+
+0:22:21.3 --> 0:22:25.8
+Um, but, um, but we found, um, okay.
+
+0:22:25.8 --> 0:22:31.0
+So nodes will share a couple of peers, right?
+
+0:22:31.0 --> 0:22:35.3
+But remember that there are 1000 is like a random set from
+
+0:22:35.3 --> 0:22:38.5
+like 20, 20, 20,000.
+
+0:22:38.5 --> 0:22:39.0
+Right.
+
+0:22:39.1 --> 0:22:42.9
+So the assumption is you can have your node and I can have
+
+0:22:42.9 --> 0:22:45.2
+my node and we can share peers.
+
+0:22:45.6 --> 0:22:50.4
+Um, but, um, even though we can share like maybe, um, I'd
+
+0:22:50.4 --> 0:22:55.0
+say maybe like 40% peers, like the chances of these peers
+
+0:22:55.0 --> 0:22:59.7
+also having the same timestamp is like almost always, um,
+
+0:22:59.7 --> 0:23:01.0
+really low.
+
+0:23:01.0 --> 0:23:03.9
+So that's, that's why we ended up with, okay.
+
+0:23:03.9 --> 0:23:03.9
+Okay.
+
+0:23:04.2 --> 0:23:07.1
+Timestamp is a good way to tell that these peers are coming
+
+0:23:07.1 --> 0:23:09.0
+from the exact same Aderman.
+
+0:23:09.6 --> 0:23:13.5
+Um, but yeah, like there's still a chance that someone can
+
+0:23:13.5 --> 0:23:17.8
+be able to create an overlap using the other metadata that
+
+0:23:17.8 --> 0:23:20.1
+we get from, um, Aderman.
+
+0:23:20.8 --> 0:23:21.3
+Okay.
+
+0:23:21.3 --> 0:23:22.8
+So more research is needed.
+
+0:23:22.8 --> 0:23:26.6
+Um, you, you, this is the lowest hanging fruit.
+
+0:23:26.7 --> 0:23:30.5
+It's really easy to tell what, um, what nodes over, sorry,
+
+0:23:30.5 --> 0:23:34.5
+what nodes are active on both networks with the timestamp.
+
+0:23:34.7 --> 0:23:37.2
+Without the timestamp, it might still be possible, but
+
+0:23:37.2 --> 0:23:37.7
+harder.
+
+0:23:38.2 --> 0:23:41.3
+Um, do you have an idea what the next fingerprint would be
+
+0:23:41.3 --> 0:23:43.8
+after timestamps or, um, is that?
+
+0:23:44.6 --> 0:23:46.1
+No, is a fine answer here.
+
+0:23:46.1 --> 0:23:46.4
+Of course.
+
+0:23:47.6 --> 0:23:52.4
+Um, there's actually like an open PR or I mean an open
+
+0:23:52.4 --> 0:23:57.1
+issue on GitHub of like how, um, you can fingerprint dual
+
+0:23:57.1 --> 0:24:01.1
+home nodes just using, um, other factors.
+
+0:24:01.3 --> 0:24:03.9
+So that's why we were like, it's not just timestamps.
+
+0:24:03.9 --> 0:24:07.0
+There are other ways that you can achieve this attack, um,
+
+0:24:07.0 --> 0:24:08.0
+in other ways.
+
+0:24:09.3 --> 0:24:09.8
+Awesome.
+
+0:24:10.0 --> 0:24:10.5
+Thank you.
+
+0:24:10.8 --> 0:24:11.1
+Yeah.
+
+0:24:11.4 --> 0:24:16.2
+I'm, I'm also thinking, um, you can probably fingerprint
+
+0:24:16.2 --> 0:24:17.3
+very easily.
+
+0:24:17.5 --> 0:24:20.2
+I think it's a, uh, a new node if it has a really, really
+
+0:24:20.2 --> 0:24:24.4
+small adjuman because the adj response will give up to a
+
+0:24:24.4 --> 0:24:29.0
+thousand addresses, but not more than 23% of the adjuman
+
+0:24:29.0 --> 0:24:29.5
+size.
+
+0:24:29.8 --> 0:24:31.9
+However, I don't know how.
+
+0:24:32.1 --> 0:24:34.5
+It is for those to filter adjuman.
+
+0:24:34.8 --> 0:24:38.8
+So maybe it takes them 10 minutes to get to more than 5, uh
+
+0:24:38.8 --> 0:24:40.6
+, thousand addresses.
+
+0:24:40.6 --> 0:24:41.1
+I don't know.
+
+0:24:41.4 --> 0:24:44.6
+And so maybe it's a fingerprinting attack, but it might be
+
+0:24:44.6 --> 0:24:48.2
+that you have a very small window to do that.
+
+0:24:48.2 --> 0:24:50.2
+And so it's not really possible.
+
+0:24:50.4 --> 0:24:50.9
+I am.
+
+0:24:51.4 --> 0:24:51.7
+Yeah.
+
+0:24:51.7 --> 0:24:54.0
+Now I'm really interested in looking into it.
+
+0:24:54.0 --> 0:24:57.6
+If we found nodes with less than a thousand addresses, um,
+
+0:24:57.6 --> 0:24:59.7
+in the adj and to mess them up.
+
+0:24:59.7 --> 0:25:00.5
+So thank you.
+
+0:25:02.3 --> 0:25:05.0
+Well, I'm glad, I'm glad to hear that you have some new
+
+0:25:05.0 --> 0:25:07.3
+ideas for, for further research.
+
+0:25:07.6 --> 0:25:10.5
+Well, it sounds like there's, there's some open research to
+
+0:25:10.5 --> 0:25:11.1
+be done.
+
+0:25:11.3 --> 0:25:14.4
+Daniela has solicited also from the audience.
+
+0:25:14.4 --> 0:25:16.9
+That this is something that you're interested in to provide
+
+0:25:16.9 --> 0:25:18.3
+some, some feedback as well.
+
+0:25:18.6 --> 0:25:21.3
+Um, any other parting words for the audience before we move
+
+0:25:21.3 --> 0:25:21.7
+on?
+
+0:25:22.3 --> 0:25:25.6
+I think there's, um, something we haven't discussed, which
+
+0:25:25.6 --> 0:25:28.4
+is something me and Ayoma have talked about a lot.
+
+0:25:28.4 --> 0:25:32.6
+So, um, a letter reply, which is why bother?
+
+0:25:33.1 --> 0:25:36.0
+Um, so when we changed Bitcoin core, we wanted to have a
+
+0:25:36.0 --> 0:25:37.8
+good reason for doing that.
+
+0:25:38.1 --> 0:25:40.1
+So why is this attack important?
+
+0:25:40.3 --> 0:25:41.2
+Why should you care?
+
+0:25:41.5 --> 0:25:43.6
+Um, why should we even fix it?
+
+0:25:43.8 --> 0:25:46.6
+Um, yeah, I'll, I'll let Ayoma reply to this.
+
+0:25:46.9 --> 0:25:47.9
+Um, if that's okay.
+
+0:25:48.8 --> 0:25:49.7
+Yeah, sure.
+
+0:25:49.8 --> 0:25:54.6
+Um, so, um, I would say first of all, there's like a chance
+
+0:25:54.6 --> 0:25:58.7
+that some people are running, um, dual home, dual home
+
+0:25:58.7 --> 0:25:59.9
+nodes without actually.
+
+0:26:00.7 --> 0:26:04.2
+And they don't know that you can think you're on tour only.
+
+0:26:04.5 --> 0:26:07.0
+And so you are like really private, but there's also a
+
+0:26:07.0 --> 0:26:09.6
+chance that maybe your node is also on IP before.
+
+0:26:09.6 --> 0:26:15.1
+And so, um, that's also a big, um, that's, that's an issue
+
+0:26:15.1 --> 0:26:17.0
+at least on my end.
+
+0:26:17.4 --> 0:26:20.9
+Um, Danielle, I don't know if you have something to add on
+
+0:26:20.9 --> 0:26:21.7
+to that.
+
+0:26:21.9 --> 0:26:22.3
+Yeah.
+
+0:26:22.5 --> 0:26:26.6
+Um, one thing I was thinking about is that if you, if there
+
+0:26:26.6 --> 0:26:30.3
+'s networks that have very few node bridges.
+
+0:26:30.3 --> 0:26:34.1
+So, um, let's say you have a certain network and 99% of the
+
+0:26:34.1 --> 0:26:37.4
+nodes connected to the network are only connected to that
+
+0:26:37.4 --> 0:26:38.2
+network.
+
+0:26:38.2 --> 0:26:40.7
+And there's a few nodes that are connected to that network
+
+0:26:40.7 --> 0:26:42.9
+and IP before and tour, blah, blah, blah.
+
+0:26:43.4 --> 0:26:46.4
+Um, then you have very few bridges and you might with this
+
+0:26:46.4 --> 0:26:49.4
+attack be able to identify them and attack them.
+
+0:26:49.4 --> 0:26:52.9
+And which might mean, uh, try to partition the network.
+
+0:26:52.9 --> 0:26:57.8
+It might mean, um, uh, try to just connect to them to see
+
+0:26:57.8 --> 0:27:01.7
+metadata and see, um, things, data information.
+
+0:27:01.7 --> 0:27:02.0
+Right.
+
+0:27:02.3 --> 0:27:07.4
+Um, and also to build on top of what Naomi just said, um, I
+
+0:27:07.4 --> 0:27:11.9
+think maybe by itself, I don't consider this to be the most
+
+0:27:11.9 --> 0:27:12.9
+critical attack.
+
+0:27:13.3 --> 0:27:17.4
+However, uh, when it's about privacy leaks, um, you need to
+
+0:27:17.4 --> 0:27:20.8
+consider that privacy leaks that can sum up.
+
+0:27:21.1 --> 0:27:24.4
+So maybe just this privacy leak, it's not that much, but
+
+0:27:24.4 --> 0:27:27.7
+with other privacy leaks that it might mean that you get
+
+0:27:27.7 --> 0:27:29.6
+the leak, which is way bigger.
+
+0:27:30.9 --> 0:27:31.1
+Yeah.
+
+0:27:31.1 --> 0:27:34.1
+And let's say for example, you're running a lightning node
+
+0:27:34.1 --> 0:27:38.2
+only on tour, but your Bitcoin core node is identifiable
+
+0:27:38.2 --> 0:27:39.6
+and leaks your IP address.
+
+0:27:39.6 --> 0:27:44.3
+Now people know exactly what area of the world you live in
+
+0:27:44.3 --> 0:27:48.4
+and perhaps even more can, can identify even further like
+
+0:27:48.4 --> 0:27:49.6
+your county or whatever.
+
+0:27:50.3 --> 0:27:54.6
+Um, actually I, I was about to ask another question that
+
+0:27:54.6 --> 0:27:56.9
+you already sort of touched on.
+
+0:27:57.6 --> 0:27:59.5
+Why would you not just.
+
+0:27:59.9 --> 0:28:02.9
+Propagate addresses from the network that you're on.
+
+0:28:02.9 --> 0:28:06.3
+So on the tour network, why don't you just now announce
+
+0:28:06.3 --> 0:28:09.7
+other tour nodes and on the clear net, why don't you like,
+
+0:28:09.7 --> 0:28:13.4
+if you only announced nodes on the same network as you're
+
+0:28:13.4 --> 0:28:17.1
+operating on that would mean zero overlap.
+
+0:28:17.7 --> 0:28:18.1
+Yes.
+
+0:28:18.3 --> 0:28:19.5
+Something I didn't know.
+
+0:28:19.5 --> 0:28:23.0
+I, I guess it might be because you risk some partitioning
+
+0:28:23.0 --> 0:28:26.4
+attacks, but it's something that I was wondering too.
+
+0:28:26.6 --> 0:28:29.9
+Um, which is why do we have only one adjust manager and not
+
+0:28:29.9 --> 0:28:31.1
+separate ones?
+
+0:28:31.5 --> 0:28:35.0
+I'm sure there's a reason, but I have some more research to
+
+0:28:35.0 --> 0:28:37.0
+do for sure into the code.
+
+0:28:37.2 --> 0:28:38.2
+Yeah.
+
+0:28:38.2 --> 0:28:38.2
+Yeah.
+
+0:28:38.2 --> 0:28:38.2
+Yeah.
+
+0:28:38.2 --> 0:28:42.4
+I was thinking for a small networks like I2P, which has, I
+
+0:28:42.4 --> 0:28:45.6
+think only a dozen or several dozen nodes.
+
+0:28:45.6 --> 0:28:46.6
+They need to be announced on other networks to be found.
+
+0:28:46.6 --> 0:28:50.7
+Um, but other than that, um, I, I was actually wondering
+
+0:28:50.7 --> 0:28:54.3
+whether that would also be a solution or like if the
+
+0:28:54.3 --> 0:28:58.9
+proportion of nodes that you announce on, on, uh, from the
+
+0:28:58.9 --> 0:29:02.8
+same network is significantly higher than the general node
+
+0:29:02.8 --> 0:29:04.1
+population.
+
+0:29:04.5 --> 0:29:05.5
+Um, that might help.
+
+0:29:05.5 --> 0:29:08.6
+Um, I think we're, we're getting really into the details
+
+0:29:08.6 --> 0:29:09.2
+here.
+
+0:29:09.2 --> 0:29:12.5
+Um, no, that was, that was a great discussion.
+
+0:29:12.5 --> 0:29:16.3
+Um, and, uh, thank you both for your time, Daniela and Na
+
+0:29:16.3 --> 0:29:16.8
+oma.
+
+0:29:16.8 --> 0:29:19.0
+Um, um, you're welcome to hang on or you're free to drop a
+
+0:29:19.0 --> 0:29:20.7
+few other things you're working on.
+
+0:29:20.9 --> 0:29:21.6
+Absolutely.
+
+0:29:21.6 --> 0:29:24.4
+I will have to drop, but thanks a lot for having me and we
+
+0:29:24.4 --> 0:29:25.4
+'ll chat soon.
+
+0:29:26.7 --> 0:29:27.3
+Thank you.
+
+0:29:27.6 --> 0:29:28.1
+Bye.
+
+0:29:28.7 --> 0:29:29.4
+Thank you.
+
+0:29:29.4 --> 0:29:30.2
+Thank you as well.
+
+0:29:30.2 --> 0:29:34.2
+I'll just stay in and listen to the rest of the podcast.
+
+0:29:34.3 --> 0:29:34.5
+Yeah.
+
+0:29:34.6 --> 0:29:35.0
+Great.
+
+0:29:36.0 --> 0:29:40.0
+Our second news item this week is titled, does any software
+
+0:29:40.0 --> 0:29:42.4
+use H capital H.
+
+0:29:42.8 --> 0:29:44.1
+In descriptors.
+
+0:29:44.8 --> 0:29:48.2
+This news item was motivated by Ava child who posted to the
+
+0:29:48.2 --> 0:29:52.2
+Bitcoin dev mailing list to see if there are any implement
+
+0:29:52.2 --> 0:29:57.2
+ations of descriptors, um, that output descriptors with this
+
+0:29:57.2 --> 0:30:00.4
+capital H as a hardened indicator or permit input of
+
+0:30:00.4 --> 0:30:03.2
+capital H as a hardened indicator.
+
+0:30:03.6 --> 0:30:05.6
+Um, merch, I teed this one up.
+
+0:30:05.6 --> 0:30:08.8
+I was hoping you can elaborate more on what exactly is
+
+0:30:08.8 --> 0:30:11.0
+going on here with this capital H.
+
+0:30:11.9 --> 0:30:12.4
+Yeah.
+
+0:30:12.4 --> 0:30:17.2
+I, I think the background was, um, originally the, the
+
+0:30:17.2 --> 0:30:21.2
+notation used a single quotation mark to indicate hardened
+
+0:30:21.2 --> 0:30:21.7
+derivation.
+
+0:30:22.0 --> 0:30:26.8
+But of course, descriptors are used as strings on RPCs and,
+
+0:30:26.8 --> 0:30:29.0
+uh, in exchange formats.
+
+0:30:29.2 --> 0:30:32.6
+So, um, because, um, because single quotation marks are
+
+0:30:32.6 --> 0:30:36.5
+also one of the things that can be used to delimit strings,
+
+0:30:36.5 --> 0:30:39.0
+uh, that needs to be escaped.
+
+0:30:39.0 --> 0:30:43.0
+And, um, how exactly to escape, uh, strings in, in RPC
+
+0:30:43.0 --> 0:30:46.7
+commands has been a pain point for, for some time.
+
+0:30:46.7 --> 0:30:51.5
+So, um, I think that's where the H got introduced as an
+
+0:30:51.5 --> 0:30:56.9
+alternative mechanism of denoting the hardened derivation.
+
+0:30:56.9 --> 0:31:03.1
+Um, now I think that, um, maybe, uh, they want to, that the
+
+0:31:03.1 --> 0:31:08.9
+thinking around capital and lowercase h was that if it is
+
+0:31:08.9 --> 0:31:13.2
+encoded as a QR code, all capital letters is slightly more
+
+0:31:13.2 --> 0:31:14.0
+compact.
+
+0:31:14.4 --> 0:31:19.6
+So, um, uh, so being able to do both might have been just a
+
+0:31:19.6 --> 0:31:21.9
+encoding advantage.
+
+0:31:21.9 --> 0:31:25.9
+But, um, apparently there was some confusion here.
+
+0:31:25.9 --> 0:31:31.6
+Uh, the, I think it was BIP380 both indicated that capital
+
+0:31:31.6 --> 0:31:36.1
+H was allowed, but then had a test vector as an invalid
+
+0:31:36.1 --> 0:31:39.9
+example for a descriptor with a capital H.
+
+0:31:40.8 --> 0:31:44.8
+And, uh, then also Bitcoin Core's implementation does not
+
+0:31:44.8 --> 0:31:46.7
+accept the capital H.
+
+0:31:46.8 --> 0:31:50.3
+It only accepts a lowercase h as an, uh, hardened deriv
+
+0:31:50.3 --> 0:31:51.5
+ation marker.
+
+0:31:51.9 --> 0:31:57.8
+So, uh, actually I, I said we should leave it in order, but
+
+0:31:57.8 --> 0:32:01.0
+we do have a BIP change later.
+
+0:32:01.4 --> 0:32:04.4
+Uh, it's really a item that refers to several BIP
+
+0:32:04.4 --> 0:32:08.5
+repository changes, but one of them talks exactly about
+
+0:32:08.5 --> 0:32:09.2
+this.
+
+0:32:09.2 --> 0:32:13.7
+So apparently a group of researchers found, uh, this discre
+
+0:32:13.7 --> 0:32:18.5
+pancy where BIP380, um, says that capital H is allowed,
+
+0:32:18.6 --> 0:32:23.0
+but then in the test vectors gave it as an invalid example.
+
+0:32:23.8 --> 0:32:29.1
+And, uh, a change was merged to make that consistent and
+
+0:32:29.1 --> 0:32:33.0
+add, and move the invalid example to the valid samples
+
+0:32:33.0 --> 0:32:33.6
+instead.
+
+0:32:33.6 --> 0:32:38.4
+So, um, uh, that seems to have kicked off this conversation
+
+0:32:38.4 --> 0:32:43.1
+that Ava started, which is, does anyone actually use this?
+
+0:32:43.2 --> 0:32:45.8
+Because currently Bitcoin Core doesn't accept it.
+
+0:32:45.9 --> 0:32:50.6
+Other BIPs, um, were expecting that this is not allowed.
+
+0:32:50.6 --> 0:32:54.2
+And if nobody actually uses it and no project has
+
+0:32:54.2 --> 0:32:58.6
+implemented it, um, as in maybe they can read it, but they,
+
+0:32:58.6 --> 0:33:00.2
+they wouldn't write it themselves.
+
+0:33:00.2 --> 0:33:03.5
+It would be safe to only use lowercase.
+
+0:33:03.5 --> 0:33:06.0
+And I think that's the underlying question here.
+
+0:33:06.6 --> 0:33:10.7
+Ava wants to know, is there any Bitcoin project that uses
+
+0:33:10.7 --> 0:33:15.5
+capital H as a hardened derivation marker in their export
+
+0:33:15.5 --> 0:33:16.4
+format?
+
+0:33:16.4 --> 0:33:21.2
+And if not, maybe can we just, uh, settle on only using
+
+0:33:21.2 --> 0:33:22.0
+lowercase?
+
+0:33:22.3 --> 0:33:26.0
+So if you have information on that, if your project imp
+
+0:33:26.0 --> 0:33:30.5
+lements capital H as the export format for hardened deriv
+
+0:33:30.5 --> 0:33:33.9
+ation, please chime in on the mailing list.
+
+0:33:35.5 --> 0:33:36.1
+Excellent.
+
+0:33:36.4 --> 0:33:37.0
+Thanks, Merch.
+
+0:33:37.8 --> 0:33:41.4
+Moving to our monthly segment on stack exchange questions.
+
+0:33:41.7 --> 0:33:46.0
+First one, is there any way to block Bitcoin knots nodes as
+
+0:33:46.0 --> 0:33:47.2
+my peers?
+
+0:33:47.8 --> 0:33:50.2
+And I think this person was asking about Bitcoin knots, but
+
+0:33:50.2 --> 0:33:54.2
+the answer obviously applies to other node software on the
+
+0:33:54.2 --> 0:33:56.3
+peer-to-peer network.
+
+0:33:56.3 --> 0:34:00.4
+Um, um, Voitek responded, um, he actually provided the RPCs
+
+0:34:00.4 --> 0:34:01.7
+that you could.
+
+0:34:02.2 --> 0:34:07.0
+String together to continuously do something like this by
+
+0:34:07.0 --> 0:34:09.2
+looking at the user agent.
+
+0:34:09.7 --> 0:34:13.4
+Um, and then essentially blocking that particular.
+
+0:34:13.9 --> 0:34:14.5
+Node.
+
+0:34:14.6 --> 0:34:17.7
+Um, and then continuing to that process and in a looping
+
+0:34:17.7 --> 0:34:18.5
+fashion.
+
+0:34:19.0 --> 0:34:23.1
+Um, but he goes on to discourage that such approach.
+
+0:34:23.4 --> 0:34:27.7
+And he also points to a related Bitcoin core GitHub issue.
+
+0:34:28.3 --> 0:34:32.2
+That also has similar discouragement from a bunch of people
+
+0:34:32.2 --> 0:34:32.5
+.
+
+0:34:32.5 --> 0:34:35.9
+Um, this was an issue on Bitcoin core.
+
+0:34:35.9 --> 0:34:40.8
+It's 30,000 and 36 possible to ban clients by name question
+
+0:34:40.8 --> 0:34:44.0
+mark, which was actually from over a year ago.
+
+0:34:44.9 --> 0:34:46.4
+Um, go ahead and merge here.
+
+0:34:47.0 --> 0:34:47.2
+Yeah.
+
+0:34:47.2 --> 0:34:50.9
+So, uh, what they're talking about here is the user agent.
+
+0:34:51.1 --> 0:34:55.2
+Uh, user agent is a field in the version of handshake, I
+
+0:34:55.2 --> 0:34:57.1
+think, or however.
+
+0:34:58.3 --> 0:35:00.8
+Well, anyway, it's something appeared tells you about
+
+0:35:00.8 --> 0:35:01.8
+themselves.
+
+0:35:02.4 --> 0:35:06.4
+And this user agent is not very reliable at all.
+
+0:35:06.5 --> 0:35:10.8
+You're literally just trusting whatever the other node says
+
+0:35:10.8 --> 0:35:11.5
+it is.
+
+0:35:12.4 --> 0:35:17.3
+So, um, I think it is a terrible idea to start, uh, shaping
+
+0:35:17.3 --> 0:35:21.6
+your peer population just based on the user agent.
+
+0:35:21.9 --> 0:35:26.1
+Well, it might make sense in, in some cases where there's,
+
+0:35:26.1 --> 0:35:30.3
+um, spy nodes that, that exhibit a specific user agent that
+
+0:35:30.3 --> 0:35:33.0
+you don't want to be connected to.
+
+0:35:33.2 --> 0:35:38.6
+But, uh, given that, uh, not says now something like 13% of
+
+0:35:38.6 --> 0:35:44.0
+the listening nodes, um, it would, it could potentially, um
+
+0:35:44.0 --> 0:35:47.7
+, really disrupt the network connectivity.
+
+0:35:47.7 --> 0:35:51.0
+If all the knots nodes disconnected core nodes and vice
+
+0:35:51.0 --> 0:35:51.6
+versa.
+
+0:35:52.1 --> 0:35:57.3
+Um, I, I think that that would just, um, make the network
+
+0:35:57.3 --> 0:35:58.3
+worse.
+
+0:35:58.6 --> 0:36:02.2
+And, uh, I, I would push back a little bit on, on the
+
+0:36:02.2 --> 0:36:06.4
+motivation or rationale why you would want to disconnect,
+
+0:36:06.4 --> 0:36:08.8
+um, all knots nodes.
+
+0:36:08.8 --> 0:36:12.0
+There's, there, there was another big discussion about a
+
+0:36:12.0 --> 0:36:14.8
+ban list recently on social media where someone put
+
+0:36:14.8 --> 0:36:17.8
+together a list of all the nodes that announced that they
+
+0:36:17.8 --> 0:36:19.2
+'re knots right now.
+
+0:36:19.2 --> 0:36:24.0
+And, um, put together a script to, to disconnect them all.
+
+0:36:24.2 --> 0:36:28.3
+I don't think that that is, um, um, useful thing to do and
+
+0:36:28.3 --> 0:36:32.4
+would discourage that, um, I, I understand that, um,
+
+0:36:32.4 --> 0:36:36.7
+emotions are running high in the whole debate recently, but
+
+0:36:36.7 --> 0:36:41.6
+, um, you, we really, really care about our outbound peers.
+
+0:36:41.6 --> 0:36:43.7
+Uh, we select our outbound peers.
+
+0:36:43.8 --> 0:36:46.4
+They need to be fairly decent nodes.
+
+0:36:46.4 --> 0:36:51.9
+Um, we, we constantly reassess and then, uh, connect to
+
+0:36:51.9 --> 0:36:55.6
+better outbound peers if we find better ones.
+
+0:36:56.3 --> 0:37:00.9
+And, um, your, your node is doing that by itself already.
+
+0:37:00.9 --> 0:37:03.8
+You don't necessarily need to manually tune that all the
+
+0:37:03.8 --> 0:37:04.3
+time.
+
+0:37:04.6 --> 0:37:10.7
+And, um, uh, inbound connections are essentially equivalent
+
+0:37:10.7 --> 0:37:16.0
+on, uh, to outbound connections, except in, in like
+
+0:37:16.0 --> 0:37:21.8
+transaction announcement and, um, a few other, um, P2P
+
+0:37:21.8 --> 0:37:23.4
+behaviors.
+
+0:37:23.4 --> 0:37:26.3
+I think also in, during the sync, we rely more on the out
+
+0:37:26.3 --> 0:37:28.4
+bound peers than the inbound peers.
+
+0:37:29.0 --> 0:37:34.5
+Um, but, uh, you're basically allowing.
+
+0:37:34.6 --> 0:37:36.6
+Anyone to be an inbound peer to you.
+
+0:37:36.6 --> 0:37:41.6
+A lot of those peers will be like clients, um, and maybe
+
+0:37:41.6 --> 0:37:46.1
+also peer, um, prudent nodes or, um, yeah.
+
+0:37:46.1 --> 0:37:50.9
+So if you have a bunch of inbound nodes that are not or
+
+0:37:50.9 --> 0:37:56.6
+other implementations like BTCD or LibBitcoin or, um, Bcoin
+
+0:37:56.6 --> 0:38:00.6
+or whatever else is out there, uh, that doesn't really hurt
+
+0:38:00.6 --> 0:38:01.6
+your node.
+
+0:38:01.6 --> 0:38:06.6
+It, it provides, um, a diversity in peers.
+
+0:38:06.6 --> 0:38:10.6
+So for example, if some peer is affected by a consensus
+
+0:38:10.6 --> 0:38:15.5
+failure and not, uh, progressing on, um, on the blockchain,
+
+0:38:15.5 --> 0:38:20.6
+which could happen to any implementation, uh, then you
+
+0:38:20.6 --> 0:38:24.7
+still have a good connectivity by having, being connected
+
+0:38:24.7 --> 0:38:26.1
+to a diverse set of nodes.
+
+0:38:26.1 --> 0:38:31.6
+So, um, yes, you could just get peer info grep for the user
+
+0:38:31.6 --> 0:38:33.1
+agent string.
+
+0:38:33.1 --> 0:38:36.5
+And if the, the string not appears in there, call
+
+0:38:36.5 --> 0:38:38.6
+disconnect node with that IP.
+
+0:38:39.2 --> 0:38:44.2
+Um, but I mean, I don't think it's a good idea or worth
+
+0:38:44.2 --> 0:38:45.7
+your time.
+
+0:38:45.7 --> 0:38:50.5
+Are there protections that are already in Bitcoin core for
+
+0:38:50.5 --> 0:38:55.0
+misbehaving peers or, um, what's a, you know, if a peer is
+
+0:38:55.0 --> 0:38:59.7
+providing good or bad information to you, is that enough to
+
+0:38:59.7 --> 0:39:03.5
+handle what I think is the concern from these people?
+
+0:39:03.5 --> 0:39:04.5
+Uh, well, I think it's a good idea.
+
+0:39:04.5 --> 0:39:04.5
+I think it's a good idea.
+
+0:39:04.5 --> 0:39:04.5
+I think it's a good idea.
+
+0:39:04.5 --> 0:39:05.5
+I think it's a good idea.
+
+0:39:05.5 --> 0:39:06.5
+I think it's a good idea.
+
+0:39:06.5 --> 0:39:07.5
+I think it's a good idea.
+
+0:39:07.5 --> 0:39:08.5
+I think it's a good idea.
+
+0:39:08.5 --> 0:39:09.5
+I think it's a good idea.
+
+0:39:09.5 --> 0:39:12.6
+High fee paying transactions potentially because they're,
+
+0:39:12.6 --> 0:39:13.5
+they're spam.
+
+0:39:13.5 --> 0:39:16.4
+Like, is that, well, I guess is, is, I can see how that
+
+0:39:16.4 --> 0:39:18.1
+could be a concern because you're
+
+0:39:18.1 --> 0:39:21.8
+missing some, you potentially missing some of the unconfir
+
+0:39:21.8 --> 0:39:23.8
+med transactions, but does the
+
+0:39:23.8 --> 0:39:28.5
+current, um, scoring of peers handle things like that?
+
+0:39:28.5 --> 0:39:32.7
+Uh, well, regarding high fee transactions, not specifically
+
+0:39:32.7 --> 0:39:36.5
+yet, there's been another conversation, uh, which we
+
+0:39:36.5 --> 0:39:41.2
+reported on in last, uh, week's recap, uh, about, uh,
+
+0:39:41.2 --> 0:39:44.7
+specifically filtering for the peers that give you the
+
+0:39:44.7 --> 0:39:45.2
+highest value
+
+0:39:45.2 --> 0:39:50.0
+transactions, which is more of a, um, early conversation
+
+0:39:50.0 --> 0:39:51.0
+right now.
+
+0:39:51.0 --> 0:39:54.8
+But generally we do of course kick off notes that give us
+
+0:39:54.8 --> 0:39:56.8
+invalid, invalid data.
+
+0:39:56.8 --> 0:40:02.2
+Uh, we also, um, protect nodes that are very useful to us.
+
+0:40:02.2 --> 0:40:06.4
+So the nodes that gave us a block the quickest recently, or
+
+0:40:06.4 --> 0:40:09.4
+that, um, announced new transactions
+
+0:40:09.4 --> 0:40:12.9
+to us tend to be protected from being evicted when we
+
+0:40:12.9 --> 0:40:14.6
+disconnect something.
+
+0:40:14.6 --> 0:40:18.4
+Um, nodes that are less useful are more likely to be
+
+0:40:18.4 --> 0:40:19.8
+disconnected.
+
+0:40:19.8 --> 0:40:24.1
+We also protect our nodes across different regions of the
+
+0:40:24.1 --> 0:40:28.6
+internet so that we are not connected to all nodes in one
+
+0:40:28.6 --> 0:40:30.0
+data center, for example.
+
+0:40:30.0 --> 0:40:35.8
+Um, but yeah, uh, it's, it's pretty robust against all this
+
+0:40:35.8 --> 0:40:36.2
+.
+
+0:40:36.2 --> 0:40:39.9
+I think a second thing that I heard people be concerned
+
+0:40:39.9 --> 0:40:46.5
+about, well, if not nodes download, um, transactions with
+
+0:40:46.5 --> 0:40:50.0
+data in them and then discard them and then download the
+
+0:40:50.0 --> 0:40:53.6
+block from me later with these transactions again, then I'm
+
+0:40:53.6 --> 0:40:54.7
+wasting bandwidth.
+
+0:40:54.7 --> 0:40:58.5
+Um, I think that's, um, I think that's, um, I think that's,
+
+0:40:58.5 --> 0:41:02.1
+uh, that they're not going to give me all transactions that
+
+0:41:02.1 --> 0:41:03.9
+I might be interested in.
+
+0:41:03.9 --> 0:41:08.1
+But, um, again, if you're listening node, your node makes
+
+0:41:08.1 --> 0:41:11.9
+up to 125 connections and only one, uh, of those
+
+0:41:11.9 --> 0:41:15.6
+connections needs to give you a transaction for you to
+
+0:41:15.6 --> 0:41:16.8
+receive it.
+
+0:41:16.8 --> 0:41:20.5
+And, um, um, well, if you're listening node, very clearly
+
+0:41:20.5 --> 0:41:24.0
+you, you do have some excess bandwidth that you're willing
+
+0:41:24.0 --> 0:41:25.8
+to share with the network.
+
+0:41:26.0 --> 0:41:30.2
+Otherwise you would be running a non-listening node or a
+
+0:41:30.2 --> 0:41:34.5
+blocks only node to save bandwidth or, um, loading,
+
+0:41:34.5 --> 0:41:39.6
+limiting your max upload target or using other strategies.
+
+0:41:39.6 --> 0:41:43.9
+So I, if you're, if you're sharing your node to, um, I don
+
+0:41:43.9 --> 0:41:48.4
+'t know, but, uh, lightning nodes and, and other light
+
+0:41:48.4 --> 0:41:53.8
+clients to download from you, why not other full nodes,
+
+0:41:53.8 --> 0:41:56.5
+even if they have a strange mempool policy from your node's
+
+0:41:56.5 --> 0:41:57.4
+perspective.
+
+0:41:59.1 --> 0:42:00.8
+Next question from the Stack Exchange.
+
+0:42:00.8 --> 0:42:03.8
+What does opcat do with integers?
+
+0:42:04.6 --> 0:42:08.7
+The person asking this question was reviewing the opcat ip
+
+0:42:08.7 --> 0:42:12.6
+and noted that it stated something along the lines of given
+
+0:42:12.6 --> 0:42:17.1
+the stack elements and there's two stack elements, uh, op
+
+0:42:17.1 --> 0:42:20.2
+cat will push those two stack elements onto the stack.
+
+0:42:20.7 --> 0:42:23.3
+And the person asking this question said that that makes
+
+0:42:23.3 --> 0:42:24.7
+sense if those are both.
+
+0:42:25.0 --> 0:42:28.9
+Byte vectors, but what happens if one or both of the top
+
+0:42:28.9 --> 0:42:33.8
+elements are integers and Peter Wola responded that Bitcoin
+
+0:42:33.8 --> 0:42:34.6
+script only.
+
+0:42:34.6 --> 0:42:38.7
+He has one type of stack element, which is byte vectors.
+
+0:42:38.7 --> 0:42:43.5
+And then it's on the operators or the opcodes to interpret
+
+0:42:43.5 --> 0:42:47.6
+those set of bytes in the way that that particular opcode
+
+0:42:47.6 --> 0:42:49.2
+is meant to be used.
+
+0:42:50.5 --> 0:42:55.4
+And then he also outlines a few, um, unusual examples of
+
+0:42:55.4 --> 0:42:58.3
+the encoding of integers.
+
+0:42:58.3 --> 0:43:01.1
+So, uh, it's just, uh, might be interesting for people to
+
+0:43:01.1 --> 0:43:03.3
+dig in and look at that if they're curious.
+
+0:43:04.1 --> 0:43:07.6
+Async block relaying with compact block relay.
+
+0:43:08.7 --> 0:43:12.2
+And this is from user BCA and then some hex who both asked
+
+0:43:12.2 --> 0:43:15.9
+the question and answered the question.
+
+0:43:16.5 --> 0:43:21.3
+And this person provided a, uh, figure from the BIP to show
+
+0:43:21.3 --> 0:43:25.7
+how compact block relay works and then jumps into some of
+
+0:43:25.7 --> 0:43:29.3
+the processes, threads that are spawned and what they're
+
+0:43:29.3 --> 0:43:29.9
+doing.
+
+0:43:30.4 --> 0:43:33.2
+Um, and I think what was interesting here.
+
+0:43:33.6 --> 0:43:37.5
+Was they did some analysis on what would happen.
+
+0:43:38.0 --> 0:43:40.8
+Um, if there were missing transactions, how does that
+
+0:43:40.8 --> 0:43:42.8
+impact block propagations?
+
+0:43:42.8 --> 0:43:45.3
+They have a table in their answer here on stack exchange
+
+0:43:45.3 --> 0:43:48.4
+showing, you know, if there's 0% missing transactions, what
+
+0:43:48.4 --> 0:43:49.5
+'s the orphan rate.
+
+0:43:49.9 --> 0:43:53.2
+If there's a hundred percent missing transactions, what's
+
+0:43:53.2 --> 0:43:56.3
+the proper corresponding propagation time and an orphan
+
+0:43:56.3 --> 0:43:57.2
+rate as well.
+
+0:43:57.8 --> 0:44:01.4
+Um, I, I don't know if that table is correct.
+
+0:44:01.7 --> 0:44:04.7
+Um, but I thought it was an interesting answer.
+
+0:44:05.0 --> 0:44:06.3
+Did you take a look at that one merge?
+
+0:44:07.3 --> 0:44:10.8
+Uh, only very briefly, but I, I know that there's a bunch
+
+0:44:10.8 --> 0:44:14.9
+of other work, um, in this context currently.
+
+0:44:14.9 --> 0:44:19.7
+Um, I know that one Bitcoin core contributor is currently
+
+0:44:19.7 --> 0:44:24.1
+looking into finally implementing the, um, well, uh, so
+
+0:44:24.1 --> 0:44:28.4
+when you, when you announce a compact block, you're
+
+0:44:28.4 --> 0:44:31.1
+basically just giving the recipe for people to rebuild the
+
+0:44:31.1 --> 0:44:31.4
+block.
+
+0:44:31.4 --> 0:44:31.8
+Right.
+
+0:44:32.0 --> 0:44:34.8
+You're just saying, here's the short IDs for all the
+
+0:44:34.8 --> 0:44:37.2
+transactions in the block in this order.
+
+0:44:37.5 --> 0:44:40.5
+And then another peer, if they have all of these
+
+0:44:40.5 --> 0:44:44.0
+transactions in their mempool, they can just, uh, re
+
+0:44:44.0 --> 0:44:47.3
+combine the block from their mempool and validate it
+
+0:44:47.3 --> 0:44:51.0
+immediately without you actually sending the transaction
+
+0:44:51.0 --> 0:44:52.0
+data again.
+
+0:44:52.1 --> 0:44:54.9
+But if there's exactly one trends or an even just one
+
+0:44:54.9 --> 0:44:58.2
+transaction missing, they have to make a round trip and ask
+
+0:44:58.2 --> 0:45:01.5
+back from the peer done that announced, Hey, give me that
+
+0:45:01.5 --> 0:45:03.0
+missing transaction.
+
+0:45:03.0 --> 0:45:07.8
+So even when compact blocks was proposed as a BIP, uh, one
+
+0:45:07.8 --> 0:45:12.5
+of the, uh, future works that was proposed was, well, what
+
+0:45:12.5 --> 0:45:16.5
+if we just send along the transactions that we expect for
+
+0:45:16.5 --> 0:45:18.3
+our peer to be missing?
+
+0:45:18.3 --> 0:45:22.5
+Um, I, I, I remind you that all the nodes, remember what
+
+0:45:22.5 --> 0:45:26.3
+announcements have gone over the wire on every peer
+
+0:45:26.3 --> 0:45:27.6
+connection.
+
+0:45:27.6 --> 0:45:31.6
+So for every pair of peer, uh, for every peer, you remember
+
+0:45:31.6 --> 0:45:35.2
+whether either the other side or you have announced a
+
+0:45:35.2 --> 0:45:37.0
+transaction already.
+
+0:45:37.0 --> 0:45:43.7
+So, um, um, uh, uh, you can just give them the transactions
+
+0:45:43.7 --> 0:45:49.9
+that you were missing and, uh, uh, uh, expect that they
+
+0:45:49.9 --> 0:45:53.0
+will be missing them too.
+
+0:45:53.0 --> 0:45:56.0
+Because if they had announced them to you, they wouldn't be
+
+0:45:56.0 --> 0:45:59.1
+, uh, you wouldn't have been missing them in the first place
+
+0:45:59.1 --> 0:45:59.3
+.
+
+0:45:59.3 --> 0:46:04.1
+So, um, there's some, some work on, on making, um, compact
+
+0:46:04.1 --> 0:46:08.1
+block announcements slightly better by including missing
+
+0:46:08.1 --> 0:46:11.6
+transactions, which of course, especially works for small
+
+0:46:11.6 --> 0:46:12.2
+transactions.
+
+0:46:12.2 --> 0:46:17.0
+If you have very large transactions, um, these packages
+
+0:46:17.0 --> 0:46:21.2
+will quickly get too big for the standard, um, package size
+
+0:46:21.2 --> 0:46:24.4
+that, that is allowed in TCP messages.
+
+0:46:24.6 --> 0:46:28.0
+And then you would get additional round trips anyway.
+
+0:46:28.4 --> 0:46:31.9
+So, um, I, I don't know if this person that was asking and
+
+0:46:31.9 --> 0:46:35.4
+answering this question is also engaged in the same
+
+0:46:35.4 --> 0:46:41.0
+research right now, but it is, um, reminiscent of a, uh, a
+
+0:46:41.0 --> 0:46:42.2
+broader conversation.
+
+0:46:42.2 --> 0:46:43.7
+That is going on right now.
+
+0:46:43.7 --> 0:46:49.5
+Um, so anyway, the, the interesting thing is that, uh, if
+
+0:46:49.5 --> 0:46:54.5
+you are missing even only just one transaction, your
+
+0:46:54.5 --> 0:46:57.9
+propagation time almost doubles.
+
+0:46:58.3 --> 0:47:03.2
+Whereas if you miss 10% of your transactions, it's hardly
+
+0:47:03.2 --> 0:47:07.3
+any longer than missing just one transaction.
+
+0:47:07.3 --> 0:47:10.3
+I think that that's something that jumped out from the
+
+0:47:10.3 --> 0:47:10.9
+answer.
+
+0:47:10.9 --> 0:47:11.4
+Yeah.
+
+0:47:11.4 --> 0:47:12.4
+And yeah.
+
+0:47:13.3 --> 0:47:13.7
+Anyway.
+
+0:47:13.9 --> 0:47:16.8
+It's, it sounds like what you outlined there as a work in
+
+0:47:16.8 --> 0:47:19.7
+progress, sending the transactions along.
+
+0:47:20.1 --> 0:47:22.6
+Um, how does that work if everyone's doing that to you,
+
+0:47:22.6 --> 0:47:23.1
+right?
+
+0:47:23.1 --> 0:47:26.6
+Are you now getting potentially, if you have a few missing
+
+0:47:26.6 --> 0:47:30.4
+transactions, you will, I guess, get more bandwidth because
+
+0:47:30.4 --> 0:47:33.3
+all your peers would see, you know, if they happen to see
+
+0:47:33.3 --> 0:47:35.9
+the compact block before you, they're all going to send
+
+0:47:35.9 --> 0:47:39.0
+those extra five transactions together to you.
+
+0:47:39.0 --> 0:47:40.5
+Is that how that would work?
+
+0:47:40.5 --> 0:47:44.7
+Well, it would if all of our peers were designated compact
+
+0:47:44.7 --> 0:47:46.1
+block relayers.
+
+0:47:46.1 --> 0:47:50.4
+So what we actually do is when a peer gives us blocks
+
+0:47:50.4 --> 0:47:55.2
+quickly, we designate them and tell them, Hey, I would like
+
+0:47:55.2 --> 0:47:58.0
+you to be a compact block relay node for me.
+
+0:47:58.0 --> 0:48:01.5
+Could you please, uh, in the future, uh, send me them in
+
+0:48:01.5 --> 0:48:05.0
+the high bandwidth mode, but we only do this, I think to
+
+0:48:05.0 --> 0:48:06.5
+two or three peers.
+
+0:48:06.8 --> 0:48:10.4
+So, um, so yes, if you got a compact block announcement
+
+0:48:10.4 --> 0:48:13.9
+from several peers at the same time, they might send you
+
+0:48:13.9 --> 0:48:17.7
+those couple transactions extra, uh, more than once.
+
+0:48:18.0 --> 0:48:22.3
+But, um, generally, uh, we already limit the number of
+
+0:48:22.3 --> 0:48:25.4
+peers that we asked to do that for us.
+
+0:48:25.4 --> 0:48:26.4
+And, um, yeah.
+
+0:48:26.4 --> 0:48:27.9
+And, um, yeah.
+
+0:48:27.9 --> 0:48:33.2
+Uh, so specifically, um, compact block announcements are, I
+
+0:48:33.2 --> 0:48:37.6
+think, usually around two kilobytes or so with all the
+
+0:48:37.6 --> 0:48:38.6
+short IDs.
+
+0:48:38.6 --> 0:48:42.8
+And, um, TCP packages, uh, I don't know a ton about this,
+
+0:48:42.8 --> 0:48:47.0
+but, uh, some people around me have been talking about this
+
+0:48:47.0 --> 0:48:48.1
+recently.
+
+0:48:48.1 --> 0:48:52.0
+Uh, apparently TCP packages are highly variable depending
+
+0:48:52.0 --> 0:48:55.9
+on how you route your, your connection between two nodes.
+
+0:48:55.9 --> 0:49:00.3
+But they tend to be between, um, less than compact block
+
+0:49:00.3 --> 0:49:04.0
+relays and slightly more than compact block relay
+
+0:49:04.0 --> 0:49:05.5
+announcements.
+
+0:49:06.3 --> 0:49:07.3
+Compact block announcements.
+
+0:49:08.0 --> 0:49:11.8
+And, uh, so there's only a little bit of room anyway, if
+
+0:49:11.8 --> 0:49:15.7
+you want to get it in a single round trip, uh, how much you
+
+0:49:15.7 --> 0:49:16.9
+can package.
+
+0:49:17.1 --> 0:49:20.4
+So if there is a small transaction missing or, or something
+
+0:49:20.4 --> 0:49:23.4
+, you might be able to push it through in the same TCP
+
+0:49:23.4 --> 0:49:24.2
+package.
+
+0:49:24.7 --> 0:49:27.5
+If, if a big transaction is missing, you'll get round trips
+
+0:49:27.5 --> 0:49:28.2
+anyway.
+
+0:49:28.7 --> 0:49:29.2
+Okay.
+
+0:49:29.4 --> 0:49:29.7
+Merge.
+
+0:49:29.9 --> 0:49:30.3
+Sorry.
+
+0:49:30.4 --> 0:49:32.9
+I have two more questions on this topic.
+
+0:49:32.9 --> 0:49:36.7
+One, and I think I know the answer, but with differing
+
+0:49:36.7 --> 0:49:37.9
+sized mempools,
+
+0:49:38.0 --> 0:49:41.2
+it may be that you think your peer has it and they no
+
+0:49:41.2 --> 0:49:42.5
+longer have it.
+
+0:49:42.5 --> 0:49:44.5
+I guess you wouldn't send it then.
+
+0:49:44.5 --> 0:49:45.8
+And then they would just request it.
+
+0:49:45.8 --> 0:49:47.4
+You'd fall back to the normal mechanism.
+
+0:49:47.4 --> 0:49:48.2
+Is that right?
+
+0:49:48.8 --> 0:49:49.0
+Okay.
+
+0:49:49.2 --> 0:49:49.7
+So not much.
+
+0:49:49.8 --> 0:49:50.0
+Right.
+
+0:49:50.2 --> 0:49:51.1
+Well, okay.
+
+0:49:51.2 --> 0:49:53.7
+Let's, let's dive very briefly into that scenario.
+
+0:49:53.7 --> 0:49:53.8
+Yeah.
+
+0:49:53.9 --> 0:49:57.4
+You have a peer that has a way smaller mempool than you.
+
+0:49:59.1 --> 0:50:02.3
+What they would kick out of their mempool though is still
+
+0:50:02.3 --> 0:50:04.3
+at the bottom of their mempool.
+
+0:50:04.6 --> 0:50:04.9
+Right.
+
+0:50:05.0 --> 0:50:08.6
+So hopefully if the miners are building the expected blocks
+
+0:50:08.6 --> 0:50:14.1
+that are, um, fee rate, uh, optimized or fee optimized,
+
+0:50:14.1 --> 0:50:17.6
+they would be picking transactions from the top of the
+
+0:50:17.6 --> 0:50:17.6
+block.
+
+0:50:17.6 --> 0:50:21.0
+And those transactions would most likely not be among the
+
+0:50:21.0 --> 0:50:24.1
+ones that are being evicted, even if you have a smaller mem
+
+0:50:24.1 --> 0:50:24.4
+pool.
+
+0:50:24.9 --> 0:50:28.5
+Um, it might be of course, that, uh, over some time
+
+0:50:28.5 --> 0:50:32.9
+transactions got added, uh, you built up a little bit of a
+
+0:50:32.9 --> 0:50:37.3
+backlog and then there's a series of fast blocks and you,
+
+0:50:37.3 --> 0:50:40.5
+your peers mempool is emptied out.
+
+0:50:40.5 --> 0:50:44.4
+Um, or reaches the point where, where it previously had
+
+0:50:44.4 --> 0:50:48.3
+been evicting, then you might run into the scenario, but
+
+0:50:48.3 --> 0:50:52.4
+generally does this, um, like, yeah, that, that's one of
+
+0:50:52.4 --> 0:50:56.0
+the reasons why it's good for nodes to have similar hom
+
+0:50:56.0 --> 0:51:00.1
+ogenous mempools, uh, is that they have similar stuff and
+
+0:51:00.1 --> 0:51:02.9
+then blocks propagate very quickly.
+
+0:51:04.5 --> 0:51:05.0
+Okay.
+
+0:51:05.0 --> 0:51:10.9
+My, my last followup for now on this, uh, with knots, um,
+
+0:51:10.9 --> 0:51:15.5
+not holding in their mempool, some of these spam
+
+0:51:15.5 --> 0:51:19.7
+transactions, but you know, you sent that to them.
+
+0:51:19.8 --> 0:51:24.6
+It sounds like they would not, they would not benefit as
+
+0:51:24.6 --> 0:51:28.9
+much if there were spam in the blocks as a non filtering
+
+0:51:28.9 --> 0:51:30.7
+peer would then.
+
+0:51:30.7 --> 0:51:30.9
+Right.
+
+0:51:30.9 --> 0:51:33.7
+Cause you would have thought I'm not going to send, you
+
+0:51:33.7 --> 0:51:36.3
+know, this transaction along cause I already sent it to
+
+0:51:36.3 --> 0:51:38.7
+them a little while ago, but little did you know that they
+
+0:51:38.7 --> 0:51:41.9
+were actually, um, discarding that.
+
+0:51:42.1 --> 0:51:42.4
+Yeah.
+
+0:51:42.8 --> 0:51:45.1
+So they wouldn't benefit as much from the, the, this type
+
+0:51:45.1 --> 0:51:47.6
+of, this optimization that it sounds like people are
+
+0:51:47.6 --> 0:51:48.4
+working on.
+
+0:51:49.6 --> 0:51:52.4
+Uh, I mean, I think compact blocks just probably doesn't
+
+0:51:52.4 --> 0:51:53.6
+work for them.
+
+0:51:54.3 --> 0:51:58.1
+Uh, generally like they, they just will always have a round
+
+0:51:58.1 --> 0:51:59.9
+trip if they kick out spam.
+
+0:52:00.5 --> 0:52:03.1
+So they will always have to wait for the block to fully
+
+0:52:03.1 --> 0:52:06.6
+validate and get all of the, uh, they always have round
+
+0:52:06.6 --> 0:52:10.1
+trips to get the missing transactions and then need to wait
+
+0:52:10.1 --> 0:52:13.9
+for the block to fully validate before forwarding it.
+
+0:52:13.9 --> 0:52:20.5
+So, um, basically my suspicion would be that among knots
+
+0:52:20.5 --> 0:52:26.5
+nodes blocks propagate about a factor too slower.
+
+0:52:28.4 --> 0:52:31.0
+I won't bother you any more about compact block relay for a
+
+0:52:31.0 --> 0:52:31.8
+while.
+
+0:52:32.0 --> 0:52:32.3
+Thank you.
+
+0:52:32.5 --> 0:52:34.7
+Well, I, I mean, maybe we should have someone on that
+
+0:52:34.7 --> 0:52:38.1
+actually knows what they're talking about, but, uh, yeah.
+
+0:52:38.1 --> 0:52:40.8
+You shared some insights into work to work that, that is
+
+0:52:40.8 --> 0:52:42.9
+being done that we haven't covered yet.
+
+0:52:42.9 --> 0:52:43.9
+So I'm curious about it.
+
+0:52:44.1 --> 0:52:45.2
+Um, all right.
+
+0:52:45.4 --> 0:52:47.0
+Last question from the stack exchange.
+
+0:52:47.9 --> 0:52:51.2
+Why is attacker revenue and selfish mining disproportional
+
+0:52:51.2 --> 0:52:52.7
+to its hash power?
+
+0:52:53.3 --> 0:52:55.8
+Had a few questions and discussions about selfish mining
+
+0:52:55.8 --> 0:52:56.5
+recently.
+
+0:52:57.2 --> 0:53:00.7
+Antoine Poinceau followed up to that question that I just
+
+0:53:00.7 --> 0:53:04.6
+framed as well as another older selfish mining question.
+
+0:53:04.9 --> 0:53:08.3
+And one quote that we put in here for the newsletter that
+
+0:53:08.3 --> 0:53:12.4
+was somewhat common between the both of those is Antoine
+
+0:53:12.4 --> 0:53:15.8
+says, quote, the difficulty adjustment does not take stale
+
+0:53:15.8 --> 0:53:19.6
+blocks into account, which means that decreasing competing
+
+0:53:19.6 --> 0:53:23.6
+miners effective hash rate increases a miners profits on a
+
+0:53:23.6 --> 0:53:27.9
+long enough timescale as much as increasing his own profit.
+
+0:53:28.6 --> 0:53:31.4
+Um, we've linked to both of those questions.
+
+0:53:31.4 --> 0:53:34.5
+I think there was one last month on selfish mining as well.
+
+0:53:34.9 --> 0:53:39.4
+We also had on Antoine and I believe that was 358.
+
+0:53:40.3 --> 0:53:40.5
+Yeah.
+
+0:53:40.5 --> 0:53:41.4
+We had him on in 358.
+
+0:53:42.1 --> 0:53:44.4
+We had a news item where he came on and talked about
+
+0:53:44.4 --> 0:53:46.0
+selfish mining as well.
+
+0:53:46.5 --> 0:53:48.4
+So a lot of selfish mining discussion.
+
+0:53:50.4 --> 0:53:52.7
+Um, merch, anything you'd add there?
+
+0:53:54.2 --> 0:53:56.8
+I think we might want to jump in and why does this the case
+
+0:53:56.8 --> 0:53:58.5
+in the first place?
+
+0:53:59.0 --> 0:54:03.9
+So let's say a 30% miner starts selfish mining.
+
+0:54:04.3 --> 0:54:07.3
+They will simply not announce blocks right when they find
+
+0:54:07.3 --> 0:54:07.9
+them.
+
+0:54:08.5 --> 0:54:12.8
+And if someone else, let's assume they lose every race.
+
+0:54:13.2 --> 0:54:18.0
+So if someone else finds a block, they just simply withheld
+
+0:54:18.0 --> 0:54:20.3
+their block and it's lost.
+
+0:54:20.7 --> 0:54:25.7
+So basically, um, this hash rate is disappeared from the
+
+0:54:25.7 --> 0:54:26.8
+network.
+
+0:54:27.0 --> 0:54:31.1
+And if they find a second block, they announce it.
+
+0:54:31.1 --> 0:54:36.4
+So, uh, this is the case of course in point in about 9% of
+
+0:54:36.4 --> 0:54:37.7
+the blocks.
+
+0:54:37.7 --> 0:54:42.9
+Um, so you basically reduce the 30% hash rate that was
+
+0:54:42.9 --> 0:54:47.1
+contributing to the network to 9% making
+
+0:54:47.1 --> 0:54:52.6
+actual progress where they, um, then in that case, we waste
+
+0:54:52.6 --> 0:54:52.9
+.
+
+0:54:53.4 --> 0:54:57.0
+Uh, so in, in, in the case that the 9% succeed, uh, which
+
+0:54:57.0 --> 0:54:59.1
+is when they find two blocks in a row,
+
+0:54:59.1 --> 0:55:02.1
+uh, that's 30% and then 30% again.
+
+0:55:02.1 --> 0:55:05.7
+So they've, they find two blocks before anyone else finds a
+
+0:55:05.7 --> 0:55:06.3
+block.
+
+0:55:06.8 --> 0:55:10.0
+Um, in that case, they waste all of the hash rate of the
+
+0:55:10.0 --> 0:55:11.4
+rest of the network.
+
+0:55:12.0 --> 0:55:14.1
+Because if there's a single block found, they just
+
+0:55:14.1 --> 0:55:16.7
+published their two blocks and everybody
+
+0:55:16.7 --> 0:55:18.3
+else was wasting their bandwidth.
+
+0:55:18.5 --> 0:55:22.4
+So generally just the interval in which the blockchain
+
+0:55:22.4 --> 0:55:25.1
+makes progress, you know, it goes
+
+0:55:25.1 --> 0:55:29.3
+up and, um, it's actually worse than a zero sum game
+
+0:55:29.3 --> 0:55:32.1
+because there's no less block space
+
+0:55:32.1 --> 0:55:33.5
+to go around for everyone.
+
+0:55:34.1 --> 0:55:37.3
+Presumably the fee rates are going to go up, uh, because
+
+0:55:37.3 --> 0:55:39.9
+people are competing with, um,
+
+0:55:40.0 --> 0:55:44.1
+their bids on buying, buying less block space.
+
+0:55:44.3 --> 0:55:47.1
+And then eventually there's a difficulty adjustment.
+
+0:55:47.5 --> 0:55:50.5
+So the difficulty adjustment will be based on how much
+
+0:55:50.5 --> 0:55:52.9
+progress the blockchain has made in,
+
+0:55:53.1 --> 0:55:58.8
+in the, well, how long it took to find the last, uh, 2016,
+
+0:55:58.8 --> 0:55:59.5
+is it?
+
+0:56:00.0 --> 0:56:00.1
+Yeah.
+
+0:56:00.2 --> 0:56:01.2
+2016 blocks.
+
+0:56:01.3 --> 0:56:01.4
+Right.
+
+0:56:02.1 --> 0:56:06.3
+And so since, since the intervals were bigger in which the
+
+0:56:06.3 --> 0:56:08.8
+blocks actually increased heights,
+
+0:56:09.3 --> 0:56:12.1
+uh, the difficulty will drop.
+
+0:56:12.2 --> 0:56:17.0
+And now the miner, um, is reducing the progress other
+
+0:56:17.0 --> 0:56:20.1
+miners are making by orphaning some of
+
+0:56:20.1 --> 0:56:22.2
+their, uh, progress occasionally.
+
+0:56:22.6 --> 0:56:26.3
+And it is taking out its own hash rate out of the, uh,
+
+0:56:26.3 --> 0:56:27.7
+total progress.
+
+0:56:28.2 --> 0:56:31.8
+So overall, when it resets to the new difficulty, they have
+
+0:56:31.8 --> 0:56:35.3
+a higher than proportional share of,
+
+0:56:35.5 --> 0:56:39.2
+of the block rewards while everybody else has a lower
+
+0:56:39.2 --> 0:56:41.1
+proportional share.
+
+0:56:41.6 --> 0:56:46.4
+Um, because now it goes back to a zero sum game that the
+
+0:56:46.4 --> 0:56:49.7
+whole reward is distributed to, um,
+
+0:56:50.4 --> 0:56:54.5
+to the active miners, but the selfish miner is getting more
+
+0:56:54.5 --> 0:56:56.8
+than 30% of the block rewards.
+
+0:56:57.2 --> 0:57:00.4
+And the transaction fees are higher and everybody else is
+
+0:57:00.4 --> 0:57:03.2
+getting slightly less than their relative
+
+0:57:03.2 --> 0:57:06.9
+proportion of the block rewards and, and fees.
+
+0:57:07.5 --> 0:57:11.2
+So yeah, above any miner, about 30% should be eyed with
+
+0:57:11.2 --> 0:57:12.3
+suspicion.
+
+0:57:13.6 --> 0:57:17.0
+We would see such a behavior on the network, right?
+
+0:57:17.1 --> 0:57:21.6
+You would, you would see these pairs of blocks coming out,
+
+0:57:21.6 --> 0:57:25.9
+um, I guess, disproportionately to what it would be if they
+
+0:57:25.9 --> 0:57:26.8
+weren't selfish mining.
+
+0:57:26.8 --> 0:57:27.1
+Right.
+
+0:57:27.2 --> 0:57:28.4
+And so it would be identifiable.
+
+0:57:28.7 --> 0:57:31.1
+So yeah, it would be very obvious that it's happening.
+
+0:57:31.8 --> 0:57:33.9
+So you could say bad things about them on the internet if
+
+0:57:33.9 --> 0:57:37.4
+you wanted to, but what, what, I don't remember if we had
+
+0:57:37.4 --> 0:57:40.1
+to take away with Antoine about what, what, what could be
+
+0:57:40.1 --> 0:57:41.4
+done other than shaming them.
+
+0:57:42.3 --> 0:57:43.4
+Not much, I think.
+
+0:57:43.7 --> 0:57:44.0
+Okay.
+
+0:57:44.8 --> 0:57:45.8
+Please don't do that.
+
+0:57:48.7 --> 0:57:50.3
+Releases and release candidates.
+
+0:57:50.3 --> 0:57:54.1
+We have Bitcoin core version 28.2, which is a maintenance
+
+0:57:54.1 --> 0:57:54.8
+release.
+
+0:57:55.1 --> 0:57:58.7
+It contains seven changes to the build system, two updates
+
+0:57:58.7 --> 0:58:02.8
+to tests, two documentation updates, and two small refact
+
+0:58:02.8 --> 0:58:03.3
+ors.
+
+0:58:03.8 --> 0:58:05.5
+I didn't see anything that was notable.
+
+0:58:06.1 --> 0:58:08.2
+Merchie might be more familiar and have something.
+
+0:58:08.4 --> 0:58:09.0
+Sounds like no.
+
+0:58:10.7 --> 0:58:13.4
+So take a look at those bug fixes.
+
+0:58:13.6 --> 0:58:16.8
+See if that's something that you want to incorporate into
+
+0:58:16.8 --> 0:58:19.9
+your release cycle, at least as, as, uh, part of your
+
+0:58:19.9 --> 0:58:22.5
+rotation if you're using multiple nodes.
+
+0:58:23.0 --> 0:58:23.1
+Yeah.
+
+0:58:23.3 --> 0:58:27.5
+Maybe just to be clear, uh, if you are on 28.1, you would
+
+0:58:27.5 --> 0:58:31.5
+likely want to upgrade to 28.2 because there's no changes
+
+0:58:31.5 --> 0:58:35.3
+to the RPCs or to the behaviors or, or anything unless
+
+0:58:35.3 --> 0:58:36.4
+there was a bug fix.
+
+0:58:36.4 --> 0:58:42.1
+So if you're worried about breaking your integration by
+
+0:58:42.1 --> 0:58:45.7
+upgrading a major version, that generally does not apply to
+
+0:58:45.7 --> 0:58:49.3
+that degree to minor versions, which are just bug fixes.
+
+0:58:50.1 --> 0:58:54.9
+So you usually would want to be on the latest minor version
+
+0:58:54.9 --> 0:58:59.4
+of the release branch that you're following.
+
+0:59:01.0 --> 0:59:04.8
+But, well, unless there's something big in there that hasn
+
+0:59:04.8 --> 0:59:08.5
+'t been announced yet or anything like that, you shouldn't
+
+0:59:08.5 --> 0:59:12.3
+be too worried about not immediately upgrading either.
+
+0:59:13.1 --> 0:59:16.4
+And most of these by volume are built system changes as
+
+0:59:16.4 --> 0:59:17.1
+well.
+
+0:59:18.3 --> 0:59:21.1
+Notable code and documentation changes.
+
+0:59:21.4 --> 0:59:27.5
+Bitcoin Core 31981 adds a check block method to the inter
+
+0:59:27.5 --> 0:59:32.2
+process communication or IPC mining interface.
+
+0:59:32.6 --> 0:59:36.3
+IPC, as a reminder, is a way to communicate with Bitcoin
+
+0:59:36.3 --> 0:59:40.1
+Core binaries in a lower latency slash faster way than
+
+0:59:40.1 --> 0:59:42.9
+using the equivalent RPC methods.
+
+0:59:43.7 --> 0:59:47.1
+And IPC is a newer way to communicate with Bitcoin Core.
+
+0:59:47.7 --> 0:59:50.7
+We actually covered the IPC bind option being added to
+
+0:59:50.7 --> 0:59:55.1
+Bitcoin Core in newsletter 320 and the IPC wrapper for the
+
+0:59:55.1 --> 0:59:58.4
+mining interface in newsletter 323.
+
+0:59:58.7 --> 1:00:02.6
+This particular PR adds this new check block method to the
+
+1:00:02.6 --> 1:00:06.3
+mining IPC interface that we covered previously.
+
+1:00:06.3 --> 1:00:11.1
+And so some client application, for example, mining
+
+1:00:11.1 --> 1:00:16.0
+software like Stratum V2 can now use this check block IPC
+
+1:00:16.0 --> 1:00:19.3
+function to check block validity.
+
+1:00:19.7 --> 1:00:23.8
+Whereas previously, the Stratum V2 or other client software
+
+1:00:23.8 --> 1:00:27.9
+could achieve something similar with RPC calls, but because
+
+1:00:27.9 --> 1:00:32.0
+RPC is less efficient, you would actually have to serialize
+
+1:00:32.0 --> 1:00:33.4
+the data into JSON.
+
+1:00:33.4 --> 1:00:37.3
+It was slower, which obviously for something like mining or
+
+1:00:37.3 --> 1:00:41.2
+that requires other performance considerations is not ideal
+
+1:00:41.2 --> 1:00:41.5
+.
+
+1:00:41.6 --> 1:00:44.8
+So there's now an IPC version to do something similar that
+
+1:00:44.8 --> 1:00:46.9
+you could call together with RPC.
+
+1:00:48.3 --> 1:00:50.1
+Eclair 3109.
+
+1:00:50.1 --> 1:00:50.3
+Eclair 3109.
+
+1:00:50.8 --> 1:00:54.4
+This prepares Eclair for using attributable failures for
+
+1:00:54.4 --> 1:00:57.3
+trampoline payments specifically.
+
+1:00:57.9 --> 1:01:01.7
+Attributable failures are a way to get sort of diagnose a
+
+1:01:01.7 --> 1:01:05.8
+pair of nodes as the cause of a forwarding failure or a
+
+1:01:05.8 --> 1:01:07.9
+delay in forwarding.
+
+1:01:07.9 --> 1:01:11.5
+And so this PR for Eclair allows Eclair when it's serving
+
+1:01:11.5 --> 1:01:15.0
+as a trampoline node to now process this failure attrib
+
+1:01:15.0 --> 1:01:18.8
+ution data by unwrapping the attribution data using its
+
+1:01:18.8 --> 1:01:22.6
+shared secrets and then using the remaining information as
+
+1:01:22.6 --> 1:01:25.9
+attribution data for the next trampoline node.
+
+1:01:25.9 --> 1:01:30.5
+But this PR does not yet relay that attribution data.
+
+1:01:31.7 --> 1:01:38.8
+LND 9950 adds an include auth proof flag to various RPC and
+
+1:01:38.8 --> 1:01:40.7
+CLI commands.
+
+1:01:40.7 --> 1:01:44.2
+And when that particular flag is set when calling those RPC
+
+1:01:44.2 --> 1:01:48.2
+s, those RPCs will include additional fields in the results.
+
+1:01:48.8 --> 1:01:52.0
+Specifically, the signatures from channel announcements
+
+1:01:52.0 --> 1:01:55.4
+will be included in various RPCs that have that flag.
+
+1:01:56.0 --> 1:02:02.0
+LDK 3868 brings LDK in line with the open bolts PR for the
+
+1:02:02.0 --> 1:02:04.5
+attribution data spec.
+
+1:02:04.5 --> 1:02:07.6
+And the idea here is that timing of payments can be
+
+1:02:07.6 --> 1:02:11.6
+analyzed by adversaries to negatively impact privacy.
+
+1:02:12.7 --> 1:02:13.5
+And we actually...
+
+1:02:14.3 --> 1:02:16.5
+Did we cover this previously?
+
+1:02:16.7 --> 1:02:17.7
+No, that was the other one.
+
+1:02:18.7 --> 1:02:21.1
+So if a Lightning node just trivially reports everyone's
+
+1:02:21.1 --> 1:02:24.6
+latency, it makes some sorts of attacks easier to do.
+
+1:02:24.9 --> 1:02:28.8
+So they've put these latency into buckets based on 100
+
+1:02:28.8 --> 1:02:30.0
+milliseconds.
+
+1:02:30.7 --> 1:02:33.2
+And this is what was updated in the Lightning spec around
+
+1:02:33.2 --> 1:02:34.9
+attributable failures.
+
+1:02:34.9 --> 1:02:37.4
+And now LDK is implementing that change.
+
+1:02:37.4 --> 1:02:38.3
+It's in the bold spec.
+
+1:02:38.3 --> 1:02:41.9
+We actually had a very in-depth conversation with a variety
+
+1:02:41.9 --> 1:02:45.6
+of the folks intimately familiar with this discussion.
+
+1:02:45.9 --> 1:02:50.0
+We had the do attributable failures reduce LN privacy
+
+1:02:50.0 --> 1:02:53.3
+discussion back in podcast 356.
+
+1:02:53.4 --> 1:02:54.7
+We had Carla Kirk Cohen on.
+
+1:02:55.0 --> 1:02:55.7
+We had Yoast.
+
+1:02:55.7 --> 1:02:59.6
+We had Elias Rohrer all talking about whether these delays
+
+1:02:59.6 --> 1:03:03.2
+impact privacy and how the bucketing could potentially
+
+1:03:03.2 --> 1:03:04.1
+happen.
+
+1:03:04.5 --> 1:03:06.4
+And now you see some of that going into the bold spec.
+
+1:03:06.6 --> 1:03:08.8
+Now you see some of that going into LDK here.
+
+1:03:10.2 --> 1:03:15.7
+LDK 3873 raises the delay for marking a channel as closed
+
+1:03:15.7 --> 1:03:18.9
+after the funding output is spent.
+
+1:03:19.5 --> 1:03:22.2
+Used to be you could do that after 12 blocks.
+
+1:03:22.8 --> 1:03:26.1
+LDK here has changed that to 144 blocks to wait.
+
+1:03:26.5 --> 1:03:30.1
+And this allows time for a splice to propagate the network.
+
+1:03:30.7 --> 1:03:34.0
+We covered a similar PR last week to Eclair.
+
+1:03:34.6 --> 1:03:38.6
+And the difference in the Eclair PR and this LDK PR is that
+
+1:03:38.6 --> 1:03:43.6
+Eclair used 72 blocks and LDK is using 144 blocks, which is
+
+1:03:43.6 --> 1:03:44.3
+double that.
+
+1:03:44.3 --> 1:03:48.1
+And actually in the Lightning Bolt draft around routing
+
+1:03:48.1 --> 1:03:52.9
+gossip that covers this particular value, the current draft
+
+1:03:52.9 --> 1:03:58.5
+PR says should forget a channel after 72 block delay.
+
+1:03:58.9 --> 1:04:02.4
+I didn't immediately see a rationale for why there was this
+
+1:04:02.4 --> 1:04:04.6
+larger 144 value in LDK.
+
+1:04:04.9 --> 1:04:07.4
+So I won't speculate other than to just note it's double
+
+1:04:07.4 --> 1:04:10.0
+what Eclair is doing and what the Bolt's draft has
+
+1:04:10.0 --> 1:04:10.9
+currently.
+
+1:04:12.2 --> 1:04:14.1
+SecP 256k1.
+
+1:04:14.2 --> 1:04:16.2
+This is PR 1678.
+
+1:04:16.5 --> 1:04:20.0
+And it adds an interface library so that SecP can be more
+
+1:04:20.0 --> 1:04:23.2
+easily incorporated into other projects.
+
+1:04:23.6 --> 1:04:26.0
+And I wanted to quote something from the PR here.
+
+1:04:26.4 --> 1:04:28.3
+Person opening this PR says, quote,
+
+1:04:28.6 --> 1:04:32.0
+Parent projects, Bitcoin Core in this case, may wish to
+
+1:04:32.0 --> 1:04:37.4
+include SecP 256k1 in another static library, for example,
+
+1:04:37.4 --> 1:04:38.7
+LibBitcoin kernel,
+
+1:04:39.2 --> 1:04:42.4
+so that users are not forced to bring their own static Lib
+
+1:04:42.4 --> 1:04:44.1
+SecP 256k1.
+
+1:04:44.6 --> 1:04:48.6
+Unfortunately, CMake, which is the build system, lacks the
+
+1:04:48.6 --> 1:04:51.8
+machinery to link or combine one static library into
+
+1:04:51.8 --> 1:04:52.4
+another.
+
+1:04:52.4 --> 1:05:01.2
+To work around this, SecP 256k1, obj, obj, like objects, is
+
+1:05:01.2 --> 1:05:05.8
+exposed as an interface library, which parent projects can
+
+1:05:05.8 --> 1:05:08.7
+link into static libraries, unquote.
+
+1:05:09.1 --> 1:05:12.9
+Merch, if I'm understanding that correctly, the kernel
+
+1:05:12.9 --> 1:05:14.5
+project is using SecP.
+
+1:05:15.4 --> 1:05:17.9
+They don't want to have a separate binary that they're
+
+1:05:17.9 --> 1:05:18.9
+pointing to.
+
+1:05:19.0 --> 1:05:22.3
+They actually want to have the source code distributed as
+
+1:05:22.3 --> 1:05:23.7
+part of the kernel.
+
+1:05:24.4 --> 1:05:27.5
+And in order to do that in build system land and CMake land
+
+1:05:27.5 --> 1:05:30.9
+, you need to sort of add this wrapper around it.
+
+1:05:31.0 --> 1:05:31.8
+I'll use the word wrapper.
+
+1:05:32.0 --> 1:05:34.2
+They called it an interface library so that you can
+
+1:05:34.2 --> 1:05:36.4
+essentially embed SecP into the kernel.
+
+1:05:36.8 --> 1:05:37.3
+Do I have that right?
+
+1:05:38.5 --> 1:05:39.6
+That's what it sounds like.
+
+1:05:39.6 --> 1:05:44.4
+It might also be relevant for the project that wraps LibBit
+
+1:05:44.4 --> 1:05:45.3
+coin kernel.
+
+1:05:45.8 --> 1:05:51.4
+So if LibBitcoin kernel has compiled LibSecP 256k1, it
+
+1:05:51.4 --> 1:05:56.3
+would probably also be interesting to be available to the
+
+1:05:56.3 --> 1:05:57.4
+wrapper.
+
+1:05:58.1 --> 1:05:58.8
+Like, whatever.
+
+1:05:59.3 --> 1:06:02.5
+Maybe somebody finally goes and builds a replacement for
+
+1:06:02.5 --> 1:06:06.4
+Electrum with LibBitcoin kernel and they want to, I don't
+
+1:06:06.4 --> 1:06:08.4
+know, scan for silent payments.
+
+1:06:08.5 --> 1:06:09.5
+If I'm going to use LibBitcoin kernel.
+
+1:06:09.5 --> 1:06:13.2
+If I'm going to use LibSecP, then it would be silly to have
+
+1:06:13.2 --> 1:06:17.1
+the same library wrapped or included twice rather than just
+
+1:06:17.1 --> 1:06:17.8
+once.
+
+1:06:18.6 --> 1:06:20.8
+That's what it sounds like, but I'm speculating.
+
+1:06:21.8 --> 1:06:25.4
+Last PR this week is to the BIPs repository, 1803.
+
+1:06:26.4 --> 1:06:28.5
+We talked about this a little bit earlier.
+
+1:06:28.5 --> 1:06:31.6
+I don't know if you want to elaborate, Merch, on clarifying
+
+1:06:31.6 --> 1:06:33.8
+BIP380's descriptor grammar.
+
+1:06:34.9 --> 1:06:39.8
+Yeah, again, does it, the pull request that I mentioned
+
+1:06:39.8 --> 1:06:44.5
+earlier, some research group found that BIP380 had a incons
+
+1:06:44.5 --> 1:06:49.5
+istency where it explicitly allowed uppercase H as a marker
+
+1:06:49.5 --> 1:06:51.8
+for hardened derivation.
+
+1:06:51.8 --> 1:06:56.6
+But then in the invalid test vectors or test vectors for
+
+1:06:56.6 --> 1:07:01.0
+invalid examples, it had an example where the uppercase H
+
+1:07:01.0 --> 1:07:02.8
+was not permitted.
+
+1:07:03.4 --> 1:07:08.2
+So this pull request moves this test vector to the valid
+
+1:07:08.2 --> 1:07:09.1
+examples.
+
+1:07:09.8 --> 1:07:14.7
+There are also three other pull requests here that deal
+
+1:07:14.7 --> 1:07:18.7
+with slight amendments to descriptors.
+
+1:07:19.5 --> 1:07:24.4
+And I think there was a clarification on how exactly or
+
+1:07:24.4 --> 1:07:30.4
+what is exactly permitted with the derivation based on
+
+1:07:30.4 --> 1:07:32.2
+music2 keys.
+
+1:07:32.8 --> 1:07:37.6
+And, yeah, so if you're implementing key derivation, there
+
+1:07:37.6 --> 1:07:43.1
+'s been a little bit of movement in the BIPs 380 through 390
+
+1:07:43.1 --> 1:07:43.5
+.
+
+1:07:43.8 --> 1:07:48.1
+You might want to take a look, but it's edge cases.
+
+1:07:48.3 --> 1:07:51.0
+So generally, hopefully that doesn't impact your project.
+
+1:07:52.9 --> 1:07:55.2
+That wraps up the newsletter for this week.
+
+1:07:55.4 --> 1:07:58.7
+We want to thank Nyoma and Daniela for joining us.
+
+1:07:58.7 --> 1:08:01.8
+And, Murch, thank you for co-hosting.
+
+1:08:02.1 --> 1:08:03.3
+And thank you all for listening.
+
+1:08:03.5 --> 1:08:04.8
+We'll hear you next week.
+
+1:08:05.2 --> 1:08:06.1
+Hear you next week.

@@ -1,0 +1,2156 @@
+0:00:00.0 --> 0:00:03.4
+Welcome everyone to Bitcoin Optech Newsletter number 272
+
+0:00:03.4 --> 0:00:05.3
+recap on Twitter Spaces.
+
+0:00:05.6 --> 0:00:08.1
+Today, we're going to be covering the newsletter items,
+
+0:00:08.1 --> 0:00:11.4
+including a draft BIP for the OptX hash
+
+0:00:11.4 --> 0:00:15.1
+opcode, a PR review club meeting summary discussing
+
+0:00:15.1 --> 0:00:18.3
+preventing type safety bugs in Bitcoin Core,
+
+0:00:18.6 --> 0:00:21.6
+some merged poll requests that finished the first phase of
+
+0:00:21.6 --> 0:00:23.2
+the Assume UTXO project,
+
+0:00:23.2 --> 0:00:27.0
+some recently merged PRs around BIP324, encrypted
+
+0:00:27.0 --> 0:00:31.1
+communication between nodes, and a PR allowing
+
+0:00:31.1 --> 0:00:35.6
+submitting packages of transactions outside of just reg
+
+0:00:35.6 --> 0:00:38.5
+tests in Bitcoin Core, and more.
+
+0:00:39.4 --> 0:00:42.5
+I'm Mike Schmidt. I'm a contributor at Optech and also
+
+0:00:42.5 --> 0:00:45.3
+executive director at Brink, where we fund
+
+0:00:45.3 --> 0:00:48.1
+Bitcoin open source developers. I don't think Merch is
+
+0:00:48.1 --> 0:00:49.8
+going to be able to join us today,
+
+0:00:49.8 --> 0:00:54.0
+but the good news is that we are pleased to join by some
+
+0:00:54.0 --> 0:00:56.5
+very special guests to discuss this
+
+0:00:56.5 --> 0:01:00.2
+newsletter. Stephen, you want to introduce yourself? Sure.
+
+0:01:00.2 --> 0:01:04.4
+Hello, I'm Stephen. I'm a Bitcoin developer,
+
+0:01:04.9 --> 0:01:07.5
+been at Blockstream for the last five years or something,
+
+0:01:07.5 --> 0:01:11.1
+currently on sabbatical, and excited
+
+0:01:11.1 --> 0:01:15.3
+about developments around covenants. Yeah, lots of things
+
+0:01:15.3 --> 0:01:18.4
+are happening, so excited to talk about that.
+
+0:01:18.9 --> 0:01:22.4
+Gloria? Hi, I'm Gloria. I work on Bitcoin Core. I'm
+
+0:01:22.4 --> 0:01:23.9
+sponsored by Brink.
+
+0:01:24.4 --> 0:01:28.1
+And we did promote that James O'Byrne would be able to make
+
+0:01:28.1 --> 0:01:30.4
+it. I know his schedule is a bit up in
+
+0:01:30.4 --> 0:01:33.9
+the air. He may not be here, but we can speak to the Assume
+
+0:01:33.9 --> 0:01:36.2
+UTXO project on his behalf when we get
+
+0:01:36.2 --> 0:01:40.7
+there, if that's the case. First item from the newsletter
+
+0:01:40.7 --> 0:01:43.1
+is a news item talking about the
+
+0:01:43.1 --> 0:01:48.8
+specification for the OPTX hash OP code. Stephen, you
+
+0:01:48.8 --> 0:01:51.3
+posted to the mailing list about a draft BIP you've
+
+0:01:51.3 --> 0:01:56.2
+been working on that proposes two new OP codes, OP check TX
+
+0:01:56.2 --> 0:02:00.1
+hash verify and OPTX hash that specify a
+
+0:02:00.1 --> 0:02:03.7
+basic transaction introspection primitive. Maybe we can
+
+0:02:03.7 --> 0:02:07.0
+start there. Maybe you can give us your definition
+
+0:02:07.0 --> 0:02:12.4
+of what is a transaction introspection primitive. Good
+
+0:02:12.4 --> 0:02:17.5
+question. I guess a introspection primitive is
+
+0:02:17.5 --> 0:02:21.6
+anything inside like Bitcoin consensus rules that gives a
+
+0:02:21.6 --> 0:02:25.2
+spender of a transaction some way to look at
+
+0:02:25.2 --> 0:02:27.8
+the transaction itself and what the transaction consists of
+
+0:02:27.8 --> 0:02:29.7
+, right? So something like check sequence
+
+0:02:29.7 --> 0:02:32.6
+verify or check lock time verify also gives you some
+
+0:02:32.6 --> 0:02:35.5
+limited introspection to look at sequence numbers of
+
+0:02:35.5 --> 0:02:40.1
+inputs and lock time values of transactions. And what OPTX
+
+0:02:40.1 --> 0:02:42.7
+hash or check the access verify trying to do is to
+
+0:02:42.7 --> 0:02:47.5
+generalize that and give you introspection in a limited way
+
+0:02:47.5 --> 0:02:50.7
+to like the entire transaction, everything related to it.
+
+0:02:52.8 --> 0:02:56.9
+So what can we do if we can look at the transaction using
+
+0:02:56.9 --> 0:03:00.4
+some of these OP codes? Maybe some use cases that
+
+0:03:01.2 --> 0:03:04.5
+could be advantageous for users. I know you mentioned a
+
+0:03:04.5 --> 0:03:08.3
+couple examples of motivation and types of use cases.
+
+0:03:08.3 --> 0:03:12.2
+You said it's useful to reduce interactivity in multi user
+
+0:03:12.2 --> 0:03:15.5
+protocols. It's useful to enforce some basic constraints on
+
+0:03:15.5 --> 0:03:16.3
+transactions.
+
+0:03:16.3 --> 0:03:20.0
+Maybe we can translate those two categories of motivations
+
+0:03:20.0 --> 0:03:22.5
+into something that folks can maybe feel is a bit more
+
+0:03:22.5 --> 0:03:23.5
+tangible.
+
+0:03:23.5 --> 0:03:30.6
+So maybe wind back a little bit.
+
+0:03:30.6 --> 0:03:34.2
+So another proposal people are probably more familiar with
+
+0:03:34.2 --> 0:03:41.5
+is called check template verify, CTV, which is in a summary
+
+0:03:41.5 --> 0:03:45.7
+a more limited version of the TX hash verify.
+
+0:03:45.7 --> 0:03:48.0
+So this will give you introspection into the entire
+
+0:03:48.0 --> 0:03:49.9
+transaction summarized into a single hash.
+
+0:03:50.8 --> 0:03:54.8
+Vault TX hash lets you pick out more specific parts of the
+
+0:03:54.8 --> 0:03:58.8
+transaction. So anything that is a use case of CTV can be
+
+0:03:58.8 --> 0:04:00.0
+done with TX hash as well.
+
+0:04:01.6 --> 0:04:08.2
+Use cases include parts of what vaults would do. So for
+
+0:04:08.2 --> 0:04:10.8
+example, in most of the vault constructions, you need to
+
+0:04:10.8 --> 0:04:14.0
+actually look at what the transaction is doing and enforce
+
+0:04:14.0 --> 0:04:17.1
+that some basic constraints on this transaction are met.
+
+0:04:17.1 --> 0:04:19.9
+For example, that it has a relative timeout, some things
+
+0:04:19.9 --> 0:04:20.7
+like that.
+
+0:04:20.7 --> 0:04:23.8
+TX hash cannot do that on itself, but you would need that
+
+0:04:23.8 --> 0:04:25.9
+in almost any vault construction.
+
+0:04:27.1 --> 0:04:29.3
+This is why a vault also includes CTV.
+
+0:04:31.3 --> 0:04:35.1
+Other things you could do with TX hash is just general
+
+0:04:35.1 --> 0:04:39.5
+enforcing that certain addresses are being paid, certain
+
+0:04:43.4 --> 0:04:46.2
+Yeah, so that your transaction sends money of a certain
+
+0:04:46.2 --> 0:04:50.2
+amount to a certain value without needing the users
+
+0:04:50.2 --> 0:04:52.2
+involved in the transaction to actually put signatures in
+
+0:04:52.2 --> 0:04:52.9
+the transaction.
+
+0:04:55.6 --> 0:04:58.7
+Yeah. I don't know what more specific use cases you'd like
+
+0:04:58.7 --> 0:05:00.7
+to go into.
+
+0:05:02.1 --> 0:05:06.1
+Maybe in terms of -- oops, sorry, go ahead.
+
+0:05:07.4 --> 0:05:11.2
+Like something that it can do is like the traditional any
+
+0:05:11.2 --> 0:05:14.7
+prevout or L2 or lightning symmetry stuff.
+
+0:05:15.3 --> 0:05:19.0
+Because in those models that are currently being built for
+
+0:05:19.0 --> 0:05:21.1
+that, actually a signature is still required.
+
+0:05:21.6 --> 0:05:25.0
+A signature that you currently can't have. But optX hash
+
+0:05:25.0 --> 0:05:29.3
+could serve as a segue into allowing those things when it
+
+0:05:29.3 --> 0:05:31.9
+would be combined with another opcode called check seek
+
+0:05:31.9 --> 0:05:32.3
+from stack.
+
+0:05:33.3 --> 0:05:36.2
+So if we would have this opcode called check seek from
+
+0:05:36.2 --> 0:05:39.4
+stack, which checks the signature not over the transaction,
+
+0:05:39.4 --> 0:05:41.6
+but over any value that is put on the stack in the Bitcoin
+
+0:05:41.6 --> 0:05:42.3
+script.
+
+0:05:42.3 --> 0:05:45.1
+Together with TX hash, this could enable all kinds of
+
+0:05:45.1 --> 0:05:48.7
+different signature hash improvements like any prevout, any
+
+0:05:48.7 --> 0:05:51.6
+script, or things like sick hash group or sick hash bundle
+
+0:05:51.6 --> 0:05:52.5
+as it's been renamed.
+
+0:05:55.1 --> 0:05:56.4
+I don't know which one is the latest name.
+
+0:05:56.4 --> 0:06:01.2
+So if you have a generalized pick certain fields of this
+
+0:06:01.2 --> 0:06:04.9
+transaction and hash it, and you can have something else
+
+0:06:04.9 --> 0:06:07.4
+like sign over this message that is the hash of these
+
+0:06:07.4 --> 0:06:10.3
+fields of this transaction, you have a very powerful
+
+0:06:10.3 --> 0:06:15.1
+construction to do almost all of the things we're currently
+
+0:06:15.1 --> 0:06:18.7
+talking about that Covenants would give us.
+
+0:06:18.7 --> 0:06:23.6
+You mentioned in the write-up quote, "The construction
+
+0:06:23.6 --> 0:06:26.2
+specified in this BIP can lay the groundwork for some
+
+0:06:26.2 --> 0:06:27.7
+potential future upgrades."
+
+0:06:27.7 --> 0:06:30.8
+And you mentioned one of those with the op check sig from
+
+0:06:30.8 --> 0:06:31.5
+stack.
+
+0:06:31.5 --> 0:06:34.8
+I think you also mentioned optX.
+
+0:06:34.8 --> 0:06:39.2
+How do you think as someone who's proposing this, like
+
+0:06:39.2 --> 0:06:44.8
+those would be future, but these two opcodes that you
+
+0:06:44.8 --> 0:06:47.1
+propose being current, why not?
+
+0:06:47.1 --> 0:06:49.4
+How do you think about excluding those and making them a
+
+0:06:49.4 --> 0:06:51.7
+future upgrade versus including them in this original
+
+0:06:51.7 --> 0:06:52.3
+proposal?
+
+0:06:52.3 --> 0:06:55.8
+Yeah, they're not really included in the proposal.
+
+0:06:55.8 --> 0:06:59.7
+So what I'm not trying to propose a software activation
+
+0:06:59.7 --> 0:07:02.8
+specifically, just a specification for the opcodes.
+
+0:07:03.5 --> 0:07:05.7
+And then other opcodes could be specified in different
+
+0:07:05.7 --> 0:07:06.9
+specifications.
+
+0:07:06.9 --> 0:07:10.4
+And then I'm hoping later on to bundle one or two or more
+
+0:07:10.4 --> 0:07:14.9
+of these opcodes into an actual software proposal.
+
+0:07:14.9 --> 0:07:17.7
+So like you can see in the BIP, there's no activation
+
+0:07:17.7 --> 0:07:18.6
+mechanism.
+
+0:07:18.6 --> 0:07:21.5
+There's no like BIP 9 deployment specified or anything.
+
+0:07:21.5 --> 0:07:24.5
+It's just a specification of the opcodes. And hopefully
+
+0:07:24.5 --> 0:07:26.7
+later on, we can either bundle this with check sig from
+
+0:07:26.7 --> 0:07:30.1
+stack or do a separate software for all the different opc
+
+0:07:30.1 --> 0:07:30.5
+odes.
+
+0:07:30.5 --> 0:07:34.2
+That will depend on the politics and how people like these
+
+0:07:34.2 --> 0:07:38.2
+opcodes and how people like the other opcodes that are not
+
+0:07:38.2 --> 0:07:39.1
+included in this BIP.
+
+0:07:39.1 --> 0:07:43.0
+That makes sense. There was a section from the write-up as
+
+0:07:43.0 --> 0:07:45.6
+well titled "Open Questions."
+
+0:07:46.3 --> 0:07:49.4
+Are there one or more of those that you'd like to highlight
+
+0:07:49.4 --> 0:07:52.1
+for the audience in terms of things that still need some
+
+0:07:52.1 --> 0:07:52.8
+investigation?
+
+0:07:54.7 --> 0:07:57.2
+If you could remind me, because I've been working on these.
+
+0:07:57.2 --> 0:08:01.4
+I think one of them, for example, was the resource usage.
+
+0:08:02.2 --> 0:08:05.4
+So I had some conversations with AJ or other people on the
+
+0:08:05.4 --> 0:08:07.4
+Delving Bitcoin forum.
+
+0:08:07.4 --> 0:08:12.0
+And I think in the latest version of the BIP and in an MR
+
+0:08:12.0 --> 0:08:16.3
+that I drafted for Rust Bitcoin, I found a caching strategy
+
+0:08:16.3 --> 0:08:20.3
+for TxHash that would alleviate all quadratic hashing
+
+0:08:20.3 --> 0:08:21.5
+concerns.
+
+0:08:22.0 --> 0:08:25.6
+Make sure that like all large parts of the transaction are
+
+0:08:25.6 --> 0:08:27.6
+only to be hashed once.
+
+0:08:27.6 --> 0:08:32.2
+And then any invocation of the OptiXHash opcodes has kind
+
+0:08:32.2 --> 0:08:36.1
+of very clear bounds on how much data is ever going to be
+
+0:08:36.1 --> 0:08:39.5
+hashed if you use the caching strategy that is outlined in
+
+0:08:39.5 --> 0:08:41.8
+the implementation.
+
+0:08:41.8 --> 0:08:44.3
+And I'm planning to add a more detailed description of this
+
+0:08:44.3 --> 0:08:45.7
+caching strategy into the BIP.
+
+0:08:45.7 --> 0:08:47.5
+But first of all, I had to like figure out if it was
+
+0:08:47.5 --> 0:08:48.1
+possible.
+
+0:08:49.6 --> 0:08:52.5
+So yeah, one of these concerns, one of these open questions
+
+0:08:52.5 --> 0:08:55.3
+I have already, I think, worked on.
+
+0:08:55.3 --> 0:08:57.5
+And if you could remind me what the other one was.
+
+0:08:58.3 --> 0:09:01.9
+Yeah, the first one was, does this proposal sufficiently
+
+0:09:01.9 --> 0:09:05.0
+address concerns around resource usage and quadratic has
+
+0:09:05.0 --> 0:09:05.5
+hing?
+
+0:09:05.9 --> 0:09:08.9
+And then the other two, well, there's one that was more
+
+0:09:08.9 --> 0:09:11.7
+general feedback about how people feel towards a proposal
+
+0:09:11.7 --> 0:09:15.5
+like this, which I guess is more general feedback and less
+
+0:09:15.5 --> 0:09:16.5
+technical.
+
+0:09:17.3 --> 0:09:20.6
+But you noted being implemented as a software as is like
+
+0:09:20.6 --> 0:09:24.4
+the 119 or combined in a single software with check-sig
+
+0:09:24.4 --> 0:09:27.8
+from stack, which you kind of touched on already.
+
+0:09:27.8 --> 0:09:28.8
+Mm-hmm.
+
+0:09:28.8 --> 0:09:29.4
+Yeah.
+
+0:09:29.4 --> 0:09:29.4
+Yeah.
+
+0:09:29.4 --> 0:09:29.4
+Yeah.
+
+0:09:29.4 --> 0:09:31.4
+So exactly.
+
+0:09:31.4 --> 0:09:37.2
+What I did in the last week or two was like the BIP spec
+
+0:09:37.2 --> 0:09:40.5
+ifies two different parts, right?
+
+0:09:40.5 --> 0:09:43.6
+So it specifies a general construction that I call the DX
+
+0:09:43.6 --> 0:09:47.0
+field selector, which allows you to basically select
+
+0:09:47.0 --> 0:09:49.1
+different parts of the transaction that you want to include
+
+0:09:49.1 --> 0:09:49.3
+.
+
+0:09:49.3 --> 0:09:52.7
+But this is a general construct and it can be used with DX
+
+0:09:52.7 --> 0:09:56.5
+hash, but it could also later on be used for, for example,
+
+0:09:56.5 --> 0:09:59.3
+something like OptX or a sick hash type.
+
+0:09:59.3 --> 0:10:03.0
+Right. And I wanted this construction to be as powerful and
+
+0:10:03.0 --> 0:10:06.4
+as useful as possible, not only for template checks like
+
+0:10:06.4 --> 0:10:10.5
+OptX has verified, but also later on for usage with check-s
+
+0:10:10.5 --> 0:10:11.3
+ig from stack.
+
+0:10:11.3 --> 0:10:14.4
+So I added some other things that are not necessarily
+
+0:10:14.4 --> 0:10:18.0
+useful when checking transaction templates, but are more
+
+0:10:18.0 --> 0:10:20.7
+useful when doing something like sick hashes.
+
+0:10:20.7 --> 0:10:24.8
+So for example, including the control block of the current
+
+0:10:24.8 --> 0:10:29.2
+input, including the last of code celebrator position of
+
+0:10:29.2 --> 0:10:33.2
+the current input and having a shortcut for something like
+
+0:10:33.2 --> 0:10:36.4
+a sick hash all, which currently is not the default value
+
+0:10:36.4 --> 0:10:38.7
+for the check-tick has verified.
+
+0:10:38.7 --> 0:10:45.9
+So that this construction is very general and is like, not
+
+0:10:45.9 --> 0:10:49.2
+to say like all encompassing, but like that it actually can
+
+0:10:49.2 --> 0:10:51.7
+, can, can include all the things we can currently think of.
+
+0:10:51.7 --> 0:10:55.7
+And then this construction can be like used maybe across
+
+0:10:55.7 --> 0:10:59.7
+different, uh, upcodes and, and different uses.
+
+0:10:59.7 --> 0:11:01.7
+So that's what I've been working on mostly.
+
+0:11:01.7 --> 0:11:06.4
+And then, um, an implementation, a reference implementation
+
+0:11:06.4 --> 0:11:07.7
+and a caching strategy.
+
+0:11:07.7 --> 0:11:10.7
+So that's a great caching strategy for all this.
+
+0:11:10.7 --> 0:11:14.1
+Looking at the mailing list and also the, the draft PR that
+
+0:11:14.1 --> 0:11:18.7
+you have to the BIPs repository, there is no commentary
+
+0:11:18.7 --> 0:11:21.4
+there, but you mentioned that there's been some back and
+
+0:11:21.4 --> 0:11:24.2
+forth on the delving Bitcoin forum potentially, and you've
+
+0:11:24.2 --> 0:11:26.7
+probably gotten maybe offline feedback as well.
+
+0:11:26.7 --> 0:11:29.7
+So what, what sort of feedback, um, have you gotten that
+
+0:11:29.7 --> 0:11:30.7
+you care to share?
+
+0:11:30.7 --> 0:11:36.7
+Um, so I would like to mention there's this, um, off-line
+
+0:11:36.7 --> 0:11:36.7
+feedback.
+
+0:11:36.7 --> 0:11:39.4
+Um, other guy, I don't know his real name, but his pseud
+
+0:11:39.4 --> 0:11:40.7
+onym is rewriting codes.
+
+0:11:40.7 --> 0:11:42.6
+Who's doing, who's proposing something very similar to this
+
+0:11:42.6 --> 0:11:42.7
+.
+
+0:11:42.7 --> 0:11:47.4
+Um, basically an upgrade to CTV that instead of allowing
+
+0:11:47.4 --> 0:11:51.2
+you to pick like mix and match different fields of
+
+0:11:51.2 --> 0:11:52.7
+transaction has like some specific.
+
+0:11:52.7 --> 0:11:57.0
+Um, predefined combinations so that they are more tailored
+
+0:11:57.0 --> 0:11:58.7
+to specific use cases.
+
+0:11:58.7 --> 0:12:01.7
+Um, and, um, they would consume less fights.
+
+0:12:01.7 --> 0:12:05.3
+Um, and so I've been having some back and forth with him
+
+0:12:05.3 --> 0:12:08.2
+about the benefits and the drawbacks of both of these
+
+0:12:08.2 --> 0:12:08.7
+alternatives.
+
+0:12:08.7 --> 0:12:12.7
+And generally I think the feedback has been quite positive.
+
+0:12:12.7 --> 0:12:17.8
+Um, given that, um, people don't seem to like APO all too
+
+0:12:17.8 --> 0:12:21.4
+much and CTV seems to have been, have been blocked for a
+
+0:12:21.4 --> 0:12:26.3
+long time, which was mostly, mostly my motivation for this
+
+0:12:26.3 --> 0:12:26.7
+proposal.
+
+0:12:26.7 --> 0:12:31.0
+Uh, I think Russell O'Connor came up with this idea of, of
+
+0:12:31.0 --> 0:12:35.1
+the X hash almost, or even more than two years ago, but no
+
+0:12:35.1 --> 0:12:36.7
+one ever really.
+
+0:12:36.7 --> 0:12:42.6
+Um, and so what I did was try and do this because a lot of
+
+0:12:42.6 --> 0:12:48.5
+commentary I've heard of CTV is that it's not powerful
+
+0:12:48.5 --> 0:12:49.7
+enough.
+
+0:12:49.7 --> 0:12:52.7
+And it's actually very annoying in most of the things
+
+0:12:52.7 --> 0:12:54.7
+people say that it can be used for.
+
+0:12:54.7 --> 0:12:58.5
+So with the X hash, it would alleviate most of these
+
+0:12:58.5 --> 0:13:01.9
+concerns of CTV while also like opening the way towards an
+
+0:13:01.9 --> 0:13:03.7
+alternative to APO.
+
+0:13:03.7 --> 0:13:07.4
+Um, any private that people, um, might like better instead
+
+0:13:07.4 --> 0:13:11.1
+of using a stick hash flag for that doing something like TX
+
+0:13:11.1 --> 0:13:13.7
+hash plus check sick from stack.
+
+0:13:13.7 --> 0:13:16.7
+Um, so I think that the feedback has been mostly positive.
+
+0:13:16.7 --> 0:13:17.7
+Yeah.
+
+0:13:20.7 --> 0:13:22.2
+Anything else that you think the audience should be aware
+
+0:13:22.2 --> 0:13:25.7
+of or any calls to action for the audience?
+
+0:13:25.7 --> 0:13:29.7
+I know you have a detailed specification here in, in Rust.
+
+0:13:29.7 --> 0:13:33.5
+You obviously have the, the BIP open for commentary in the
+
+0:13:33.5 --> 0:13:34.7
+mailing list.
+
+0:13:34.7 --> 0:13:37.5
+Um, anything else that you'd like folks to, to take a look
+
+0:13:37.5 --> 0:13:39.7
+at or provide feedback on who are listening?
+
+0:13:39.7 --> 0:13:45.1
+Um, I would say anyone who's technical would, it would be
+
+0:13:45.1 --> 0:13:47.3
+very helpful to look at the exact specification of the DX
+
+0:13:47.3 --> 0:13:50.7
+field selector and to see if there's any combinations that
+
+0:13:50.7 --> 0:13:52.7
+people could think of that are useful that I forget.
+
+0:13:52.7 --> 0:13:57.1
+Um, mostly what I think I will be doing next is, uh, people
+
+0:13:57.1 --> 0:14:00.9
+have been asking me, like, give us some use cases, show
+
+0:14:00.9 --> 0:14:02.7
+that this is useful and show what this can do.
+
+0:14:02.7 --> 0:14:05.8
+And, uh, so I think I'm going to try and like build some
+
+0:14:05.8 --> 0:14:09.0
+summary website where like, it goes over use cases that
+
+0:14:09.0 --> 0:14:12.1
+people talked about and how this could be achieved with
+
+0:14:12.1 --> 0:14:12.7
+this.
+
+0:14:12.7 --> 0:14:15.7
+Because it seems, it seems that in our current landscape,
+
+0:14:15.7 --> 0:14:18.8
+any proposal needs to have its own website and show its
+
+0:14:18.8 --> 0:14:20.7
+merits to the, to the people.
+
+0:14:20.7 --> 0:14:22.9
+So yeah, if, if you, if you have use cases that could be
+
+0:14:22.9 --> 0:14:25.2
+used by this, definitely let me know somewhere either in
+
+0:14:25.2 --> 0:14:26.7
+the mailing list or in the forum.
+
+0:14:26.7 --> 0:14:29.3
+Um, if you have questions, if this could be used for a
+
+0:14:29.3 --> 0:14:32.4
+certain use case you have, definitely ask, and then we can,
+
+0:14:32.4 --> 0:14:33.7
+we can take it through.
+
+0:14:33.7 --> 0:14:38.5
+Uh, I think that's the most useful feedback, like use cases
+
+0:14:38.5 --> 0:14:42.7
+and concerns about, about this, this proposal.
+
+0:14:42.7 --> 0:14:47.5
+Is there work that's been done on OptiX hash with regards
+
+0:14:47.5 --> 0:14:52.7
+to elements and the liquid network, or are you looking for,
+
+0:14:52.7 --> 0:14:55.7
+for this strictly in a, uh, Bitcoin sense?
+
+0:14:55.7 --> 0:14:56.7
+Yeah.
+
+0:14:56.7 --> 0:15:02.0
+Uh, this is mostly like Bitcoin related, um, liquid has
+
+0:15:02.0 --> 0:15:07.7
+recently added like some real pure introspection upcodes
+
+0:15:07.7 --> 0:15:10.8
+that basically give you insight, uh, in different fields of
+
+0:15:10.8 --> 0:15:12.7
+the transaction without needing to hash them.
+
+0:15:12.7 --> 0:15:15.7
+So I don't think liquid needs something like the X hash
+
+0:15:15.7 --> 0:15:18.7
+because it's more limited than what it already has.
+
+0:15:18.7 --> 0:15:21.7
+So no, I don't, I don't know of any plans for liquid to
+
+0:15:21.7 --> 0:15:22.7
+include this.
+
+0:15:22.7 --> 0:15:24.7
+Uh, this is mostly just a Bitcoin thing.
+
+0:15:24.7 --> 0:15:28.7
+Greg Sanders has a question or comment.
+
+0:15:28.7 --> 0:15:29.7
+Yeah, I just have a question.
+
+0:15:29.7 --> 0:15:33.0
+Um, so I, I've talked to you a little bit offline, but I
+
+0:15:33.0 --> 0:15:35.9
+think it's good to talk about out loud kind of what, what
+
+0:15:35.9 --> 0:15:36.7
+doesn't this do?
+
+0:15:36.7 --> 0:15:41.0
+That's something that like OptiX or liquid introspection
+
+0:15:41.0 --> 0:15:41.7
+can do.
+
+0:15:41.7 --> 0:15:43.7
+What are the limitations here?
+
+0:15:43.7 --> 0:15:46.7
+That's a good question.
+
+0:15:46.7 --> 0:15:49.7
+Um, because it depends on other things.
+
+0:15:49.7 --> 0:15:52.7
+Like currently there's almost no limitations.
+
+0:15:52.7 --> 0:15:53.7
+There's almost no limitations.
+
+0:15:53.7 --> 0:15:56.3
+There's almost no difference because if you want to do
+
+0:15:56.3 --> 0:15:59.4
+useful things with something like direct introspection or
+
+0:15:59.4 --> 0:16:02.2
+OptiX, you almost always need something to manipulate data
+
+0:16:02.2 --> 0:16:02.7
+as well.
+
+0:16:02.7 --> 0:16:07.1
+So you need either 64 bits arithmetic to do useful things
+
+0:16:07.1 --> 0:16:09.9
+with values or you need up cat to do useful things with
+
+0:16:09.9 --> 0:16:10.7
+script buffers.
+
+0:16:10.7 --> 0:16:15.8
+So without cat or, or 64 bit arithmetic, I think OptiX or
+
+0:16:15.8 --> 0:16:19.6
+OptiX or direct introspection is kind of the same in sense
+
+0:16:19.6 --> 0:16:20.7
+of use cases.
+
+0:16:20.7 --> 0:16:25.2
+But ideally we would get over fear of up cat, especially
+
+0:16:25.2 --> 0:16:28.4
+now with the whole bit VM, uh, thing being, being released
+
+0:16:28.4 --> 0:16:28.7
+recently.
+
+0:16:28.7 --> 0:16:33.1
+And maybe if we can get up cat and 64 bit arithmetic, then,
+
+0:16:33.1 --> 0:16:36.7
+then obviously, um, direct introspection is more useful.
+
+0:16:36.7 --> 0:16:40.4
+Then you would totally be able to replace, uh, for example,
+
+0:16:40.4 --> 0:16:45.2
+um, vaults, you can actually look at like values from the
+
+0:16:45.2 --> 0:16:48.3
+input and values from the output and do math on that and
+
+0:16:48.3 --> 0:16:49.7
+then have checks on that.
+
+0:16:49.7 --> 0:16:52.0
+But without those things, there's currently no, no
+
+0:16:52.0 --> 0:16:52.7
+difference.
+
+0:16:52.7 --> 0:16:55.8
+I think it's all the inputs, all the values you want, you
+
+0:16:55.8 --> 0:16:59.0
+want to check if you can't do math, you can just put on the
+
+0:16:59.0 --> 0:17:02.7
+stack, uh, through the witness or through the script.
+
+0:17:02.7 --> 0:17:04.7
+Does that make sense?
+
+0:17:04.7 --> 0:17:05.7
+Yeah.
+
+0:17:05.7 --> 0:17:08.5
+So I think, I think I haven't sketched it out exactly, but
+
+0:17:08.5 --> 0:17:11.9
+I think you can do very, very limited vaults with DxHash,
+
+0:17:11.9 --> 0:17:13.7
+but there's no, like, there wouldn't be any batching.
+
+0:17:13.7 --> 0:17:14.7
+Right.
+
+0:17:14.7 --> 0:17:17.8
+So this idea that you could introspect input values
+
+0:17:17.8 --> 0:17:21.1
+directly to do math on them and assert outputs, but there's
+
+0:17:21.1 --> 0:17:21.7
+still like limited ways this can be used.
+
+0:17:21.7 --> 0:17:22.7
+Right.
+
+0:17:22.7 --> 0:17:25.9
+So I think that's kind of where it's basically like in some
+
+0:17:25.9 --> 0:17:29.0
+cases it's like, you can do less efficient, but similar
+
+0:17:29.0 --> 0:17:29.7
+things.
+
+0:17:29.7 --> 0:17:30.7
+Right.
+
+0:17:30.7 --> 0:17:31.7
+Yeah, exactly.
+
+0:17:34.7 --> 0:17:36.3
+That makes a lot of sense because once you talk about op
+
+0:17:36.3 --> 0:17:40.7
+code, numerical opcodes, that's another can of worms to open
+
+0:17:40.7 --> 0:17:40.7
+.
+
+0:17:40.7 --> 0:17:41.7
+Exactly.
+
+0:17:41.7 --> 0:17:45.0
+So like just for the audience, I think what you're talking
+
+0:17:45.0 --> 0:17:48.0
+about is that with DxHash, you can pick any value of the
+
+0:17:48.0 --> 0:17:48.7
+transaction.
+
+0:17:48.7 --> 0:17:49.7
+Right.
+
+0:17:49.7 --> 0:17:53.0
+So the only thing you can do is say, pick the value of the
+
+0:17:53.0 --> 0:17:56.7
+amount of the input at index zero and get the amount.
+
+0:17:56.7 --> 0:17:59.1
+And then with another opti, actually, you can say, get the
+
+0:17:59.1 --> 0:18:02.7
+amount of the, of the value of output zero.
+
+0:18:02.7 --> 0:18:04.4
+And then you can check that the hatch and hashes are the
+
+0:18:04.4 --> 0:18:04.7
+same.
+
+0:18:04.7 --> 0:18:08.4
+So you can't really look at the amount itself, but you can
+
+0:18:08.4 --> 0:18:11.9
+check that there's equality between the input and the
+
+0:18:11.9 --> 0:18:12.7
+output.
+
+0:18:12.7 --> 0:18:15.4
+So that's already useful, for example, for vaults without
+
+0:18:15.4 --> 0:18:19.3
+more advanced fee handling or without, like you say, batch
+
+0:18:19.3 --> 0:18:24.7
+ing and bundling of multiple inputs into a single output.
+
+0:18:25.7 --> 0:18:26.7
+So, Kevin, thank you.
+
+0:18:26.7 --> 0:18:27.7
+Thank you for joining us.
+
+0:18:27.7 --> 0:18:29.5
+You're welcome to stay on through the rest of the
+
+0:18:29.5 --> 0:18:31.7
+newsletter or you're free to drop a few other things to do.
+
+0:18:31.7 --> 0:18:32.7
+But thank you for your time.
+
+0:18:32.7 --> 0:18:33.7
+Cool.
+
+0:18:33.7 --> 0:18:34.7
+Thanks for having me.
+
+0:18:34.7 --> 0:18:35.7
+Cheers.
+
+0:18:35.7 --> 0:18:39.2
+Next section from the newsletter is our monthly segment on
+
+0:18:39.2 --> 0:18:41.7
+a Bitcoin Core PR review club session.
+
+0:18:41.7 --> 0:18:46.5
+This month we highlighted type safe transaction identifiers
+
+0:18:46.5 --> 0:18:48.7
+, which is a pull request from Nicholas Goga.
+
+0:18:48.7 --> 0:18:54.7
+And it's tagged in labeled in the repository as a util.
+
+0:18:54.7 --> 0:18:59.2
+The PR aims to improve type safety by introducing a new
+
+0:18:59.2 --> 0:19:04.7
+transaction identifier type with TX ID and WTX ID.
+
+0:19:04.7 --> 0:19:09.7
+And Gloria, I saw you had commented in the pull request,
+
+0:19:09.7 --> 0:19:13.9
+quote, "I've definitely written and seen bugs that could be
+
+0:19:13.9 --> 0:19:17.7
+prevented if TX ID and WTX ID were different types."
+
+0:19:17.7 --> 0:19:21.2
+So maybe given your familiarity with seeing this as an
+
+0:19:21.2 --> 0:19:25.1
+issue, you can maybe outline, you know, what are the
+
+0:19:25.1 --> 0:19:28.9
+potential pitfalls here and how does this pull request
+
+0:19:28.9 --> 0:19:30.7
+begin to address that?
+
+0:19:30.7 --> 0:19:32.7
+Yeah, sure.
+
+0:19:32.7 --> 0:19:37.4
+So UN256, I mean, this PR is mostly a refactor, but I don't
+
+0:19:37.4 --> 0:19:41.7
+know, it addresses bugs that could be pretty bad, I think.
+
+0:19:41.7 --> 0:19:46.7
+A UN256 can represent actually three different types.
+
+0:19:46.7 --> 0:19:51.0
+So block hash and a transaction hash of two different types
+
+0:19:51.0 --> 0:19:55.3
+with or without the witness data, which is something that
+
+0:19:55.3 --> 0:19:57.7
+we've had since SegWit, of course.
+
+0:19:57.7 --> 0:20:03.7
+And yeah, I'm very happy to admit that written bugs were
+
+0:20:03.7 --> 0:20:09.1
+accidentally passed in the transaction identifier with the
+
+0:20:09.1 --> 0:20:13.7
+witness because that's usually a much safer way to commit
+
+0:20:13.7 --> 0:20:18.9
+to specify a transaction to a function that assumes that it
+
+0:20:18.9 --> 0:20:20.7
+'s a TX ID without the witness.
+
+0:20:20.7 --> 0:20:24.4
+And we have a lot of those kind of, that were written
+
+0:20:24.4 --> 0:20:28.4
+before SegWit existed and there was only one way to refer
+
+0:20:28.4 --> 0:20:29.7
+to a transaction.
+
+0:20:29.7 --> 0:20:37.5
+And now that there is witness data, that's almost always
+
+0:20:37.5 --> 0:20:40.0
+the best way to refer to a transaction because you want to
+
+0:20:40.0 --> 0:20:44.7
+avoid bugs where there are mutations of the same TX ID but
+
+0:20:44.7 --> 0:20:44.7
+with different witnesses.
+
+0:20:44.7 --> 0:20:50.2
+And so, yeah, there's, I've seen a lot of bugs and review,
+
+0:20:50.2 --> 0:20:56.7
+I've written a lot and fixed where we use a TX ID instead
+
+0:20:56.7 --> 0:20:59.7
+of a WTX ID or vice versa.
+
+0:20:59.7 --> 0:21:03.8
+So I think we've frequently talked about just making it
+
+0:21:03.8 --> 0:21:09.0
+type safe, i.e. making two different types and enforcing
+
+0:21:09.0 --> 0:21:16.0
+that only one of the two types is used where it's meant to
+
+0:21:16.0 --> 0:21:18.7
+only represent one of those two types.
+
+0:21:18.7 --> 0:21:24.4
+And somebody finally wrote the PR and went through the bike
+
+0:21:24.4 --> 0:21:30.5
+shedding hell and frustrations of people saying, "Oh, this
+
+0:21:30.5 --> 0:21:33.7
+changes so much code, blah, blah, blah."
+
+0:21:33.7 --> 0:21:34.7
+And so, yeah, that's it.
+
+0:21:34.7 --> 0:21:34.7
+And so, yeah, that's it.
+
+0:21:34.7 --> 0:21:43.4
+We had a fun discussion about type safety and compilers and
+
+0:21:43.4 --> 0:21:48.7
+whatnot during the review club.
+
+0:21:48.7 --> 0:21:52.3
+One thing that I thought was interesting, this was in one
+
+0:21:52.3 --> 0:21:56.6
+of the questions from the write-up, but maybe it's good to
+
+0:21:56.6 --> 0:22:01.4
+call it out explicitly, is that if a variable can represent
+
+0:22:01.4 --> 0:22:02.7
+three different things as you outlined,
+
+0:22:02.7 --> 0:22:07.4
+you could potentially, as you gave the example of pass in T
+
+0:22:07.4 --> 0:22:10.7
+X ID when WTX ID is expected or vice versa.
+
+0:22:10.7 --> 0:22:15.1
+And the feedback mechanism to know if you're doing
+
+0:22:15.1 --> 0:22:18.7
+something wrong there is you have to run it, right?
+
+0:22:18.7 --> 0:22:23.7
+And then see that an error occurs in a certain scenario
+
+0:22:23.7 --> 0:22:30.1
+versus if you explicitly type these things, then when you
+
+0:22:30.1 --> 0:22:31.7
+compile, you'll see a compile error before you even see it.
+
+0:22:31.7 --> 0:22:32.7
+You have to run any of that.
+
+0:22:32.7 --> 0:22:32.7
+Is that right?
+
+0:22:32.7 --> 0:22:33.7
+Yeah.
+
+0:22:33.7 --> 0:22:38.0
+So, a really common test that I'll write is, while I'm fuz
+
+0:22:38.0 --> 0:22:42.2
+zing, for example, I'll create two transactions with the
+
+0:22:42.2 --> 0:22:46.2
+same TX ID and I'll change the witness data so they have
+
+0:22:46.2 --> 0:22:49.7
+the same TX ID but they have different WTX IDs.
+
+0:22:49.7 --> 0:22:53.9
+And then I'll go through all the code paths and make sure
+
+0:22:53.9 --> 0:22:57.6
+the data structure doesn't fall over if I have two
+
+0:22:57.6 --> 0:22:59.7
+transactions like this.
+
+0:22:59.7 --> 0:23:04.0
+And that catches the vast majority of bugs that I've
+
+0:23:04.0 --> 0:23:07.7
+written or that other people have written.
+
+0:23:07.7 --> 0:23:08.7
+I think that it wastes a lot of time.
+
+0:23:08.7 --> 0:23:15.3
+I've spent at least a few hours plumbing a fuzzer crash
+
+0:23:15.3 --> 0:23:20.3
+only to find that, oh, right, of course, they have the same
+
+0:23:20.3 --> 0:23:20.7
+TX ID.
+
+0:23:20.7 --> 0:23:24.3
+And if the compiler just tells you right away, that can
+
+0:23:24.3 --> 0:23:25.7
+save a lot of time.
+
+0:23:25.7 --> 0:23:28.7
+I know you have to jump shortly.
+
+0:23:28.7 --> 0:23:32.3
+One thing that I think would be interesting for the
+
+0:23:32.3 --> 0:23:34.7
+audience is two part question.
+
+0:23:34.7 --> 0:23:37.7
+One, what is the transaction orphanage?
+
+0:23:37.7 --> 0:23:40.9
+And I guess the follow-up relevant to this PR is why is
+
+0:23:40.9 --> 0:23:44.7
+that a good place to implement these type-safe transaction
+
+0:23:44.7 --> 0:23:45.7
+identifiers?
+
+0:23:45.7 --> 0:23:46.7
+Oh, yeah, sure.
+
+0:23:46.7 --> 0:23:53.7
+So, while we are participating in relaying transactions,
+
+0:23:53.7 --> 0:23:57.4
+sometimes we'll come across a transaction that spends an
+
+0:23:57.4 --> 0:23:59.7
+input that doesn't exist to us.
+
+0:23:59.7 --> 0:24:04.0
+So, it spends a UTXO and we look that UTXO up in our UTXO
+
+0:24:04.0 --> 0:24:07.7
+set and in our mempool and it doesn't exist.
+
+0:24:07.7 --> 0:24:12.0
+And that can be benign so that it could have an unconfirmed
+
+0:24:12.0 --> 0:24:16.7
+parent that we just haven't seen yet because there's a race
+
+0:24:16.7 --> 0:24:19.7
+in downloading these transactions.
+
+0:24:19.7 --> 0:24:24.0
+Or we just came out of IBD and the parent was broadcasted
+
+0:24:24.0 --> 0:24:27.7
+while we were still catching up on chain state.
+
+0:24:27.7 --> 0:24:32.6
+And it could also be malicious where someone is sending us
+
+0:24:32.6 --> 0:24:34.7
+garbage transactions, of course.
+
+0:24:34.7 --> 0:24:39.6
+But either way, we put it in a memory-limited orphan
+
+0:24:39.6 --> 0:24:41.7
+transaction pool.
+
+0:24:41.7 --> 0:24:44.7
+It's an orphan because it's missing a parent.
+
+0:24:44.7 --> 0:24:49.1
+And we use that to try to hold on to this transaction while
+
+0:24:49.1 --> 0:24:51.7
+we try to download its parents.
+
+0:24:51.7 --> 0:24:58.0
+And it's quite an important data structure for package rel
+
+0:24:58.0 --> 0:24:58.7
+ays.
+
+0:24:58.7 --> 0:25:00.7
+Just to throw that out there.
+
+0:25:00.7 --> 0:25:02.7
+And then your second question.
+
+0:25:02.7 --> 0:25:04.7
+Sorry, there's a dog following me.
+
+0:25:04.7 --> 0:25:06.7
+I don't know if you can hear that.
+
+0:25:06.7 --> 0:25:12.0
+The second part of why it's a good candidate for TXID and W
+
+0:25:12.0 --> 0:25:15.7
+TXID distinguish.
+
+0:25:15.7 --> 0:25:22.2
+I guess it's one of those data structures where we might
+
+0:25:22.2 --> 0:25:27.7
+need to look things up with either a TXID or a WTXID.
+
+0:25:27.7 --> 0:25:32.0
+So when you look up a parent that you're missing, you only
+
+0:25:32.0 --> 0:25:32.7
+know it's TXID.
+
+0:25:32.7 --> 0:25:36.7
+You don't know the witness data because it's in a prep out.
+
+0:25:36.7 --> 0:25:40.4
+But of course, the vast majority of the time will also look
+
+0:25:40.4 --> 0:25:41.7
+up things by witness.
+
+0:25:41.7 --> 0:25:48.7
+And so I guess it's maybe not articulating this very well,
+
+0:25:48.7 --> 0:25:53.4
+but it's a data structure where we have scenarios where we
+
+0:25:53.4 --> 0:25:57.7
+know, where we use either TXID or WTXID.
+
+0:25:57.7 --> 0:26:04.7
+And we'll treat those UINT 256s very, very differently.
+
+0:26:04.7 --> 0:26:08.0
+And so we need to know what the type is, but we are going
+
+0:26:08.0 --> 0:26:10.7
+to run into situations where we use both.
+
+0:26:10.7 --> 0:26:13.7
+So hopefully that answers the question.
+
+0:26:13.7 --> 0:26:19.1
+And it was also relatively well scoped in terms of number
+
+0:26:19.1 --> 0:26:20.7
+of lines touched.
+
+0:26:20.7 --> 0:26:24.6
+So that's probably also a reason why we started with TX
+
+0:26:24.6 --> 0:26:25.7
+orphanage.
+
+0:26:25.7 --> 0:26:28.7
+I don't know, you'll probably have to ask Nicholas.
+
+0:26:28.7 --> 0:26:31.3
+I'll take an opportunity here to encourage folks who are
+
+0:26:31.3 --> 0:26:35.7
+interested in the technicals to attend these meetings live
+
+0:26:35.7 --> 0:26:38.7
+when they happen or review them after the fact.
+
+0:26:38.7 --> 0:26:43.0
+You have developers like Gloria in there asking and
+
+0:26:43.0 --> 0:26:47.3
+answering questions related to the PR or unrelated to the
+
+0:26:47.3 --> 0:26:47.7
+PR.
+
+0:26:47.7 --> 0:26:52.7
+You have folks like Larry Ryan, Sticky's, SIPA is in there
+
+0:26:52.7 --> 0:26:54.7
+on this particular meeting.
+
+0:26:54.7 --> 0:26:58.0
+And so it's a really great way to get their thoughts on how
+
+0:26:58.0 --> 0:27:00.7
+they approach looking at these pull requests.
+
+0:27:00.7 --> 0:27:02.7
+And there's lots of knowledge to be gained there.
+
+0:27:02.7 --> 0:27:05.3
+So if you find yourself technically curious, I would again
+
+0:27:05.3 --> 0:27:06.7
+encourage folks to attend that.
+
+0:27:06.7 --> 0:27:09.7
+Yes, I would encourage.
+
+0:27:09.7 --> 0:27:12.7
+And people of all levels are welcome.
+
+0:27:12.7 --> 0:27:16.7
+Gloria, anything else that you would say about this PR
+
+0:27:16.7 --> 0:27:18.7
+Review Club PR before we move along?
+
+0:27:18.7 --> 0:27:19.7
+No.
+
+0:27:19.7 --> 0:27:20.7
+All right.
+
+0:27:20.7 --> 0:27:25.5
+Thank you, Gloria, for joining us and helping us walk
+
+0:27:25.5 --> 0:27:26.7
+through that PR.
+
+0:27:26.7 --> 0:27:29.3
+We're going to move to the releases and release candidates
+
+0:27:29.3 --> 0:27:30.7
+section of the newsletter.
+
+0:27:30.7 --> 0:27:33.7
+We have two this week.
+
+0:27:33.7 --> 0:27:37.7
+The first one is LDK 0.0.117.
+
+0:27:37.7 --> 0:27:41.0
+And we actually covered many of the PRs that rolled into
+
+0:27:41.0 --> 0:27:45.7
+this release in the last month or so, including a few PRs
+
+0:27:45.7 --> 0:27:50.2
+related to estimating liquidity in remote channels to
+
+0:27:50.2 --> 0:27:51.7
+facilitate better routing.
+
+0:27:51.7 --> 0:27:55.7
+We talked last week about the batch funding of outbound
+
+0:27:55.7 --> 0:27:56.7
+channels.
+
+0:27:56.7 --> 0:28:00.0
+We talked a few weeks ago about improved watch tower
+
+0:28:00.0 --> 0:28:00.7
+support.
+
+0:28:00.7 --> 0:28:05.0
+And there was also four anchor output channel related bug
+
+0:28:05.0 --> 0:28:08.6
+fixes in this release, including one that could potentially
+
+0:28:08.6 --> 0:28:09.7
+lead to loss of funds.
+
+0:28:09.7 --> 0:28:14.2
+So take a look at the security section of the release notes
+
+0:28:14.2 --> 0:28:18.9
+to review that particular potential loss of funds bug, as
+
+0:28:18.9 --> 0:28:22.7
+well as a couple others related to anchor output channels.
+
+0:28:22.7 --> 0:28:25.9
+And there's also a lot of PRs noted in the release notes
+
+0:28:25.9 --> 0:28:28.7
+that we didn't cover in the last few weeks of the
+
+0:28:28.7 --> 0:28:29.7
+newsletter.
+
+0:28:29.7 --> 0:28:33.4
+So check out the release notes for this release for more
+
+0:28:33.4 --> 0:28:34.7
+details on that.
+
+0:28:34.7 --> 0:28:38.6
+The second release that we highlighted in the newsletter
+
+0:28:38.6 --> 0:28:42.7
+was BDK 0.29.0, which is a maintenance release.
+
+0:28:42.7 --> 0:28:44.7
+There's two things that changed here.
+
+0:28:44.7 --> 0:28:49.7
+BDK was updated to use Rust Bitcoin 0.30.
+
+0:28:49.7 --> 0:28:51.7
+So updating dependency.
+
+0:28:51.7 --> 0:28:57.0
+And there's also a fix for a bug when syncing Coinbase UTX
+
+0:28:57.0 --> 0:28:58.7
+Os on Electrum.
+
+0:28:58.7 --> 0:29:01.7
+So a bit of an edge case there.
+
+0:29:01.7 --> 0:29:04.1
+But if you're somebody who could be impacted by that
+
+0:29:04.1 --> 0:29:06.7
+scenario, you probably want to be upgrading.
+
+0:29:06.7 --> 0:29:09.7
+So that's BDK 0.29.0.
+
+0:29:09.7 --> 0:29:12.7
+Moving to the notable code and documentation changes.
+
+0:29:12.7 --> 0:29:16.2
+As we go through these, if anybody has questions, I see
+
+0:29:16.2 --> 0:29:18.7
+Steven is still here.
+
+0:29:18.7 --> 0:29:19.7
+Instagibs is still here.
+
+0:29:19.7 --> 0:29:23.3
+So if you have any questions on what they were speaking
+
+0:29:23.3 --> 0:29:26.5
+about earlier or any of these PRs, feel free to raise your
+
+0:29:26.5 --> 0:29:27.7
+hand, request speaker access or leave a comment.
+
+0:29:27.7 --> 0:29:29.7
+And we'll try to get to your question.
+
+0:29:29.7 --> 0:29:35.7
+The first PR that we highlighted here was Bitcoin Core 27.
+
+0:29:35.7 --> 0:29:41.4
+596, which finishes a large part of the Assume UTXO project
+
+0:29:41.4 --> 0:29:46.1
+in Bitcoin Core, which allows a node operator to both use
+
+0:29:46.1 --> 0:29:49.6
+an Assume Valid snapshot and to do full validation sync in
+
+0:29:49.6 --> 0:29:50.7
+the background.
+
+0:29:50.7 --> 0:29:57.7
+And users can load a UTXO snapshot via the load TXO.
+
+0:29:57.7 --> 0:30:01.8
+But we did note that this feature is not available on main
+
+0:30:01.8 --> 0:30:03.7
+net until activated.
+
+0:30:03.7 --> 0:30:09.1
+Maybe I can use this opportunity to ask Instagibs if he has
+
+0:30:09.1 --> 0:30:11.7
+thoughts on Assume UTXO.
+
+0:30:11.7 --> 0:30:13.7
+Anything to add, Greg?
+
+0:30:13.7 --> 0:30:14.7
+Putting you on the spot.
+
+0:30:14.7 --> 0:30:15.7
+Thumbs down.
+
+0:30:15.7 --> 0:30:16.7
+Thumbs down.
+
+0:30:16.7 --> 0:30:21.0
+Well, this was hopefully going to be a victory lap for
+
+0:30:21.0 --> 0:30:25.1
+James to come on and tout the Assume UTXO project and the
+
+0:30:25.1 --> 0:30:29.2
+great progress that was made, including this being included
+
+0:30:29.2 --> 0:30:30.7
+in the next release.
+
+0:30:30.7 --> 0:30:32.7
+Unfortunately, he was unable to make it.
+
+0:30:32.7 --> 0:30:35.9
+Hopefully, we can get him on in the future to take his
+
+0:30:35.9 --> 0:30:37.7
+victory lap on the project.
+
+0:30:37.7 --> 0:30:42.8
+Another important project that we've covered recently is
+
+0:30:42.8 --> 0:30:47.7
+the version 2 encrypted transport from BIP324.
+
+0:30:47.7 --> 0:30:51.4
+And that is the next set of PRs that we highlighted from
+
+0:30:51.4 --> 0:30:56.7
+the newsletter, which included Bitcoin Core 28331, 28588,
+
+0:30:56.7 --> 0:31:02.7
+28577, and a Bitcoin Core GUI PR 754,
+
+0:31:02.7 --> 0:31:06.8
+which adds support for encrypted communication between
+
+0:31:06.8 --> 0:31:09.7
+nodes as specified in BIP324.
+
+0:31:09.7 --> 0:31:15.7
+We had Peter Wulla on to talk about BIP324 at a high level.
+
+0:31:15.7 --> 0:31:20.4
+This was in newsletter 268 and our recap discussion on that
+
+0:31:20.4 --> 0:31:20.7
+.
+
+0:31:20.7 --> 0:31:24.3
+So if you're curious as to his thoughts on it, jump back
+
+0:31:24.3 --> 0:31:25.7
+and listen to that one.
+
+0:31:25.7 --> 0:31:28.7
+The feature is off by default.
+
+0:31:28.7 --> 0:31:33.7
+So you will not be speaking V2 encrypted transport by
+
+0:31:33.7 --> 0:31:39.5
+default, but there is a dash V2 transport option to turn it
+
+0:31:39.5 --> 0:31:42.7
+on if you're running the latest Bitcoin Core version.
+
+0:31:42.7 --> 0:31:46.1
+And your node will then attempt to negotiate encrypted
+
+0:31:46.1 --> 0:31:51.7
+transport with its peers if they also support V2 transport.
+
+0:31:51.7 --> 0:31:57.7
+The GUI PR that is related to this implementation adds BIP3
+
+0:31:57.7 --> 0:32:02.0
+24 specific labels in the user interface, specifically on
+
+0:32:02.0 --> 0:32:03.7
+the peer details page.
+
+0:32:03.7 --> 0:32:08.7
+There's no UI/UX elements to turn on or off BIP324.
+
+0:32:08.7 --> 0:32:10.7
+You need to use that flag.
+
+0:32:10.7 --> 0:32:16.4
+And the GUI change also includes output about the session
+
+0:32:16.4 --> 0:32:16.7
+ID.
+
+0:32:16.7 --> 0:32:20.1
+So if you do find a peer that speaks V2 transport, you
+
+0:32:20.1 --> 0:32:25.1
+negotiate a session ID with that peer, which is useful to
+
+0:32:25.1 --> 0:32:28.7
+compare with your peer if you happen to have communication
+
+0:32:28.7 --> 0:32:29.7
+with that peer.
+
+0:32:29.7 --> 0:32:32.9
+And you can compare session IDs, which can be used to
+
+0:32:32.9 --> 0:32:36.4
+detect potential man in the middle attacks if those session
+
+0:32:36.4 --> 0:32:37.7
+IDs don't match.
+
+0:32:37.7 --> 0:32:39.7
+So take a look at that.
+
+0:32:39.7 --> 0:32:41.7
+I know that's been a long time coming.
+
+0:32:41.7 --> 0:32:44.6
+There's been multiple BIPs related to this sort of
+
+0:32:44.6 --> 0:32:45.7
+functionality.
+
+0:32:45.7 --> 0:32:47.7
+It's been several years in the works.
+
+0:32:47.7 --> 0:32:51.2
+It's great that this is in and folks should take a look at
+
+0:32:51.2 --> 0:32:51.7
+that.
+
+0:32:51.7 --> 0:32:56.1
+There will be release candidates that include this feature
+
+0:32:56.1 --> 0:32:59.7
+that I would encourage everybody to take a look at.
+
+0:32:59.7 --> 0:33:02.7
+And hopefully there will be also a testing guide, including
+
+0:33:02.7 --> 0:33:06.8
+some of these features so that everybody can test that out
+
+0:33:06.8 --> 0:33:07.7
+on their own.
+
+0:33:07.7 --> 0:33:14.7
+Another big project related PR, Bitcoin Core 27609.
+
+0:33:14.7 --> 0:33:17.8
+Unfortunately, Gloria had to drop, but it was an
+
+0:33:17.8 --> 0:33:22.5
+opportunity for her to take a bit of a victory lap here on
+
+0:33:22.5 --> 0:33:24.7
+the submit package PR.
+
+0:33:24.7 --> 0:33:29.4
+So this pull request makes the submit package RPC available
+
+0:33:29.4 --> 0:33:31.7
+on non-reg test networks.
+
+0:33:31.7 --> 0:33:36.7
+So you can actually use submit package on mainnet.
+
+0:33:36.7 --> 0:33:41.2
+And there's some commentary here about open, you know,
+
+0:33:41.2 --> 0:33:44.0
+considering opening this up on mainnet where miners could
+
+0:33:44.0 --> 0:33:48.7
+potentially be using this RPC for something like
+
+0:33:48.7 --> 0:33:50.7
+transaction acceleration services.
+
+0:33:50.7 --> 0:33:55.3
+We saw folks like non-pool.space opening something like
+
+0:33:55.3 --> 0:33:57.7
+that up compared to what they're doing now.
+
+0:33:57.7 --> 0:33:59.7
+You can do this locally.
+
+0:33:59.7 --> 0:34:04.1
+But since this is not fully implemented at the peer to peer
+
+0:34:04.1 --> 0:34:05.7
+level, this is not package relay.
+
+0:34:05.7 --> 0:34:10.4
+You can submit transactions locally, but there's no way to
+
+0:34:10.4 --> 0:34:15.7
+communicate those packages to other peers.
+
+0:34:15.7 --> 0:34:19.0
+So this is something that's still in progress as part of
+
+0:34:19.0 --> 0:34:20.7
+the package relay project.
+
+0:34:20.7 --> 0:34:24.0
+There is a package relay tracking issue where you can
+
+0:34:24.0 --> 0:34:27.6
+follow a lot of the progress going on there, including this
+
+0:34:27.6 --> 0:34:29.7
+particular PR 27609.
+
+0:34:30.7 --> 0:34:33.7
+Greg, do you have any comments on package relay, submit
+
+0:34:33.7 --> 0:34:36.7
+package, or the BIT324 rollout?
+
+0:34:36.7 --> 0:34:41.7
+Well, I'm super excited about the BIT324 on package relay.
+
+0:34:41.7 --> 0:34:43.7
+There's still a ton of work to be done.
+
+0:34:43.7 --> 0:34:46.3
+This is just one way that people can start integrating and
+
+0:34:46.3 --> 0:34:50.7
+testing and maybe slightly improve their chances of propag
+
+0:34:50.7 --> 0:34:52.7
+ating certain types of transactions.
+
+0:34:52.7 --> 0:34:54.7
+But long way to go.
+
+0:34:54.7 --> 0:34:58.7
+Next PR this week is to the Bitcoin Core GUI.
+
+0:34:58.7 --> 0:35:04.0
+Bitcoin Core GUI 764, which removes the ability within the
+
+0:35:04.0 --> 0:35:07.7
+user interface to create a legacy Berkeley database wallet.
+
+0:35:07.7 --> 0:35:12.4
+So legacy wallets are being deprecated in upcoming releases
+
+0:35:12.4 --> 0:35:12.7
+.
+
+0:35:12.7 --> 0:35:15.7
+They are being replaced by a descriptor based wallets.
+
+0:35:15.7 --> 0:35:20.0
+So removing the functionality now in the GUI could
+
+0:35:20.0 --> 0:35:23.7
+potentially save users having to migrate their quote legacy
+
+0:35:23.7 --> 0:35:26.7
+wallet into a descriptor wallet in the future.
+
+0:35:26.7 --> 0:35:31.8
+Power users can still create legacy BDB wallets currently
+
+0:35:31.8 --> 0:35:37.0
+if they really want to either using an older release or you
+
+0:35:37.0 --> 0:35:41.7
+can use the RPC console and use the create wallet RPC.
+
+0:35:41.7 --> 0:35:45.6
+But given that there's a lot of work around transitioning
+
+0:35:45.6 --> 0:35:49.5
+to descriptor wallets and there's plans to deprecate the
+
+0:35:49.5 --> 0:35:52.4
+legacy wallet, you probably don't want to do that unless
+
+0:35:52.4 --> 0:35:53.7
+you know what you're doing.
+
+0:35:53.7 --> 0:35:57.0
+And if you're curious about the broader effort in Bitcoin
+
+0:35:57.0 --> 0:36:00.4
+Core specifically to retire the legacy wallet, check out
+
+0:36:00.4 --> 0:36:04.6
+the tracking issue on the repository that's titled Proposed
+
+0:36:04.6 --> 0:36:10.5
+Timeline for Legacy Wallet and BDB Removal, which is issue
+
+0:36:10.5 --> 0:36:12.7
+20160.
+
+0:36:12.7 --> 0:36:16.4
+And you'll see a bunch of different issues related to
+
+0:36:16.4 --> 0:36:20.4
+potential timing and releases of when certain things will
+
+0:36:20.4 --> 0:36:24.2
+be turned off and certain other things added as part of
+
+0:36:24.2 --> 0:36:28.7
+that larger project that this GUI PR rolls up to.
+
+0:36:29.7 --> 0:36:35.0
+Last PR this week is to the core lightning repository 6676,
+
+0:36:35.0 --> 0:36:39.7
+which adds a command to populate PSBT outputs from the
+
+0:36:39.7 --> 0:36:40.7
+wallet.
+
+0:36:40.7 --> 0:36:44.7
+So PSBT is partially signed Bitcoin transaction.
+
+0:36:44.7 --> 0:36:49.1
+And this is used in core lightning to receive funds into
+
+0:36:49.1 --> 0:36:52.7
+the on-chain wallet interactively using PSBTs.
+
+0:36:52.7 --> 0:36:57.7
+And it can either create or modify a PSBT.
+
+0:36:57.7 --> 0:37:02.2
+And the end state there is it adds a single output with a
+
+0:37:02.2 --> 0:37:04.7
+specified amount of Satoshis.
+
+0:37:04.7 --> 0:37:11.2
+And this particular RPC returns on success an object which
+
+0:37:11.2 --> 0:37:15.5
+has the PSBT string, which is unsigned given the parameters
+
+0:37:15.5 --> 0:37:16.7
+that you've passed it.
+
+0:37:16.7 --> 0:37:21.7
+It also estimates the added weight of the added output that
+
+0:37:21.7 --> 0:37:23.7
+the RPC adds to the PSBT.
+
+0:37:23.7 --> 0:37:27.2
+And it also includes the index of where the output was
+
+0:37:27.2 --> 0:37:28.7
+placed in that PSBT.
+
+0:37:28.7 --> 0:37:34.6
+This added function also was part of the PR that added
+
+0:37:34.6 --> 0:37:39.7
+output and splice out tests in core lightning.
+
+0:37:39.7 --> 0:37:44.7
+And those tests also specifically made use of this RPC.
+
+0:37:44.7 --> 0:37:47.7
+So splicing is moving along in core lightning.
+
+0:37:48.7 --> 0:37:51.8
+Instagibs, any comments on the GUI PR or this core
+
+0:37:51.8 --> 0:37:52.7
+lightning PR?
+
+0:37:52.7 --> 0:37:56.1
+Or I guess Steven, any other comments on the newsletter as
+
+0:37:56.1 --> 0:37:57.7
+a whole before we wrap up?
+
+0:37:57.7 --> 0:37:58.7
+Thumbs up from Greg.
+
+0:37:58.7 --> 0:37:59.7
+Excellent.
+
+0:37:59.7 --> 0:38:02.7
+Well, thank you, Steven, for joining us.
+
+0:38:02.7 --> 0:38:04.7
+Thanks to Gloria for joining us.
+
+0:38:04.7 --> 0:38:07.2
+Thanks for Instagibs for jumping in and chiming in and
+
+0:38:07.2 --> 0:38:08.7
+asking some good questions.
+
+0:38:09.7 --> 0:38:11.7
+And we'll see you all next week.
+
+0:38:11.7 --> 0:38:12.7
+Cheers.
+
+0:38:12.7 --> 0:38:13.7
+Cheers.

@@ -1,0 +1,3218 @@
+0:00:00.0 --> 0:00:03.1
+Welcome everyone to Bitcoin Optech Newsletter number 343
+
+0:00:03.1 --> 0:00:03.7
+recap.
+
+0:00:04.1 --> 0:00:06.5
+Today, Dave and I are going to be talking about ignoring
+
+0:00:06.5 --> 0:00:09.2
+unsolicited transactions on the Bitcoin peer-to-peer
+
+0:00:09.2 --> 0:00:09.7
+network,
+
+0:00:10.1 --> 0:00:12.2
+eight questions from the Bitcoin Stack Exchange,
+
+0:00:12.8 --> 0:00:16.3
+and our weekly releases and notable code segments with all
+
+0:00:16.3 --> 0:00:19.2
+lightning releases and PRs this week.
+
+0:00:19.8 --> 0:00:21.9
+I'm Mike Schmidt, contributor at Optech and executive
+
+0:00:21.9 --> 0:00:23.0
+director at Brink.
+
+0:00:23.4 --> 0:00:23.7
+Dave?
+
+0:00:24.2 --> 0:00:26.7
+I'm Dave Harding. I'm co-author of the Optech Newsletter
+
+0:00:26.7 --> 0:00:29.1
+and co-author of the third edition of Mastering Bitcoin.
+
+0:00:30.0 --> 0:00:33.4
+We have one news item this week titled Ignoring Unsolicited
+
+0:00:33.4 --> 0:00:34.4
+Transactions,
+
+0:00:35.1 --> 0:00:40.3
+and this was motivated by a Bitcoin mailing list post from
+
+0:00:40.3 --> 0:00:42.2
+Antoine Riard.
+
+0:00:42.9 --> 0:00:45.6
+He posted two draft BIPs for a node to be able to signal
+
+0:00:45.6 --> 0:00:49.7
+that it would no longer accept unsolicited transactions.
+
+0:00:50.1 --> 0:00:54.4
+Unsolicited transactions are TX messages in the peer-to-pe
+
+0:00:54.4 --> 0:00:55.4
+er protocol
+
+0:00:55.4 --> 0:01:00.1
+that have not been requested by the node itself using an IN
+
+0:01:00.1 --> 0:01:01.2
+V message.
+
+0:01:01.7 --> 0:01:03.9
+So there's a couple different things going on here.
+
+0:01:04.8 --> 0:01:09.7
+Riard has a new Bitcoin transaction relay protocol proposal
+
+0:01:09.7 --> 0:01:11.7
+, which in the form of a BIP,
+
+0:01:12.4 --> 0:01:16.6
+and then building on top of that BIP is a second BIP for
+
+0:01:16.6 --> 0:01:21.0
+the unrequested transaction processing mechanism itself.
+
+0:01:22.0 --> 0:01:25.8
+And it looks like he initially had Bitcoin Core PRs open
+
+0:01:25.8 --> 0:01:27.2
+for each of these,
+
+0:01:27.4 --> 0:01:31.7
+but both were eventually closed in favor of documenting the
+
+0:01:31.7 --> 0:01:33.0
+changes in BIPs
+
+0:01:33.0 --> 0:01:36.2
+and implementing the changes in a potentially new Rust-
+
+0:01:36.2 --> 0:01:39.3
+based, Bitcoin kernel-based node.
+
+0:01:40.3 --> 0:01:41.6
+I'll pause there.
+
+0:01:41.8 --> 0:01:44.6
+Maybe, Dave, what's the problem?
+
+0:01:44.9 --> 0:01:46.2
+I mean, I need transactions.
+
+0:01:46.3 --> 0:01:49.2
+Why wouldn't I want my peer to just send me a transaction
+
+0:01:49.2 --> 0:01:50.3
+if they have it?
+
+0:01:50.7 --> 0:01:50.8
+Yeah.
+
+0:01:50.9 --> 0:01:54.7
+So the regular slope for both blocks and transactions in
+
+0:01:54.7 --> 0:01:55.8
+Bitcoin Core,
+
+0:01:55.9 --> 0:01:58.6
+the way we expect it to work and the way it has worked
+
+0:01:58.6 --> 0:01:59.9
+since 2009,
+
+0:02:00.4 --> 0:02:06.6
+is that when I have, say, a block that I want to send to
+
+0:02:06.6 --> 0:02:07.6
+Mike,
+
+0:02:08.1 --> 0:02:13.3
+I send Mike an INV, an inventory message, with hash of the
+
+0:02:13.3 --> 0:02:14.2
+block.
+
+0:02:15.0 --> 0:02:17.4
+And then Mike looks to see if he already has that block
+
+0:02:17.4 --> 0:02:18.9
+from somebody else.
+
+0:02:19.0 --> 0:02:20.8
+Because if he already received it from somebody else, he
+
+0:02:20.8 --> 0:02:21.7
+doesn't want it from me.
+
+0:02:22.4 --> 0:02:25.9
+And if he needs it, he sends me a get data message with,
+
+0:02:25.9 --> 0:02:27.7
+again, the hash of the block.
+
+0:02:27.8 --> 0:02:30.0
+And these hashes are, of course, very small compared to the
+
+0:02:30.0 --> 0:02:30.8
+size of a block.
+
+0:02:31.9 --> 0:02:34.4
+And then I send it back with a block message.
+
+0:02:35.9 --> 0:02:40.4
+And, again, this is a bandwidth-saving mechanism
+
+0:02:40.4 --> 0:02:43.8
+because Mike's going to have peers, a lot of peers,
+
+0:02:44.0 --> 0:02:46.0
+and they're all going to be trying to send him new blocks
+
+0:02:46.0 --> 0:02:47.0
+and new transactions,
+
+0:02:47.4 --> 0:02:49.0
+and a lot of those are going to be duplicate requests.
+
+0:02:49.5 --> 0:02:52.5
+However, it's always been the case in Bitcoin ever since
+
+0:02:52.5 --> 0:02:53.3
+2009
+
+0:02:53.3 --> 0:02:58.5
+that Bitcoin implementation has accepted both block
+
+0:02:58.5 --> 0:02:59.3
+messages
+
+0:02:59.3 --> 0:03:01.7
+and transaction messages that you didn't request.
+
+0:03:02.1 --> 0:03:05.7
+We don't know if he intentionally allowed this
+
+0:03:05.7 --> 0:03:09.5
+or if he just didn't write the code to say,
+
+0:03:09.6 --> 0:03:12.5
+no, only accept block messages and transaction messages
+
+0:03:12.5 --> 0:03:13.9
+that I've previously requested.
+
+0:03:14.2 --> 0:03:17.5
+It's just simpler code to just accept it if somebody sends
+
+0:03:17.5 --> 0:03:17.7
+it.
+
+0:03:18.3 --> 0:03:22.8
+And it's long been the case that miners who discovered new
+
+0:03:22.8 --> 0:03:23.5
+blocks
+
+0:03:23.5 --> 0:03:27.0
+would actually send unsolicited block messages.
+
+0:03:27.6 --> 0:03:29.7
+They discover a new block, they would know
+
+0:03:29.7 --> 0:03:31.3
+because they discovered the new block,
+
+0:03:31.4 --> 0:03:33.4
+and nobody else has that block.
+
+0:03:33.9 --> 0:03:35.3
+But they could send you a block message
+
+0:03:35.3 --> 0:03:39.7
+and skip a round-trip communication step here.
+
+0:03:41.5 --> 0:03:45.6
+Now, for almost 10 years now, we've had compact blocks,
+
+0:03:45.6 --> 0:03:48.1
+which are actually even a more efficient way of doing this.
+
+0:03:48.6 --> 0:03:50.7
+And I believe, but I'm not absolutely sure,
+
+0:03:50.9 --> 0:03:54.7
+that Bitcoin Core no longer accepts unsolicited block
+
+0:03:54.7 --> 0:03:55.4
+messages
+
+0:03:55.4 --> 0:03:59.9
+because it is kind of spam if you're not the miner who
+
+0:03:59.9 --> 0:04:01.0
+discovered the block.
+
+0:04:01.6 --> 0:04:05.6
+If somebody else covered the block and said it to me,
+
+0:04:05.8 --> 0:04:09.1
+I should not send an unsolicited block message
+
+0:04:09.1 --> 0:04:11.2
+because that's a very high probability that's going to
+
+0:04:11.2 --> 0:04:12.6
+waste a lot of bandwidth
+
+0:04:12.6 --> 0:04:13.8
+because blocks are big.
+
+0:04:14.4 --> 0:04:17.8
+We have the same situation with transaction messages.
+
+0:04:17.8 --> 0:04:20.4
+Now, transactions aren't as big as blocks,
+
+0:04:20.6 --> 0:04:23.3
+but they're certainly bigger than a 32-byte hash.
+
+0:04:24.0 --> 0:04:27.3
+And we don't want people sending unsolicited transaction
+
+0:04:27.3 --> 0:04:28.2
+messages.
+
+0:04:28.9 --> 0:04:33.0
+And there are several reasons people might do that,
+
+0:04:33.1 --> 0:04:34.9
+send an unsolicited transaction message.
+
+0:04:35.0 --> 0:04:36.3
+Now, there's a good reason.
+
+0:04:37.0 --> 0:04:40.1
+Again, if you're the person who created the transaction,
+
+0:04:40.7 --> 0:04:43.3
+you know nobody else has it.
+
+0:04:43.6 --> 0:04:46.8
+So you can send an unsolicited transaction message
+
+0:04:46.8 --> 0:04:49.7
+that is guaranteed not to waste any bandwidth.
+
+0:04:49.7 --> 0:04:51.2
+It's a little bit faster.
+
+0:04:51.7 --> 0:04:55.2
+It's a little bit more efficient in bandwidth
+
+0:04:55.2 --> 0:04:58.2
+because you're avoiding that round trip,
+
+0:04:58.4 --> 0:04:59.7
+the overhead of that round trip.
+
+0:05:00.2 --> 0:05:02.8
+And there is software that has done this for a long time.
+
+0:05:02.9 --> 0:05:04.5
+The main one is BitcoinJ.
+
+0:05:04.6 --> 0:05:08.2
+BitcoinJ is a library written in Java
+
+0:05:08.2 --> 0:05:13.4
+that's been around since 2011, I think.
+
+0:05:13.8 --> 0:05:18.0
+It's widely used and has been even more widely used in the
+
+0:05:18.0 --> 0:05:18.2
+past.
+
+0:05:18.2 --> 0:05:23.2
+And it's long had in it a code that just sends unsolicited
+
+0:05:23.2 --> 0:05:24.6
+transaction messages.
+
+0:05:25.2 --> 0:05:30.0
+And part of the idea there is BitcoinJ is software for a
+
+0:05:30.0 --> 0:05:31.4
+lightweight client.
+
+0:05:31.6 --> 0:05:35.4
+And a lightweight client can't really hide from the full
+
+0:05:35.4 --> 0:05:36.8
+node peers that it connects to
+
+0:05:36.8 --> 0:05:38.6
+that it is a lightweight client.
+
+0:05:38.9 --> 0:05:42.0
+A lightweight client does relay transactions for other
+
+0:05:42.0 --> 0:05:42.6
+peers.
+
+0:05:42.8 --> 0:05:47.8
+So it's not really a privacy loss for it to send unsolic
+
+0:05:47.8 --> 0:05:52.0
+ited transaction messages to the nodes that it connects to.
+
+0:05:52.7 --> 0:05:55.4
+That last point might be a bit debatable today.
+
+0:05:55.7 --> 0:05:56.3
+I don't know.
+
+0:05:56.7 --> 0:05:59.2
+But this is an existing software that has it that's out
+
+0:05:59.2 --> 0:05:59.7
+there.
+
+0:06:00.2 --> 0:06:03.4
+However, there's also bad reasons people are sending uns
+
+0:06:03.4 --> 0:06:05.5
+olicited transaction messages today.
+
+0:06:05.8 --> 0:06:09.3
+If you're a spy node, for example, maybe you're run by the
+
+0:06:09.3 --> 0:06:10.4
+company Chain Analysis,
+
+0:06:11.4 --> 0:06:14.5
+you might run hundreds of nodes across the network.
+
+0:06:14.7 --> 0:06:17.3
+You might be one of the first nodes to receive a new
+
+0:06:17.3 --> 0:06:18.3
+transaction.
+
+0:06:18.7 --> 0:06:21.3
+You can take that, send it to all your other nodes, and
+
+0:06:21.3 --> 0:06:24.5
+propagate it across the network really fast,
+
+0:06:24.6 --> 0:06:27.8
+faster than the decentralized network can do it by sending
+
+0:06:27.8 --> 0:06:30.9
+unsolicited transaction messages to other peers.
+
+0:06:31.0 --> 0:06:32.5
+Because, again, you're avoiding that round trip.
+
+0:06:32.6 --> 0:06:34.2
+You can do it faster than everybody else.
+
+0:06:34.8 --> 0:06:37.2
+And this will allow you to kind of measure how that
+
+0:06:37.2 --> 0:06:39.8
+transaction propagates across the network
+
+0:06:39.8 --> 0:06:43.4
+and help you just figure out how nodes on the network are
+
+0:06:43.4 --> 0:06:45.2
+connected to their peers.
+
+0:06:45.5 --> 0:06:47.9
+It'll allow you to map the topology of the network just by
+
+0:06:47.9 --> 0:06:49.9
+doing something that the network's going to do eventually
+
+0:06:49.9 --> 0:06:51.1
+on its own anyway.
+
+0:06:52.3 --> 0:06:55.9
+And with that knowledge, you might be able to disrupt the
+
+0:06:55.9 --> 0:06:57.0
+network.
+
+0:06:57.0 --> 0:07:00.5
+You might be able to map how transactions naturally
+
+0:07:00.5 --> 0:07:04.6
+propagate and then use that information to track back to
+
+0:07:04.6 --> 0:07:07.1
+which node might have originated a transaction,
+
+0:07:07.7 --> 0:07:09.5
+which, again, that's a privacy loss.
+
+0:07:10.3 --> 0:07:11.1
+Do you have a question?
+
+0:07:12.1 --> 0:07:12.6
+Yeah.
+
+0:07:13.0 --> 0:07:14.6
+Maybe help connect the dots for me.
+
+0:07:14.7 --> 0:07:17.9
+I get that the spy nodes, my understanding is that the spy
+
+0:07:17.9 --> 0:07:20.9
+nodes are mostly passive in watching the flows of these
+
+0:07:20.9 --> 0:07:22.0
+transactions.
+
+0:07:22.0 --> 0:07:26.8
+So how to tie that in with the fact that if they're mass
+
+0:07:26.8 --> 0:07:32.3
+connecting and then unsolicited transaction propagation to
+
+0:07:32.3 --> 0:07:34.2
+all of their peers,
+
+0:07:34.5 --> 0:07:36.6
+how is that helping the spying?
+
+0:07:37.3 --> 0:07:39.9
+And would that be the same entity, the spying that's
+
+0:07:39.9 --> 0:07:41.6
+blasting to everybody?
+
+0:07:42.8 --> 0:07:43.4
+Yeah.
+
+0:07:43.7 --> 0:07:47.9
+So if there are connections, if they don't have a
+
+0:07:47.9 --> 0:07:52.0
+connection to everybody, by sending that transaction, they
+
+0:07:52.0 --> 0:07:53.4
+can see, you know,
+
+0:07:53.4 --> 0:07:57.6
+it went into Alice's node, but it came out of Carol's node.
+
+0:07:58.1 --> 0:08:00.4
+Those nodes are probably connected to somebody else.
+
+0:08:00.5 --> 0:08:01.5
+It's called them Bob.
+
+0:08:02.6 --> 0:08:04.6
+And so we know there's a connection in there that they don
+
+0:08:04.6 --> 0:08:05.3
+'t have.
+
+0:08:05.6 --> 0:08:08.0
+And they can maybe look for that connection.
+
+0:08:09.0 --> 0:08:11.1
+I'm a little unsure about this myself.
+
+0:08:11.8 --> 0:08:14.5
+If you look into the pull request that we link in the
+
+0:08:14.5 --> 0:08:18.4
+newsletter item, there's some discussion about this.
+
+0:08:19.6 --> 0:08:23.3
+But it does appear that there is software out there that is
+
+0:08:23.3 --> 0:08:28.0
+relaying transactions using unsolicited transaction
+
+0:08:28.0 --> 0:08:29.0
+messages.
+
+0:08:30.4 --> 0:08:32.9
+That that is not the creator of the transaction.
+
+0:08:34.7 --> 0:08:36.7
+And on top of that, another bad reason you can do this is
+
+0:08:36.7 --> 0:08:40.5
+we talked about several vulnerabilities in a previous
+
+0:08:40.5 --> 0:08:41.6
+newsletter,
+
+0:08:43.2 --> 0:08:49.7
+3-2, I guess, where the attacker could fill up the victim's
+
+0:08:49.7 --> 0:08:53.9
+basically queue of transactions,
+
+0:08:53.9 --> 0:08:58.1
+which is a global queue, and prevent that node from
+
+0:08:58.1 --> 0:09:00.6
+receiving transactions from its peers,
+
+0:09:01.2 --> 0:09:04.7
+which could be used to censor that node from learning about
+
+0:09:04.7 --> 0:09:06.9
+unconfirmed transactions,
+
+0:09:06.9 --> 0:09:09.6
+which can have negative effects if that node is connected
+
+0:09:09.6 --> 0:09:12.4
+to, like, a lady network or another contract protocol.
+
+0:09:13.0 --> 0:09:18.0
+So there are definite downsides in the modern era of a node
+
+0:09:18.0 --> 0:09:21.7
+accepting unsolicited transactions.
+
+0:09:22.7 --> 0:09:26.4
+So Antoine has previously proposed several years ago that
+
+0:09:26.4 --> 0:09:28.2
+we stop doing that.
+
+0:09:28.2 --> 0:09:40.8
+Antoine has been looking for an upgrade mechanism, some way
+
+0:09:40.8 --> 0:09:42.2
+to say to clients,
+
+0:09:42.8 --> 0:09:46.1
+hey, I'm not going to accept unsolicited transactions
+
+0:09:46.1 --> 0:09:47.0
+anymore.
+
+0:09:47.5 --> 0:09:51.1
+And that's why this proposal has been split into two parts.
+
+0:09:51.1 --> 0:09:55.2
+He has an upgrade mechanism, a way for nodes to say to
+
+0:09:55.2 --> 0:09:57.9
+other nodes, but also client software,
+
+0:09:58.4 --> 0:10:00.5
+these are the capabilities I support.
+
+0:10:01.5 --> 0:10:04.1
+And the base protocol is going to be the same as what
+
+0:10:04.1 --> 0:10:07.4
+Bitcoin Core has done since 2009.
+
+0:10:08.0 --> 0:10:10.9
+And they accept unsolicited transaction messages, unsolic
+
+0:10:10.9 --> 0:10:12.3
+ited block messages.
+
+0:10:13.4 --> 0:10:16.4
+The next, you know, version one of the protocol or version
+
+0:10:16.4 --> 0:10:17.9
+two, however he numbers it,
+
+0:10:18.5 --> 0:10:22.0
+is going to say no and no longer accept unsolicited
+
+0:10:22.0 --> 0:10:23.2
+messages.
+
+0:10:24.6 --> 0:10:28.8
+Speaking for myself, I don't know that we need this upgrade
+
+0:10:28.8 --> 0:10:32.0
+mechanism for this particular proposal.
+
+0:10:32.0 --> 0:10:35.7
+We do need to communicate to legacy clients using old
+
+0:10:35.7 --> 0:10:37.3
+versions of Bitcoin J
+
+0:10:37.3 --> 0:10:41.1
+that this will no longer be supported at some point in the
+
+0:10:41.1 --> 0:10:41.9
+future.
+
+0:10:42.1 --> 0:10:44.9
+And this is why we wrote about it back in newsletter 136,
+
+0:10:45.4 --> 0:10:48.7
+when this idea was kind of being kicked around initially.
+
+0:10:49.5 --> 0:10:51.6
+And it's why we're writing about it today,
+
+0:10:52.1 --> 0:10:55.4
+is we want to tell developers of lightweight clients,
+
+0:10:55.8 --> 0:10:58.2
+if you use Bitcoin J, if you use another library,
+
+0:10:58.9 --> 0:11:02.0
+your own code that sends unsolicited transaction messages,
+
+0:11:02.0 --> 0:11:05.0
+this will not be supported at some point in the future.
+
+0:11:05.6 --> 0:11:07.0
+These messages will be ignored.
+
+0:11:07.3 --> 0:11:10.5
+And if you use them exclusively, your transactions will not
+
+0:11:10.5 --> 0:11:11.3
+procreate.
+
+0:11:12.0 --> 0:11:12.9
+I think that's it.
+
+0:11:13.4 --> 0:11:16.8
+Something like this, because it takes a long time for
+
+0:11:16.8 --> 0:11:18.8
+people to upgrade to new nodes,
+
+0:11:18.8 --> 0:11:21.6
+like even if in the next version of Bitcoin Core,
+
+0:11:22.2 --> 0:11:25.4
+we stopped accepting unsolicited transaction messages,
+
+0:11:25.9 --> 0:11:29.1
+it probably wouldn't have a negative effect on the network
+
+0:11:29.1 --> 0:11:30.5
+for years to come.
+
+0:11:30.7 --> 0:11:32.0
+Because if you're a lightweight client,
+
+0:11:32.0 --> 0:11:34.4
+because if you're a lightweight client and you're using uns
+
+0:11:34.4 --> 0:11:35.9
+olicited transaction messages,
+
+0:11:35.9 --> 0:11:40.0
+you only need one message to get to one node.
+
+0:11:40.0 --> 0:11:43.4
+And then that node is going to use the regular inv get data
+
+0:11:43.4 --> 0:11:47.5
+TX message protocol for all of its peers.
+
+0:11:47.8 --> 0:11:49.3
+So your transaction will still propagate.
+
+0:11:49.3 --> 0:11:53.5
+You just need one peer who runs old software for your
+
+0:11:53.5 --> 0:11:56.0
+transaction to propagate.
+
+0:11:56.2 --> 0:11:59.0
+It'll be a little bit slower, but it'll still work.
+
+0:11:59.7 --> 0:12:02.7
+So this is why I don't think we need an upgrade mechanism,
+
+0:12:02.7 --> 0:12:04.6
+because we have an upgrade mechanism.
+
+0:12:04.6 --> 0:12:08.7
+It's just people upgrading slowly over time.
+
+0:12:09.4 --> 0:12:12.6
+And your lightweight client software will see the amount of
+
+0:12:12.6 --> 0:12:17.5
+time it takes their transaction to appear on mempool.space
+
+0:12:17.5 --> 0:12:20.2
+or whatever people are using to monitor their transactions
+
+0:12:20.2 --> 0:12:22.4
+will take a little bit longer and a little bit longer and a
+
+0:12:22.4 --> 0:12:23.3
+little bit longer.
+
+0:12:23.8 --> 0:12:26.2
+And you might have to shut down your wallet and then
+
+0:12:26.2 --> 0:12:29.0
+restart it and get a new set of peer connections.
+
+0:12:30.6 --> 0:12:32.9
+It'll slowly degrade over time.
+
+0:12:33.4 --> 0:12:35.9
+And that is your operating mechanism.
+
+0:12:36.4 --> 0:12:37.4
+I'm rambling now.
+
+0:12:37.7 --> 0:12:39.9
+I hope that kind of explains what's going.
+
+0:12:41.4 --> 0:12:42.8
+It makes a lot of sense, Dave.
+
+0:12:43.4 --> 0:12:47.0
+And Dave, you mentioned the poll request that there was
+
+0:12:47.0 --> 0:12:53.6
+some discussion on, and that's Bitcoin Core 30572, where
+
+0:12:53.6 --> 0:13:00.3
+you have people like Greg Maxwell, AJ, Lightlike, B10C, all
+
+0:13:00.3 --> 0:13:05.8
+discussing this idea, which I thought was interesting to
+
+0:13:05.8 --> 0:13:06.8
+read through.
+
+0:13:08.5 --> 0:13:13.3
+And I'll note that in one of the PRs, Antoine Riard noted
+
+0:13:13.3 --> 0:13:17.9
+the three problems that he's hoping to improve on, which
+
+0:13:17.9 --> 0:13:22.3
+are transaction relay as a DOS vector, transaction
+
+0:13:22.3 --> 0:13:27.6
+propagation de-anonymization vector, and transaction relay
+
+0:13:27.6 --> 0:13:31.9
+throughput overflow attacks on contracting protocols.
+
+0:13:32.5 --> 0:13:35.6
+So at some point, he outlined that as sort of things that
+
+0:13:35.6 --> 0:13:37.1
+he's hoping to remedy.
+
+0:13:37.4 --> 0:13:42.5
+Dave, I'm curious, are there other ideas that you're aware
+
+0:13:42.5 --> 0:13:48.1
+of that would benefit from a version 2 peer-to-peer network
+
+0:13:48.1 --> 0:13:49.6
+or protocol?
+
+0:13:50.0 --> 0:13:54.2
+Like, maybe this particular proposal doesn't meet your
+
+0:13:54.2 --> 0:13:58.6
+threshold, and there's other ways to do it without having a
+
+0:13:58.6 --> 0:14:00.2
+second version.
+
+0:14:00.7 --> 0:14:03.3
+Are there other things that are being discussed that would
+
+0:14:03.3 --> 0:14:05.4
+benefit, and this could tag along with it?
+
+0:14:06.4 --> 0:14:10.9
+We do need signaling mechanisms for other things like Erlay
+
+0:14:10.9 --> 0:14:11.3
+.
+
+0:14:12.6 --> 0:14:18.2
+So Erlay is a proposal that would allow nodes to relay...
+
+0:14:19.3 --> 0:14:23.2
+Would allow nodes that have transactions in their mempool
+
+0:14:23.2 --> 0:14:27.3
+to communicate with each other whether or not they both
+
+0:14:27.3 --> 0:14:29.4
+have the same set of transactions,
+
+0:14:29.4 --> 0:14:33.1
+and if they don't, which transactions each one has so they
+
+0:14:33.1 --> 0:14:35.2
+can share them back and forth.
+
+0:14:35.2 --> 0:14:39.4
+And that requires both nodes to know that the other one
+
+0:14:39.4 --> 0:14:40.2
+uses Erlay.
+
+0:14:40.2 --> 0:14:45.0
+I don't think that the way we've done this in the past, for
+
+0:14:45.0 --> 0:14:53.0
+example, or upgrading nodes to prefer witness TXID relay
+
+0:14:53.0 --> 0:14:55.7
+versus traditional TXID relay,
+
+0:14:55.7 --> 0:14:59.1
+we've just been adding new messages to the protocol to say,
+
+0:14:59.1 --> 0:15:00.9
+hey, I use WTXIDs.
+
+0:15:00.9 --> 0:15:05.7
+And it might be a little bit more eloquent to have a
+
+0:15:05.7 --> 0:15:11.7
+version protocol, like what Antoine is posing here.
+
+0:15:11.7 --> 0:15:15.4
+But we also have this established mechanism of just adding
+
+0:15:15.4 --> 0:15:18.4
+messages to the peer protocol to say, hey, this is what I
+
+0:15:18.4 --> 0:15:18.9
+support.
+
+0:15:19.7 --> 0:15:28.4
+I did not dig into Antoine's versioning message here.
+
+0:15:28.6 --> 0:15:33.1
+It's a little different than the WTXID, WTXID thing because
+
+0:15:33.1 --> 0:15:36.2
+he's turning off features, right?
+
+0:15:36.2 --> 0:15:39.9
+He's turning off this feature slash add-by feature of uns
+
+0:15:39.9 --> 0:15:42.5
+olicited TX messages from the past,
+
+0:15:42.6 --> 0:15:44.4
+whereas before we only added features.
+
+0:15:44.4 --> 0:15:45.6
+We're talking about adding Erlay.
+
+0:15:45.8 --> 0:15:47.4
+We added WTXID relay.
+
+0:15:49.1 --> 0:15:52.4
+But I, you know, I, because I didn't think it was really
+
+0:15:52.4 --> 0:15:53.4
+necessary here.
+
+0:15:53.6 --> 0:15:55.4
+I didn't think Antoine did that.
+
+0:15:56.4 --> 0:15:59.3
+One interesting tangent that resulted from this, and I
+
+0:15:59.3 --> 0:16:01.0
+mentioned it earlier,
+
+0:16:01.0 --> 0:16:06.0
+is that Antoine is now looking to implement some of these
+
+0:16:06.0 --> 0:16:12.1
+changes in some form using a Bitcoin kernel-based node.
+
+0:16:12.6 --> 0:16:18.6
+We mentioned PyBitcoin kernel and RustBitcoin kernel as
+
+0:16:18.6 --> 0:16:24.6
+Rust and Python API wrappers around the kernel library,
+
+0:16:24.8 --> 0:16:29.3
+which is encapsulating Bitcoin Core's validation logic.
+
+0:16:29.8 --> 0:16:33.6
+And I don't know if Antoine's motivation is more
+
+0:16:33.6 --> 0:16:35.6
+experimental or more,
+
+0:16:35.6 --> 0:16:37.6
+maybe this isn't going to work in Bitcoin Core.
+
+0:16:37.7 --> 0:16:40.6
+I'm going to start, you know, my own thing over here using
+
+0:16:40.6 --> 0:16:41.2
+kernel.
+
+0:16:42.5 --> 0:16:46.6
+But that seems increasingly likely to happen in the future
+
+0:16:46.6 --> 0:16:50.2
+if people have things that they would like to implement,
+
+0:16:50.2 --> 0:16:54.4
+that they fire up some kernel-based node and make changes
+
+0:16:54.4 --> 0:16:55.0
+to that.
+
+0:16:55.1 --> 0:16:57.3
+Do you have thoughts on that?
+
+0:16:57.9 --> 0:16:58.0
+Yeah.
+
+0:16:58.1 --> 0:17:01.6
+So Antoine has previously worked on, he had a pull request
+
+0:17:01.6 --> 0:17:03.0
+to open to Bitcoin Core,
+
+0:17:03.7 --> 0:17:07.9
+and I don't have that number handy, but for a plugin-based
+
+0:17:07.9 --> 0:17:09.9
+relay module.
+
+0:17:10.3 --> 0:17:13.1
+The idea was he wanted to experiment, and he wanted to
+
+0:17:13.1 --> 0:17:15.9
+allow other people to experiment with different relay
+
+0:17:15.9 --> 0:17:16.6
+policies.
+
+0:17:17.8 --> 0:17:21.5
+Not just small changes to the policy like you can do with
+
+0:17:21.5 --> 0:17:24.6
+changing Bitcoin Core's command line flags,
+
+0:17:24.9 --> 0:17:29.1
+you know, like you can turn off RBF, or you can, you know,
+
+0:17:29.1 --> 0:17:33.3
+decide how large of a package you'll accept in bytes and
+
+0:17:33.3 --> 0:17:35.2
+number of child transactions.
+
+0:17:35.6 --> 0:17:38.5
+But he wanted to experiment with even larger changes to
+
+0:17:38.5 --> 0:17:39.2
+policy.
+
+0:17:40.4 --> 0:17:43.5
+And I think everyone thought that was a good idea, but also
+
+0:17:43.5 --> 0:17:46.3
+that it was kind of hard to get that to Bitcoin Core.
+
+0:17:46.5 --> 0:17:49.3
+It would be a maintenance burden to have a plugin-based
+
+0:17:49.3 --> 0:17:50.1
+architecture,
+
+0:17:51.0 --> 0:17:55.2
+and that it's already hard enough to reason about relay
+
+0:17:55.2 --> 0:17:57.5
+policy and Bitcoin Core.
+
+0:17:57.7 --> 0:18:01.7
+It's a little scary making everything pluggable.
+
+0:18:02.5 --> 0:18:04.9
+But anyway, he had a PR open for this and did some initial
+
+0:18:04.9 --> 0:18:06.2
+development on this.
+
+0:18:06.2 --> 0:18:09.2
+And I think this is a continuation of his efforts there, is
+
+0:18:09.2 --> 0:18:15.2
+that he wants to experiment with different relay policies.
+
+0:18:15.4 --> 0:18:19.2
+Like just this example here of no longer accepting unsolic
+
+0:18:19.2 --> 0:18:21.4
+ited transaction messages.
+
+0:18:22.0 --> 0:18:25.3
+He can experiment with that in a new node faster than he
+
+0:18:25.3 --> 0:18:27.7
+can get it into Bitcoin Core.
+
+0:18:28.1 --> 0:18:31.8
+And he can see what effect that has on the node.
+
+0:18:32.1 --> 0:18:34.5
+You know, how does it interact with the network?
+
+0:18:34.9 --> 0:18:37.3
+And are people really inconvenienced by it?
+
+0:18:37.3 --> 0:18:41.5
+And I think he has other more significant changes that he
+
+0:18:41.5 --> 0:18:42.6
+wants to make.
+
+0:18:42.7 --> 0:18:47.0
+For example, he previously reported a vulnerability in
+
+0:18:47.0 --> 0:18:51.7
+Lightning Network where transactions can be replacement cy
+
+0:18:51.7 --> 0:18:53.5
+cled out of the mempool.
+
+0:18:54.4 --> 0:19:00.8
+And his idea for fixing that at the Bitcoin Core level was
+
+0:19:00.8 --> 0:19:06.9
+for the node to keep kind of a catch of transactions that
+
+0:19:06.9 --> 0:19:08.0
+it had previously seen.
+
+0:19:08.1 --> 0:19:11.1
+And go back periodically and look at that catch to see any
+
+0:19:11.1 --> 0:19:14.3
+of those transactions could be re-included in the mempool
+
+0:19:14.3 --> 0:19:16.7
+now and would make it more profitable.
+
+0:19:17.6 --> 0:19:20.5
+And again, it's a good idea.
+
+0:19:20.7 --> 0:19:22.3
+It's something worth experimenting with.
+
+0:19:22.4 --> 0:19:24.0
+See how it works out in practice.
+
+0:19:24.0 --> 0:19:25.3
+Because there's trade-offs there.
+
+0:19:25.5 --> 0:19:27.5
+You know, cache takes more space.
+
+0:19:27.9 --> 0:19:28.8
+It's more CPU.
+
+0:19:29.6 --> 0:19:31.5
+It could be a new DOS factor.
+
+0:19:32.3 --> 0:19:34.8
+On the other hand, it could also help mitigate this
+
+0:19:34.8 --> 0:19:37.8
+existing DOS factor of replacing cycling.
+
+0:19:38.2 --> 0:19:40.2
+So there's a lot of trade-offs there to be considered.
+
+0:19:40.5 --> 0:19:43.2
+And having your own node to explore with, it sounds like a
+
+0:19:43.2 --> 0:19:44.5
+great idea to make.
+
+0:19:45.5 --> 0:19:48.4
+Moving on to our monthly segment on selected questions and
+
+0:19:48.4 --> 0:19:51.4
+answers from the Bitcoin Stack Exchange.
+
+0:19:51.7 --> 0:19:56.1
+First one, what's the rationale for how load TX outset RPC
+
+0:19:56.1 --> 0:19:57.2
+is set up?
+
+0:19:57.2 --> 0:20:01.4
+The person asking this question wonders why for Assume UTXO
+
+0:20:01.4 --> 0:20:05.2
+, the block height and the UTXO hash are hard-coded into the
+
+0:20:05.2 --> 0:20:07.0
+Bitcoin Core software.
+
+0:20:07.5 --> 0:20:10.5
+So why not just make that stuff, you know, something you
+
+0:20:10.5 --> 0:20:13.0
+could pass in via an RPC or something.
+
+0:20:13.9 --> 0:20:18.7
+And Peter Willa explained that because of the transparency
+
+0:20:18.7 --> 0:20:23.0
+and the highly active Bitcoin Core code review culture and
+
+0:20:23.0 --> 0:20:25.4
+Bitcoin Core's reproducible builds,
+
+0:20:25.6 --> 0:20:31.2
+it allows for a more credible Assume UTXO, UTXO set.
+
+0:20:31.5 --> 0:20:35.0
+And that would be contrasted with, you could imagine that,
+
+0:20:35.0 --> 0:20:38.6
+you know, someone creates sort of a, maybe a fly-by-night
+
+0:20:38.6 --> 0:20:42.7
+website that does something like, you know, daily UTXO sets
+
+0:20:42.7 --> 0:20:44.5
+for faster sync.
+
+0:20:45.1 --> 0:20:48.6
+But that would be something that would potentially be more
+
+0:20:48.6 --> 0:20:51.4
+easily compromised by an attacker.
+
+0:20:52.4 --> 0:20:57.2
+So the problem there is when you get the UTXO set for Ass
+
+0:20:57.2 --> 0:21:01.1
+ume UTXO, you have no way of verifying this, correct?
+
+0:21:01.1 --> 0:21:02.0
+That's the whole point.
+
+0:21:02.3 --> 0:21:05.4
+You know, until you go with the Assume UTXO background
+
+0:21:05.4 --> 0:21:06.7
+validation sync.
+
+0:21:07.1 --> 0:21:09.1
+And up until that point, you're completely trusting it.
+
+0:21:09.5 --> 0:21:11.6
+And if somebody gives you a bad set, they can trick you
+
+0:21:11.6 --> 0:21:13.8
+into accepting Bitcoins that don't exist.
+
+0:21:14.0 --> 0:21:17.5
+They can add an entry to that database that says, Dave has
+
+0:21:17.5 --> 0:21:19.1
+a million Bitcoins.
+
+0:21:19.1 --> 0:21:22.0
+So I can send Mike a thousand Bitcoins and Mike can send me
+
+0:21:22.0 --> 0:21:23.9
+, you know, a million dollars.
+
+0:21:24.5 --> 0:21:28.8
+And now Mike has a thousand fake Bitcoins and I have his
+
+0:21:28.8 --> 0:21:29.6
+cash.
+
+0:21:30.7 --> 0:21:32.5
+And we just don't want that to happen.
+
+0:21:32.5 --> 0:21:37.4
+So by putting a hard coding that hash into Bitcoin Core, we
+
+0:21:37.4 --> 0:21:41.4
+ensure that you only get that UTXO set that has been
+
+0:21:41.4 --> 0:21:45.0
+reviewed through the Bitcoin Core process.
+
+0:21:45.8 --> 0:21:50.0
+And we're hoping that process will ensure that it is the
+
+0:21:50.0 --> 0:21:51.5
+actual UTXO set.
+
+0:21:52.6 --> 0:21:56.8
+And the idea there is you're already trusting the Bitcoin
+
+0:21:56.8 --> 0:22:00.9
+Core review process to give you code that won't steal your
+
+0:22:00.9 --> 0:22:02.0
+Bitcoins.
+
+0:22:02.5 --> 0:22:03.7
+You can also trust it.
+
+0:22:04.4 --> 0:22:05.9
+If you're going to trust it.
+
+0:22:06.2 --> 0:22:07.3
+You should also trust it.
+
+0:22:07.5 --> 0:22:10.8
+That is not giving you a UTXO set that will steal your Bit
+
+0:22:10.8 --> 0:22:11.6
+coins.
+
+0:22:12.2 --> 0:22:15.0
+And then the second question is along those lines.
+
+0:22:15.2 --> 0:22:19.1
+The person follows up to ask, why Assume UTXO?
+
+0:22:19.2 --> 0:22:22.4
+So why is the height currently 840,000?
+
+0:22:22.9 --> 0:22:27.1
+And why isn't it the same height as Assume Valid, for
+
+0:22:27.1 --> 0:22:27.9
+example?
+
+0:22:29.0 --> 0:22:31.7
+And Peter also answered this, pointing out that the
+
+0:22:31.7 --> 0:22:35.4
+original plan for Assume BTXO was to have a sort of pre
+
+0:22:35.4 --> 0:22:39.1
+defined schedule of block heights at which there would be a
+
+0:22:39.1 --> 0:22:42.3
+snapshot made and then distributed and actually distributed
+
+0:22:42.3 --> 0:22:44.5
+over the Bitcoin peer-to-peer network.
+
+0:22:44.5 --> 0:22:48.3
+So in that case, the snapshot height wouldn't be tied to
+
+0:22:48.3 --> 0:22:50.2
+Bitcoin Core releases.
+
+0:22:51.1 --> 0:22:54.0
+So that is how the process was set up, even though there
+
+0:22:54.0 --> 0:22:58.1
+hasn't to date been progress on such a predefined schedule
+
+0:22:58.1 --> 0:22:59.7
+and distribution.
+
+0:23:00.6 --> 0:23:03.9
+And then the last question that was part of this question
+
+0:23:03.9 --> 0:23:06.9
+was around self-signing UTXO sets.
+
+0:23:07.5 --> 0:23:10.6
+And Peter noted that, hey, if you're doing this just for
+
+0:23:10.6 --> 0:23:13.8
+yourself, the easiest way to do this is actually just back
+
+0:23:13.8 --> 0:23:15.7
+up the chain state directory.
+
+0:23:16.5 --> 0:23:20.7
+And that Assume UTXO's features are mostly tailored for a
+
+0:23:20.7 --> 0:23:25.5
+wider non-local distribution model of the UTXO set.
+
+0:23:25.8 --> 0:23:28.4
+So there's better options for you to, if you get a new
+
+0:23:28.4 --> 0:23:30.0
+machine, copy it over.
+
+0:23:30.2 --> 0:23:35.1
+But the point of Assume UTXO is distributing that set to a
+
+0:23:35.1 --> 0:23:37.1
+broader user base.
+
+0:23:37.7 --> 0:23:40.1
+So it maybe doesn't make sense to do that for yourself
+
+0:23:40.1 --> 0:23:40.7
+locally.
+
+0:23:41.2 --> 0:23:43.2
+Second question from the Bitcoin Stack Exchange.
+
+0:23:43.9 --> 0:23:46.8
+Are there classes of pinning attacks that RBF rule three
+
+0:23:46.8 --> 0:23:48.2
+makes impossible?
+
+0:23:48.9 --> 0:23:53.1
+Dave, part of this question involves BIP-125's description
+
+0:23:53.1 --> 0:23:57.0
+of rule three and rule four, which I think you have some
+
+0:23:57.0 --> 0:23:58.5
+familiarity with.
+
+0:23:58.8 --> 0:24:02.2
+I wrote it, but I mostly forgotten it at this point.
+
+0:24:02.6 --> 0:24:05.7
+I had to read documentation like everybody else.
+
+0:24:07.3 --> 0:24:10.4
+So it looks like we just have an answer here from Merch
+
+0:24:10.4 --> 0:24:14.7
+saying that that's not what rule three is for.
+
+0:24:15.7 --> 0:24:19.2
+So sorry I'm not more useful on this, but I did write it
+
+0:24:19.2 --> 0:24:21.3
+over 10 years ago.
+
+0:24:21.3 --> 0:24:26.2
+I think we covered something like this in a previous Stack
+
+0:24:26.2 --> 0:24:28.2
+Exchange exchange.
+
+0:24:29.3 --> 0:24:31.7
+And I think the conclusion, and I don't want to tell you
+
+0:24:31.7 --> 0:24:36.6
+what you did, but I think the conclusion was that BIP-125
+
+0:24:36.6 --> 0:24:39.8
+mirrored the checks in Bitcoin Core.
+
+0:24:40.1 --> 0:24:43.8
+And there were multiple checks, which then resulted in rule
+
+0:24:43.8 --> 0:24:47.4
+three and four being in there, even though they somewhat
+
+0:24:47.4 --> 0:24:49.1
+covered the same bases.
+
+0:24:49.5 --> 0:24:51.9
+And I think that that was something that Merch touched on
+
+0:24:51.9 --> 0:24:54.9
+in his answer before, I guess, when he really got to answer
+
+0:24:54.9 --> 0:24:58.4
+the question, which was rule three isn't about preventing
+
+0:24:58.4 --> 0:24:59.2
+pinning.
+
+0:24:59.3 --> 0:25:01.7
+It aims to prevent free relay.
+
+0:25:02.7 --> 0:25:03.9
+I mean, that's absolutely correct.
+
+0:25:04.0 --> 0:25:06.4
+When I wrote it, I didn't develop RBF.
+
+0:25:06.5 --> 0:25:09.0
+RBF was developed, but it was championed by Peter Todd in
+
+0:25:09.0 --> 0:25:11.4
+consultation with other Bitcoin developers.
+
+0:25:11.7 --> 0:25:12.8
+I just wrote the documentation.
+
+0:25:13.1 --> 0:25:16.4
+And I wrote the documentation by reading the code and just
+
+0:25:16.4 --> 0:25:19.3
+seeing the rules and writing them out in order.
+
+0:25:20.1 --> 0:25:24.3
+And the reason there's this overlap between the rules is
+
+0:25:24.3 --> 0:25:26.9
+one of the checks was easy to do.
+
+0:25:26.9 --> 0:25:27.9
+It's really cheap to do.
+
+0:25:28.1 --> 0:25:30.5
+So they did that one earlier, and then they did a more
+
+0:25:30.5 --> 0:25:32.2
+comprehensive check later on.
+
+0:25:32.6 --> 0:25:34.5
+But I wrote them out as separate rules just because that's
+
+0:25:34.5 --> 0:25:35.6
+what I saw in the code.
+
+0:25:35.7 --> 0:25:36.3
+Makes sense.
+
+0:25:37.8 --> 0:25:39.1
+Next question from the Stack Exchange.
+
+0:25:39.5 --> 0:25:41.4
+Unexpected lock time values.
+
+0:25:41.9 --> 0:25:45.0
+The person asking this question, Dominic, was running their
+
+0:25:45.0 --> 0:25:48.5
+own Bitcoin network for testing and noticed when generating
+
+0:25:48.5 --> 0:25:52.0
+a bunch of transactions that the lock times varied in a way
+
+0:25:52.0 --> 0:25:53.7
+that he couldn't determine.
+
+0:25:53.9 --> 0:25:55.8
+And so he asked about it on Stack Exchange.
+
+0:25:55.8 --> 0:26:00.3
+And user Paul Spenasa explained how Bitcoin Core sets
+
+0:26:00.3 --> 0:26:04.3
+specific lock times in certain scenarios.
+
+0:26:04.7 --> 0:26:06.8
+And we outline those in the newsletter.
+
+0:26:07.0 --> 0:26:10.4
+But they are setting the unlock time to the block height,
+
+0:26:10.4 --> 0:26:14.0
+which discourages miners from fee sniping or going back and
+
+0:26:14.0 --> 0:26:18.1
+remining previous blocks to capture large transaction fees.
+
+0:26:18.7 --> 0:26:19.5
+A second scenario.
+
+0:26:19.5 --> 0:26:22.1
+And this is a 10% of the time.
+
+0:26:22.5 --> 0:26:23.1
+Randomly.
+
+0:26:23.1 --> 0:26:27.5
+Bitcoin Core will pick a random number between 0 and 99.
+
+0:26:28.4 --> 0:26:31.2
+And that number will be subtracted from the block height.
+
+0:26:31.5 --> 0:26:33.8
+And that will be used for the unlock time to add some
+
+0:26:33.8 --> 0:26:34.9
+randomness there.
+
+0:26:35.9 --> 0:26:40.3
+And then the last scenario is if that local node is not on
+
+0:26:40.3 --> 0:26:45.0
+the current chain or not up to date, Bitcoin Core will see
+
+0:26:45.0 --> 0:26:49.4
+that and then set the unlock time to 0 to avoid generating
+
+0:26:49.4 --> 0:26:53.7
+a weird lock time that could leak some privacy in the form
+
+0:26:53.7 --> 0:26:55.5
+of fingerprinting.
+
+0:26:55.7 --> 0:26:59.0
+Seeing some weird value in there may be detrimental from a
+
+0:26:59.0 --> 0:27:01.2
+privacy perspective to that node.
+
+0:27:01.3 --> 0:27:03.1
+So those are the three scenarios.
+
+0:27:04.3 --> 0:27:06.7
+Yeah, I'll just add to the privacy side.
+
+0:27:06.8 --> 0:27:09.5
+So those last two I use is that your node doesn't know when
+
+0:27:09.5 --> 0:27:11.2
+it's at the tip of the chain.
+
+0:27:11.3 --> 0:27:14.7
+It has no way of knowing for absolute sure that it is at
+
+0:27:14.7 --> 0:27:16.3
+the tip of the chain.
+
+0:27:16.8 --> 0:27:20.0
+And so if it always used the block height of what it
+
+0:27:20.0 --> 0:27:23.2
+thought was the tip of the chain, somebody who was
+
+0:27:23.2 --> 0:27:26.9
+monitoring the network very carefully to see what block
+
+0:27:26.9 --> 0:27:30.4
+height all nodes would be on, it could tell that you
+
+0:27:30.4 --> 0:27:33.9
+created a transaction if it knew your node was a little bit
+
+0:27:33.9 --> 0:27:35.3
+behind the chain.
+
+0:27:35.4 --> 0:27:38.0
+And all nodes are behind the tip at some point when a new
+
+0:27:38.0 --> 0:27:40.1
+block is relaying across the network.
+
+0:27:40.2 --> 0:27:43.1
+And sometimes it can be two or three blocks behind when a
+
+0:27:43.1 --> 0:27:46.2
+bunch of blocks have been found in quick succession or when
+
+0:27:46.2 --> 0:27:49.3
+that node was briefly interrupted from processing for some
+
+0:27:49.3 --> 0:27:51.1
+reason or whatever happened.
+
+0:27:51.7 --> 0:27:54.3
+And so by 10% of the time randomly selecting a value, I
+
+0:27:54.3 --> 0:27:57.2
+think it's a value in the last 100 blocks.
+
+0:27:58.6 --> 0:28:00.8
+We just reduce that.
+
+0:28:01.0 --> 0:28:05.2
+It now becomes a credible reason that you have an old block
+
+0:28:05.2 --> 0:28:05.2
+.
+
+0:28:05.2 --> 0:28:08.1
+It's not because your node was behind, but because, you
+
+0:28:08.1 --> 0:28:10.5
+know, that node randomly selected a value.
+
+0:28:11.1 --> 0:28:14.4
+And then Bitcoin Core does have detection code to tell it
+
+0:28:14.4 --> 0:28:18.8
+that it's probably more than 100 blocks behind the tip.
+
+0:28:19.0 --> 0:28:22.1
+And in that case, that's when we use the zero.
+
+0:28:22.6 --> 0:28:24.9
+A lock time of zero is always correct.
+
+0:28:25.6 --> 0:28:27.8
+It means the transaction is always valid.
+
+0:28:29.1 --> 0:28:31.3
+So it can relay immediately.
+
+0:28:31.8 --> 0:28:33.8
+But yeah, that's just it for privacy.
+
+0:28:33.9 --> 0:28:36.8
+We don't want monitors to be able to figure out, use this
+
+0:28:36.8 --> 0:28:39.4
+information here to figure out which node created a
+
+0:28:39.4 --> 0:28:40.2
+transaction.
+
+0:28:40.8 --> 0:28:41.3
+Great points.
+
+0:28:41.4 --> 0:28:41.9
+Thanks, Dave.
+
+0:28:42.1 --> 0:28:45.6
+Why is it necessary to reveal a bit in a script path spend
+
+0:28:45.6 --> 0:28:49.5
+and check that it matches the parity of the Y coordinate of
+
+0:28:49.5 --> 0:28:49.9
+Q?
+
+0:28:50.7 --> 0:28:54.4
+This user is trying to understand why it's necessary to
+
+0:28:54.4 --> 0:28:58.0
+store the parity bit of the taproot tweak pub key in the
+
+0:28:58.0 --> 0:29:03.0
+witnesses control block and why it's necessary during batch
+
+0:29:03.0 --> 0:29:04.5
+verification.
+
+0:29:05.0 --> 0:29:08.2
+And I'm going to tag in Dave on this one.
+
+0:29:08.6 --> 0:29:09.1
+Okay.
+
+0:29:09.1 --> 0:29:09.2
+Okay.
+
+0:29:09.2 --> 0:29:09.2
+Okay.
+
+0:29:09.2 --> 0:29:13.3
+I believe I understand what's going on here, but I did want
+
+0:29:13.3 --> 0:29:16.1
+to qualify that this is not my specialty.
+
+0:29:16.1 --> 0:29:22.7
+However, as many frequent listeners will know, in taproot,
+
+0:29:22.7 --> 0:29:25.9
+we have X only public keys.
+
+0:29:25.9 --> 0:29:30.8
+So the point on the curve that identifies your public key,
+
+0:29:30.8 --> 0:29:35.2
+we have the full X coordinate and there's two valid Y
+
+0:29:35.2 --> 0:29:39.0
+coordinates, a positive value and negative value or a
+
+0:29:39.0 --> 0:29:41.0
+parity value and an unparity.
+
+0:29:41.1 --> 0:29:41.9
+I don't even call it.
+
+0:29:41.9 --> 0:29:46.1
+But, and we know what those two points are, but we don't
+
+0:29:46.1 --> 0:29:50.0
+know which one it is because we only have the X value.
+
+0:29:50.0 --> 0:29:53.6
+And this saves us basically a byte every time we use a
+
+0:29:53.6 --> 0:29:55.7
+public key in the protocol.
+
+0:29:57.6 --> 0:30:00.8
+And when we're validating a transaction, one easy way to do
+
+0:30:00.8 --> 0:30:04.7
+it is to just try to validate it on one of those Y
+
+0:30:04.7 --> 0:30:06.2
+coordinates.
+
+0:30:07.0 --> 0:30:09.3
+And 50% of the time that's going to succeed.
+
+0:30:09.9 --> 0:30:12.4
+For the other 50% of transactions, we just validate to the
+
+0:30:12.4 --> 0:30:13.6
+other and I don't succeed.
+
+0:30:13.6 --> 0:30:19.6
+So this very naive algorithm we have only adds 50% to the
+
+0:30:19.6 --> 0:30:22.1
+runtime to check one.
+
+0:30:22.4 --> 0:30:23.9
+And then if it fails, check the other.
+
+0:30:24.6 --> 0:30:27.5
+However, if we want to do batch validation, basically what
+
+0:30:27.5 --> 0:30:30.2
+we do is we add all the public keys together.
+
+0:30:30.6 --> 0:30:34.1
+We add all the nonce, public nonce values for the signature
+
+0:30:34.1 --> 0:30:35.6
+to the public keys.
+
+0:30:35.9 --> 0:30:39.2
+And then separately, we add all of the scalar values from
+
+0:30:39.2 --> 0:30:40.7
+the signature together.
+
+0:30:40.9 --> 0:30:43.2
+And we just check equality on those.
+
+0:30:43.2 --> 0:30:48.3
+If we do that and we guess wrong on the Y coordinate, the
+
+0:30:48.3 --> 0:30:50.7
+whole equation fails.
+
+0:30:51.4 --> 0:30:54.6
+And if you're doing batch validation, you're validating to
+
+0:30:54.6 --> 0:31:00.4
+a typical block 8,000 signatures at the same time.
+
+0:31:00.9 --> 0:31:06.4
+You know, that's a 2 to the 8,000 times 50%, whatever.
+
+0:31:06.9 --> 0:31:09.9
+It guarantees certainty that it's going to fail.
+
+0:31:10.2 --> 0:31:11.7
+And you don't know which one it failed on.
+
+0:31:12.0 --> 0:31:13.8
+So you can't just keep retrying it and expect it to
+
+0:31:13.8 --> 0:31:15.7
+complete in a reasonable amount of time.
+
+0:31:16.3 --> 0:31:21.4
+So we need to know what Y coordinate was used so that we
+
+0:31:21.4 --> 0:31:24.5
+can add the values together.
+
+0:31:24.7 --> 0:31:27.6
+We always add together the correct values, the intended
+
+0:31:27.6 --> 0:31:28.3
+values.
+
+0:31:28.9 --> 0:31:31.9
+And then if the equation returns equality, then we know all
+
+0:31:31.9 --> 0:31:35.1
+the signatures and block not all the public keys.
+
+0:31:35.8 --> 0:31:37.6
+And if it doesn't, the block is invalid.
+
+0:31:38.2 --> 0:31:41.0
+We don't have to go back and retry again.
+
+0:31:41.5 --> 0:31:43.7
+So I hope that makes sense.
+
+0:31:43.8 --> 0:31:46.7
+That's a little bit different than what the person asked.
+
+0:31:47.0 --> 0:31:49.4
+They do have an algorithm that works a little bit more
+
+0:31:49.4 --> 0:31:51.6
+efficiently than what I described.
+
+0:31:52.4 --> 0:31:56.7
+But it does not work for aggregation because it will fail
+
+0:31:56.7 --> 0:31:59.4
+the first time you guess wrong.
+
+0:31:59.7 --> 0:32:00.9
+That makes a lot of sense.
+
+0:32:01.0 --> 0:32:03.3
+And I'm glad that you're here to explain it.
+
+0:32:03.5 --> 0:32:08.3
+And maybe just to be clear, there is no batch validation or
+
+0:32:08.3 --> 0:32:11.1
+batch verification currently.
+
+0:32:11.3 --> 0:32:15.4
+But the protocol was arranged in a way such that that could
+
+0:32:15.4 --> 0:32:16.2
+be added.
+
+0:32:16.2 --> 0:32:18.6
+And there are people working on that for the future.
+
+0:32:19.8 --> 0:32:23.1
+Why does Bitcoin Core use checkpoints and not the assume
+
+0:32:23.1 --> 0:32:24.1
+valid block?
+
+0:32:24.3 --> 0:32:28.1
+Someone saw an answer from Peter Wola from 2017 when he
+
+0:32:28.1 --> 0:32:31.8
+noted that checkpoints are legacy and going to be removed.
+
+0:32:32.1 --> 0:32:34.3
+But they noted that it's eight years later and the check
+
+0:32:34.3 --> 0:32:35.5
+points are still here.
+
+0:32:36.2 --> 0:32:38.1
+And I think we covered this in a previous Stack Exchange
+
+0:32:38.1 --> 0:32:38.7
+segment.
+
+0:32:38.7 --> 0:32:42.0
+But the low difficulty header spam attack was something
+
+0:32:42.0 --> 0:32:45.1
+that was known to be somewhat protected by blockchain check
+
+0:32:45.1 --> 0:32:46.2
+points in the code.
+
+0:32:46.9 --> 0:32:49.8
+Although that protection was weakening over time.
+
+0:32:50.1 --> 0:32:52.2
+But we've also talked about the potential.
+
+0:32:52.4 --> 0:32:55.2
+And I think it was in that same discussion that there could
+
+0:32:55.2 --> 0:32:58.6
+be unknown attacks that checkpoints are protecting us from.
+
+0:32:59.8 --> 0:33:02.4
+And Peter outlined this history around checkpoints and
+
+0:33:02.4 --> 0:33:05.0
+header spam as well in his answer.
+
+0:33:05.0 --> 0:33:08.4
+And then he went on to outline a bit of his philosophy on
+
+0:33:08.4 --> 0:33:09.4
+checkpoints.
+
+0:33:09.7 --> 0:33:11.6
+And I'll quote a couple segments here.
+
+0:33:11.6 --> 0:33:12.4
+He said,
+
+0:33:12.4 --> 0:33:17.2
+If somehow a chain existed which actually forked off from
+
+0:33:17.2 --> 0:33:21.7
+right after Genesis block and was valid and had more work
+
+0:33:21.7 --> 0:33:24.8
+than the chain that we consider real today,
+
+0:33:25.2 --> 0:33:28.5
+the software should accept it as drastic as it is.
+
+0:33:29.0 --> 0:33:32.0
+Bitcoin's security model relies on proof of work, which
+
+0:33:32.0 --> 0:33:36.1
+means accepting the most work valid chain, even if it's
+
+0:33:36.1 --> 0:33:38.4
+perhaps not the chain we want.
+
+0:33:38.9 --> 0:33:39.4
+Unquote.
+
+0:33:39.8 --> 0:33:41.5
+And he also went on to say,
+
+0:33:42.1 --> 0:33:45.8
+If deep reorgs happen, some of the very core assumption
+
+0:33:45.8 --> 0:33:49.3
+underlying proof of work are broken and we should consider
+
+0:33:49.3 --> 0:33:50.2
+fixing it.
+
+0:33:50.7 --> 0:33:52.7
+Checkpoints are not a fix for this.
+
+0:33:52.9 --> 0:33:53.3
+Unquote.
+
+0:33:53.6 --> 0:33:56.3
+And I think he's saying that because I think he's seeing a
+
+0:33:56.3 --> 0:33:59.2
+lot of people reference that checkpoints are enhanced
+
+0:33:59.2 --> 0:34:00.0
+security.
+
+0:34:00.3 --> 0:34:04.5
+And I think he's just clarifying that it's, you know,
+
+0:34:04.5 --> 0:34:06.3
+security against what?
+
+0:34:06.3 --> 0:34:10.7
+We should make sure that the underlying assumptions and
+
+0:34:10.7 --> 0:34:14.7
+proof of work are solid and we should fix that before
+
+0:34:14.7 --> 0:34:17.0
+relying on checkpoints.
+
+0:34:17.5 --> 0:34:19.1
+Dave, do you have thoughts on checkpoints?
+
+0:34:20.3 --> 0:34:22.7
+I think it absolutely makes sense to keep the checkpoints
+
+0:34:22.7 --> 0:34:26.1
+that are already there, which is all that's being proposed
+
+0:34:26.1 --> 0:34:28.2
+or all that we have been doing.
+
+0:34:28.4 --> 0:34:32.2
+We have to update the checkpoints in eight years, nine
+
+0:34:32.2 --> 0:34:33.0
+years.
+
+0:34:33.5 --> 0:34:35.0
+A long time.
+
+0:34:35.0 --> 0:34:35.0
+A long time.
+
+0:34:36.8 --> 0:34:40.4
+Because, like Peter says, we need to depend on proof of
+
+0:34:40.4 --> 0:34:41.2
+work.
+
+0:34:41.6 --> 0:34:44.4
+Either the system works or it doesn't.
+
+0:34:45.2 --> 0:34:50.1
+And if you were to rely on checkpoints going forward, you
+
+0:34:50.1 --> 0:34:55.2
+are relying on Bitcoin or maintainers to decide which chain
+
+0:34:55.2 --> 0:34:57.0
+is a proper chain.
+
+0:34:57.6 --> 0:34:59.5
+And they don't want to be that authority.
+
+0:34:59.9 --> 0:35:01.7
+And we don't want them to be that authority.
+
+0:35:02.3 --> 0:35:04.5
+So we rely on proof of work.
+
+0:35:04.9 --> 0:35:06.7
+And I think it works.
+
+0:35:06.9 --> 0:35:08.0
+I'm pretty happy with it.
+
+0:35:08.2 --> 0:35:10.5
+So let's keep going, I think.
+
+0:35:11.0 --> 0:35:15.2
+So would you take that even further then and remove the
+
+0:35:15.2 --> 0:35:16.5
+checkpoints?
+
+0:35:17.1 --> 0:35:23.0
+I, like you said earlier, they may be providing some
+
+0:35:23.0 --> 0:35:27.8
+protection at this point against something we don't know.
+
+0:35:27.8 --> 0:35:32.0
+So what the checkpoints do at this point is require a
+
+0:35:32.0 --> 0:35:36.1
+certain minimum amount of personal work in order.
+
+0:35:37.2 --> 0:35:38.6
+You have to do the same amount of proof of work.
+
+0:35:38.7 --> 0:35:40.8
+It's at the highest checkpoint, which I think is at block
+
+0:35:40.8 --> 0:35:41.9
+300,000.
+
+0:35:42.9 --> 0:35:43.9
+It's like, squeeze, squeeze, squeeze, squeeze, squeeze,
+
+0:35:43.9 --> 0:35:45.3
+squeeze, or something like that.
+
+0:35:46.6 --> 0:35:48.4
+You need to do all the proof of work that was done in the
+
+0:35:48.4 --> 0:35:53.7
+chain up into block 300,000 in order to make any sort of
+
+0:35:53.7 --> 0:35:56.7
+attack against Bitcoin core.
+
+0:35:58.7 --> 0:36:06.8
+And so if somebody discovers an attack, they have a little
+
+0:36:06.8 --> 0:36:15.1
+bit more incentive to tell Bitcoin core developers than to
+
+0:36:15.1 --> 0:36:16.9
+exploit it.
+
+0:36:16.9 --> 0:36:20.2
+Because to exploit it, they would need to buy a few hundred
+
+0:36:20.2 --> 0:36:23.4
+thousand dollars, probably, of mining hardware.
+
+0:36:23.9 --> 0:36:26.6
+In order to get up to 300,000, to do an approval work in a
+
+0:36:26.6 --> 0:36:27.8
+reasonable amount.
+
+0:36:28.0 --> 0:36:30.8
+In any way.
+
+0:36:32.1 --> 0:36:34.4
+So, yes, I would keep them.
+
+0:36:35.1 --> 0:36:39.7
+So there is a open poll request as of January this year.
+
+0:36:39.7 --> 0:36:46.2
+Bitcoin core 31,649 titled consensus colon remove check
+
+0:36:46.2 --> 0:36:47.2
+points.
+
+0:36:47.4 --> 0:36:48.5
+Take two.
+
+0:36:49.1 --> 0:36:50.8
+So Dave is a knack.
+
+0:36:51.4 --> 0:36:54.7
+But if you're curious about the discussion going on there,
+
+0:36:54.7 --> 0:36:56.9
+check out 31,649.
+
+0:36:57.7 --> 0:37:01.0
+How does Bitcoin core handle long reorgs?
+
+0:37:01.2 --> 0:37:04.2
+We have a lot of checkpoint reorg discussion going on today
+
+0:37:04.2 --> 0:37:04.4
+.
+
+0:37:05.3 --> 0:37:08.5
+Peter also answered, and this was a actually four-year-old
+
+0:37:08.5 --> 0:37:12.6
+stack exchange question about how Bitcoin core handles long
+
+0:37:12.6 --> 0:37:14.9
+blockchain reorganizations.
+
+0:37:15.6 --> 0:37:18.9
+He explains that for every block that is part of the active
+
+0:37:18.9 --> 0:37:23.2
+main chain in Bitcoin core, there is undue data that is
+
+0:37:23.2 --> 0:37:24.5
+maintained.
+
+0:37:24.5 --> 0:37:27.8
+Which contains all of the UTXOs that are spent by that
+
+0:37:27.8 --> 0:37:28.3
+block.
+
+0:37:29.0 --> 0:37:32.8
+And that undue data is used during a reorg.
+
+0:37:33.5 --> 0:37:36.5
+He also goes on to explain that any reorg down to the last
+
+0:37:36.5 --> 0:37:40.7
+checkpoint, which we mentioned earlier, should be handled
+
+0:37:40.7 --> 0:37:41.6
+correctly.
+
+0:37:42.1 --> 0:37:45.0
+Although deeper reorgs may result in different behaviors
+
+0:37:45.0 --> 0:37:48.2
+since Bitcoin core won't re-add transactions back to the
+
+0:37:48.2 --> 0:37:51.5
+mempool since that would be an unbounded operation.
+
+0:37:51.5 --> 0:37:55.8
+And I think Sipa mentioned something like 10 blocks worth
+
+0:37:55.8 --> 0:37:58.8
+would be the trigger for not doing that.
+
+0:37:59.0 --> 0:38:01.8
+What is the definition of discard fee rate?
+
+0:38:02.1 --> 0:38:04.7
+The person asking this question, I think, saw some
+
+0:38:04.7 --> 0:38:08.0
+references to discard fee rate in some of the Bitcoin core
+
+0:38:08.0 --> 0:38:08.9
+code base.
+
+0:38:09.9 --> 0:38:13.3
+Merch answered the question, defining discard fee rate as
+
+0:38:13.3 --> 0:38:16.6
+the maximum fee rate for discarding change.
+
+0:38:17.4 --> 0:38:20.7
+And then he went on to point to the code in Bitcoin core
+
+0:38:20.7 --> 0:38:24.9
+for calculating discard fee rate, summarizing it as the
+
+0:38:24.9 --> 0:38:27.7
+thousand block target fee rate.
+
+0:38:27.9 --> 0:38:32.3
+And then that value is cropped to 3 to 10 Satoshis per V
+
+0:38:32.3 --> 0:38:36.2
+byte if it falls outside of the 3 to 10 range.
+
+0:38:36.6 --> 0:38:37.7
+Dave, do you want to elaborate there?
+
+0:38:38.4 --> 0:38:41.4
+I feel like that doesn't necessarily...
+
+0:38:41.4 --> 0:38:44.0
+I feel like the question is answered, but the question
+
+0:38:44.0 --> 0:38:44.7
+remains.
+
+0:38:45.2 --> 0:38:47.2
+It does sound a little bit scary, like we're throwing away
+
+0:38:47.2 --> 0:38:47.8
+money here.
+
+0:38:48.0 --> 0:38:51.3
+But the idea there is when you're creating a transaction,
+
+0:38:51.3 --> 0:38:53.9
+you might be able to create a transaction.
+
+0:38:54.2 --> 0:38:55.6
+You usually create a change output.
+
+0:38:55.9 --> 0:38:57.0
+So if I want to pay...
+
+0:38:57.0 --> 0:39:00.2
+If I have a Bitcoin and I want to pay Mike half a Bitcoin,
+
+0:39:00.2 --> 0:39:03.3
+I also send half a Bitcoin back to myself as change.
+
+0:39:05.1 --> 0:39:10.4
+If what I'm sending to Mike is, say, 0.999 Bitcoin, am I
+
+0:39:10.4 --> 0:39:15.9
+really going to send 0.001 Bitcoin back to myself as change
+
+0:39:15.9 --> 0:39:16.4
+?
+
+0:39:16.5 --> 0:39:18.5
+That's actually a lot of money, but I don't know.
+
+0:39:18.5 --> 0:39:22.2
+Well, but at some point, the amount of money is so small
+
+0:39:22.2 --> 0:39:25.9
+that I probably don't want to create the change output.
+
+0:39:26.0 --> 0:39:29.5
+It will cost me more money to create the change output.
+
+0:39:29.7 --> 0:39:35.1
+And also, by not creating a change output, I can confuse
+
+0:39:35.1 --> 0:39:40.6
+chain analysis-based heuristics that try to guess who's
+
+0:39:40.6 --> 0:39:42.7
+sending money to who.
+
+0:39:43.4 --> 0:39:47.3
+So when there's a small amount of money, we discard it.
+
+0:39:47.4 --> 0:39:51.2
+We pay it to fees instead of paying it off to ourselves as
+
+0:39:51.2 --> 0:39:52.1
+change.
+
+0:39:53.1 --> 0:39:56.5
+And that's the discord rate we're talking about here.
+
+0:39:56.6 --> 0:40:00.8
+What is the amount of money that we are willing to give up
+
+0:40:00.8 --> 0:40:05.2
+to actually possibly save money and also improve our
+
+0:40:05.2 --> 0:40:06.4
+privacy?
+
+0:40:07.6 --> 0:40:10.9
+And to be clear, this is a different value than what the
+
+0:40:10.9 --> 0:40:15.2
+dust or uneconomical output limit may be, right?
+
+0:40:15.9 --> 0:40:16.2
+Correct.
+
+0:40:16.2 --> 0:40:17.5
+This has nothing to do with relay.
+
+0:40:17.7 --> 0:40:20.3
+This has everything to do with Bitcoin's internal wallet.
+
+0:40:20.3 --> 0:40:22.4
+So this is not a node policy.
+
+0:40:23.0 --> 0:40:25.1
+This has no effect on anybody else in the network.
+
+0:40:25.1 --> 0:40:29.4
+This is your wallet, your Bitcoin wallet, deciding how it
+
+0:40:29.4 --> 0:40:33.2
+is going to potentially save you money and enhance your
+
+0:40:33.2 --> 0:40:34.2
+privacy.
+
+0:40:34.7 --> 0:40:37.1
+Last question from the Bitcoin Stack Exchange.
+
+0:40:37.3 --> 0:40:39.0
+Policy to Miniscript Compiler.
+
+0:40:39.8 --> 0:40:42.7
+The person asking this question asked if policy is still a
+
+0:40:42.7 --> 0:40:46.1
+thing, if it's still being used, and if there are any
+
+0:40:46.1 --> 0:40:48.6
+implementations of policy compilers.
+
+0:40:48.8 --> 0:40:53.0
+To which Bruno points out that the Liana wallet actually
+
+0:40:53.0 --> 0:40:56.8
+uses the policy language and that both SIPA and the Rust
+
+0:40:56.8 --> 0:41:00.0
+Bitcoin project have policy compilers.
+
+0:41:01.0 --> 0:41:02.7
+What are we compiling policy to?
+
+0:41:03.1 --> 0:41:06.7
+We compile policy to Miniscript and Miniscript compiles to
+
+0:41:06.7 --> 0:41:08.4
+actual Bitcoin script.
+
+0:41:09.4 --> 0:41:11.9
+And I mean, I'm going to say here, I use policy stuff
+
+0:41:11.9 --> 0:41:13.6
+several times a year.
+
+0:41:15.0 --> 0:41:20.8
+Particularly, I can't remember what it is, but Miniscript
+
+0:41:20.8 --> 0:41:25.2
+is a Miniscript inspired policy language.
+
+0:41:25.6 --> 0:41:28.9
+And if I want to crack the Bitcoin script really quickly, I
+
+0:41:28.9 --> 0:41:32.2
+just go in there and type in my policy that I want.
+
+0:41:32.3 --> 0:41:35.4
+And it gives me a nice Miniscript and a nice actual script
+
+0:41:35.4 --> 0:41:38.2
+that I can look at it and I can say, you know, look how
+
+0:41:38.2 --> 0:41:39.0
+smart I am.
+
+0:41:40.4 --> 0:41:44.1
+I just described this in a very natural way, what I want my
+
+0:41:44.1 --> 0:41:45.5
+script to do.
+
+0:41:45.5 --> 0:41:50.3
+And now I have this very low level assembly style language
+
+0:41:50.3 --> 0:41:53.4
+that will actually do it on Bitcoin.
+
+0:41:54.7 --> 0:41:58.1
+So, I mean, this is when we first started to cover Minis
+
+0:41:58.1 --> 0:42:03.4
+cript, I thought policy language was the real innovation.
+
+0:42:04.2 --> 0:42:05.3
+That's not correct.
+
+0:42:05.4 --> 0:42:08.2
+The real innovation is Miniscript itself.
+
+0:42:09.0 --> 0:42:14.0
+And it's easy enough being analyzed and dealt with by
+
+0:42:14.0 --> 0:42:16.5
+various programs.
+
+0:42:16.8 --> 0:42:19.4
+But that policy, which is just a really, really powerful
+
+0:42:19.4 --> 0:42:24.6
+tool, if you're someone who develops new contracts and new
+
+0:42:24.6 --> 0:42:26.2
+ways to secure your Bitcoin.
+
+0:42:27.3 --> 0:42:31.5
+For example, in Liana, I'm sure they're using it for
+
+0:42:31.5 --> 0:42:36.1
+scaling up how many keys are used for securing their balls.
+
+0:42:37.5 --> 0:42:37.9
+Am I right?
+
+0:42:38.0 --> 0:42:41.5
+I believe that somewhere in the block stream GitHub
+
+0:42:41.5 --> 0:42:46.0
+somewhere there's a repository for collections of policies.
+
+0:42:46.4 --> 0:42:47.1
+I may be right.
+
+0:42:47.3 --> 0:42:48.2
+I may be wrong on that.
+
+0:42:48.3 --> 0:42:50.7
+Maybe it's collections of Miniscript scripts.
+
+0:42:51.0 --> 0:42:51.7
+Do you recall?
+
+0:42:51.9 --> 0:42:52.5
+I do not.
+
+0:42:52.7 --> 0:42:54.8
+I think maybe I saw something like that, but I don't
+
+0:42:54.8 --> 0:42:56.0
+remember where I saw it.
+
+0:42:56.0 --> 0:42:56.4
+Okay.
+
+0:42:56.9 --> 0:42:58.2
+Exercise for the reader.
+
+0:42:58.6 --> 0:43:00.0
+Releases and release candidates.
+
+0:43:00.7 --> 0:43:05.5
+We have Core Lightning 25.02 Release Candidate 3, which is
+
+0:43:05.5 --> 0:43:08.8
+the third release candidate in the last week or so.
+
+0:43:09.1 --> 0:43:11.3
+And I believe the first one that we've discussed in the
+
+0:43:11.3 --> 0:43:12.1
+newsletter.
+
+0:43:12.7 --> 0:43:16.3
+It contains some changes to channel backups, Bolt 12 spl
+
+0:43:16.3 --> 0:43:18.3
+icing, and other changes.
+
+0:43:18.9 --> 0:43:22.6
+We can consider having on a CLN dev at some point when this
+
+0:43:22.6 --> 0:43:24.5
+is actually released.
+
+0:43:24.5 --> 0:43:27.4
+But in the meantime, if you're using Core Lightning, please
+
+0:43:27.4 --> 0:43:30.0
+check out this release candidate and test it, provide
+
+0:43:30.0 --> 0:43:30.7
+feedback.
+
+0:43:32.3 --> 0:43:34.2
+Notable code and documentation changes.
+
+0:43:34.3 --> 0:43:39.4
+Core Lightning 8116 titled, Fix Test Flake.
+
+0:43:40.1 --> 0:43:41.7
+Improve close handling.
+
+0:43:41.7 --> 0:43:45.5
+The PR author noted that his machine started failing pretty
+
+0:43:45.5 --> 0:43:48.0
+regularly on a number of the tests.
+
+0:43:48.0 --> 0:43:51.3
+So this PR fixes that, dot, dot, dot.
+
+0:43:51.6 --> 0:43:55.2
+We have a different sort of explanation in the write-up.
+
+0:43:55.6 --> 0:43:56.9
+Dave, what did you see?
+
+0:43:57.9 --> 0:44:01.7
+So it looks like, you know, if you get disconnected from
+
+0:44:01.7 --> 0:44:06.1
+your peer while using Core Lightning and trying, you start
+
+0:44:06.1 --> 0:44:11.6
+closing the transaction and it gets finalized, the mutual
+
+0:44:11.6 --> 0:44:12.6
+close.
+
+0:44:13.7 --> 0:44:18.2
+But you disconnect it before your node has fully, has seen
+
+0:44:18.2 --> 0:44:22.7
+the broadcast of that transaction, has recorded it in its
+
+0:44:22.7 --> 0:44:26.4
+database as we're probably done with this.
+
+0:44:27.2 --> 0:44:30.4
+When it reconnects to the other node afterwards, the
+
+0:44:30.4 --> 0:44:32.6
+connection was dropped.
+
+0:44:33.1 --> 0:44:34.4
+Whenever it connects to that node, that node is going to
+
+0:44:34.4 --> 0:44:36.2
+say, hey, what channel are you talking about?
+
+0:44:36.3 --> 0:44:37.3
+I don't have that channel anymore.
+
+0:44:37.4 --> 0:44:38.2
+It's been closed.
+
+0:44:38.6 --> 0:44:39.5
+Well, it doesn't say it's been closed.
+
+0:44:39.6 --> 0:44:41.8
+It just says, I don't know what you're talking about.
+
+0:44:43.1 --> 0:44:45.6
+And your node is like, well, hey, I had a channel with you.
+
+0:44:45.7 --> 0:44:47.5
+So your node is like, well, that guy says that channel
+
+0:44:47.5 --> 0:44:48.5
+doesn't exist anymore.
+
+0:44:48.8 --> 0:44:50.7
+I'm going to do a unilateral close.
+
+0:44:52.2 --> 0:44:54.6
+And these are both spending the same funding transaction
+
+0:44:54.6 --> 0:44:58.0
+and they're racing each other in the mempool, which is
+
+0:44:58.0 --> 0:44:59.9
+going to get confirmed.
+
+0:45:00.0 --> 0:45:01.4
+Is it going to be the mutual close?
+
+0:45:02.1 --> 0:45:03.7
+That's a smaller transaction.
+
+0:45:03.9 --> 0:45:04.8
+It saves you on fees.
+
+0:45:04.9 --> 0:45:06.0
+It has a final channel state.
+
+0:45:06.3 --> 0:45:09.2
+Or is it going to be the unilateral close, which is a much
+
+0:45:09.2 --> 0:45:12.2
+larger transaction and it's designed with much higher fee
+
+0:45:12.2 --> 0:45:15.6
+rates because it's assuming that the counterparty might be
+
+0:45:15.6 --> 0:45:16.5
+malicious.
+
+0:45:17.7 --> 0:45:19.3
+You don't want to have that race.
+
+0:45:19.9 --> 0:45:22.1
+You want to go for the mutual close.
+
+0:45:22.5 --> 0:45:25.4
+And your node may already have all the information it needs
+
+0:45:25.4 --> 0:45:27.6
+for that mutual close to be fine.
+
+0:45:27.6 --> 0:45:30.0
+It just has to look at the mempool and say, go find that
+
+0:45:30.0 --> 0:45:31.2
+funding transaction.
+
+0:45:31.8 --> 0:45:36.0
+And if you see it being spent in a mutual close, well, then
+
+0:45:36.0 --> 0:45:38.2
+, hey, it's a mutual close.
+
+0:45:38.3 --> 0:45:41.4
+I was happy enough that I signed it in the past.
+
+0:45:42.0 --> 0:45:45.7
+So that's what this pool request is doing is saying that if
+
+0:45:45.7 --> 0:45:49.2
+we connect to a peer, that peer says, I don't know about
+
+0:45:49.2 --> 0:45:50.4
+that channel.
+
+0:45:50.7 --> 0:45:51.7
+I don't know what you're talking about.
+
+0:45:52.2 --> 0:45:53.1
+Just go chat.
+
+0:45:53.5 --> 0:45:56.1
+See if it's been mutually closed and you've forgotten about
+
+0:45:56.1 --> 0:45:56.4
+it.
+
+0:45:57.0 --> 0:45:59.6
+And if that mutual close is in the mempool, if it stays in
+
+0:45:59.6 --> 0:46:02.2
+the mempool, and if it gets into a block, be happy.
+
+0:46:02.6 --> 0:46:03.9
+Don't send the unilateral close.
+
+0:46:04.2 --> 0:46:05.9
+That's going to cost us more money long term.
+
+0:46:06.5 --> 0:46:10.0
+Core Lightning 8095 fixes an issue that causes Core
+
+0:46:10.0 --> 0:46:14.3
+Lightning to crash when setting a configuration variable.
+
+0:46:14.7 --> 0:46:19.4
+There was an issue that was tied to this pull request.
+
+0:46:19.6 --> 0:46:22.8
+And the issue was explained as, quote, on my system, the
+
+0:46:22.8 --> 0:46:25.7
+user that runs Lightning D does not have permission to
+
+0:46:25.7 --> 0:46:28.8
+write to the directory containing the config file.
+
+0:46:28.8 --> 0:46:33.7
+I tried to use the setconfig RPC to change a dynamic config
+
+0:46:33.7 --> 0:46:34.7
+setting.
+
+0:46:35.5 --> 0:46:38.5
+And Core Lightning straight up crashed, unquote.
+
+0:46:38.7 --> 0:46:40.1
+So that's not great.
+
+0:46:40.7 --> 0:46:44.8
+So the change in this PR adds a transient flag to the set
+
+0:46:44.8 --> 0:46:50.2
+config RPC to set variables that are applied temporarily and
+
+0:46:50.2 --> 0:46:53.3
+do not actually modify that configuration file.
+
+0:46:53.5 --> 0:46:55.9
+So therefore, it won't crash your Core Lightning node.
+
+0:46:56.2 --> 0:46:59.1
+That also means that any of those transient changes would
+
+0:46:59.1 --> 0:47:01.4
+be reverted if you restarted your node.
+
+0:47:01.9 --> 0:47:04.2
+We saw, it's not linked here, but we saw a change to
+
+0:47:04.2 --> 0:47:07.6
+Bitcoin Core several years ago that did something similar.
+
+0:47:07.7 --> 0:47:09.4
+They never had to crash Bitcoin Core.
+
+0:47:09.8 --> 0:47:14.1
+But it's a very common thing we see is that people want to
+
+0:47:14.1 --> 0:47:18.3
+apply a configuration change or just one run.
+
+0:47:18.9 --> 0:47:20.8
+And they can do the configuration flags.
+
+0:47:21.3 --> 0:47:25.1
+But in Bitcoin Core's case, people were setting stuff with
+
+0:47:25.1 --> 0:47:28.8
+the GUI that was having, you know, the choice.
+
+0:47:29.0 --> 0:47:31.1
+Do you want to write this to the configuration file?
+
+0:47:31.6 --> 0:47:35.1
+Do we really want the configuration file that will manually
+
+0:47:35.1 --> 0:47:38.2
+edit it to be automatically edited from the GUI?
+
+0:47:38.8 --> 0:47:41.5
+And Core Lightning has kind of faced the same problem in
+
+0:47:41.5 --> 0:47:42.3
+the past.
+
+0:47:42.6 --> 0:47:44.7
+So they have the second thing command.
+
+0:47:45.1 --> 0:47:47.5
+And now they have this transient flag for setting stuff,
+
+0:47:47.5 --> 0:47:50.6
+you know, just for their current session, which is, like I
+
+0:47:50.6 --> 0:47:52.9
+said, something people often want to do.
+
+0:47:53.9 --> 0:47:57.7
+Core Lightning 7772, which is a PR that extends Core
+
+0:47:57.7 --> 0:48:01.5
+Lightning's peer storage functionality, which already
+
+0:48:01.5 --> 0:48:05.4
+contained a static channel backup used for node recovery.
+
+0:48:05.4 --> 0:48:09.6
+In this PR, that functionality is extended to allow core
+
+0:48:09.6 --> 0:48:13.2
+Lightning nodes to create penalty transactions when the
+
+0:48:13.2 --> 0:48:17.3
+peer publishes an old revoked state using the emergency.re
+
+0:48:17.3 --> 0:48:18.5
+cover file.
+
+0:48:18.5 --> 0:48:22.1
+And the PR achieves this by adding a hook to the chan
+
+0:48:22.1 --> 0:48:26.7
+backup plugin that will update that emergency.recover file
+
+0:48:26.7 --> 0:48:30.4
+whenever a new revocation secret is received.
+
+0:48:31.1 --> 0:48:36.8
+Core Lightning 8094 adds an XPAY slow mode configuration.
+
+0:48:37.2 --> 0:48:41.4
+This change resolves an issue that outlined inconsistency
+
+0:48:41.4 --> 0:48:46.2
+around handling pending HTLCs between other Core Lightning
+
+0:48:46.2 --> 0:48:47.3
+commands.
+
+0:48:47.3 --> 0:48:51.5
+The issue that motivated this noted, quote, XPAY has cases
+
+0:48:51.5 --> 0:48:56.6
+in which it exits despite it still having pending HTLCs.
+
+0:48:56.6 --> 0:49:00.0
+That's different to pretty much all other commands to pay
+
+0:49:00.0 --> 0:49:03.2
+invoices and makes a reliable implementation to not
+
+0:49:03.2 --> 0:49:06.7
+accidentally overpay by starting another attempt with a
+
+0:49:06.7 --> 0:49:10.6
+different command or node incredibly difficult, unquote.
+
+0:49:10.9 --> 0:49:14.3
+So this new configuration option will make XPAY wait for
+
+0:49:14.3 --> 0:49:17.8
+all parts to either fail or succeed before returning.
+
+0:49:18.3 --> 0:49:22.5
+We should note that this, the default of this value is
+
+0:49:22.5 --> 0:49:22.8
+false.
+
+0:49:23.3 --> 0:49:27.5
+And the docs note, quote, usually this is unnecessary as XP
+
+0:49:27.5 --> 0:49:31.5
+AY will return on the first success or failure, unquote.
+
+0:49:32.3 --> 0:49:36.4
+My understanding for the motivation for this, to talk about
+
+0:49:36.4 --> 0:49:39.9
+the issue there is for any sort of payment, particularly
+
+0:49:39.9 --> 0:49:41.6
+multi-pack payment.
+
+0:49:41.6 --> 0:49:44.8
+We're sending multiple payment parts that all have the same
+
+0:49:44.8 --> 0:49:45.8
+hash free image.
+
+0:49:45.8 --> 0:49:51.1
+And if you only have a single Lightning node, when you pay
+
+0:49:51.1 --> 0:49:56.4
+your thing, XPAY will work just fine and it's completely
+
+0:49:56.4 --> 0:49:57.2
+safe.
+
+0:49:57.2 --> 0:50:00.5
+And if the case that's being addressed here is what if you
+
+0:50:00.5 --> 0:50:02.7
+have multiple Lightning nodes?
+
+0:50:04.2 --> 0:50:09.3
+And I try to pay Mike using my first node and some of the
+
+0:50:09.3 --> 0:50:14.7
+multi-pack payments get stuck and XPAY returns, even though
+
+0:50:14.7 --> 0:50:16.3
+the payment wasn't a success.
+
+0:50:17.0 --> 0:50:19.0
+But I don't realize that it wasn't a success.
+
+0:50:19.1 --> 0:50:20.8
+I don't realize that it's still stuck.
+
+0:50:22.2 --> 0:50:23.7
+And then I go to my other node and I say, well, I mean, the
+
+0:50:23.7 --> 0:50:26.6
+first one didn't work, but I need to pay Mike right now.
+
+0:50:26.6 --> 0:50:27.7
+So I'm going to go to my other node.
+
+0:50:27.8 --> 0:50:29.2
+I'm going to try to pay him for that.
+
+0:50:29.8 --> 0:50:33.6
+And I pay him, I pay the same invoice, I use the same hash
+
+0:50:33.6 --> 0:50:35.1
+and same pre-image.
+
+0:50:35.8 --> 0:50:38.3
+And that payment goes through and Mike settles it and
+
+0:50:38.3 --> 0:50:40.0
+releases the pre-image.
+
+0:50:41.1 --> 0:50:43.8
+And some of those nodes that have the stuck payments see
+
+0:50:43.8 --> 0:50:45.2
+that pre-image.
+
+0:50:45.3 --> 0:50:48.6
+Well, they're able to settle the payments from the original
+
+0:50:48.6 --> 0:50:49.0
+node.
+
+0:50:49.5 --> 0:50:50.8
+And so I'm now overpaid.
+
+0:50:50.9 --> 0:50:52.6
+I've paid using both nodes.
+
+0:50:53.3 --> 0:50:54.9
+And Mike doesn't actually get that money.
+
+0:50:55.6 --> 0:50:58.5
+So not only have I overpaid, but I haven't even overpaid
+
+0:50:58.5 --> 0:51:01.1
+the person I wanted to pay in the first place.
+
+0:51:01.8 --> 0:51:03.9
+This is a pretty rare situation that people are going to
+
+0:51:03.9 --> 0:51:06.8
+have two nodes and they're going to switch between them in
+
+0:51:06.8 --> 0:51:08.8
+the case of a payment failure on one.
+
+0:51:09.1 --> 0:51:12.2
+But it is a situation that they want to address in Core
+
+0:51:12.2 --> 0:51:13.1
+Lightning.
+
+0:51:14.5 --> 0:51:19.3
+This X-Pay slow mode, like Mike says, it just won't return
+
+0:51:19.3 --> 0:51:23.5
+until the payment has actually been a success.
+
+0:51:23.9 --> 0:51:27.2
+As in all the parts have gone through and the recipient has
+
+0:51:27.2 --> 0:51:30.6
+revealed the pre-image or it's been a failure.
+
+0:51:30.9 --> 0:51:33.3
+All parts have been failed back to the sending node.
+
+0:51:33.5 --> 0:51:36.4
+At which point it's safe to go and try to send it again
+
+0:51:36.4 --> 0:51:38.0
+from a different node.
+
+0:51:38.5 --> 0:51:42.2
+Eclare 2993 is a PR titled, Allow Recipient to Pay for
+
+0:51:42.2 --> 0:51:43.7
+Blinded Route Fees.
+
+0:51:44.1 --> 0:51:48.3
+Before this PR, the sender paid all the fees along a blind
+
+0:51:48.3 --> 0:51:49.2
+ed path.
+
+0:51:49.7 --> 0:51:53.9
+This allowed the sender to potentially use that information
+
+0:51:53.9 --> 0:51:57.3
+to infer the path and even unblind the path with that
+
+0:51:57.3 --> 0:51:59.1
+additional information.
+
+0:51:59.6 --> 0:52:04.1
+So after this change, the sender pays the fee for the non-
+
+0:52:04.1 --> 0:52:08.7
+blinded part of the path and the receiver pays for the blind
+
+0:52:08.7 --> 0:52:11.7
+ed part of the path related fees.
+
+0:52:12.3 --> 0:52:16.5
+So not only is that more private because you're giving less
+
+0:52:16.5 --> 0:52:21.2
+information to the sender, but also more fair as the PR
+
+0:52:21.2 --> 0:52:22.6
+notes saying.
+
+0:52:23.2 --> 0:52:26.0
+The sender chooses the non-blinded part of the path and
+
+0:52:26.0 --> 0:52:27.8
+pays the corresponding fees.
+
+0:52:28.3 --> 0:52:31.0
+The recipient chooses the blinded part of the path and pays
+
+0:52:31.0 --> 0:52:32.6
+the corresponding fees.
+
+0:52:32.7 --> 0:52:34.8
+So it's both fair and more private.
+
+0:52:35.2 --> 0:52:37.7
+Yeah, I think this works because basically it's telling the
+
+0:52:37.7 --> 0:52:40.3
+sender that all the fees on the blinded parts are going to
+
+0:52:40.3 --> 0:52:41.0
+be zero.
+
+0:52:41.9 --> 0:52:44.6
+However, when they actually get to the, that part of the
+
+0:52:44.6 --> 0:52:46.8
+onion is unwrapped, it is paying a fee.
+
+0:52:46.9 --> 0:52:50.4
+So the sender is ultimately accepting less money and then
+
+0:52:50.4 --> 0:52:54.1
+claiming the fees are zero for the blinded part of the path
+
+0:52:54.1 --> 0:52:54.4
+.
+
+0:52:54.8 --> 0:52:59.0
+Whereas when those parts of the path are unblinded by the
+
+0:52:59.0 --> 0:53:02.5
+last few hops, they see actual fees and they deduct that
+
+0:53:02.5 --> 0:53:05.9
+from the amount that the recipient is ultimately going to
+
+0:53:05.9 --> 0:53:06.6
+receive.
+
+0:53:07.2 --> 0:53:09.8
+So it's, it's, it's, it's, it's compatible with the
+
+0:53:09.8 --> 0:53:12.5
+protocol and it accomplishes everything that Mike just
+
+0:53:12.5 --> 0:53:13.4
+described.
+
+0:53:14.1 --> 0:53:20.1
+Last PR, LND 9491 entitled, allow co-op closing a channel
+
+0:53:20.1 --> 0:53:22.6
+with HTLCs on it via LNCLI.
+
+0:53:23.0 --> 0:53:25.9
+This PR makes two changes to LND's channel closing
+
+0:53:25.9 --> 0:53:27.1
+functionality.
+
+0:53:27.2 --> 0:53:31.1
+The first one is that the max fee rate is now respected
+
+0:53:31.1 --> 0:53:33.5
+during a cooperative close.
+
+0:53:33.8 --> 0:53:38.0
+Whereas before this PR max fee rate would only be applied
+
+0:53:38.0 --> 0:53:42.6
+for the remote party in the channel close negotiations and
+
+0:53:42.6 --> 0:53:47.3
+not the actual note itself obeying that max fee rate.
+
+0:53:47.8 --> 0:53:52.6
+And then secondly, in the cooperative channel close case, L
+
+0:53:52.6 --> 0:53:55.3
+ND will now handle active HTLCs.
+
+0:53:55.3 --> 0:53:58.8
+And the way it does that is that LND will disable the
+
+0:53:58.8 --> 0:54:02.6
+channel for new HTLCs and then kick off the cooperative
+
+0:54:02.6 --> 0:54:06.8
+close flow automatically when the channel has no HTLCs left
+
+0:54:06.8 --> 0:54:07.2
+.
+
+0:54:08.1 --> 0:54:12.4
+All right, that wraps up newsletter 343 recap.
+
+0:54:12.6 --> 0:54:15.1
+Dave, thanks for joining as co-host this week.
+
+0:54:15.6 --> 0:54:16.6
+No special guests.
+
+0:54:16.9 --> 0:54:18.1
+We'll hear you all next week.
+
+0:54:18.8 --> 0:54:19.0
+Cheers.

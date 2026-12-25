@@ -1,0 +1,3437 @@
+0:00:00.0 --> 0:00:03.6
+Welcome everyone to Bitcoin Optech newsletter number 280
+
+0:00:03.6 --> 0:00:05.2
+recap on Twitter Spaces.
+
+0:00:05.9 --> 0:00:09.2
+Today we're going to be discussing Cluster Mempool.
+
+0:00:10.1 --> 0:00:13.1
+We're also going to be discussing a new Bitcoin network
+
+0:00:13.1 --> 0:00:15.1
+testing tool called Warnet
+
+0:00:15.1 --> 0:00:18.0
+and some recent simulation testing results from that.
+
+0:00:18.5 --> 0:00:22.7
+And the Bitcoin Core 26.0 release and associated PR review
+
+0:00:22.7 --> 0:00:23.3
+club.
+
+0:00:23.7 --> 0:00:26.8
+I'm Mike Schmidt. I'm a contributor at Optech and executive
+
+0:00:26.8 --> 0:00:27.9
+director at Brink
+
+0:00:27.9 --> 0:00:29.9
+where we fund Bitcoin open source developers.
+
+0:00:30.8 --> 0:00:30.9
+Murch?
+
+0:00:31.6 --> 0:00:34.9
+Hey, I'm Murch. I work at Chaincode Labs on Bitcoin stuff.
+
+0:00:35.2 --> 0:00:35.4
+Peter?
+
+0:00:36.8 --> 0:00:40.7
+Hi, I'm Peter. I also work at Chaincode Labs on Bitcoin
+
+0:00:40.7 --> 0:00:41.7
+stuff.
+
+0:00:42.9 --> 0:00:45.4
+And Matthew, let's keep the trend going.
+
+0:00:45.7 --> 0:00:48.0
+Hi there, my name is Matthew and I also work on Bitcoin
+
+0:00:48.0 --> 0:00:51.1
+stuff at Chaincode Research Development and Education.
+
+0:00:52.2 --> 0:00:54.2
+Awesome. Well, thank you both for joining us.
+
+0:00:54.2 --> 0:00:57.1
+We're going to go through the newsletter sequentially,
+
+0:00:57.1 --> 0:00:59.5
+starting with Cluster Mempool discussion.
+
+0:01:00.0 --> 0:01:03.8
+Now, we've mentioned Cluster Mempool tangentially in the
+
+0:01:03.8 --> 0:01:05.9
+newsletters and our podcast.
+
+0:01:06.0 --> 0:01:09.2
+I think we mentioned it when we talked about the Waiting
+
+0:01:09.2 --> 0:01:10.7
+for Confirmation series.
+
+0:01:11.0 --> 0:01:12.9
+And I think there was a Stack Exchange question that
+
+0:01:12.9 --> 0:01:14.4
+referenced Cluster Mempool.
+
+0:01:14.6 --> 0:01:17.0
+But we haven't covered it directly head on.
+
+0:01:17.6 --> 0:01:20.7
+So luckily, we have Peter Wulla with us today who's been
+
+0:01:20.7 --> 0:01:24.4
+deeply involved with an effort to reinvent the mempool
+
+0:01:24.4 --> 0:01:26.6
+under the name Cluster Mempool.
+
+0:01:27.5 --> 0:01:31.0
+And Peter, I think many people or many listeners are
+
+0:01:31.0 --> 0:01:35.0
+familiar with the idea of a mempool as maybe a big list of
+
+0:01:35.0 --> 0:01:39.1
+valid Bitcoin transactions that aren't yet in a block.
+
+0:01:39.3 --> 0:01:42.8
+And maybe sometimes mempools fill up and transaction fee
+
+0:01:42.8 --> 0:01:43.8
+rates spike.
+
+0:01:44.0 --> 0:01:46.8
+And sometimes users need to use fee bumping techniques to
+
+0:01:46.8 --> 0:01:50.0
+move their fee rates, their transaction fee rate within the
+
+0:01:50.0 --> 0:01:50.7
+mempool.
+
+0:01:51.1 --> 0:01:54.2
+And sometimes low fee rate transactions maybe get dropped
+
+0:01:54.2 --> 0:01:55.8
+from certain mempools.
+
+0:01:56.3 --> 0:01:59.3
+And maybe it's not perfect, but it seems to work.
+
+0:01:59.5 --> 0:02:01.9
+So what's the issue with the mempool today?
+
+0:02:04.2 --> 0:02:08.8
+Well, just to scope things out, Cluster Mempool is really
+
+0:02:08.8 --> 0:02:13.3
+about dealing with some of the complexities involved that
+
+0:02:13.3 --> 0:02:18.2
+result from having dependent transactions in the mempool.
+
+0:02:18.4 --> 0:02:22.1
+So I think the typical example that people are most
+
+0:02:22.1 --> 0:02:26.9
+familiar with is CPFP, Child Pays for Parents, where it is
+
+0:02:26.9 --> 0:02:30.8
+possible you receive a transaction from someone, it pays a
+
+0:02:30.8 --> 0:02:31.4
+low fee.
+
+0:02:32.4 --> 0:02:35.3
+You want to get that transaction confirmed.
+
+0:02:35.6 --> 0:02:38.6
+Something you can do is spend that output, even though it
+
+0:02:38.6 --> 0:02:41.8
+is unconfirmed yet in a transaction yourself, at a higher
+
+0:02:41.8 --> 0:02:42.3
+fee.
+
+0:02:42.3 --> 0:02:47.0
+And the correct behavior you expect, and one that has been
+
+0:02:47.0 --> 0:02:52.6
+implemented since 2015 or something, is that if you have
+
+0:02:52.6 --> 0:02:57.8
+this low fee parent unconfirmed transaction and a high fee
+
+0:02:57.8 --> 0:03:00.1
+child unconfirmed transaction,
+
+0:03:00.5 --> 0:03:05.4
+the mining code in Bitcoin Core or related projects will
+
+0:03:05.4 --> 0:03:10.6
+consider them as a single package together that has sort of
+
+0:03:10.6 --> 0:03:13.5
+the sum of the fees paying for both.
+
+0:03:13.5 --> 0:03:16.5
+Because, well, a miner can't include the parent anyway
+
+0:03:16.5 --> 0:03:17.7
+without the child.
+
+0:03:18.3 --> 0:03:22.0
+Now, that's all great.
+
+0:03:22.2 --> 0:03:27.1
+We've had that for years, but there are some issues with
+
+0:03:27.1 --> 0:03:28.1
+that.
+
+0:03:28.8 --> 0:03:33.3
+And even though Cluster Mempool ended up being, well, ended
+
+0:03:33.3 --> 0:03:36.3
+up, I shouldn't say it's finished.
+
+0:03:36.4 --> 0:03:38.5
+We don't even have a concrete proposal yet.
+
+0:03:38.7 --> 0:03:44.6
+It's a work in progress idea that's crystallizing as we go
+
+0:03:44.6 --> 0:03:48.0
+along, and it'll be a while before we're there.
+
+0:03:48.0 --> 0:03:54.1
+But really, the initial motivation for it is the fact that
+
+0:03:54.1 --> 0:03:59.2
+eviction really doesn't work as we want it to.
+
+0:04:00.6 --> 0:04:02.3
+Let me go into that briefly.
+
+0:04:03.3 --> 0:04:07.2
+So, what the mining code, and when I say mining code, I
+
+0:04:07.2 --> 0:04:11.4
+really mean the code that decides which transactions get
+
+0:04:11.4 --> 0:04:16.5
+taken from the mempool to put into a prospective block to
+
+0:04:16.5 --> 0:04:18.7
+give to the hashers that miners are using.
+
+0:04:18.7 --> 0:04:20.7
+So, it's really about transaction selection.
+
+0:04:21.9 --> 0:04:25.5
+How that works is we compute for every transaction the set
+
+0:04:25.5 --> 0:04:28.6
+of all its unconfirmed ancestors.
+
+0:04:29.1 --> 0:04:31.6
+So, in the case of a CPFP that would, for the child,
+
+0:04:31.6 --> 0:04:33.2
+include also the parent.
+
+0:04:33.9 --> 0:04:37.5
+And then we compute the average fee rate for that ancestor
+
+0:04:37.5 --> 0:04:39.2
+set, as we call it.
+
+0:04:39.3 --> 0:04:41.4
+So, that's the sum of the fees divided by the sum of the
+
+0:04:41.4 --> 0:04:41.9
+sizes.
+
+0:04:42.7 --> 0:04:45.6
+And then we just look at the entire mempool sorted this way
+
+0:04:45.6 --> 0:04:49.6
+, pick the one with the highest ancestor fee rate, include
+
+0:04:49.6 --> 0:04:52.8
+that in the block template, and start over.
+
+0:04:53.7 --> 0:04:55.4
+This is an approximation.
+
+0:04:55.4 --> 0:04:58.2
+This is far from optimal, but it is good enough to deal
+
+0:04:58.2 --> 0:04:59.0
+with CPFP.
+
+0:05:02.2 --> 0:05:06.4
+Now, sometimes, as people are undoubtedly aware, the mem
+
+0:05:06.4 --> 0:05:07.8
+pool can fill up.
+
+0:05:08.0 --> 0:05:11.9
+So, every node in Bitcoin Core has a limitation on how big
+
+0:05:11.9 --> 0:05:13.7
+the mempool can get.
+
+0:05:13.8 --> 0:05:16.8
+And if it starts using more memory than that, we have to ev
+
+0:05:16.8 --> 0:05:17.9
+ict some things.
+
+0:05:18.3 --> 0:05:21.5
+We want to evict the things that are least likely to be
+
+0:05:21.5 --> 0:05:23.8
+confirmed in the near future.
+
+0:05:24.1 --> 0:05:28.5
+So, really what we would want to do is evict the thing that
+
+0:05:28.5 --> 0:05:31.8
+would be mined last by our own metric.
+
+0:05:32.2 --> 0:05:37.6
+That's unfortunately really not computationally feasible to
+
+0:05:37.6 --> 0:05:42.8
+do mining algorithm, as I described it, computing these
+
+0:05:42.8 --> 0:05:46.6
+ancestor sets, sorting, and picking the best one.
+
+0:05:47.0 --> 0:05:50.2
+We can't just run that over the entire mempool.
+
+0:05:50.4 --> 0:05:53.9
+We run it just on one block worth of data, and it would be
+
+0:05:53.9 --> 0:05:55.1
+way too slow to.
+
+0:05:55.7 --> 0:05:59.5
+Anytime we want to evict something, run it to the very end.
+
+0:05:59.8 --> 0:06:05.2
+So, instead, what we do is do exactly the opposite.
+
+0:06:05.6 --> 0:06:09.8
+Namely, for every transaction in mempool, we compute what
+
+0:06:09.8 --> 0:06:12.4
+its descendant set fee rate is.
+
+0:06:12.5 --> 0:06:14.8
+That is the set of all its children.
+
+0:06:15.7 --> 0:06:17.7
+The sum of the fees divided by the sum of the sizes.
+
+0:06:18.3 --> 0:06:20.2
+And then find the lowest of that.
+
+0:06:20.4 --> 0:06:24.6
+It sounds like this is exactly the opposite of what we're
+
+0:06:24.6 --> 0:06:26.5
+doing in mining cases.
+
+0:06:27.2 --> 0:06:28.4
+Turns out it isn't.
+
+0:06:29.4 --> 0:06:32.7
+You can construct examples, and they're really not all that
+
+0:06:32.7 --> 0:06:36.9
+outrageous, where the first thing you would evict is really
+
+0:06:36.9 --> 0:06:39.6
+the first thing you would want to mine.
+
+0:06:39.9 --> 0:06:42.1
+And that's not a good situation.
+
+0:06:44.1 --> 0:06:47.0
+Like, clearly, we don't want to evict the best transaction
+
+0:06:47.0 --> 0:06:49.1
+we would want to mine.
+
+0:06:49.1 --> 0:06:54.2
+And so, cluster mempool started as an attempt to fix this
+
+0:06:54.2 --> 0:06:55.4
+problem.
+
+0:06:57.5 --> 0:07:02.8
+And the idea is really, as I said, we would want to run the
+
+0:07:02.8 --> 0:07:07.7
+mining algorithm on the whole mempool, but we can't do that
+
+0:07:07.7 --> 0:07:08.8
+because it's too slow.
+
+0:07:09.9 --> 0:07:13.1
+Instead, what we're going to do is just pre-compute things.
+
+0:07:13.1 --> 0:07:18.0
+So, you pre-compute sort of the sets of transactions that
+
+0:07:18.0 --> 0:07:20.3
+would be mined together.
+
+0:07:22.7 --> 0:07:28.8
+This is hard to do without, you know, having some diagrams
+
+0:07:28.8 --> 0:07:31.6
+or a whiteboard.
+
+0:07:31.6 --> 0:07:38.8
+But in short, it boils down to we try to pre-compute how
+
+0:07:38.8 --> 0:07:42.1
+things would be mined.
+
+0:07:42.1 --> 0:07:47.0
+This gives us a very efficient data structure to find out
+
+0:07:47.0 --> 0:07:52.2
+the order that transactions would be mined in at block
+
+0:07:52.2 --> 0:07:53.2
+mining time.
+
+0:07:53.3 --> 0:07:57.6
+We can reverse that so eviction becomes the exact opposite
+
+0:07:57.6 --> 0:07:59.2
+of block building.
+
+0:08:00.2 --> 0:08:04.2
+But this only works if the amount of transactions that can
+
+0:08:04.2 --> 0:08:08.4
+be affected by a new transaction is bounded.
+
+0:08:09.4 --> 0:08:12.8
+Sadly, it's possible today that really one new transaction
+
+0:08:12.8 --> 0:08:17.2
+completely changes the order of every other transaction in
+
+0:08:17.2 --> 0:08:18.5
+the mempool.
+
+0:08:18.7 --> 0:08:20.3
+And that's not a good situation.
+
+0:08:20.8 --> 0:08:26.7
+So, cluster mempool is likely going to be a proposal for a
+
+0:08:26.7 --> 0:08:31.8
+change in the relay policies that Bitcoin Core uses that
+
+0:08:31.8 --> 0:08:36.5
+involves limiting the size of clusters.
+
+0:08:36.5 --> 0:08:38.9
+And I should define what a cluster is.
+
+0:08:39.0 --> 0:08:42.6
+A cluster is the set of transactions a transaction is
+
+0:08:42.6 --> 0:08:47.2
+connected to through either parent of or child of relation.
+
+0:08:47.9 --> 0:08:51.2
+So, it is the set of all your parents and the set of all
+
+0:08:51.2 --> 0:08:55.0
+their parents, but also the set of all their children.
+
+0:08:55.0 --> 0:08:57.6
+And then all the parents of those children and all the
+
+0:08:57.6 --> 0:08:59.8
+children of those parents and so forth.
+
+0:09:00.5 --> 0:09:01.7
+Everything that's connected.
+
+0:09:01.7 --> 0:09:06.2
+And so, the proposal will likely be that we limit how big
+
+0:09:06.2 --> 0:09:08.2
+those things can get.
+
+0:09:08.4 --> 0:09:11.7
+And by limiting how big those things can get, we can run
+
+0:09:11.7 --> 0:09:14.9
+the mining algorithm on really just the clusters.
+
+0:09:15.1 --> 0:09:18.5
+Anytime a transaction changes, we just run the mining
+
+0:09:18.5 --> 0:09:21.1
+algorithm on just that one cluster.
+
+0:09:21.1 --> 0:09:26.1
+And that gives us enough information to use at mining time.
+
+0:09:26.8 --> 0:09:29.5
+And I'll stop there as an introduction.
+
+0:09:29.5 --> 0:09:34.4
+Maybe further defining, this is something I'm trying to
+
+0:09:34.4 --> 0:09:38.8
+wrap my head around, is the difference between a cluster
+
+0:09:38.8 --> 0:09:40.4
+and a chunk.
+
+0:09:41.1 --> 0:09:41.3
+Yes.
+
+0:09:41.9 --> 0:09:45.9
+So, chunks are, cluster is clear.
+
+0:09:46.1 --> 0:09:49.5
+It's a set of all transactions you're connected to.
+
+0:09:51.8 --> 0:09:55.4
+Chunks are groups of transaction within a cluster that you
+
+0:09:55.4 --> 0:09:58.6
+would want to mine together.
+
+0:09:59.0 --> 0:10:04.0
+Again, CPFP, the parent and the child would form one chunk.
+
+0:10:04.0 --> 0:10:07.5
+Even though maybe you have more dependencies, even though
+
+0:10:07.5 --> 0:10:10.6
+there are other things dangling off somewhere.
+
+0:10:11.9 --> 0:10:18.6
+That tree, it, so, more procedurally, the way we do it is,
+
+0:10:18.6 --> 0:10:24.7
+so, you take a cluster, set of transactions.
+
+0:10:24.7 --> 0:10:28.6
+Since we run the normal mining algorithm, or maybe even in
+
+0:10:28.6 --> 0:10:32.8
+the future a better one, on just that cluster, the output
+
+0:10:32.8 --> 0:10:37.0
+of that is the order in which you would want to mine just
+
+0:10:37.0 --> 0:10:40.8
+those transactions, ignoring anything else in the mempool,
+
+0:10:40.8 --> 0:10:43.2
+ignoring anything else that goes into your block.
+
+0:10:43.6 --> 0:10:46.5
+Just those transactions, what order would you want to mine
+
+0:10:46.5 --> 0:10:47.1
+them in?
+
+0:10:48.6 --> 0:10:52.6
+And then, think of every transaction as being its own
+
+0:10:52.6 --> 0:10:53.9
+little chunk.
+
+0:10:54.3 --> 0:10:56.1
+Start out that way.
+
+0:10:56.2 --> 0:10:59.8
+And any time you have a chunk whose fee rate is higher than
+
+0:10:59.8 --> 0:11:03.1
+the chunk before it, merge the two together.
+
+0:11:04.7 --> 0:11:07.8
+And do this in any order and keep doing it until you have
+
+0:11:07.8 --> 0:11:09.0
+none left.
+
+0:11:09.5 --> 0:11:11.3
+Those are the chunks of a cluster.
+
+0:11:12.7 --> 0:11:15.8
+And they're really the things you would want to mine
+
+0:11:15.8 --> 0:11:16.6
+together.
+
+0:11:16.9 --> 0:11:19.9
+Because, clearly, if, you know, you have a transaction
+
+0:11:19.9 --> 0:11:23.2
+followed by a higher fee rates transaction, you would never
+
+0:11:23.2 --> 0:11:25.6
+want to include just the first of the two.
+
+0:11:25.7 --> 0:11:27.5
+You'll always want the second one, too.
+
+0:11:29.8 --> 0:11:33.0
+And so, a cluster can be just one chunk.
+
+0:11:33.0 --> 0:11:37.1
+It's possible that a cluster consists of chunks each of a
+
+0:11:37.1 --> 0:11:39.0
+single transaction.
+
+0:11:40.0 --> 0:11:43.4
+And a nice observation is that the fee rates of the chunks
+
+0:11:43.4 --> 0:11:48.1
+within a cluster always have to be monotonically decreasing
+
+0:11:48.1 --> 0:11:48.5
+.
+
+0:11:49.6 --> 0:11:52.2
+This just follows from the construction because whenever
+
+0:11:52.2 --> 0:11:55.8
+you have a higher fee rate chunk following a lower fee rate
+
+0:11:55.8 --> 0:11:57.3
+one, you merge them together.
+
+0:11:57.3 --> 0:12:02.5
+So, this means that the chunk fee rates go down.
+
+0:12:04.9 --> 0:12:08.1
+And this also immediately leads to what the mining
+
+0:12:08.1 --> 0:12:10.7
+algorithm becomes.
+
+0:12:10.9 --> 0:12:15.0
+It's just take the set of all the chunks and include them
+
+0:12:15.0 --> 0:12:17.6
+in decreasing fee rate order.
+
+0:12:18.2 --> 0:12:20.8
+And because the chunks in the clusters individually are
+
+0:12:20.8 --> 0:12:24.8
+sorted in decreasing fee rate order, you'll never include a
+
+0:12:24.8 --> 0:12:27.1
+child before its parents.
+
+0:12:27.3 --> 0:12:29.5
+Yes, I see someone raising their hand.
+
+0:12:30.0 --> 0:12:34.0
+Yeah, I just wanted to jump in here briefly to reiterate
+
+0:12:34.0 --> 0:12:36.7
+how people can think of chunks.
+
+0:12:37.7 --> 0:12:41.3
+It was a little abstract how you explained it just now.
+
+0:12:42.0 --> 0:12:45.4
+So, I think many people should be aware of child pays for
+
+0:12:45.4 --> 0:12:49.3
+parent as a mechanism for reprioritizing the parent
+
+0:12:49.3 --> 0:12:50.7
+transaction.
+
+0:12:50.7 --> 0:12:53.3
+So, you have a low fee rate parent transaction.
+
+0:12:53.9 --> 0:12:56.8
+You add a high fee rate child that depends on the parent
+
+0:12:56.8 --> 0:12:58.3
+being mined first.
+
+0:12:58.9 --> 0:13:02.9
+And because minors want to get the child or rather the fee
+
+0:13:02.9 --> 0:13:06.9
+attached to the child, they are now incentivized to include
+
+0:13:06.9 --> 0:13:09.8
+the parent in order to be able to include the child.
+
+0:13:09.8 --> 0:13:13.4
+So, when we look at a cluster, which is just the complete
+
+0:13:13.4 --> 0:13:17.3
+group of transactions that are connected through child and
+
+0:13:17.3 --> 0:13:18.9
+parent relationships,
+
+0:13:19.9 --> 0:13:24.2
+we would want to include from a cluster first whatever set
+
+0:13:24.2 --> 0:13:28.9
+of transactions gives us the highest fee rate.
+
+0:13:28.9 --> 0:13:34.2
+So, if you were approaching this naively, you would do a
+
+0:13:34.2 --> 0:13:39.5
+power set search and look at each subset of the cluster and
+
+0:13:39.5 --> 0:13:43.0
+compare all of their fee rates and then pick the one that
+
+0:13:43.0 --> 0:13:44.6
+is the highest fee rate.
+
+0:13:44.6 --> 0:13:47.9
+So, that might be just the aforementioned parent and child
+
+0:13:47.9 --> 0:13:51.2
+and some other transactions in that cluster might not get
+
+0:13:51.2 --> 0:13:52.2
+picked first.
+
+0:13:53.0 --> 0:13:58.0
+And if you find the optimal sets of what we would pick into
+
+0:13:58.0 --> 0:14:02.9
+a block, we would call that the chunks of a cluster.
+
+0:14:02.9 --> 0:14:08.2
+So, we get a complete order of the transactions in the
+
+0:14:08.2 --> 0:14:13.5
+cluster and they would be grouped into sets of one to the
+
+0:14:13.5 --> 0:14:19.0
+entire cluster of transactions of what we would pick as one
+
+0:14:19.0 --> 0:14:21.2
+piece into the mempool.
+
+0:14:21.8 --> 0:14:24.7
+I know that was a repetition of what Peter said, but maybe
+
+0:14:24.7 --> 0:14:25.7
+that will help.
+
+0:14:27.3 --> 0:14:27.7
+Yep.
+
+0:14:28.4 --> 0:14:30.9
+We have a question here.
+
+0:14:31.7 --> 0:14:36.2
+Larry asks, will this change also simplify the mempool code
+
+0:14:36.2 --> 0:14:36.5
+?
+
+0:14:36.8 --> 0:14:38.5
+It's fairly complex currently.
+
+0:14:40.3 --> 0:14:41.5
+That's a great question.
+
+0:14:44.7 --> 0:14:47.6
+So, I think the answer is nuanced.
+
+0:14:49.0 --> 0:14:53.6
+One thing it will do is I think it will help us abstract
+
+0:14:53.6 --> 0:14:57.1
+away a whole part of the complexity.
+
+0:14:57.1 --> 0:14:59.1
+So, a significant...
+
+0:15:00.4 --> 0:15:02.3
+Let me start over.
+
+0:15:02.5 --> 0:15:06.2
+So, I think that a large part of what we are trying to do,
+
+0:15:06.2 --> 0:15:08.9
+and I haven't touched on this yet.
+
+0:15:08.9 --> 0:15:12.1
+I've only talked about block building and eviction, but
+
+0:15:12.1 --> 0:15:15.6
+there are lots of other things that Bitcoin Core does that
+
+0:15:15.6 --> 0:15:20.5
+effectively involve guessing how good is a transaction,
+
+0:15:20.5 --> 0:15:22.5
+getting some metric on that.
+
+0:15:22.5 --> 0:15:25.6
+And really what cluster mempool does is it gives us a
+
+0:15:25.6 --> 0:15:27.7
+number for every transaction.
+
+0:15:28.7 --> 0:15:30.1
+How good is this?
+
+0:15:30.1 --> 0:15:35.2
+Taking into account the fact that, you know, children can
+
+0:15:35.2 --> 0:15:38.0
+pay for parents and so forth.
+
+0:15:38.1 --> 0:15:41.0
+It is the chunk fee rate of your transaction, period.
+
+0:15:41.8 --> 0:15:46.5
+And having that notion, I think, simplifies a whole lot of
+
+0:15:46.5 --> 0:15:50.5
+reasoning, but it really becomes different.
+
+0:15:50.9 --> 0:15:56.8
+So, today we have the BIP-125 replaced by fee rules.
+
+0:15:58.0 --> 0:15:59.0
+And they're sort of an...
+
+0:15:59.0 --> 0:16:05.1
+Or at least some of those rules are really trying to guess,
+
+0:16:05.1 --> 0:16:09.2
+heuristically making sure that the mempool gets better when
+
+0:16:09.2 --> 0:16:11.1
+these rules are satisfied.
+
+0:16:11.5 --> 0:16:12.7
+It doesn't achieve that.
+
+0:16:12.7 --> 0:16:17.0
+So, BIP-125 permits accepting things that are actually not
+
+0:16:17.0 --> 0:16:20.5
+incentive compatible, and it rejects a whole bunch of
+
+0:16:20.5 --> 0:16:23.2
+things that are incentive compatible.
+
+0:16:23.9 --> 0:16:26.8
+And part of the cluster mempool proposal will almost
+
+0:16:26.8 --> 0:16:30.6
+certainly be replaced that with just actually checking
+
+0:16:30.6 --> 0:16:34.8
+incentive compatibility, because we can compute that
+
+0:16:34.8 --> 0:16:35.8
+directly.
+
+0:16:37.6 --> 0:16:41.0
+And conceptually, that will be, I think, a lot simpler.
+
+0:16:41.2 --> 0:16:46.0
+In terms of code, I don't know if it gets all that, you
+
+0:16:46.0 --> 0:16:51.4
+know, in number of lines, it's almost certainly not going
+
+0:16:51.4 --> 0:16:53.5
+to be a reduction.
+
+0:16:54.4 --> 0:16:57.2
+But I do think it will be a much better...
+
+0:16:58.1 --> 0:17:00.6
+You'll get a much cleaner abstraction between those,
+
+0:17:00.6 --> 0:17:05.6
+because everything related to computing, the clusters, the
+
+0:17:05.6 --> 0:17:09.2
+linearizations, the chunks,
+
+0:17:11.0 --> 0:17:14.5
+can be sort of split off to a module, like, here are a
+
+0:17:14.5 --> 0:17:18.5
+bunch of transactions, sort them for me and tell me their
+
+0:17:18.5 --> 0:17:19.8
+chunk fee rates.
+
+0:17:19.8 --> 0:17:22.6
+And then everything just becomes a function of those chunk
+
+0:17:22.6 --> 0:17:23.2
+fee rates.
+
+0:17:24.5 --> 0:17:29.0
+So, I think the answer is really, it allows us to do more
+
+0:17:29.0 --> 0:17:33.6
+complex things, and as a result, things will get more
+
+0:17:33.6 --> 0:17:37.2
+complex, but it'll be organized better.
+
+0:17:38.1 --> 0:17:40.3
+And it'll be cleaner to think about.
+
+0:17:41.5 --> 0:17:43.8
+And to make that a bit more concrete...
+
+0:17:43.8 --> 0:17:44.9
+Okay, Mark, go ahead.
+
+0:17:45.4 --> 0:17:49.8
+I just wanted to briefly jump in there and explain what you
+
+0:17:49.8 --> 0:17:53.1
+meant with children can pay for parents.
+
+0:17:53.2 --> 0:17:59.2
+So, in the old mempool approach and the old block building
+
+0:17:59.2 --> 0:18:04.2
+template method, we would find ancestor sets and compare
+
+0:18:04.2 --> 0:18:05.9
+the fee rates of ancestor sets.
+
+0:18:06.0 --> 0:18:09.2
+Pick the best ancestor set, update all the remaining
+
+0:18:09.2 --> 0:18:12.5
+transactions, pick the next best, and so forth.
+
+0:18:12.8 --> 0:18:15.9
+So, for example, if you have a transaction, a parent
+
+0:18:15.9 --> 0:18:19.4
+transaction, that has two children that are both attempting
+
+0:18:19.4 --> 0:18:20.7
+to bump the parent,
+
+0:18:21.3 --> 0:18:24.6
+they would be competing, per the old rules, for having the
+
+0:18:24.6 --> 0:18:26.9
+better ancestor set fee rate.
+
+0:18:27.0 --> 0:18:30.1
+Because there are two ancestor sets here, child one with
+
+0:18:30.1 --> 0:18:32.6
+the parent and child two with the parent.
+
+0:18:32.6 --> 0:18:35.2
+And they would not be considered together.
+
+0:18:35.9 --> 0:18:40.8
+In cluster mempool, because things get chunked together the
+
+0:18:40.8 --> 0:18:43.7
+way we should be picking them,
+
+0:18:44.7 --> 0:18:47.6
+adding a second child that also tries to bump the parent
+
+0:18:47.6 --> 0:18:51.5
+will lead to an overall better fee rate for the set of all
+
+0:18:51.5 --> 0:18:52.3
+three.
+
+0:18:53.0 --> 0:18:56.0
+And cluster mempool will discover this as a chunk.
+
+0:18:56.0 --> 0:18:59.9
+So, we will get into a situation where not just one child
+
+0:18:59.9 --> 0:19:01.7
+can pay for one parent,
+
+0:19:02.1 --> 0:19:06.2
+but a set of descendants can pay for an entire ancestry
+
+0:19:06.2 --> 0:19:07.0
+together,
+
+0:19:07.0 --> 0:19:10.8
+if that leads to a higher set fee rate together.
+
+0:19:11.1 --> 0:19:14.2
+And that's really one of the main benefits, is that we can
+
+0:19:14.2 --> 0:19:17.0
+discover more complex sets like that,
+
+0:19:17.3 --> 0:19:20.5
+that actually are more attractive to pick into a block
+
+0:19:20.5 --> 0:19:23.4
+before each of their sub-ancestor sets.
+
+0:19:24.0 --> 0:19:24.5
+Right.
+
+0:19:24.8 --> 0:19:29.6
+So, I think this ties in nicely with the abstraction.
+
+0:19:29.6 --> 0:19:33.4
+So, by having this abstraction layer for, you know, I have
+
+0:19:33.4 --> 0:19:34.8
+a bunch of transactions,
+
+0:19:34.9 --> 0:19:36.5
+what's the order I want to mine them in?
+
+0:19:37.4 --> 0:19:40.9
+We can substitute that algorithm with something better.
+
+0:19:41.2 --> 0:19:44.8
+And we almost certainly will, as Merge explained.
+
+0:19:46.1 --> 0:19:48.9
+And as a result, just everything gets better.
+
+0:19:49.2 --> 0:19:51.9
+Like, this immediately makes the mining better, makes repl
+
+0:19:51.9 --> 0:19:54.7
+acements better, makes eviction better.
+
+0:19:54.7 --> 0:19:58.5
+Because everything is just a function of that mining
+
+0:19:58.5 --> 0:19:59.5
+question.
+
+0:19:59.5 --> 0:20:01.9
+And it's nicely packaged away.
+
+0:20:03.5 --> 0:20:06.9
+I also wanted to, Larry, I wanted to give another example
+
+0:20:06.9 --> 0:20:11.3
+of what I meant earlier with it'll allow us to do more
+
+0:20:11.3 --> 0:20:13.1
+complex things.
+
+0:20:13.5 --> 0:20:19.8
+So, there is ongoing discussion about package relay, a
+
+0:20:19.8 --> 0:20:26.3
+complex topic that's sort of progressing in parallel to
+
+0:20:26.3 --> 0:20:27.6
+cluster memple.
+
+0:20:28.7 --> 0:20:34.9
+The one thing that I think we've considered largely
+
+0:20:34.9 --> 0:20:39.5
+impossible to tackle is package RBF,
+
+0:20:39.5 --> 0:20:44.3
+like the combination of replacements with package relay.
+
+0:20:44.4 --> 0:20:49.6
+And with cluster memple, probably whatever we come up with
+
+0:20:49.6 --> 0:20:54.6
+for RBF will generalize much more easily to packages.
+
+0:20:55.3 --> 0:20:59.0
+And I think that's also one of the great advantages.
+
+0:20:59.0 --> 0:21:02.1
+Like, yes, things get more complicated.
+
+0:21:02.1 --> 0:21:06.4
+But by simplifying the reasoning, it also lets us reason
+
+0:21:06.4 --> 0:21:09.9
+about more complex things that we actually want.
+
+0:21:11.4 --> 0:21:14.6
+We have another question from the audience.
+
+0:21:15.2 --> 0:21:19.5
+Abubakar says, so the mempool is arranged in clusters and
+
+0:21:19.5 --> 0:21:23.5
+chunks that are built over time as transactions are added
+
+0:21:23.5 --> 0:21:24.5
+to the mempool.
+
+0:21:24.7 --> 0:21:28.0
+After a new block is connected, we have to evict lots of
+
+0:21:28.0 --> 0:21:30.8
+transactions from several clusters.
+
+0:21:31.2 --> 0:21:35.6
+This will make us linearize several clusters in the mempool
+
+0:21:35.6 --> 0:21:35.9
+.
+
+0:21:36.0 --> 0:21:36.9
+Is that efficient?
+
+0:21:38.3 --> 0:21:38.8
+Yes.
+
+0:21:39.8 --> 0:21:40.9
+Very good question.
+
+0:21:40.9 --> 0:21:46.0
+So, that is actually the bottleneck.
+
+0:21:46.8 --> 0:21:51.0
+We're trying to design the code in such a way that that
+
+0:21:51.0 --> 0:21:54.6
+operation is acceptably efficient.
+
+0:21:54.9 --> 0:22:01.0
+Because, indeed, suddenly you need to re-linearize, re-ch
+
+0:22:01.0 --> 0:22:05.1
+unk, re-cluster a whole lot of things.
+
+0:22:06.1 --> 0:22:10.7
+Now, it is really easy in case what is mined in a block is
+
+0:22:10.7 --> 0:22:16.7
+a suffix of the linearization of a particular cluster.
+
+0:22:16.9 --> 0:22:18.0
+Then you just chop it off.
+
+0:22:19.1 --> 0:22:23.0
+But in case it is not, in case the miner did something else
+
+0:22:23.0 --> 0:22:26.3
+than what we expected them to do, basically, you need to re
+
+0:22:26.3 --> 0:22:27.2
+-linearize.
+
+0:22:27.5 --> 0:22:29.3
+And that costs some time.
+
+0:22:29.6 --> 0:22:34.6
+But to give concrete numbers, we're hoping to set or
+
+0:22:34.6 --> 0:22:41.8
+propose a cluster limit of somewhere between 50 and 100,
+
+0:22:41.8 --> 0:22:42.3
+maybe,
+
+0:22:42.9 --> 0:22:46.8
+in such a way that a simple mining algorithm, better than
+
+0:22:46.8 --> 0:22:50.0
+the one we have today, but not a lot better,
+
+0:22:50.6 --> 0:22:56.5
+runs in the order of tens of microseconds, maybe 100 mic
+
+0:22:56.5 --> 0:22:59.2
+roseconds per cluster.
+
+0:22:59.4 --> 0:23:02.9
+And so, it's possible that you have tons and tons of
+
+0:23:02.9 --> 0:23:05.7
+clusters affected by a new block.
+
+0:23:05.8 --> 0:23:09.1
+But even if you add those up, it remains a reasonable
+
+0:23:09.1 --> 0:23:10.3
+amount of time.
+
+0:23:11.4 --> 0:23:12.7
+Does that answer your question?
+
+0:23:12.9 --> 0:23:15.7
+Go ahead, Merch.
+
+0:23:16.6 --> 0:23:17.1
+Yeah.
+
+0:23:17.9 --> 0:23:21.0
+I wanted to pick up something that you mentioned.
+
+0:23:21.5 --> 0:23:25.4
+And that was, so, because we run the mining algorithm no
+
+0:23:25.4 --> 0:23:27.7
+longer on the entire mempool,
+
+0:23:28.0 --> 0:23:30.8
+and maybe you could mute yourself while you're not talking.
+
+0:23:31.5 --> 0:23:35.2
+We no longer have to run the mining algorithm on the entire
+
+0:23:35.2 --> 0:23:37.6
+mempool in order to compare things,
+
+0:23:37.6 --> 0:23:41.2
+but rather, we only have to run the mining algorithm on a
+
+0:23:41.2 --> 0:23:44.7
+cluster in order to find a order of the transactions in
+
+0:23:44.7 --> 0:23:45.9
+that cluster.
+
+0:23:45.9 --> 0:23:49.3
+And we can parallel, like, the clusters are completely
+
+0:23:49.3 --> 0:23:50.4
+independent.
+
+0:23:50.4 --> 0:23:53.4
+They don't affect each other's order, other than that they
+
+0:23:53.4 --> 0:23:56.6
+might have components that go ahead of something or after
+
+0:23:56.6 --> 0:23:57.5
+something.
+
+0:23:57.5 --> 0:24:01.0
+But they don't interact on the fee rates of the subcomp
+
+0:24:01.0 --> 0:24:02.6
+onents of clusters.
+
+0:24:02.6 --> 0:24:08.6
+So, by having a perfect order in each cluster, we can
+
+0:24:08.6 --> 0:24:13.7
+basically get a total order on the mempool by just looking,
+
+0:24:13.7 --> 0:24:17.0
+okay, across all clusters, let's look at the best element
+
+0:24:17.0 --> 0:24:18.7
+in each cluster, the best chunk.
+
+0:24:18.7 --> 0:24:20.1
+And just pick that.
+
+0:24:20.1 --> 0:24:23.5
+And then pick the next best chunk across all clusters, and
+
+0:24:23.5 --> 0:24:24.2
+so forth.
+
+0:24:24.5 --> 0:24:28.5
+So, building a new block template will just be taking a
+
+0:24:28.5 --> 0:24:33.3
+prefix from each, or taking prefixes from clusters, and
+
+0:24:33.3 --> 0:24:39.0
+mining a block if people, or if miners, essentially mine
+
+0:24:39.0 --> 0:24:40.7
+such prefixes from clusters,
+
+0:24:40.9 --> 0:24:43.6
+will also just be taking away the prefixes from the
+
+0:24:43.6 --> 0:24:46.6
+clusters, leaving the rest of the cluster intact.
+
+0:24:46.6 --> 0:24:50.5
+And since the chunks were already considering that they
+
+0:24:50.5 --> 0:24:55.6
+would be mined just in that order, if we take off prefixes
+
+0:24:55.6 --> 0:25:00.1
+at chunk borders, the rest of the cluster is already
+
+0:25:00.1 --> 0:25:01.9
+perfectly linearized.
+
+0:25:02.6 --> 0:25:05.6
+It doesn't get changed by the remainder.
+
+0:25:06.7 --> 0:25:09.1
+Well, actually, I'm not 100% sure.
+
+0:25:09.2 --> 0:25:11.8
+There might be some things that you could reorder
+
+0:25:11.8 --> 0:25:13.9
+afterwards to make it even better.
+
+0:25:13.9 --> 0:25:17.2
+But it'll be a valid topology, and we don't necessarily
+
+0:25:17.2 --> 0:25:20.9
+have to change anything about the clusters that remain.
+
+0:25:21.8 --> 0:25:22.9
+So, yeah?
+
+0:25:23.6 --> 0:25:25.7
+Yeah, so, exactly right.
+
+0:25:25.9 --> 0:25:30.5
+So, specifically, actually, it is possible that by removing
+
+0:25:30.5 --> 0:25:34.2
+a prefix, a cluster splits in two, because now they're no
+
+0:25:34.2 --> 0:25:35.2
+longer connected.
+
+0:25:35.3 --> 0:25:37.3
+But even that is a very simple operation.
+
+0:25:37.4 --> 0:25:40.4
+You just take the existing linearization and split it.
+
+0:25:41.6 --> 0:25:44.4
+And apart from, well, now maybe those things are smaller
+
+0:25:44.4 --> 0:25:48.6
+and you can run a better algorithm, you don't actually need
+
+0:25:48.6 --> 0:25:50.0
+to relinearize.
+
+0:25:50.0 --> 0:25:56.0
+So, yeah, basically, if miners pick the transactions in the
+
+0:25:56.0 --> 0:25:59.8
+order that we have them, there is no work to us.
+
+0:26:00.1 --> 0:26:03.2
+Of course, we can't assume that a malicious miner doesn't
+
+0:26:03.2 --> 0:26:05.0
+do that, but does do that.
+
+0:26:05.2 --> 0:26:08.8
+There's another question from the audience, which was, do
+
+0:26:08.8 --> 0:26:12.2
+we know how many miners actually use Bitcoin Core's block
+
+0:26:12.2 --> 0:26:14.0
+templates or run their own?
+
+0:26:14.8 --> 0:26:19.1
+And last I checked, or, for example, if you look at mempool
+
+0:26:19.1 --> 0:26:23.6
+.space, which builds a block template according to Bitcoin
+
+0:26:23.6 --> 0:26:28.0
+Core's method and compares that to what miners mine,
+
+0:26:28.5 --> 0:26:32.3
+essentially, all miners appear to be using Bitcoin Core's
+
+0:26:32.3 --> 0:26:36.3
+block template plus some prioritized transactions that they
+
+0:26:36.3 --> 0:26:39.9
+may have picked due to acceleration or receiving them out
+
+0:26:39.9 --> 0:26:44.2
+of band or having an invested interest in them themselves.
+
+0:26:44.9 --> 0:26:50.0
+Yeah, I think we've seen evidence a while ago of miners
+
+0:26:50.0 --> 0:26:54.4
+running their own custom code, which resulted in an invalid
+
+0:26:54.4 --> 0:26:56.0
+block a couple months ago.
+
+0:26:56.0 --> 0:27:01.0
+But even that, I think the theory is that they started from
+
+0:27:01.0 --> 0:27:06.2
+what Bitcoin Core gave them and made some changes on top.
+
+0:27:07.1 --> 0:27:08.6
+So I agree.
+
+0:27:09.1 --> 0:27:13.0
+I think they only added the Coinbase after Bitcoin Core,
+
+0:27:13.0 --> 0:27:16.7
+and they hadn't accounted for the SIG Ops in the Coinbase
+
+0:27:16.7 --> 0:27:18.0
+transaction.
+
+0:27:18.6 --> 0:27:18.9
+Exactly.
+
+0:27:19.6 --> 0:27:20.2
+Exactly.
+
+0:27:20.6 --> 0:27:20.7
+Yeah.
+
+0:27:21.0 --> 0:27:24.0
+Well, there was one instance of that, and then there was
+
+0:27:24.0 --> 0:27:27.4
+another instance of just the transaction ordering not being
+
+0:27:27.4 --> 0:27:28.8
+compliant as well.
+
+0:27:28.9 --> 0:27:30.9
+I think that was a different miner, though, right?
+
+0:27:31.1 --> 0:27:31.4
+Oh, yeah.
+
+0:27:31.5 --> 0:27:31.9
+You're right.
+
+0:27:33.1 --> 0:27:37.4
+Peter, question for you on the policy side of this.
+
+0:27:38.2 --> 0:27:42.0
+The way I'm thinking about it is cluster mempool is
+
+0:27:42.0 --> 0:27:46.2
+operating on clusters, and so the restriction here is
+
+0:27:46.2 --> 0:27:49.6
+cluster size, whereas previously the algorithms were
+
+0:27:49.6 --> 0:27:52.8
+operating on ancestor and descendant limits, so there was
+
+0:27:52.8 --> 0:27:55.2
+some limits on ancestors and descendants.
+
+0:27:55.7 --> 0:27:59.9
+What does a limit on cluster size look like in terms of an
+
+0:27:59.9 --> 0:28:01.1
+end user?
+
+0:28:01.3 --> 0:28:04.7
+Is that something that is easily determined by a wallet?
+
+0:28:04.7 --> 0:28:08.2
+Or what would the feedback mechanism be for somebody who
+
+0:28:08.2 --> 0:28:09.9
+violates that policy?
+
+0:28:12.1 --> 0:28:13.3
+Good question.
+
+0:28:13.4 --> 0:28:19.4
+So this touches on, I think, a potential concern people
+
+0:28:19.4 --> 0:28:24.1
+could have with cluster mempool in that it makes some of
+
+0:28:24.1 --> 0:28:27.0
+the policy more black box.
+
+0:28:28.3 --> 0:28:33.1
+I don't think it's meaningfully different than what we have
+
+0:28:33.1 --> 0:28:33.9
+today.
+
+0:28:34.6 --> 0:28:37.6
+In particular, the descendant limit is also something you
+
+0:28:37.6 --> 0:28:42.1
+as a wallet generally don't have control over, because if
+
+0:28:42.1 --> 0:28:47.5
+you spend some outputs that pays to you, you have no
+
+0:28:47.5 --> 0:28:51.3
+control over what others attach to other outputs of the
+
+0:28:51.3 --> 0:28:52.8
+same transaction.
+
+0:28:52.8 --> 0:28:53.8
+And those all feed into the descendant limit.
+
+0:28:53.8 --> 0:28:57.0
+And those all feed into the descendant limit of that parent
+
+0:28:57.0 --> 0:28:57.2
+.
+
+0:28:59.1 --> 0:29:01.2
+And generally, the ancestor limit you have a control over,
+
+0:29:01.2 --> 0:29:05.2
+because obviously, whenever you create a transaction, you
+
+0:29:05.2 --> 0:29:08.2
+know what unconfirmed ancestors it has.
+
+0:29:08.3 --> 0:29:09.3
+But the descendant limit you don't.
+
+0:29:09.3 --> 0:29:14.4
+And I think conceptually, a cluster size limit is very
+
+0:29:14.4 --> 0:29:19.5
+similar to a descendant size limit in that regard.
+
+0:29:20.6 --> 0:29:24.2
+We do aim for larger numbers.
+
+0:29:24.2 --> 0:29:33.7
+Clusters are bigger sets than just descendant sets.
+
+0:29:33.7 --> 0:29:37.4
+So that inevitably means that some things, at least in
+
+0:29:37.4 --> 0:29:41.6
+theory, that were acceptable before under an ancestor and
+
+0:29:41.6 --> 0:29:46.1
+descendant limit are no longer acceptable under cluster
+
+0:29:46.1 --> 0:29:47.0
+limits.
+
+0:29:47.0 --> 0:29:52.5
+You could today, it happens that you see clusters in the
+
+0:29:52.5 --> 0:29:59.8
+mempool of 200 plus up to 1,000 transactions that are all
+
+0:29:59.8 --> 0:30:04.1
+connected, even though none individually violates the
+
+0:30:04.1 --> 0:30:06.8
+descendant and ancestor size limit.
+
+0:30:08.1 --> 0:30:10.5
+Merch, what do you think is a good way to wrap up here?
+
+0:30:12.3 --> 0:30:14.7
+Maybe before we do that, while you think of the answer to
+
+0:30:14.7 --> 0:30:15.4
+that.
+
+0:30:15.5 --> 0:30:18.2
+Peter, I think there were some slides from a presentation
+
+0:30:18.2 --> 0:30:19.8
+of yours around this topic.
+
+0:30:20.3 --> 0:30:22.6
+Is that presentation something that was recorded that
+
+0:30:22.6 --> 0:30:24.8
+people can look forward to watching?
+
+0:30:25.2 --> 0:30:29.2
+Yeah, so I did a talk at Bitcoin Research Day that Chain
+
+0:30:29.2 --> 0:30:33.4
+code hosted here, I don't know, a month, maybe a month or
+
+0:30:33.4 --> 0:30:34.8
+two ago here.
+
+0:30:35.1 --> 0:30:37.8
+And that presentation was recorded.
+
+0:30:38.4 --> 0:30:42.0
+I don't think the video is available yet, but it will be.
+
+0:30:43.5 --> 0:30:48.7
+My slides are linked in the Optech summary website on
+
+0:30:48.7 --> 0:30:51.3
+cluster mempool.
+
+0:30:52.6 --> 0:30:56.0
+Merch or Peter, what, if any, call to action for the
+
+0:30:56.0 --> 0:30:59.5
+listeners would there be at this point, other than the
+
+0:30:59.5 --> 0:31:03.0
+curious people who want to follow along and just be aware
+
+0:31:03.0 --> 0:31:05.1
+of these developments?
+
+0:31:05.3 --> 0:31:07.7
+Is there something that you're looking for help on or that
+
+0:31:07.7 --> 0:31:10.4
+the general broader Bitcoin ecosystem should be aware of
+
+0:31:10.4 --> 0:31:12.2
+with respect to cluster mempool?
+
+0:31:13.1 --> 0:31:17.2
+Yeah, so right now there is a pull request by Suhas to
+
+0:31:17.2 --> 0:31:21.8
+Bitcoin Core that's a work in progress implementation of
+
+0:31:21.8 --> 0:31:26.3
+cluster mempool that is functionally complete.
+
+0:31:26.4 --> 0:31:29.6
+So it'll keep track of clusters.
+
+0:31:29.8 --> 0:31:30.1
+It linearizes.
+
+0:31:31.0 --> 0:31:35.7
+It replaces all the places where fee rates are computed
+
+0:31:35.7 --> 0:31:39.2
+with cluster mempool-based things.
+
+0:31:39.8 --> 0:31:43.7
+That is not what we expect the eventual implementation to
+
+0:31:43.7 --> 0:31:45.2
+look like at all.
+
+0:31:45.3 --> 0:31:48.6
+But it does give something to experiment with.
+
+0:31:48.6 --> 0:31:53.3
+And it does give something that allows you to think about
+
+0:31:53.3 --> 0:31:58.7
+how this might interact with other pieces of infrastructure
+
+0:31:58.7 --> 0:31:58.8
+.
+
+0:31:58.8 --> 0:32:02.5
+And I think that that's the big question I think that
+
+0:32:02.5 --> 0:32:07.9
+people can help with today is reason about use cases that
+
+0:32:07.9 --> 0:32:11.0
+might be affected by this.
+
+0:32:11.1 --> 0:32:14.5
+So there's a demonstration you can look at.
+
+0:32:15.5 --> 0:32:18.4
+Peter, thank you for joining us and walking us through this
+
+0:32:18.4 --> 0:32:18.6
+.
+
+0:32:19.3 --> 0:32:20.7
+Your time is valuable.
+
+0:32:21.0 --> 0:32:22.9
+And I think we had a great discussion.
+
+0:32:23.4 --> 0:32:25.4
+You're welcome to stay on as we progress through the rest
+
+0:32:25.4 --> 0:32:26.2
+of the newsletter.
+
+0:32:26.6 --> 0:32:31.8
+Or if you have linearizations to get to, then...
+
+0:32:31.8 --> 0:32:32.9
+No, I'll stay on.
+
+0:32:34.1 --> 0:32:34.2
+Yeah.
+
+0:32:34.8 --> 0:32:36.1
+Thanks for having me.
+
+0:32:36.7 --> 0:32:40.8
+26 releases later, we might also tap you as a resource.
+
+0:32:41.9 --> 0:32:45.8
+Next item from the newsletter, testing with Warnet.
+
+0:32:46.2 --> 0:32:49.3
+Matthew, in the newsletter this week, we spoke about some
+
+0:32:49.3 --> 0:32:52.8
+of the simulations that you've been running using Warnet
+
+0:32:52.8 --> 0:32:56.4
+and the resulting extra memory usage that could result from
+
+0:32:56.4 --> 0:33:00.3
+some proposed peer management code changes in Bitcoin Core.
+
+0:33:00.9 --> 0:33:03.3
+But maybe to take a step back, while we would love to get
+
+0:33:03.3 --> 0:33:06.7
+into some of the specific simulation details eventually,
+
+0:33:06.9 --> 0:33:09.2
+maybe we could start off with what is Warnet?
+
+0:33:09.2 --> 0:33:12.4
+We haven't discussed Warnet and Optech materials previously
+
+0:33:12.4 --> 0:33:12.6
+.
+
+0:33:13.7 --> 0:33:14.1
+Yeah, thanks.
+
+0:33:14.6 --> 0:33:16.5
+So Warnet is a new project.
+
+0:33:16.9 --> 0:33:19.4
+We haven't even really released version one yet, but we are
+
+0:33:19.4 --> 0:33:21.0
+already starting to use it.
+
+0:33:21.3 --> 0:33:23.6
+This is a project sponsored by Chaincode that started over
+
+0:33:23.6 --> 0:33:26.3
+the summer with myself,
+
+0:33:26.4 --> 0:33:29.6
+Josie Blake, Will Clark, Theo Issa, a few other
+
+0:33:29.6 --> 0:33:30.8
+contributors.
+
+0:33:31.4 --> 0:33:32.7
+Max Edwards is on the crew now.
+
+0:33:33.2 --> 0:33:36.7
+And the goal of Warnet is to create a P2P Bitcoin network
+
+0:33:36.7 --> 0:33:37.9
+simulator.
+
+0:33:38.9 --> 0:33:41.2
+So we're taking kind of some basic ideas from the Bitcoin
+
+0:33:41.2 --> 0:33:42.6
+Core test framework.
+
+0:33:42.6 --> 0:33:45.4
+If you've ever written a functional test for Bitcoin Core,
+
+0:33:45.4 --> 0:33:49.5
+you've seen these Python scripts that can manage nodes and
+
+0:33:49.5 --> 0:33:50.8
+send RPC commands to them.
+
+0:33:50.9 --> 0:33:54.3
+We're taking that and trying to scale it up in the Docker
+
+0:33:54.3 --> 0:33:57.7
+and or Kubernetes sense to hundreds or even thousands of
+
+0:33:57.7 --> 0:33:58.4
+nodes.
+
+0:34:00.4 --> 0:34:03.4
+We're still using reg test for these networks, but one of
+
+0:34:03.4 --> 0:34:05.8
+the interesting features we've been able to add is actual
+
+0:34:05.8 --> 0:34:06.9
+routable IP addresses,
+
+0:34:07.3 --> 0:34:09.6
+which is something you can't get from the Bitcoin Core test
+
+0:34:09.6 --> 0:34:10.3
+framework.
+
+0:34:11.5 --> 0:34:14.4
+And what that allows us to do is actually gossip, adder
+
+0:34:14.4 --> 0:34:18.6
+messages between Bitcoin nodes and set up a network where
+
+0:34:18.6 --> 0:34:21.1
+they can actually discover each other because the nodes are
+
+0:34:21.1 --> 0:34:21.6
+routable.
+
+0:34:21.8 --> 0:34:24.2
+And then ideally, at the scale of hundreds or thousands of
+
+0:34:24.2 --> 0:34:26.2
+nodes with something like Kubernetes,
+
+0:34:26.8 --> 0:34:30.2
+we'll be able to test the emergent behaviors, emergent
+
+0:34:30.2 --> 0:34:34.2
+features of complicated scenarios on the network.
+
+0:34:37.4 --> 0:34:38.2
+You mentioned we.
+
+0:34:38.5 --> 0:34:40.7
+So who is the target audience?
+
+0:34:41.7 --> 0:34:44.0
+Obviously, there's a group of you working on this, but I
+
+0:34:44.0 --> 0:34:45.8
+guess when you release version one,
+
+0:34:45.8 --> 0:34:50.0
+what sorts of users would you anticipate using this
+
+0:34:50.0 --> 0:34:51.1
+software?
+
+0:34:51.7 --> 0:34:52.4
+Yeah, great question.
+
+0:34:52.6 --> 0:34:55.8
+So our users are Bitcoin Core developers and also Lightning
+
+0:34:55.8 --> 0:34:58.9
+client developers because we also have some Lightning
+
+0:34:58.9 --> 0:35:00.1
+compatibility.
+
+0:35:00.8 --> 0:35:03.2
+I think you guys have already touched on the SimLN project,
+
+0:35:03.2 --> 0:35:05.4
+which has had a release.
+
+0:35:07.1 --> 0:35:10.7
+And they were also born out of that summer tooling workshop
+
+0:35:10.7 --> 0:35:12.3
+with Carla and Sergey.
+
+0:35:12.9 --> 0:35:16.0
+And so the idea is for people who are experimenting with
+
+0:35:16.0 --> 0:35:19.7
+Bitcoin Core or have a question about the Bitcoin Core
+
+0:35:19.7 --> 0:35:23.0
+network or want to see what kind of things happen to
+
+0:35:23.0 --> 0:35:25.3
+Bitcoin Core or Lightning at scale.
+
+0:35:26.1 --> 0:35:29.5
+So, for example, one of the first test cases we were able
+
+0:35:29.5 --> 0:35:32.8
+to use was a pull request opened by Vassil over the summer
+
+0:35:32.8 --> 0:35:34.6
+called Sensitive Relay,
+
+0:35:34.7 --> 0:35:37.7
+where Bitcoin nodes will create short-term Tor connections
+
+0:35:37.7 --> 0:35:40.6
+just to send out their own transactions so that the
+
+0:35:40.6 --> 0:35:42.2
+transaction relay is private.
+
+0:35:42.8 --> 0:35:44.6
+And that was actually a bit of a hard thing to test in the
+
+0:35:44.6 --> 0:35:46.2
+functional test framework.
+
+0:35:46.3 --> 0:35:48.8
+But we were able to do it in Warnet because we actually
+
+0:35:48.8 --> 0:35:50.7
+have a Tor network inside of Warnet.
+
+0:35:50.8 --> 0:35:54.7
+We have an internal Onion router using a local directory
+
+0:35:54.7 --> 0:35:55.8
+authority.
+
+0:35:56.2 --> 0:35:58.5
+And so we were able to actually run that test, which was
+
+0:35:58.5 --> 0:35:59.0
+cool.
+
+0:35:59.4 --> 0:36:01.7
+The next use, and this is one that I think has kind of let
+
+0:36:01.7 --> 0:36:03.9
+the cat out of the bag about the project,
+
+0:36:04.0 --> 0:36:07.8
+is that we're trying to study the emergent effects of
+
+0:36:07.8 --> 0:36:12.0
+increasing the connection count on the Bitcoin Core relay
+
+0:36:12.0 --> 0:36:12.9
+network,
+
+0:36:13.3 --> 0:36:14.2
+on the Bitcoin Core network.
+
+0:36:14.9 --> 0:36:17.2
+There's work by Amidi and Martin to increase the
+
+0:36:17.2 --> 0:36:20.4
+connections that a node can take, inbound connections,
+
+0:36:21.1 --> 0:36:24.0
+particularly if those extra inbound connections are block
+
+0:36:24.0 --> 0:36:25.0
+relay only.
+
+0:36:26.4 --> 0:36:28.6
+And so what I posted on Delving Bitcoin last week was an
+
+0:36:28.6 --> 0:36:31.2
+experiment I ran with 250 nodes,
+
+0:36:32.2 --> 0:36:35.4
+plus a control node, which was just running the release
+
+0:36:35.4 --> 0:36:36.7
+version 25.1,
+
+0:36:36.8 --> 0:36:40.0
+and then a compiled version of Martin and the Medes branch.
+
+0:36:40.7 --> 0:36:43.1
+And so we had a control node and a test node.
+
+0:36:43.4 --> 0:36:45.7
+And both of those nodes received inbound connection
+
+0:36:45.7 --> 0:36:49.5
+attempts from all 250, let's call them NPC nodes.
+
+0:36:49.9 --> 0:36:52.3
+And we can see how much memory is being used by those two
+
+0:36:52.3 --> 0:36:54.8
+nodes over time and compare their behavior.
+
+0:36:55.5 --> 0:36:59.1
+We have Grafana installed, which can make some RPC requests
+
+0:36:59.1 --> 0:37:04.0
+and report time series data about the replies from those R
+
+0:37:04.0 --> 0:37:05.1
+PC commands,
+
+0:37:05.3 --> 0:37:07.2
+so we can see kind of what memory is being used,
+
+0:37:07.6 --> 0:37:09.9
+and monitor the connection count between the control node
+
+0:37:09.9 --> 0:37:11.0
+and the experiment node over time.
+
+0:37:11.8 --> 0:37:15.0
+So it was a cool demonstration of Warnet.
+
+0:37:16.2 --> 0:37:19.3
+The result was kind of not really super-duper interesting.
+
+0:37:19.6 --> 0:37:23.3
+It was, or perhaps it was, because it indicated that the PR
+
+0:37:23.3 --> 0:37:25.0
+wasn't especially harmful.
+
+0:37:25.2 --> 0:37:27.4
+Basically, memory increased linearly along with the number
+
+0:37:27.4 --> 0:37:28.5
+of nodes that were added.
+
+0:37:29.0 --> 0:37:30.3
+So that's basically expected.
+
+0:37:30.9 --> 0:37:32.6
+But Warnet would have been a great place to see if there
+
+0:37:32.6 --> 0:37:33.6
+was something wrong,
+
+0:37:33.7 --> 0:37:35.6
+and then we were using exponentially more memory.
+
+0:37:36.2 --> 0:37:40.1
+So, and then I'm interested to try out other scenarios that
+
+0:37:40.1 --> 0:37:42.3
+we can run inside that simulation
+
+0:37:42.3 --> 0:37:46.1
+to see, you know, just what other sort of things we can
+
+0:37:46.1 --> 0:37:49.9
+bang on with this proposal to the improvements at P2P.
+
+0:37:50.4 --> 0:37:54.6
+So you can use Warnet in the instance that you mentioned
+
+0:37:54.6 --> 0:37:58.2
+here to either test or confirm certain assumptions
+
+0:37:58.2 --> 0:38:02.8
+about how the software will perform at scale under certain
+
+0:38:02.8 --> 0:38:04.0
+scenarios.
+
+0:38:05.4 --> 0:38:07.0
+And I guess scenarios is an appropriate word,
+
+0:38:07.1 --> 0:38:10.0
+because there's other types of scenarios that you can
+
+0:38:10.0 --> 0:38:11.7
+architect in Warnet as well.
+
+0:38:11.9 --> 0:38:15.1
+Maybe if you're not targeting the effect of a certain pull
+
+0:38:15.1 --> 0:38:15.8
+request,
+
+0:38:16.1 --> 0:38:19.8
+you could also just kind of create interesting or path
+
+0:38:19.8 --> 0:38:21.4
+ological scenarios
+
+0:38:21.4 --> 0:38:24.8
+within your own Warnet simulation as well and see how that
+
+0:38:24.8 --> 0:38:25.7
+plays out.
+
+0:38:25.9 --> 0:38:28.0
+Do you see that as a different use case, or is that a
+
+0:38:28.0 --> 0:38:29.1
+similar use case?
+
+0:38:29.1 --> 0:38:30.4
+Nope, nope, that's definitely part of it.
+
+0:38:30.5 --> 0:38:34.1
+I mean, part of the inspiration for the project was the
+
+0:38:34.1 --> 0:38:37.7
+memory leak discovered a few months ago in,
+
+0:38:37.7 --> 0:38:40.0
+I guess it was version 25.
+
+0:38:40.9 --> 0:38:44.3
+That was sort of nailed down by AJ, where in debug mode,
+
+0:38:44.9 --> 0:38:48.1
+the message handler thread blew up in memory usage.
+
+0:38:49.1 --> 0:38:51.2
+One of the ideas for Warnet was that we would catch that
+
+0:38:51.2 --> 0:38:53.5
+kind of thing before it happened.
+
+0:38:55.0 --> 0:39:00.0
+So it would be cool to see Warnet running different types
+
+0:39:00.0 --> 0:39:03.2
+of simulations over long periods of time,
+
+0:39:04.6 --> 0:39:06.8
+kind of like a miniature testnet, I guess,
+
+0:39:06.8 --> 0:39:08.6
+where we can really control everything, including
+
+0:39:08.6 --> 0:39:09.5
+transaction activity.
+
+0:39:10.0 --> 0:39:12.4
+And monitor for those things.
+
+0:39:13.7 --> 0:39:14.5
+Go ahead, Murch.
+
+0:39:15.0 --> 0:39:19.1
+I guess it's already been said, but I wanted to break it
+
+0:39:19.1 --> 0:39:20.6
+down a little more.
+
+0:39:21.1 --> 0:39:24.2
+Basically, what you cannot do when you run the regular
+
+0:39:24.2 --> 0:39:28.6
+framework is look at behavior between multiple nodes.
+
+0:39:28.7 --> 0:39:33.0
+That's generally just difficult to test in unit tests or in
+
+0:39:33.0 --> 0:39:34.7
+functional tests.
+
+0:39:35.0 --> 0:39:39.4
+So what Warnet gives us access to is all of the behaviors
+
+0:39:39.4 --> 0:39:43.2
+that emerge from multiple nodes on a network.
+
+0:39:43.2 --> 0:39:45.2
+How do addresses propagate?
+
+0:39:45.7 --> 0:39:50.2
+How does the peer-to-peer communication affect memory?
+
+0:39:50.9 --> 0:39:53.6
+How do messages propagate on a network?
+
+0:39:53.6 --> 0:39:55.3
+And so forth.
+
+0:39:57.6 --> 0:40:03.5
+Matthew, given that you guys are working towards a 1.0
+
+0:40:03.5 --> 0:40:07.1
+release, are there things that people should be aware of
+
+0:40:07.1 --> 0:40:10.0
+both before that to provide feedback or testing,
+
+0:40:10.3 --> 0:40:13.2
+or after that, once you guys release it, that would be
+
+0:40:13.2 --> 0:40:17.2
+valuable for either individual developers or the broader
+
+0:40:17.2 --> 0:40:21.5
+Bitcoin ecosystem of projects and businesses?
+
+0:40:22.1 --> 0:40:24.0
+What would you want them to know or do?
+
+0:40:24.1 --> 0:40:24.5
+Yeah, sure.
+
+0:40:24.9 --> 0:40:28.2
+So we have all the features I've described so far.
+
+0:40:28.3 --> 0:40:31.8
+We have working in Docker, meaning if you have one machine
+
+0:40:31.8 --> 0:40:34.8
+with a Docker daemon, you can run as many containers as
+
+0:40:34.8 --> 0:40:36.8
+your poor little machine can handle.
+
+0:40:36.8 --> 0:40:39.5
+All the guys that I mentioned working on the project, we're
+
+0:40:39.5 --> 0:40:42.1
+pretty much focused right now on adding Kubernetes as an
+
+0:40:42.1 --> 0:40:43.2
+optional backend.
+
+0:40:43.4 --> 0:40:47.1
+So you should be able to run all the features of Warnet in
+
+0:40:47.1 --> 0:40:51.2
+either Docker, which we can see like simln users, maybe a
+
+0:40:51.2 --> 0:40:53.6
+Lightning developer running 10 nodes on one machine just to
+
+0:40:53.6 --> 0:40:55.0
+do some Lightning experiments.
+
+0:40:56.0 --> 0:40:57.0
+They can use Docker.
+
+0:40:57.3 --> 0:40:59.5
+For the larger stuff like hundreds and thousands of nodes,
+
+0:40:59.5 --> 0:41:01.7
+you can deploy that on Kubernetes where you have more
+
+0:41:01.7 --> 0:41:03.8
+machines, more physical machines available.
+
+0:41:04.9 --> 0:41:06.9
+So Kubernetes is piecemeal right now.
+
+0:41:07.0 --> 0:41:07.4
+It's not.
+
+0:41:07.7 --> 0:41:09.5
+I think that's kind of what we're waiting for.
+
+0:41:09.6 --> 0:41:12.1
+We're going to try to sneak in a version one release before
+
+0:41:12.1 --> 0:41:13.2
+adding Kubernetes.
+
+0:41:13.5 --> 0:41:15.7
+Now Kubernetes is sort of half in there and half not.
+
+0:41:15.9 --> 0:41:17.2
+So we'll probably wait until that's all done.
+
+0:41:17.9 --> 0:41:19.2
+So that's one heads up, I'd say.
+
+0:41:19.2 --> 0:41:21.5
+If you're going to use it, stick to the Docker mode, which
+
+0:41:21.5 --> 0:41:22.6
+is the default anyway.
+
+0:41:23.8 --> 0:41:26.8
+And then, yeah, we tried really hard to make the
+
+0:41:26.8 --> 0:41:28.8
+documentation very clear.
+
+0:41:29.1 --> 0:41:31.9
+And I've handed off the project just without any handhold
+
+0:41:31.9 --> 0:41:35.1
+ing or guidance to developers like Carla and Martin.
+
+0:41:35.5 --> 0:41:36.6
+Even Peter Willett took a look.
+
+0:41:36.6 --> 0:41:41.7
+And so hopefully the documentation is enough that you can
+
+0:41:41.7 --> 0:41:45.3
+just look at the repo and get started.
+
+0:41:45.8 --> 0:41:48.2
+And, of course, if you run into any problems, open an issue
+
+0:41:48.2 --> 0:41:48.9
+and let us know.
+
+0:41:49.0 --> 0:41:50.2
+It's probably a documentation error.
+
+0:41:50.3 --> 0:41:52.6
+But at this point, I'm pretty proud of the features that we
+
+0:41:52.6 --> 0:41:54.3
+have at least running in Docker mode.
+
+0:41:54.5 --> 0:41:56.4
+And I can't wait to see what we can do once we can scale to
+
+0:41:56.4 --> 0:41:57.1
+Kubernetes.
+
+0:41:58.1 --> 0:42:00.6
+And just to maybe bat the point home here that this is not
+
+0:42:00.6 --> 0:42:03.2
+a product or service that is for sale.
+
+0:42:03.2 --> 0:42:06.4
+This is an open source set of tools that anybody can run
+
+0:42:06.4 --> 0:42:09.9
+and improve on and run within their own bespoke environment
+
+0:42:09.9 --> 0:42:10.3
+.
+
+0:42:10.9 --> 0:42:12.2
+Yeah, definitely, of course.
+
+0:42:12.7 --> 0:42:15.3
+Again, our target audience is Bitcoin Core developers and
+
+0:42:15.3 --> 0:42:16.9
+Lightning Core developers.
+
+0:42:17.6 --> 0:42:20.9
+If you're just making a wallet app or something, I'm not
+
+0:42:20.9 --> 0:42:23.8
+sure if this is the right tool for you.
+
+0:42:23.9 --> 0:42:26.4
+But maybe if you want to see how some protocol you're
+
+0:42:26.4 --> 0:42:29.4
+writing affects hundreds of nodes at the same time, you
+
+0:42:29.4 --> 0:42:30.6
+might find that kind of interesting.
+
+0:42:31.5 --> 0:42:36.1
+We have also considered, in the future, maybe hosting a
+
+0:42:36.1 --> 0:42:40.8
+single massive Warnet instance that we can allow multiple
+
+0:42:40.8 --> 0:42:43.9
+users, maybe core devs or something like that, can get
+
+0:42:43.9 --> 0:42:47.1
+permission to use one big shared Warnet.
+
+0:42:47.3 --> 0:42:49.3
+But, yeah, everything's open source, of course, and anyone
+
+0:42:49.3 --> 0:42:50.1
+can run it locally.
+
+0:42:50.8 --> 0:42:51.8
+Very cool project.
+
+0:42:52.0 --> 0:42:54.2
+Thanks for coming on and explaining that to us, Matthew.
+
+0:42:54.2 --> 0:42:55.1
+Hey, thanks for having me.
+
+0:42:55.1 --> 0:42:56.6
+It's always great to hear from you, Schmitty.
+
+0:42:57.6 --> 0:43:00.4
+You're welcome to stay on and hang out for the rest of the
+
+0:43:00.4 --> 0:43:01.2
+recap.
+
+0:43:01.5 --> 0:43:04.3
+Or if you have anything to get to or any children to get to
+
+0:43:04.3 --> 0:43:05.9
+, you're welcome to try.
+
+0:43:07.3 --> 0:43:08.1
+Yeah, thank you.
+
+0:43:08.1 --> 0:43:09.0
+I'll stick around if I can.
+
+0:43:09.1 --> 0:43:09.3
+Thanks.
+
+0:43:10.1 --> 0:43:10.5
+All right.
+
+0:43:10.6 --> 0:43:11.2
+Thanks again.
+
+0:43:11.8 --> 0:43:15.1
+Next section from the newsletter is our weekly coverage of
+
+0:43:15.1 --> 0:43:17.3
+a Bitcoin Core PR review club.
+
+0:43:18.0 --> 0:43:22.1
+This month, we covered the testing Bitcoin Core 26.0
+
+0:43:22.1 --> 0:43:25.7
+release candidate review club meeting, which is a little
+
+0:43:25.7 --> 0:43:28.7
+bit different in that it didn't review any particular pull
+
+0:43:28.7 --> 0:43:32.0
+requests this go around, but was a group testing effort.
+
+0:43:32.0 --> 0:43:38.0
+If you recall, we had Max Edwards on our podcast, and that
+
+0:43:38.0 --> 0:43:41.0
+was in number 277.
+
+0:43:41.6 --> 0:43:44.7
+He is also the author of the testing guide and also one of
+
+0:43:44.7 --> 0:43:48.7
+the hosts of the Bitcoin Core PR review club on this topic.
+
+0:43:48.8 --> 0:43:52.9
+So, if you're curious about how Max framed the structure of
+
+0:43:52.9 --> 0:43:56.6
+the testing guide, the motivation and the goals of the
+
+0:43:56.6 --> 0:44:01.6
+testing guide, check out podcast 277, where we had him on.
+
+0:44:01.6 --> 0:44:06.1
+The review club session that we covered in the newsletter
+
+0:44:06.1 --> 0:44:10.0
+focused on a subset of the testing guide items, in
+
+0:44:10.0 --> 0:44:15.1
+particular, including get prioritized transactions RPC, the
+
+0:44:15.1 --> 0:44:19.9
+import mempool RPC, and v2 transport BIP324.
+
+0:44:21.0 --> 0:44:23.1
+Merch, any color you would add there?
+
+0:44:23.4 --> 0:44:25.8
+And Larry, I also sent you an invite if you wanted to jump
+
+0:44:25.8 --> 0:44:27.3
+on and discuss any of this.
+
+0:44:27.3 --> 0:44:32.8
+Yeah, I read over the details of our review club.
+
+0:44:33.0 --> 0:44:36.9
+I think we don't have to really jump into the responses.
+
+0:44:38.0 --> 0:44:42.1
+I think it's interesting maybe to play around with features
+
+0:44:42.1 --> 0:44:46.7
+if you want to see what's coming out with the or what has
+
+0:44:46.7 --> 0:44:51.8
+been released with the new release, because it's out now
+
+0:44:51.8 --> 0:44:53.8
+since two days or so.
+
+0:44:54.8 --> 0:45:00.2
+But, yeah, so, for example, it's just not super relevant
+
+0:45:00.2 --> 0:45:05.2
+that the v2 transport node that they were testing with
+
+0:45:05.2 --> 0:45:09.6
+happened to have all slots full, and therefore they didn't
+
+0:45:09.6 --> 0:45:11.2
+get very far with testing them.
+
+0:45:11.8 --> 0:45:15.3
+Maybe we can just go on to talk about the features that are
+
+0:45:15.3 --> 0:45:19.8
+going to be in 26, which is our next topic anyway, and has
+
+0:45:19.8 --> 0:45:21.3
+large overlap.
+
+0:45:22.1 --> 0:45:24.2
+Yeah, I think that sounds good.
+
+0:45:24.8 --> 0:45:27.5
+Maybe I'll frame it and you can jump off where you think is
+
+0:45:27.5 --> 0:45:28.4
+valuable.
+
+0:45:29.8 --> 0:45:33.6
+We're jumping to the Bitcoin Core 26.0 release.
+
+0:45:33.8 --> 0:45:36.3
+We talked about the testing guide just a second ago, which
+
+0:45:36.3 --> 0:45:38.8
+is a good way to play around with some of the new features
+
+0:45:38.8 --> 0:45:40.6
+if you want to be hands-on with it.
+
+0:45:40.6 --> 0:45:44.8
+But, additionally, Merch did a nice verbal run-through in
+
+0:45:44.8 --> 0:45:49.2
+our Optech Recap podcast number 274 of all the major items
+
+0:45:49.2 --> 0:45:53.4
+from the release notes for 26.0, if you're curious to read
+
+0:45:53.4 --> 0:45:56.0
+about it, as opposed to being hands-on with the testing
+
+0:45:56.0 --> 0:45:56.5
+guide.
+
+0:45:57.2 --> 0:45:59.8
+But, Merch, maybe you have more to augment about this
+
+0:45:59.8 --> 0:46:00.5
+release.
+
+0:46:01.1 --> 0:46:04.6
+Well, I'm probably not the only one, but I'm really excited
+
+0:46:04.6 --> 0:46:07.3
+about the version 2 transport protocol.
+
+0:46:07.3 --> 0:46:11.7
+So, whenever two nodes connect to each other and do their
+
+0:46:11.7 --> 0:46:15.9
+handshake and figure out that they both support the new
+
+0:46:15.9 --> 0:46:20.4
+version 2 transport protocol and have it enabled, obviously
+
+0:46:20.4 --> 0:46:23.5
+, because it's going to be disabled by default.
+
+0:46:23.9 --> 0:46:26.6
+They are going to start using the V2 protocol to
+
+0:46:26.6 --> 0:46:28.4
+communicate with each other.
+
+0:46:29.0 --> 0:46:31.9
+This has a new set of P2P messages, which basically just
+
+0:46:31.9 --> 0:46:35.3
+means that they're encoded differently but do mostly the
+
+0:46:35.3 --> 0:46:36.4
+same things.
+
+0:46:37.2 --> 0:46:42.0
+And, especially, the communication between two nodes will
+
+0:46:42.0 --> 0:46:43.5
+be encrypted.
+
+0:46:43.5 --> 0:46:47.6
+So, this has some funny effects.
+
+0:46:47.6 --> 0:46:51.2
+One is, this is actually more bandwidth efficient for
+
+0:46:51.2 --> 0:46:55.2
+compression reasons and stuff, which is a little funny and
+
+0:46:55.2 --> 0:46:57.9
+not the main reason we're doing this.
+
+0:46:58.2 --> 0:47:02.0
+The other one is, previously, everything was sent in clear
+
+0:47:02.0 --> 0:47:06.0
+text, so any node along the route would be able to see, oh,
+
+0:47:06.0 --> 0:47:10.4
+here's some Bitcoin traffic, and they could listen in what
+
+0:47:10.4 --> 0:47:12.7
+people are sending.
+
+0:47:12.7 --> 0:47:16.5
+So, for example, if you were the first one to broadcast a
+
+0:47:16.5 --> 0:47:20.6
+transaction and your IP was somewhat invested in passively
+
+0:47:20.6 --> 0:47:24.5
+listening in on your Bitcoin traffic, they might notice
+
+0:47:24.5 --> 0:47:27.7
+that you were the first one to send that transaction.
+
+0:47:28.5 --> 0:47:31.6
+With it being encrypted, you still can listen in because
+
+0:47:31.6 --> 0:47:35.4
+there's no authentication yet, but you'd have to run a
+
+0:47:35.4 --> 0:47:39.6
+Bitcoin node in order to intercept and read the traffic.
+
+0:47:39.6 --> 0:47:43.8
+Otherwise, it basically just looks like white noise to you,
+
+0:47:43.8 --> 0:47:46.4
+completely random strings of data.
+
+0:47:48.0 --> 0:47:50.9
+Peter has been working on this quite a bit, so he can jump
+
+0:47:50.9 --> 0:47:52.1
+in at this point.
+
+0:47:52.1 --> 0:47:53.1
+If I'm --
+
+0:47:53.1 --> 0:47:55.0
+Oh, great summary.
+
+0:47:55.8 --> 0:47:56.4
+Okay, cool.
+
+0:47:57.6 --> 0:47:59.0
+Then we got --
+
+0:47:59.0 --> 0:48:02.3
+Maybe, Merch, one plug again.
+
+0:48:02.3 --> 0:48:09.2
+We had a PR review club discussion in our recap podcast 268
+
+0:48:09.2 --> 0:48:14.5
+in which we covered BIP324, and we also had Peter on as a
+
+0:48:14.5 --> 0:48:18.8
+guest to talk about BIP324 and some of the benefits of that
+
+0:48:18.8 --> 0:48:19.1
+.
+
+0:48:19.1 --> 0:48:21.5
+So, if you're curious about this topic, which a lot of
+
+0:48:21.5 --> 0:48:24.5
+people are, maybe jump back and listen to 268 as well.
+
+0:48:24.5 --> 0:48:25.6
+Sorry, Merch, go ahead.
+
+0:48:25.6 --> 0:48:29.3
+Oh, I was out that week, so I didn't even know.
+
+0:48:29.3 --> 0:48:30.3
+Cool.
+
+0:48:30.3 --> 0:48:35.8
+So, next is Taproot Miniscript.
+
+0:48:35.8 --> 0:48:39.5
+People are maybe aware of Miniscript in general as a way of
+
+0:48:39.5 --> 0:48:46.8
+writing more complex scripts, but as a human readable input
+
+0:48:46.8 --> 0:48:48.0
+.
+
+0:48:48.0 --> 0:48:51.2
+So, you're basically just abstractly telling what you want
+
+0:48:51.2 --> 0:48:53.6
+and it produces the Bitcoin script for you.
+
+0:48:54.5 --> 0:48:58.2
+So far, we have that for pay-to-witness script hash output
+
+0:48:58.2 --> 0:49:03.8
+scripts, and now we also have that for Taproot, pay-to-Tap
+
+0:49:03.8 --> 0:49:06.8
+root script trees.
+
+0:49:07.6 --> 0:49:12.0
+So, that's going to be new, and I think that's going to
+
+0:49:12.0 --> 0:49:16.5
+maybe be a first step for people that want to do cooler
+
+0:49:16.5 --> 0:49:18.1
+stuff for their wallets.
+
+0:49:19.2 --> 0:49:23.7
+Now that we have that for descriptors, we have ways of
+
+0:49:23.7 --> 0:49:30.0
+exporting and importing very simply complex scripts,
+
+0:49:30.0 --> 0:49:32.4
+and that makes it easy for people to, for example,
+
+0:49:32.4 --> 0:49:40.0
+formulate a decaying multi-sig policy that, or like,
+
+0:49:40.0 --> 0:49:44.4
+I've seen a GUI that clicks together a more complex policy
+
+0:49:44.4 --> 0:49:50.1
+for outputs, and you would just have new ways of
+
+0:49:50.1 --> 0:49:51.1
+interacting and constructing
+
+0:49:52.7 --> 0:49:57.5
+the conditions per which outputs are spendable and it all
+
+0:49:57.5 --> 0:50:00.5
+gets just shuffled away into a Taproot tree.
+
+0:50:01.6 --> 0:50:05.7
+And you don't have to deal with the details of it.
+
+0:50:05.7 --> 0:50:09.4
+It hopefully should just automatically work in your wallet.
+
+0:50:09.4 --> 0:50:17.6
+I'm going to plug again here our recap podcast 273, where
+
+0:50:17.6 --> 0:50:20.4
+for a unique situation,
+
+0:50:20.4 --> 0:50:23.6
+we actually brought on Antoine, who's the author of Bitcoin
+
+0:50:23.6 --> 0:50:28.4
+Core 27255, which is porting mini script to TapScript.
+
+0:50:28.8 --> 0:50:31.0
+We had him on to talk about that particular PR because it
+
+0:50:31.0 --> 0:50:35.2
+was interesting enough to jump into a discussion with him,
+
+0:50:35.2 --> 0:50:36.7
+even though it wasn't a news item.
+
+0:50:37.2 --> 0:50:40.8
+So, we're excited that these folks can jump on and talk
+
+0:50:40.8 --> 0:50:42.4
+about these particular ideas.
+
+0:50:42.4 --> 0:50:45.1
+So, I feel like I should be plugging those discussions.
+
+0:50:45.1 --> 0:50:47.4
+So, that was 273 to talk about mini TapScript.
+
+0:50:47.4 --> 0:50:53.0
+Yeah. Then we have all the plumbing working for Assume UTXO
+
+0:50:53.0 --> 0:50:53.2
+.
+
+0:50:53.8 --> 0:50:58.0
+Assume UTXO will be a way of more quickly bootstrapping a
+
+0:50:58.0 --> 0:51:00.4
+node so you can use the wallet quickly.
+
+0:51:00.9 --> 0:51:06.0
+Basically, you're jumping in with a more recent snapshot of
+
+0:51:06.0 --> 0:51:07.4
+the UTXO set,
+
+0:51:07.4 --> 0:51:11.6
+and then just process the blockchain starting from that
+
+0:51:11.6 --> 0:51:14.3
+height to the current chain tip.
+
+0:51:14.3 --> 0:51:20.2
+And that way you're completely caught up with the current
+
+0:51:20.2 --> 0:51:21.2
+UTXO set.
+
+0:51:21.2 --> 0:51:25.7
+So, you can unilaterally on your node evaluate whether
+
+0:51:25.7 --> 0:51:28.0
+transactions are valid.
+
+0:51:28.0 --> 0:51:31.4
+You could mine or do other things.
+
+0:51:31.4 --> 0:51:35.2
+So, you'd have a node that is caught up with the network
+
+0:51:35.2 --> 0:51:38.4
+and synchronized with the chain tip much quicker because
+
+0:51:38.4 --> 0:51:41.8
+you're just going to have to process a couple months or a
+
+0:51:41.8 --> 0:51:44.0
+few months of data.
+
+0:51:44.0 --> 0:51:49.1
+So, in the background, the node will perform a full
+
+0:51:49.1 --> 0:51:54.6
+validation of the chain starting from Genesis block to the
+
+0:51:54.6 --> 0:51:58.3
+height of the UTXO snapshot that you input.
+
+0:51:58.3 --> 0:52:04.4
+And once it has finished that, it'll verify that the UTXO
+
+0:52:04.4 --> 0:52:09.6
+snapshot that it started with was correct.
+
+0:52:10.2 --> 0:52:15.0
+So, this is hard-coded in the client, so you can't provide
+
+0:52:15.0 --> 0:52:17.0
+your own UTXO snapshot.
+
+0:52:18.5 --> 0:52:22.4
+But, well, all this plumbing is working now, and this
+
+0:52:22.4 --> 0:52:27.5
+release does not yet have such a snapshot hash, I think.
+
+0:52:27.9 --> 0:52:30.3
+But we'll probably have one next.
+
+0:52:30.3 --> 0:52:32.0
+Or, Peter, do you remember?
+
+0:52:32.0 --> 0:52:38.6
+I haven't followed up on this project in detail, but I
+
+0:52:38.6 --> 0:52:44.6
+think the big missing piece is a question of where will you
+
+0:52:44.6 --> 0:52:46.3
+get the snapshot.
+
+0:52:46.3 --> 0:52:49.2
+And that's just an unanswered question at this point.
+
+0:52:50.0 --> 0:52:53.4
+Everything that's in is the framework for importing them,
+
+0:52:53.4 --> 0:52:56.4
+but the next big question is still open.
+
+0:52:56.4 --> 0:53:00.6
+Yeah, I think we don't have a hash for a snapshot yet in
+
+0:53:00.6 --> 0:53:02.0
+this release.
+
+0:53:02.0 --> 0:53:05.6
+And the mechanism by which the snapshots would be
+
+0:53:05.6 --> 0:53:11.3
+distributed or made available is also a work in progress.
+
+0:53:11.3 --> 0:53:14.1
+So, we'll probably see that in the next major release, or
+
+0:53:14.1 --> 0:53:16.0
+maybe the second next.
+
+0:53:16.0 --> 0:53:22.1
+And finally, we have a new experimental RPC for submitting
+
+0:53:22.1 --> 0:53:25.5
+packages of transactions to your node.
+
+0:53:25.5 --> 0:53:28.9
+This is, for example, useful if you want to close a
+
+0:53:28.9 --> 0:53:33.0
+Lightning channel that was created at way lower fee rates
+
+0:53:33.0 --> 0:53:36.5
+and currently cannot be closed because you just can't
+
+0:53:36.5 --> 0:53:38.3
+broadcast the commitment transaction.
+
+0:53:38.8 --> 0:53:41.4
+And you have a child transaction that provides more fees,
+
+0:53:41.4 --> 0:53:45.2
+but the parent transaction is under the minimum fee rate of
+
+0:53:45.2 --> 0:53:46.1
+your node.
+
+0:53:46.1 --> 0:53:50.1
+And that way, you can submit a package of a single parent
+
+0:53:50.1 --> 0:53:53.9
+and a single child to your own node and that way add it to
+
+0:53:53.9 --> 0:53:56.5
+your own mempool, allowing it to be mined.
+
+0:53:56.5 --> 0:54:01.5
+We do not have in place a relay yet for these packages, but
+
+0:54:01.5 --> 0:54:03.5
+work on that is progressing.
+
+0:54:04.6 --> 0:54:07.2
+Yeah, this is the submit package RPC.
+
+0:54:07.2 --> 0:54:12.3
+And, oh, yeah, we have the import mempool RPC, too, which
+
+0:54:12.3 --> 0:54:16.7
+allows you to import a mempool snapshot, which is sort of
+
+0:54:16.7 --> 0:54:20.4
+just a similar feature to what we had already.
+
+0:54:20.4 --> 0:54:23.0
+When you shut down your node, we write out our current mem
+
+0:54:23.0 --> 0:54:27.2
+pool and we also import it when we start up the node again.
+
+0:54:27.2 --> 0:54:32.2
+So now we can also import mempools from other sources.
+
+0:54:32.2 --> 0:54:35.2
+So, for example, if you had a running node and you want to
+
+0:54:35.2 --> 0:54:38.4
+bootstrap a second node that you're just starting up with
+
+0:54:38.4 --> 0:54:41.4
+the running nodes mempool, you could export the mempool on
+
+0:54:41.4 --> 0:54:46.7
+the node that was online and imported in the freshly
+
+0:54:46.7 --> 0:54:48.0
+starting node.
+
+0:54:48.8 --> 0:54:53.3
+That's mostly useful for doing stuff with your own nodes.
+
+0:54:53.3 --> 0:54:57.3
+You should not accept mempools from other users because
+
+0:54:57.3 --> 0:55:02.1
+they can bypass the transaction validation that way or
+
+0:55:02.1 --> 0:55:05.3
+change the priority on transactions.
+
+0:55:05.3 --> 0:55:09.2
+So, for example, if you set a custom fee rate per which a
+
+0:55:09.2 --> 0:55:14.9
+transaction should be prioritized into a block, that would
+
+0:55:14.9 --> 0:55:17.6
+propagate with a exported mempool.
+
+0:55:17.6 --> 0:55:22.8
+So don't let someone give you a funky mempool.
+
+0:55:22.8 --> 0:55:25.7
+But if you want to trade mempools between some of your
+
+0:55:25.7 --> 0:55:28.2
+nodes, you could do that, for example.
+
+0:55:28.2 --> 0:55:30.6
+Anything that I missed, Peter?
+
+0:55:30.6 --> 0:55:33.5
+I don't think so.
+
+0:55:33.5 --> 0:55:34.4
+Great overview.
+
+0:55:34.4 --> 0:55:35.3
+Great release.
+
+0:55:35.3 --> 0:55:38.9
+Thanks to everybody who put their time and attention
+
+0:55:38.9 --> 0:55:42.1
+towards authoring code that went into that release, testing
+
+0:55:42.1 --> 0:55:46.7
+it, discussing on the mailing list, going through the
+
+0:55:46.7 --> 0:55:47.5
+testing guide.
+
+0:55:47.5 --> 0:55:52.0
+It takes a lot of effort and I want to thank everybody for
+
+0:55:52.0 --> 0:55:52.8
+that.
+
+0:55:52.8 --> 0:55:56.0
+I wanted to say something about something that's cropped up
+
+0:55:56.0 --> 0:55:57.6
+on social media recently.
+
+0:55:58.8 --> 0:56:02.1
+I just wanted to mention something about the Bitcoin Core
+
+0:56:02.1 --> 0:56:03.2
+release cycle.
+
+0:56:03.2 --> 0:56:07.8
+So, Bitcoin Core always maintains the branches of the last
+
+0:56:07.8 --> 0:56:09.2
+two major releases.
+
+0:56:09.2 --> 0:56:15.5
+So, currently we would consider v26 and v25 maintained.
+
+0:56:16.0 --> 0:56:21.3
+So, we would consider v26 and v26.1.
+
+0:56:21.3 --> 0:56:23.3
+So, we would consider v26.1.
+
+0:56:23.3 --> 0:56:25.3
+That fixes issues with v26.1.
+
+0:56:25.3 --> 0:56:30.4
+And we might backport some of those fixes also to the v25
+
+0:56:30.4 --> 0:56:35.3
+branch, which then would be, I think, v25.2 at this point.
+
+0:56:35.3 --> 0:56:38.6
+However, older branches are not maintained.
+
+0:56:38.6 --> 0:56:42.6
+And 24 is now in end of maintenance.
+
+0:56:42.6 --> 0:56:47.6
+So, once v26 is released, we will no longer backport fixes
+
+0:56:47.6 --> 0:56:48.6
+to v24.
+
+0:56:48.6 --> 0:56:53.1
+Except if there is a critical security issue, depending on
+
+0:56:53.1 --> 0:56:54.6
+the severity, it might still be backported.
+
+0:56:54.6 --> 0:56:57.1
+23 is end of life.
+
+0:56:57.1 --> 0:57:01.2
+So, 23 does not get any patches anymore.
+
+0:57:01.2 --> 0:57:04.8
+If you're running an old node and you want to take
+
+0:57:04.8 --> 0:57:08.2
+advantage of current bug fixes and so forth,
+
+0:57:08.2 --> 0:57:12.1
+you should consider to run releases from the last two major
+
+0:57:12.1 --> 0:57:16.8
+branches or at least look at what bug fixes get released
+
+0:57:16.8 --> 0:57:17.7
+for those branches.
+
+0:57:17.7 --> 0:57:22.2
+If you're running an older version, so you might be able to
+
+0:57:22.2 --> 0:57:26.4
+backport specific things that you want to fix in your older
+
+0:57:26.4 --> 0:57:30.0
+version, if you have some special reason why you're still
+
+0:57:30.0 --> 0:57:31.3
+on an old version.
+
+0:57:31.3 --> 0:57:33.8
+Otherwise, I would heavily recommend that you run one of
+
+0:57:33.8 --> 0:57:35.1
+the maintained versions.
+
+0:57:36.2 --> 0:57:37.6
+Thanks for that call out, Murch.
+
+0:57:38.7 --> 0:57:43.1
+We have one other release from the newsletter this week, L
+
+0:57:43.1 --> 0:57:46.7
+ND 0.17.3 Beta RC1.
+
+0:57:46.7 --> 0:57:49.8
+There are three bug fixes in the release notes at the
+
+0:57:49.8 --> 0:57:50.5
+moment.
+
+0:57:51.6 --> 0:57:55.1
+Some of those, I think we covered one of the concurrency
+
+0:57:55.1 --> 0:57:57.1
+issues previously.
+
+0:57:57.7 --> 0:58:02.4
+There's an issue with an old version of Go and there's also
+
+0:58:02.4 --> 0:58:07.3
+a bug that could cause LND to hang during shutdown.
+
+0:58:07.3 --> 0:58:10.2
+And then there's one performance improvement listed in the
+
+0:58:10.2 --> 0:58:15.0
+release notes, optimizing the memory usage of the BTC
+
+0:58:15.0 --> 0:58:16.3
+wallet dependency.
+
+0:58:16.3 --> 0:58:20.1
+And the use of BTC wallet's mempool, which requires folks
+
+0:58:20.1 --> 0:58:22.1
+to be using Bitcoin D20.
+
+0:58:22.1 --> 0:58:22.9
+Sorry. Yeah.
+
+0:58:22.9 --> 0:58:26.8
+Bitcoin D version 25.0 and above to take advantage of that
+
+0:58:26.8 --> 0:58:27.8
+optimization.
+
+0:58:28.6 --> 0:58:29.7
+Anything to add there, Murch?
+
+0:58:29.7 --> 0:58:30.0
+Okay.
+
+0:58:30.0 --> 0:58:33.4
+Moving on to notable code and documentation changes.
+
+0:58:34.0 --> 0:58:37.6
+I'll take this opportunity to solicit any questions or
+
+0:58:37.6 --> 0:58:39.8
+comments from the audience.
+
+0:58:39.8 --> 0:58:43.3
+Feel free to reply in the Twitter thread here as some of
+
+0:58:43.3 --> 0:58:46.5
+you have already done or request speaker access.
+
+0:58:47.5 --> 0:58:48.8
+We have two PRs this week.
+
+0:58:48.8 --> 0:58:52.7
+We have two key points for the first one.
+
+0:58:52.7 --> 0:58:55.8
+The first one is Bitcoin Core 28848, which changes the
+
+0:58:55.8 --> 0:58:58.6
+submit package RPC error handling to make it more helpful
+
+0:58:58.6 --> 0:59:00.2
+when any transaction fails.
+
+0:59:00.2 --> 0:59:04.0
+Merch kind of went through the usage of submit package
+
+0:59:04.0 --> 0:59:08.0
+earlier when going through 26.0 release.
+
+0:59:08.0 --> 0:59:14.0
+The PR author who is here noted, "Rather than make judgment
+
+0:59:14.0 --> 0:59:18.5
+calls on what error is important, which is currently just
+
+0:59:18.5 --> 0:59:23.6
+return the first error, we simply return all of the errors
+
+0:59:23.6 --> 0:59:28.5
+and let the caller of the submit RPC function determine
+
+0:59:28.5 --> 0:59:29.5
+what's best."
+
+0:59:29.5 --> 0:59:32.4
+I think there was maybe some confusion with if you just get
+
+0:59:32.4 --> 0:59:35.4
+the first error and there's a bunch of other ones, it's
+
+0:59:35.4 --> 0:59:36.7
+maybe harder to debug.
+
+0:59:37.4 --> 0:59:41.5
+And there's also a couple bug fixes that are also in this
+
+0:59:41.5 --> 0:59:44.6
+PR in addition to the better error handling that I've
+
+0:59:44.6 --> 0:59:45.1
+mentioned.
+
+0:59:46.1 --> 0:59:51.6
+Last PR this week is to the LDK repository, LDK 2540.
+
+0:59:51.6 --> 0:59:56.0
+And this adds to LDK's blinded path support by supporting
+
+0:59:56.0 --> 1:00:00.1
+forwarding node as the intro node in a blinded path.
+
+1:00:00.1 --> 1:00:06.7
+The PR nodes quote the next PR, which is LDK 2688, and
+
+1:00:06.7 --> 1:00:10.8
+support for receiving to a multi-hop blinded path.
+
+1:00:10.8 --> 1:00:14.2
+And then after that, they're going to follow up with
+
+1:00:14.2 --> 1:00:17.0
+complete blinded forwarding support.
+
+1:00:17.0 --> 1:00:20.4
+So they will not be advertising route blinding support in
+
+1:00:20.4 --> 1:00:24.5
+their feature bits just yet until some of those other PRs
+
+1:00:24.5 --> 1:00:25.2
+are merged.
+
+1:00:25.8 --> 1:00:30.2
+And this blinded path PR is also part of LDK's Bolt 12
+
+1:00:30.2 --> 1:00:35.1
+offers project tracking issue, which lists all of the tasks
+
+1:00:35.1 --> 1:00:39.0
+and PRs that are required to implement Bolt 12 offers in LD
+
+1:00:39.0 --> 1:00:39.3
+K.
+
+1:00:40.4 --> 1:00:43.3
+So can you tell us what an intro node is?
+
+1:00:43.3 --> 1:00:45.8
+I'm not sure that's clear from the text.
+
+1:00:46.4 --> 1:00:50.0
+My interpretation of that, because I saw that it was the
+
+1:00:50.0 --> 1:00:55.5
+terminology used in the PR, but it was the way I
+
+1:00:55.5 --> 1:00:58.2
+interpreted it is that it's the first node in a blinded
+
+1:00:58.2 --> 1:00:58.7
+path.
+
+1:00:58.7 --> 1:00:59.7
+So the initial node.
+
+1:01:00.4 --> 1:01:03.0
+And right now, I believe LDK only supports single hops,
+
+1:01:03.0 --> 1:01:06.0
+which is why they need to add the multi-hop there.
+
+1:01:06.0 --> 1:01:09.2
+So if you're the first node in that blinded path, you can
+
+1:01:09.2 --> 1:01:11.5
+be supported if it's a single hop and they need to add the
+
+1:01:11.5 --> 1:01:12.6
+multi-hop after that.
+
+1:01:13.4 --> 1:01:14.0
+So I don't know.
+
+1:01:15.2 --> 1:01:15.9
+Sorry, go ahead.
+
+1:01:15.9 --> 1:01:17.8
+Oh, no, I was like, I see.
+
+1:01:18.8 --> 1:01:22.0
+Merch, I don't see any requests for speaker access or any
+
+1:01:22.0 --> 1:01:25.6
+additional comments in the Twitter thread.
+
+1:01:26.1 --> 1:01:28.6
+Anything you'd like to say before we jump off?
+
+1:01:29.2 --> 1:01:30.5
+No, all good.
+
+1:01:31.4 --> 1:01:33.9
+I hope you have a nice vacation or trip.
+
+1:01:33.9 --> 1:01:37.5
+And next week will be Dave and me hosting.
+
+1:01:37.5 --> 1:01:41.1
+And then I think we'll see you back in two weeks, right?
+
+1:01:42.5 --> 1:01:42.8
+Yeah.
+
+1:01:43.0 --> 1:01:43.4
+Yeah.
+
+1:01:43.4 --> 1:01:44.0
+Thanks for that.
+
+1:01:44.1 --> 1:01:45.4
+It'll be good to have some time off.
+
+1:01:45.7 --> 1:01:48.4
+And I think we did a dry run today and you should be good
+
+1:01:48.4 --> 1:01:49.2
+with Dave.
+
+1:01:49.3 --> 1:01:53.3
+And I think listeners are in for a real treat with you two
+
+1:01:53.3 --> 1:01:57.5
+powerhouses riffing on newsletter number 281.
+
+1:01:59.0 --> 1:02:00.6
+Peter, thanks for joining us.
+
+1:02:00.6 --> 1:02:03.0
+Peter, thanks for joining us.
+
+1:02:03.0 --> 1:02:05.8
+Thanks for the questions from Larry and Abu Bakr.
+
+1:02:06.5 --> 1:02:07.5
+Thanks for having me.
+
+1:02:08.1 --> 1:02:08.4
+Bye.
+
+1:02:08.8 --> 1:02:09.1
+Cheers.

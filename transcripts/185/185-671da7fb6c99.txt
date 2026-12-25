@@ -1,0 +1,6830 @@
+0:00:00.0 --> 0:00:03.4
+Welcome everyone to Optech Recap number 387.
+
+0:00:04.0 --> 0:00:07.2
+This week we're going to talk about wallet bugs in Bitcoin
+
+0:00:07.2 --> 0:00:09.3
+Core that we talked a bit about last week.
+
+0:00:09.5 --> 0:00:12.6
+We have a discussion of ARK as a channel factory for
+
+0:00:12.6 --> 0:00:16.1
+Lightning in addition to its payments use case.
+
+0:00:16.8 --> 0:00:19.8
+And then we have a draft BIP for silent payment descriptors
+
+0:00:19.8 --> 0:00:22.0
+that we're going to talk about.
+
+0:00:22.6 --> 0:00:27.3
+This week, Merch Gustavo and I are joined by Craig Ra.
+
+0:00:27.3 --> 0:00:29.4
+Craig, you want to introduce yourself briefly?
+
+0:00:30.7 --> 0:00:34.9
+Sure. I am the developer of Sparrow Wallet, which is the
+
+0:00:34.9 --> 0:00:37.6
+desktop Bitcoin wallet.
+
+0:00:37.7 --> 0:00:41.0
+It's been around for a while and recently been bringing a
+
+0:00:41.0 --> 0:00:43.3
+bit of work into silent payments.
+
+0:00:44.5 --> 0:00:47.4
+Awesome. We're also going to be speaking with Rene Picard
+
+0:00:47.4 --> 0:00:51.6
+in a separate recording that we'll have later in the show.
+
+0:00:53.0 --> 0:00:56.5
+We're going to jump into the news items. First one, titled
+
+0:00:56.5 --> 0:00:59.7
+Bitcoin Core Wallet Migration Bug.
+
+0:01:00.0 --> 0:01:03.6
+We touched a little bit on this, although we didn't have as
+
+0:01:03.6 --> 0:01:06.3
+much information as we do now last week.
+
+0:01:06.8 --> 0:01:08.8
+But there's a few entries this week that we're talking
+
+0:01:08.8 --> 0:01:09.3
+about.
+
+0:01:09.4 --> 0:01:13.1
+There's the news item that we're talking about.
+
+0:01:13.3 --> 0:01:15.6
+We have the release candidate, which is now actually a
+
+0:01:15.6 --> 0:01:16.2
+release.
+
+0:01:16.4 --> 0:01:20.5
+And then Gustavo also has a couple PRs around this.
+
+0:01:21.5 --> 0:01:25.6
+I don't remember how deep we got Merch last week, but there
+
+0:01:25.6 --> 0:01:30.3
+was a notice on the BitcoinCore.org blog talking about the
+
+0:01:30.3 --> 0:01:35.2
+legacy wallet migration feature in 30.0 and 30.1.
+
+0:01:35.2 --> 0:01:39.9
+Having a series of conditions that could result in wallet
+
+0:01:39.9 --> 0:01:44.9
+data being deleted, not just the wallet being migrated, but
+
+0:01:44.9 --> 0:01:49.4
+potentially other wallets having that data deleted as well,
+
+0:01:49.5 --> 0:01:54.3
+which if you don't have backups could result in a loss of
+
+0:01:54.3 --> 0:01:55.2
+funds.
+
+0:01:55.2 --> 0:01:59.4
+So I believe that we outlined the conditions for that
+
+0:01:59.4 --> 0:02:01.7
+particular bug last week.
+
+0:02:02.3 --> 0:02:06.5
+But as Gustavo gets to, in the notable code segment, there
+
+0:02:06.5 --> 0:02:11.0
+'s actually other conditions that are less likely to happen
+
+0:02:11.0 --> 0:02:12.5
+in natural use,
+
+0:02:12.5 --> 0:02:16.1
+but could also result in wallet data being deleted.
+
+0:02:16.8 --> 0:02:18.5
+Merch, do you want to talk a little bit more about that?
+
+0:02:18.7 --> 0:02:23.4
+Yeah, last week we mentioned it a little later in the show,
+
+0:02:23.4 --> 0:02:26.2
+so I wanted to bring it up in the beginning in case people
+
+0:02:26.2 --> 0:02:29.0
+only catch the start of our recording.
+
+0:02:29.8 --> 0:02:33.0
+The bug occurs when you migrate a legacy wallet to a
+
+0:02:33.0 --> 0:02:36.9
+descriptor wallet with the migration tool.
+
+0:02:37.8 --> 0:02:45.3
+And the legacy wallet is fairly old that is unnamed.
+
+0:02:45.3 --> 0:02:49.4
+So we've been requiring that wallets get a name for over
+
+0:02:49.4 --> 0:02:53.1
+five years, I think, or around five years.
+
+0:02:53.6 --> 0:02:57.7
+And if you have an unnamed wallet and then you migrate it
+
+0:02:57.7 --> 0:03:00.6
+with 30.0 or 30.1,
+
+0:03:01.6 --> 0:03:07.5
+and the migration fails for any reason, the most likely
+
+0:03:07.5 --> 0:03:10.2
+reason being your node was pruned,
+
+0:03:10.3 --> 0:03:13.2
+and you import the wallet and it's not caught up, but you
+
+0:03:13.2 --> 0:03:14.4
+try to migrate it.
+
+0:03:15.5 --> 0:03:19.6
+Then it would remove the migration folder that is being
+
+0:03:19.6 --> 0:03:20.5
+created.
+
+0:03:20.9 --> 0:03:23.8
+And unfortunately for the unnamed wallet, that would be the
+
+0:03:23.8 --> 0:03:26.6
+wallets directory because it's directly in the main wallets
+
+0:03:26.6 --> 0:03:27.3
+directory.
+
+0:03:27.9 --> 0:03:33.5
+So if you had other wallets in that directory or in subdire
+
+0:03:33.5 --> 0:03:34.6
+ctories,
+
+0:03:34.8 --> 0:03:39.2
+all of those would get removed, including the old wallet.
+
+0:03:39.9 --> 0:03:43.0
+This has been communicated pretty broadly on social media,
+
+0:03:43.0 --> 0:03:44.3
+on the Bitcoin Core site.
+
+0:03:44.9 --> 0:03:47.9
+We've put it out last week already, but I just want to
+
+0:03:47.9 --> 0:03:50.3
+mention it again in case someone missed it.
+
+0:03:50.9 --> 0:03:55.5
+Please do not try to migrate your wallet with 30.0 or 30.1.
+
+0:03:56.5 --> 0:04:00.6
+30.2 came out on Saturday, that is, right?
+
+0:04:00.9 --> 0:04:02.7
+Yeah, three days ago.
+
+0:04:03.5 --> 0:04:07.4
+And this fixes the issue.
+
+0:04:08.2 --> 0:04:11.5
+If you're using the wallet for anything else except for mig
+
+0:04:11.5 --> 0:04:14.5
+rating a legacy wallet that is unnamed,
+
+0:04:15.0 --> 0:04:15.5
+it's safe.
+
+0:04:15.5 --> 0:04:17.2
+There's no issue that we know of.
+
+0:04:18.5 --> 0:04:21.9
+Now, while this bug was being fixed, a few other issues
+
+0:04:21.9 --> 0:04:23.2
+were discovered.
+
+0:04:24.0 --> 0:04:28.2
+I believe that the same issue could be triggered with the
+
+0:04:28.2 --> 0:04:32.5
+create from dump command in the wallet tool.
+
+0:04:32.7 --> 0:04:35.9
+The wallet tool is a tool that is shipped with the Bitcoin
+
+0:04:35.9 --> 0:04:38.5
+Core binary, but it's a power user tool.
+
+0:04:38.5 --> 0:04:41.2
+I think most people probably don't even know it exists.
+
+0:04:42.2 --> 0:04:46.5
+If you had specific names in the create from dump and then
+
+0:04:46.5 --> 0:04:50.2
+the create from dump failed, it would do the same thing.
+
+0:04:50.7 --> 0:04:52.6
+This affects other versions too.
+
+0:04:53.7 --> 0:04:56.8
+So, well, if you are creating new wallets before you send
+
+0:04:56.8 --> 0:05:00.1
+money into them, please create backups.
+
+0:05:00.9 --> 0:05:06.9
+I think that's generally the status or modus operandi that
+
+0:05:06.9 --> 0:05:09.3
+people use already.
+
+0:05:09.6 --> 0:05:15.4
+But, yeah, that's all I know right now.
+
+0:05:15.8 --> 0:05:20.8
+It's been fixed in 30, in the 30 branch through the 30.2
+
+0:05:20.8 --> 0:05:21.7
+release.
+
+0:05:22.6 --> 0:05:26.7
+And the fix has also, for the wallet tool, has been back
+
+0:05:26.7 --> 0:05:32.5
+ported to 29 and 20, or I think it's being backported to 29
+
+0:05:32.5 --> 0:05:33.3
+and 28.
+
+0:05:33.4 --> 0:05:34.4
+Those are not released yet.
+
+0:05:36.5 --> 0:05:39.8
+And, Gustavo, you covered the two PRs that address each of
+
+0:05:39.8 --> 0:05:44.7
+the respective bugs that Merch mentioned in the notable
+
+0:05:44.7 --> 0:05:45.5
+code segment.
+
+0:05:45.5 --> 0:05:51.4
+That's Bitcoin Core 34.156 and Bitcoin Core 34.215, the
+
+0:05:51.4 --> 0:05:55.0
+first one for the migration and the second one for the
+
+0:05:55.0 --> 0:05:56.6
+create from dump.
+
+0:05:56.9 --> 0:06:00.5
+Maybe we can, you know, maybe reiterate that later in the
+
+0:06:00.5 --> 0:06:02.7
+show, but we'll get to that.
+
+0:06:02.7 --> 0:06:07.6
+And then, obviously, I mentioned the release candidate for
+
+0:06:07.6 --> 0:06:12.5
+30.2, which Merch mentioned has since authoring and
+
+0:06:12.5 --> 0:06:16.9
+publishing of this written newsletter been officially
+
+0:06:16.9 --> 0:06:18.1
+released.
+
+0:06:19.6 --> 0:06:23.8
+Yeah, I think, yeah, talking about backups, I hope when you
+
+0:06:23.8 --> 0:06:28.6
+have a legacy wallet that's at least five years old, you
+
+0:06:28.6 --> 0:06:30.5
+have at least one backup somewhere.
+
+0:06:30.9 --> 0:06:34.4
+Otherwise, I'm a little scared for you.
+
+0:06:36.9 --> 0:06:39.6
+Yeah, and then, of course, if you create a new wallet and
+
+0:06:39.6 --> 0:06:43.5
+it's in the directory, please also create a backup before
+
+0:06:43.5 --> 0:06:44.7
+starting to use it.
+
+0:06:44.7 --> 0:06:49.5
+Because I think that's just generally a good approach.
+
+0:06:51.1 --> 0:06:54.0
+Rene, would you like to introduce yourself for the audience
+
+0:06:54.0 --> 0:06:54.4
+?
+
+0:06:54.7 --> 0:06:55.5
+Yeah, thanks.
+
+0:06:55.5 --> 0:07:00.1
+Thanks, first of all, for making the time and including the
+
+0:07:00.1 --> 0:07:00.8
+topic.
+
+0:07:01.0 --> 0:07:04.8
+I'm Rene Pickard, Lightning developer and researcher with
+
+0:07:04.8 --> 0:07:05.4
+OpenSats.
+
+0:07:05.7 --> 0:07:09.2
+And I have been working quite some time on routing payments
+
+0:07:09.2 --> 0:07:10.4
+in Lightning.
+
+0:07:10.9 --> 0:07:14.1
+And then I transferred a little bit more to liquidity
+
+0:07:14.1 --> 0:07:17.8
+management and trying to see where should we open channels,
+
+0:07:17.8 --> 0:07:20.5
+how often should we open channels, and how should we manage
+
+0:07:20.5 --> 0:07:21.9
+liquidity in general.
+
+0:07:22.8 --> 0:07:24.8
+And from this, this blog article emerged as part of a
+
+0:07:24.8 --> 0:07:28.1
+bigger research work, the mathematical theory of payment
+
+0:07:28.1 --> 0:07:29.4
+channel networks.
+
+0:07:29.6 --> 0:07:33.9
+And for those curious, you can go to Optech's podcast
+
+0:07:33.9 --> 0:07:38.2
+listing page and just search Rene, and you'll see that he's
+
+0:07:38.2 --> 0:07:41.2
+been on quite a few before talking about related topics
+
+0:07:41.2 --> 0:07:44.6
+that sort of get referenced, I think, in this delving right
+
+0:07:44.6 --> 0:07:45.0
+up.
+
+0:07:45.7 --> 0:07:50.2
+But your item was titled, Using ARK as a Channel Factory.
+
+0:07:50.6 --> 0:07:53.9
+Rene, you posted to Delving Bitcoin a post titled, ARK as a
+
+0:07:53.9 --> 0:07:57.4
+Channel Factory, Compressed Liquidity Management for Impro
+
+0:07:57.4 --> 0:07:59.1
+ved Payment Feasibility.
+
+0:08:00.4 --> 0:08:03.3
+And I'd like you to take this any direction you want, but
+
+0:08:03.3 --> 0:08:06.2
+there was one quote in there that I wanted to maybe put up
+
+0:08:06.2 --> 0:08:09.4
+front for listeners, and then you can sort of elaborate on
+
+0:08:09.4 --> 0:08:12.3
+the different pieces, ARK, Channel Factories, Lightning
+
+0:08:12.3 --> 0:08:14.9
+Liquidity, and some of the constraints there.
+
+0:08:14.9 --> 0:08:16.8
+But the quote is, quote,
+
+0:08:17.3 --> 0:08:32.2
+All right, I'll let you elaborate on that and maybe walk
+
+0:08:32.2 --> 0:08:45.4
+listeners through your thought process here.
+
+0:08:45.4 --> 0:08:47.8
+No, Mike, I have to say that's one of the reasons why I
+
+0:08:47.8 --> 0:08:50.6
+love reading your newsletter, because you're on point of
+
+0:08:50.6 --> 0:08:52.8
+spotting the sentence that is an article.
+
+0:08:53.8 --> 0:08:54.2
+Perfect.
+
+0:08:54.6 --> 0:08:57.4
+No, it wasn't discussed before, and it's honestly one of
+
+0:08:57.4 --> 0:09:00.6
+the sentences in this article that is to my heart and that
+
+0:09:00.6 --> 0:09:01.9
+is important for me.
+
+0:09:02.7 --> 0:09:06.1
+So in order to go in there, we have to go a few steps back
+
+0:09:06.1 --> 0:09:09.9
+in order to understand where I'm coming from.
+
+0:09:10.8 --> 0:09:14.9
+The problem on the Lightning Network is that sometimes
+
+0:09:14.9 --> 0:09:17.1
+payments don't work as you want them.
+
+0:09:17.6 --> 0:09:20.6
+You want to pay somebody, let's say, a million sets, and
+
+0:09:20.6 --> 0:09:22.5
+you just don't find a route.
+
+0:09:23.3 --> 0:09:26.0
+And this can happen because liquidity is just not available
+
+0:09:26.0 --> 0:09:29.4
+, and the math shows it happens actually quite often.
+
+0:09:30.1 --> 0:09:33.1
+So the only way to resolve a payment that is not feasible
+
+0:09:33.1 --> 0:09:36.3
+is by reassigning liquidity on the Lightning Network via an
+
+0:09:36.3 --> 0:09:37.8
+on-chain transaction.
+
+0:09:38.8 --> 0:09:43.8
+And the problem is, if your rate of infeasible payments is
+
+0:09:43.8 --> 0:09:45.0
+too high,
+
+0:09:46.0 --> 0:09:48.4
+then with seven transactions per second that the base layer
+
+0:09:48.4 --> 0:09:49.2
+supports,
+
+0:09:50.1 --> 0:09:53.0
+it's still too many operations where you need to reassign
+
+0:09:53.0 --> 0:09:55.2
+liquidity, and that is a problem.
+
+0:09:55.6 --> 0:09:59.7
+So Lightning for payments has a certain barrier of
+
+0:09:59.7 --> 0:10:03.9
+throughput that it can reach for mathematical reasons.
+
+0:10:06.0 --> 0:10:08.1
+And people have realized these problems with Lightning, and
+
+0:10:08.1 --> 0:10:10.2
+they have been frustrated.
+
+0:10:11.1 --> 0:10:13.9
+And then I think at that time, Burak was trying to create a
+
+0:10:13.9 --> 0:10:17.3
+new Lightning wallet, and then he proposed ARK.
+
+0:10:17.9 --> 0:10:20.1
+And he was very aggressive with his parameters and
+
+0:10:20.1 --> 0:10:20.7
+everything.
+
+0:10:21.5 --> 0:10:23.8
+I remember that every five seconds he wanted to do one of
+
+0:10:23.8 --> 0:10:27.1
+these ARK rounds so that payments are like real-time and so
+
+0:10:27.1 --> 0:10:27.5
+on.
+
+0:10:28.2 --> 0:10:30.9
+And I looked at this already two years ago, and I was like,
+
+0:10:30.9 --> 0:10:34.3
+hey, you can use this for reassigning channels.
+
+0:10:34.5 --> 0:10:37.6
+Like, could these VTXOs in ARK actually be owned not by one
+
+0:10:37.6 --> 0:10:39.5
+person, but by two persons?
+
+0:10:39.8 --> 0:10:42.4
+So they become a funding transaction of a payment channel.
+
+0:10:42.9 --> 0:10:47.1
+And then you can basically operate on this payment channel,
+
+0:10:47.1 --> 0:10:49.3
+and when you need to reassign liquidity, you just do it in
+
+0:10:49.3 --> 0:10:50.0
+an ARK round.
+
+0:10:50.4 --> 0:10:54.8
+So what this means is you can reassign a lot of channels in
+
+0:10:54.8 --> 0:10:58.8
+one single on-chain transaction because it's just a new ARK
+
+0:10:58.8 --> 0:11:00.1
+tree that you're creating.
+
+0:11:00.9 --> 0:11:03.6
+And I think this is a really neat idea because ARK as a
+
+0:11:03.6 --> 0:11:05.7
+payment system has its own problems.
+
+0:11:07.5 --> 0:11:11.1
+You know, the VTXO has an expiry time, and when you claim
+
+0:11:11.1 --> 0:11:15.1
+your VTXO early, then the ASP still needs to provide the
+
+0:11:15.1 --> 0:11:16.9
+liquidity until the expiry.
+
+0:11:17.4 --> 0:11:21.8
+So when you have like a really high payment volume, then AR
+
+0:11:21.8 --> 0:11:25.7
+K is going to be very capital inefficient for the ARK
+
+0:11:25.7 --> 0:11:28.4
+service provider, which is bad.
+
+0:11:29.0 --> 0:11:31.6
+Whereas Lightning channels, you don't change the topology
+
+0:11:31.6 --> 0:11:32.8
+that frequently.
+
+0:11:33.1 --> 0:11:35.3
+Like, you might have to change it more frequently in the
+
+0:11:35.3 --> 0:11:37.2
+whole system than on-chain Bitcoin.
+
+0:11:38.0 --> 0:11:40.1
+But for single channels, it's not so often.
+
+0:11:40.7 --> 0:11:44.0
+Also, there are nowadays some solutions in ARK where you do
+
+0:11:44.0 --> 0:11:47.4
+payments that are somewhat trust-based, depending on the
+
+0:11:47.4 --> 0:11:50.8
+model of the VTXO, in order to get real-time payments.
+
+0:11:51.9 --> 0:11:55.2
+But those can be double-spend, and these yield custodial
+
+0:11:55.2 --> 0:11:58.9
+issues and regulatory issues and questions.
+
+0:11:59.7 --> 0:12:02.0
+And for a long time, I had conversations with people and
+
+0:12:02.0 --> 0:12:04.3
+saying, hey, you can look at this as infrastructure for
+
+0:12:04.3 --> 0:12:04.9
+Lightning.
+
+0:12:04.9 --> 0:12:06.8
+You can use this for reassigning liquidity.
+
+0:12:07.7 --> 0:12:10.0
+And yeah, I guess at some point in time, I had the
+
+0:12:10.0 --> 0:12:12.6
+discussion with people too often that I said, well, I now
+
+0:12:12.6 --> 0:12:14.4
+make the write-up for Delving.
+
+0:12:15.0 --> 0:12:17.1
+Because then I share it just with everyone, and everybody
+
+0:12:17.1 --> 0:12:18.2
+is on the same page.
+
+0:12:19.7 --> 0:12:23.9
+Can you contrast what the company is working on ARK and how
+
+0:12:23.9 --> 0:12:29.3
+they're portraying what you can do with ARK with what you
+
+0:12:29.3 --> 0:12:31.1
+'re proposing?
+
+0:12:31.1 --> 0:12:35.5
+Because I do hear them say things like, this is not a
+
+0:12:35.5 --> 0:12:38.1
+competitor to Lightning.
+
+0:12:38.3 --> 0:12:39.5
+This augments Lightning.
+
+0:12:39.6 --> 0:12:41.7
+You can use Lightning within ARKs.
+
+0:12:41.8 --> 0:12:43.6
+Like, are they saying the same thing?
+
+0:12:43.7 --> 0:12:46.4
+Or is it slightly different from what you're thinking with
+
+0:12:46.4 --> 0:12:47.8
+this as a channel factory?
+
+0:12:48.1 --> 0:12:50.3
+Well, I cannot speak specifically for all the companies
+
+0:12:50.3 --> 0:12:52.0
+because there are various developers.
+
+0:12:52.4 --> 0:12:54.7
+And, you know, everybody says a little bit differently.
+
+0:12:54.7 --> 0:12:58.0
+But what I hear, and I mean, this is the thing about like
+
+0:12:58.0 --> 0:13:01.6
+this narrative sentence that I put into the article, is
+
+0:13:01.6 --> 0:13:05.6
+they basically say, look, you have like, let's take a
+
+0:13:05.6 --> 0:13:09.8
+Lightning service provider like a Sark, for example.
+
+0:13:10.4 --> 0:13:10.5
+Right?
+
+0:13:10.6 --> 0:13:12.4
+They run one of the biggest Lightning nodes.
+
+0:13:12.8 --> 0:13:15.2
+They have a lot of users on their Phoenix wallet.
+
+0:13:16.5 --> 0:13:18.3
+And I believe it's no secret that it's an issue for them
+
+0:13:18.3 --> 0:13:21.4
+that if a user requests a channel, they provide some
+
+0:13:21.4 --> 0:13:25.1
+Bitcoin on the channel, and then the user may disappear.
+
+0:13:25.2 --> 0:13:26.7
+The Bitcoin is allocated to the channel.
+
+0:13:26.8 --> 0:13:29.2
+While technically it belongs to a Sark, they made an on-
+
+0:13:29.2 --> 0:13:31.1
+chain transaction to fund the channel.
+
+0:13:31.2 --> 0:13:33.7
+They need another on-chain transaction, potentially even to
+
+0:13:33.7 --> 0:13:35.0
+force close the liquidity.
+
+0:13:35.4 --> 0:13:37.6
+And all the liquidity is actually not used.
+
+0:13:38.1 --> 0:13:40.6
+I mean, it's in the channel, but nothing is being routed,
+
+0:13:40.6 --> 0:13:43.0
+no payments take place, because a lot of users are just
+
+0:13:43.0 --> 0:13:44.7
+trying out once or twice, right?
+
+0:13:44.7 --> 0:13:46.9
+You always have these like long-tail distributions.
+
+0:13:47.8 --> 0:13:51.3
+So what Arc is saying is like, hey, why don't you onboard
+
+0:13:51.3 --> 0:13:55.1
+your users like this last mile kind of thing and make
+
+0:13:55.1 --> 0:13:59.3
+payments there and connect your node via the Lightning
+
+0:13:59.3 --> 0:14:03.3
+network to other Arc wallets, so to speak, or other
+
+0:14:03.3 --> 0:14:04.5
+services.
+
+0:14:04.9 --> 0:14:08.0
+So use Lightning as a settlement layer and routing layer
+
+0:14:08.0 --> 0:14:11.3
+between all those Arcs, but the Arcs themselves are for end
+
+0:14:11.3 --> 0:14:14.9
+-users because they can manage capital more efficiently.
+
+0:14:15.6 --> 0:14:17.0
+And I mean, that is true.
+
+0:14:17.8 --> 0:14:20.7
+However, there are severe problems on the Lightning network
+
+0:14:20.7 --> 0:14:24.2
+that I described in my research where I say, well, we need
+
+0:14:24.2 --> 0:14:27.6
+multi-party channels eventually anyway in order to get a
+
+0:14:27.6 --> 0:14:30.4
+better feasibility ratio for payments.
+
+0:14:30.7 --> 0:14:33.0
+We could use Arc for them.
+
+0:14:33.5 --> 0:14:36.2
+And instead of using Arc directly for payments where it's
+
+0:14:36.2 --> 0:14:39.3
+not actually even that good because it has this problem
+
+0:14:39.3 --> 0:14:40.8
+with payment volume.
+
+0:14:41.6 --> 0:14:43.9
+Well, maybe we want to think about it differently.
+
+0:14:44.8 --> 0:14:48.0
+And, you know, I was recently on a panel with Eric DeSmit
+
+0:14:48.0 --> 0:14:52.1
+from Second, and he actually even wore a T-shirt where it
+
+0:14:52.1 --> 0:14:54.1
+said Channel Factory.
+
+0:14:54.6 --> 0:14:58.7
+So the second team, at least publicly, states that they are
+
+0:14:58.7 --> 0:15:02.1
+convinced of this idea that Arc can work as a channel
+
+0:15:02.1 --> 0:15:03.0
+factory.
+
+0:15:03.6 --> 0:15:06.7
+So I'm not saying we should directly always only go down
+
+0:15:06.7 --> 0:15:09.1
+the way that I proposed, right?
+
+0:15:09.2 --> 0:15:11.6
+I mean, the other use case may very well be there.
+
+0:15:12.1 --> 0:15:14.6
+I'm just saying, hey, there's another use case, and it's
+
+0:15:14.6 --> 0:15:17.4
+currently somewhat being overlooked, and we shouldn't
+
+0:15:17.4 --> 0:15:19.0
+ignore it because it's very powerful.
+
+0:15:19.9 --> 0:15:21.6
+Yes, it's not either or.
+
+0:15:21.7 --> 0:15:24.7
+Both could be done using the same protocol.
+
+0:15:25.1 --> 0:15:26.4
+Yeah, makes a lot of sense.
+
+0:15:26.9 --> 0:15:29.9
+Can you touch on, I know you've done a lot of research
+
+0:15:29.9 --> 0:15:33.2
+around this, but maybe there's something interesting to
+
+0:15:33.2 --> 0:15:34.5
+talk about with regards to,
+
+0:15:34.6 --> 0:15:38.4
+there's the topology of the Lightning Network right now,
+
+0:15:38.4 --> 0:15:43.4
+and then there's rebalancing liquidity within that existing
+
+0:15:43.4 --> 0:15:48.5
+topology, as well as then also changing the topology.
+
+0:15:48.5 --> 0:15:53.4
+Does what you're proposing with Channel Factories and Arc
+
+0:15:53.4 --> 0:15:55.7
+allow for both of those?
+
+0:15:55.9 --> 0:15:59.1
+So rebalancing within the existing topology as well as
+
+0:15:59.1 --> 0:16:02.8
+making an infeasible payment feasible by adding or changing
+
+0:16:02.8 --> 0:16:03.8
+the topology?
+
+0:16:04.3 --> 0:16:04.5
+Yes.
+
+0:16:04.7 --> 0:16:08.0
+So we really have to be clear with the terms that we're
+
+0:16:08.0 --> 0:16:09.0
+using here.
+
+0:16:10.0 --> 0:16:13.6
+When we have a payment that is infeasible, there's no rebal
+
+0:16:13.6 --> 0:16:17.0
+ancing that we can do within the Lightning Network to make
+
+0:16:17.0 --> 0:16:18.7
+that payment feasible.
+
+0:16:19.2 --> 0:16:21.0
+That's just mathematically impossible.
+
+0:16:22.2 --> 0:16:25.1
+Because what happens is you can check within the topology
+
+0:16:25.1 --> 0:16:29.0
+which wealth distribution is possible, and making a payment
+
+0:16:29.0 --> 0:16:30.5
+is a change in wealth distribution.
+
+0:16:31.3 --> 0:16:34.1
+So what this means is you start with the current situation
+
+0:16:34.1 --> 0:16:36.1
+of wealth in the Lightning Network.
+
+0:16:36.2 --> 0:16:38.3
+You want to make a payment, and if the new wealth
+
+0:16:38.3 --> 0:16:41.6
+distribution in this topology is just not possible, there's
+
+0:16:41.6 --> 0:16:46.1
+nothing you can do by slinging around off-chain balances.
+
+0:16:47.1 --> 0:16:49.6
+What you can do is you can give somebody money to make a
+
+0:16:49.6 --> 0:16:53.6
+payment to you, so they empty their channel, you have the
+
+0:16:53.6 --> 0:16:56.5
+liquidity on your side, and now you can make the payment.
+
+0:16:57.2 --> 0:16:59.7
+But you had an on-chain transaction there, right?
+
+0:16:59.7 --> 0:17:02.7
+These are the swapping services around Loop or some other
+
+0:17:02.7 --> 0:17:03.9
+swapping services.
+
+0:17:04.3 --> 0:17:06.8
+Or you can directly open a channel with somebody who you
+
+0:17:06.8 --> 0:17:09.8
+want to pay or with some service provider that you know has
+
+0:17:09.8 --> 0:17:11.6
+liquidity to your destination.
+
+0:17:12.4 --> 0:17:14.4
+But all of these things always require an on-chain
+
+0:17:14.4 --> 0:17:15.4
+transaction.
+
+0:17:16.1 --> 0:17:19.4
+So the rebalancing itself, that only helps you to make the
+
+0:17:19.4 --> 0:17:22.0
+feasible payments faster to find.
+
+0:17:23.1 --> 0:17:26.3
+And this works independent of ARK or independent of my idea
+
+0:17:26.3 --> 0:17:26.7
+.
+
+0:17:27.2 --> 0:17:29.5
+But it doesn't help you to make payments feasible.
+
+0:17:30.0 --> 0:17:32.4
+And the problem is those payments that are infeasible to
+
+0:17:32.4 --> 0:17:33.7
+make them feasible.
+
+0:17:33.9 --> 0:17:36.6
+You cannot do it as often as you potentially need to if the
+
+0:17:36.6 --> 0:17:39.8
+Lightning Network were to scale to like a billion users.
+
+0:17:40.2 --> 0:17:43.2
+And then you need an idea like mine, or you use L2 channels
+
+0:17:43.2 --> 0:17:46.4
+, or use some other form of multi-party channels.
+
+0:17:46.8 --> 0:17:48.0
+That is the idea.
+
+0:17:50.2 --> 0:17:51.4
+That makes a lot of sense.
+
+0:17:51.4 --> 0:17:51.4
+That makes a lot of sense.
+
+0:17:53.3 --> 0:17:56.0
+One thing that I put in my notes here that I thought would
+
+0:17:56.0 --> 0:17:59.5
+be interesting to talk about is gossip.
+
+0:18:00.4 --> 0:18:03.8
+How would gossip work or not work or need to work in order
+
+0:18:03.8 --> 0:18:06.6
+to support something like this?
+
+0:18:07.0 --> 0:18:08.3
+No, that's the open question.
+
+0:18:10.2 --> 0:18:14.4
+Currently, the gossip protocol has this thing that, I mean,
+
+0:18:14.4 --> 0:18:17.6
+when we create a channel, we have two options.
+
+0:18:17.6 --> 0:18:20.8
+We can decide not to announce it, which happens for like a
+
+0:18:20.8 --> 0:18:24.4
+lot of the end users in, for example, the Phoenix Assume
+
+0:18:24.4 --> 0:18:25.0
+case.
+
+0:18:25.5 --> 0:18:27.4
+Or we decide to announce it and then we need gossip to
+
+0:18:27.4 --> 0:18:28.6
+announce the channel.
+
+0:18:28.7 --> 0:18:32.1
+But the current gossip protocol demands that we point to an
+
+0:18:32.1 --> 0:18:34.1
+on-chain transaction and say,
+
+0:18:34.4 --> 0:18:37.2
+look, this is the short channel ID and this is the funding
+
+0:18:37.2 --> 0:18:38.3
+transactions.
+
+0:18:38.8 --> 0:18:41.5
+We need to actually sign from that key the gossip message.
+
+0:18:42.4 --> 0:18:46.9
+Well, if you use the VTXOs, then we don't have an on-chain
+
+0:18:46.9 --> 0:18:50.2
+UTXO, which is the funding transaction,
+
+0:18:50.4 --> 0:18:53.4
+but we just have this virtual transaction, which according
+
+0:18:53.4 --> 0:18:55.7
+to ARC, we hopefully never see on-chain
+
+0:18:55.7 --> 0:18:57.6
+because we don't want the unilateral exit.
+
+0:18:58.0 --> 0:18:59.7
+We don't want to unroll the entire tree.
+
+0:19:00.4 --> 0:19:03.0
+So what this means is we would need to upgrade the gossip
+
+0:19:03.0 --> 0:19:03.9
+protocol.
+
+0:19:04.8 --> 0:19:08.2
+This is one of the reasons why I posted this, so to speak,
+
+0:19:08.2 --> 0:19:11.8
+proposal or maybe rough idea to the mailing list
+
+0:19:11.8 --> 0:19:14.3
+to see is there demand, are people willing to do this
+
+0:19:14.3 --> 0:19:16.9
+because we then have to work out the technical details
+
+0:19:16.9 --> 0:19:20.1
+and to define how the protocol can actually be extended so
+
+0:19:20.1 --> 0:19:23.3
+that it supports the announcement of a channel that is
+
+0:19:23.3 --> 0:19:24.6
+based on a VTXO.
+
+0:19:24.8 --> 0:19:28.3
+I think this is one of the reasons why companies currently
+
+0:19:28.3 --> 0:19:30.6
+go in the other direction and say,
+
+0:19:30.7 --> 0:19:32.7
+hey, you can use it for last mile because there you don't
+
+0:19:32.7 --> 0:19:35.5
+have announcements of channels anyway, right?
+
+0:19:35.5 --> 0:19:38.0
+Because it's just already compatible with Lightning,
+
+0:19:38.0 --> 0:19:40.7
+whereas mine would need changes to the Lightning protocol.
+
+0:19:41.3 --> 0:19:42.2
+That makes sense.
+
+0:19:43.6 --> 0:19:47.7
+What's the feedback been on either that angle or any of
+
+0:19:47.7 --> 0:19:49.2
+your posts so far?
+
+0:19:50.0 --> 0:19:50.5
+Yes.
+
+0:19:50.5 --> 0:19:55.2
+So, I mean, I have a lot of discussions not only with the
+
+0:19:55.2 --> 0:19:59.5
+post but before and I think people generally are open to
+
+0:19:59.5 --> 0:20:02.7
+the idea of looking into how we can extend this because I
+
+0:20:02.7 --> 0:20:05.7
+think some people understand that two-party channel
+
+0:20:05.7 --> 0:20:09.1
+Lightning is not scaling infinitely.
+
+0:20:09.6 --> 0:20:12.1
+Like, I mean, it's a huge improvement for Bitcoin already,
+
+0:20:12.1 --> 0:20:13.4
+but it has its limitations.
+
+0:20:15.4 --> 0:20:18.1
+But then, of course, a lot of people are working on
+
+0:20:18.1 --> 0:20:21.2
+concrete products that have concrete problems right now
+
+0:20:21.2 --> 0:20:23.6
+that seem in the moment more pressing.
+
+0:20:24.3 --> 0:20:27.2
+So, yeah, there was nobody jumping off.
+
+0:20:27.3 --> 0:20:29.8
+Hey, let's directly go to change gossip.
+
+0:20:30.7 --> 0:20:33.2
+But I think that's also reasonable because we would have to
+
+0:20:33.2 --> 0:20:35.6
+work out the details of how we really want to interact with
+
+0:20:35.6 --> 0:20:36.8
+these technologies.
+
+0:20:36.9 --> 0:20:38.7
+And I just started the discussion here.
+
+0:20:39.4 --> 0:20:41.9
+So, that is actually one of the things that is on my map
+
+0:20:41.9 --> 0:20:45.7
+for 2026 to see how could these two integrate, to make
+
+0:20:45.7 --> 0:20:48.9
+concrete proposals, how to extend gossip and to talk with
+
+0:20:48.9 --> 0:20:49.6
+people.
+
+0:20:49.9 --> 0:20:51.2
+So, we're just not there yet.
+
+0:20:52.5 --> 0:20:55.9
+I think when a lot of listeners might hear about this idea
+
+0:20:55.9 --> 0:21:00.7
+and the problems that it's trying to address, they might
+
+0:21:00.7 --> 0:21:05.0
+think, well, hey, there's been all this work on splicing.
+
+0:21:05.3 --> 0:21:07.9
+Doesn't splicing do a lot of this?
+
+0:21:07.9 --> 0:21:10.7
+Or, you know, maybe comment on splicing in the context of
+
+0:21:10.7 --> 0:21:13.5
+this because there's been a lot of work around that and we
+
+0:21:13.5 --> 0:21:16.3
+'re finally getting there and celebrating that we're getting
+
+0:21:16.3 --> 0:21:17.0
+there.
+
+0:21:17.1 --> 0:21:19.6
+And now it's sort of like, well, maybe there's this better
+
+0:21:19.6 --> 0:21:21.0
+way to do it in the future.
+
+0:21:22.4 --> 0:21:24.9
+No, again, that's not a competitor at this point.
+
+0:21:25.8 --> 0:21:27.4
+Quite the opposite, I would say.
+
+0:21:27.5 --> 0:21:31.0
+So, big shout out to Dusty, who I think did an amazing work
+
+0:21:31.0 --> 0:21:33.9
+with splicing and went far beyond of what would be
+
+0:21:33.9 --> 0:21:37.5
+necessary because he also thought about the problem of, hey
+
+0:21:37.5 --> 0:21:40.9
+, when I do one splice, what happens with the next splice
+
+0:21:40.9 --> 0:21:42.6
+and the next splice?
+
+0:21:43.0 --> 0:21:46.2
+And he invented this entire splicing scripting language,
+
+0:21:46.2 --> 0:21:49.7
+which I think is a really neat language and can be extended
+
+0:21:49.7 --> 0:21:50.4
+upon.
+
+0:21:50.4 --> 0:21:53.6
+The problem with splicing, however, is that currently spl
+
+0:21:53.6 --> 0:21:56.4
+icing is one of these on-chain transactions that I was
+
+0:21:56.4 --> 0:21:57.4
+talking about.
+
+0:21:58.1 --> 0:21:59.8
+So, what are your on-chain transactions?
+
+0:22:00.0 --> 0:22:02.6
+You can open a channel, you can close a channel, you can
+
+0:22:02.6 --> 0:22:05.3
+make an atomic swap, which means pay somebody and get
+
+0:22:05.3 --> 0:22:08.4
+refunded in Lightning, or you can splice the channel.
+
+0:22:08.8 --> 0:22:11.6
+But all of these are on-chain transactions and we only have
+
+0:22:11.6 --> 0:22:14.8
+a limited number of on-chain transactions available for
+
+0:22:14.8 --> 0:22:16.0
+very good reasons.
+
+0:22:16.3 --> 0:22:18.8
+I mean, we fought very hard to keep it this way.
+
+0:22:19.8 --> 0:22:24.3
+So, when you do Lightning over Arc, how I like to call it,
+
+0:22:24.3 --> 0:22:29.3
+because Arc is the infrastructure for Lightning, well, then
+
+0:22:29.3 --> 0:22:33.6
+you can either spend the VTXO and create a new ATXO, which
+
+0:22:33.6 --> 0:22:35.6
+would mean close the channel and open a new channel.
+
+0:22:36.1 --> 0:22:39.1
+But, of course, you could use Dusty splicing language and
+
+0:22:39.1 --> 0:22:41.5
+make the splice on this Arc channel.
+
+0:22:42.3 --> 0:22:45.1
+Well, the splice now doesn't hit on-chain because it's in
+
+0:22:45.1 --> 0:22:46.5
+this Arc pool, right?
+
+0:22:46.5 --> 0:22:50.1
+So, in my mind, there is this reality or this vision where,
+
+0:22:50.1 --> 0:22:53.6
+of course, all of this could happen in splicing with all
+
+0:22:53.6 --> 0:22:57.2
+the technologies that have already been built, but just
+
+0:22:57.2 --> 0:22:59.5
+within the Arc, instead of anchoring every single
+
+0:22:59.5 --> 0:23:01.2
+transaction to the blockchain.
+
+0:23:01.8 --> 0:23:05.3
+So, that's why also the title, it's compressed liquidity
+
+0:23:05.3 --> 0:23:08.8
+management, because you compress a lot of these on-chain
+
+0:23:08.8 --> 0:23:11.6
+transactions into a single Arc round or Arc beat
+
+0:23:11.6 --> 0:23:14.3
+transaction, how I like to call them.
+
+0:23:15.8 --> 0:23:18.3
+We touched on the gossip consideration and needing to think
+
+0:23:18.3 --> 0:23:22.0
+about that and that being sort of an open question.
+
+0:23:22.3 --> 0:23:26.8
+What other areas for research or more open questions are
+
+0:23:26.8 --> 0:23:31.0
+there that you think are notable for listeners?
+
+0:23:31.8 --> 0:23:35.0
+Yes, so, I think one of the questions still is, I mean,
+
+0:23:35.0 --> 0:23:38.3
+maybe there are situations where Arc still works very well
+
+0:23:38.3 --> 0:23:41.8
+for payments because, you know, you really have only one or
+
+0:23:41.8 --> 0:23:44.8
+two payments with a user and you don't really want to
+
+0:23:44.8 --> 0:23:47.5
+create a lightning channel, even with an Arc and allocate
+
+0:23:47.5 --> 0:23:48.4
+the liquidity.
+
+0:23:49.1 --> 0:23:51.8
+How much liquidity do you have to over-provide?
+
+0:23:52.3 --> 0:23:53.5
+What are the timeouts?
+
+0:23:54.1 --> 0:23:55.0
+When to use what?
+
+0:23:55.4 --> 0:23:57.8
+Can you actually really do routing over multi-party
+
+0:23:57.8 --> 0:23:58.5
+channels?
+
+0:23:58.8 --> 0:24:01.7
+So, I mean, one thing is to have like this one Arc of end-
+
+0:24:01.7 --> 0:24:04.5
+users where you can just like change the size of channels
+
+0:24:04.5 --> 0:24:06.8
+and the liquidity within the channels.
+
+0:24:07.2 --> 0:24:09.6
+But the other thing, of course, that multi-party channel
+
+0:24:09.6 --> 0:24:12.4
+systems allow is that you can route directly from one multi
+
+0:24:12.4 --> 0:24:14.1
+-party channel to another one.
+
+0:24:14.6 --> 0:24:17.4
+Currently, these Arcs are connected by two-party channels.
+
+0:24:17.8 --> 0:24:21.1
+And as pointed out, two-party channels have a limited
+
+0:24:21.1 --> 0:24:23.1
+ability to scale, right?
+
+0:24:23.2 --> 0:24:25.8
+So, of course, you can think about ways of how to extend
+
+0:24:25.8 --> 0:24:27.0
+the routing protocol.
+
+0:24:27.1 --> 0:24:29.7
+Again, another severe change to the Lightning protocol
+
+0:24:29.7 --> 0:24:32.3
+where people can, of course, say, hey, Rene, this is
+
+0:24:32.3 --> 0:24:33.4
+premature optimization.
+
+0:24:34.2 --> 0:24:37.0
+But that is one thing to consider and where the trade-offs
+
+0:24:37.0 --> 0:24:37.5
+are.
+
+0:24:38.3 --> 0:24:41.0
+And I think for now, these trade-offs are really not clear.
+
+0:24:41.1 --> 0:24:44.6
+I mean, I hear from people working in Arc implementations
+
+0:24:44.6 --> 0:24:47.8
+that they do think about the costs that they have with
+
+0:24:47.8 --> 0:24:51.3
+their Arc transactions and with VTXO management and, you
+
+0:24:51.3 --> 0:24:53.6
+know, with recollecting them.
+
+0:24:54.2 --> 0:24:56.7
+So, I think there's a lot of optimization problems that
+
+0:24:56.7 --> 0:24:59.8
+need to be solved in this area and to decide where is the
+
+0:24:59.8 --> 0:25:02.7
+sweet spot of how much Lightning do you want or how much
+
+0:25:02.7 --> 0:25:05.1
+Arc do you want if you combine the two.
+
+0:25:06.6 --> 0:25:09.5
+What parting words would you leave listeners with?
+
+0:25:10.6 --> 0:25:13.3
+I mean, maybe I'll just inject my own opinion.
+
+0:25:13.7 --> 0:25:17.2
+I am not deep in Arc nor Lightning, but it seems like we've
+
+0:25:17.2 --> 0:25:21.4
+talked about these kind of ideas, versions of this in terms
+
+0:25:21.4 --> 0:25:24.3
+of, you know, channel factories.
+
+0:25:24.3 --> 0:25:30.4
+And it seems like what you're proposing here, you know, has
+
+0:25:30.4 --> 0:25:32.2
+a lot of merit.
+
+0:25:32.5 --> 0:25:34.9
+And I'm excited about it.
+
+0:25:34.9 --> 0:25:37.0
+It seems like there is a there there.
+
+0:25:38.6 --> 0:25:39.7
+What do we need?
+
+0:25:39.8 --> 0:25:42.7
+What do you want listeners to do or be aware of as we wrap
+
+0:25:42.7 --> 0:25:43.6
+up the chat?
+
+0:25:44.4 --> 0:25:44.6
+Yeah.
+
+0:25:44.8 --> 0:25:45.8
+So, I think...
+
+0:25:45.8 --> 0:25:46.1
+I merge.
+
+0:25:47.5 --> 0:25:50.7
+So, I think what makes sense is to really understand that
+
+0:25:50.7 --> 0:25:53.9
+these technologies have a huge potential to go hand in hand
+
+0:25:53.9 --> 0:25:54.2
+.
+
+0:25:54.9 --> 0:25:55.1
+Right?
+
+0:25:55.1 --> 0:25:58.6
+I often see people of like, hey, this is my shiny idea and
+
+0:25:58.6 --> 0:26:01.2
+my baby and I want to use it in this way.
+
+0:26:01.4 --> 0:26:01.5
+Right?
+
+0:26:02.1 --> 0:26:03.9
+And, I mean, it makes sense.
+
+0:26:04.1 --> 0:26:06.6
+As Lightning developers, we spend really a lot of time to
+
+0:26:06.6 --> 0:26:08.1
+make this technology work.
+
+0:26:09.1 --> 0:26:13.7
+And I think, like, for them, it may be hard to look at Arc
+
+0:26:13.7 --> 0:26:16.0
+and see its potentials.
+
+0:26:16.0 --> 0:26:17.9
+Whereas for Arc developers, it's like, hey, this is the new
+
+0:26:17.9 --> 0:26:19.3
+thing and we kind of like do everything.
+
+0:26:19.5 --> 0:26:19.6
+Right?
+
+0:26:20.0 --> 0:26:23.1
+And then I think both sides should go to each other and
+
+0:26:23.1 --> 0:26:26.7
+really learn from each other how they can go together.
+
+0:26:26.7 --> 0:26:29.4
+Because the Lightning community has a lot of experience in
+
+0:26:29.4 --> 0:26:31.1
+robust protocol development.
+
+0:26:31.6 --> 0:26:34.9
+The Lightning protocol is like really, I would say,
+
+0:26:34.9 --> 0:26:36.8
+beautiful technology.
+
+0:26:37.7 --> 0:26:40.6
+And we shouldn't throw it away just because there's
+
+0:26:40.6 --> 0:26:43.8
+something new shiny out there that five years later,
+
+0:26:43.8 --> 0:26:46.6
+another person comes around and writes down an entire math
+
+0:26:46.6 --> 0:26:49.4
+theory and explains why it has a flaw in one particular
+
+0:26:49.4 --> 0:26:49.9
+thing.
+
+0:26:50.0 --> 0:26:50.2
+Right?
+
+0:26:50.4 --> 0:26:52.9
+So, I think we should really talk with each other and see
+
+0:26:52.9 --> 0:26:55.5
+how we can make these technologies to the best interact
+
+0:26:55.5 --> 0:26:56.7
+with each other.
+
+0:26:58.4 --> 0:27:00.2
+We had Murch join us here.
+
+0:27:00.5 --> 0:27:00.9
+Hey, Murch.
+
+0:27:02.1 --> 0:27:02.7
+Howdy.
+
+0:27:03.3 --> 0:27:07.0
+We had a natural wrap-up, but perhaps you have something
+
+0:27:07.0 --> 0:27:09.1
+that you'd like to ask, Rene.
+
+0:27:09.3 --> 0:27:11.3
+And maybe we covered it, maybe we didn't.
+
+0:27:14.4 --> 0:27:17.4
+Aren't Arc and Lightning the Rook complementary?
+
+0:27:17.9 --> 0:27:22.9
+So, I just heard you sort of allude to the worry that Arc
+
+0:27:22.9 --> 0:27:26.1
+sort of replaces Lightning.
+
+0:27:26.1 --> 0:27:29.4
+I think, but it seems to me that they are good at different
+
+0:27:29.4 --> 0:27:30.0
+things.
+
+0:27:32.1 --> 0:27:32.9
+No, I agree.
+
+0:27:33.6 --> 0:27:35.9
+That's, as we discussed, part of my argument that I think
+
+0:27:35.9 --> 0:27:38.7
+Arc is a beautiful infrastructure for Lightning.
+
+0:27:40.1 --> 0:27:43.2
+The question is about where are they really complementary?
+
+0:27:43.6 --> 0:27:46.5
+And I think the current main narrative of where they are
+
+0:27:46.5 --> 0:27:48.8
+complementary can be proved upon.
+
+0:27:48.9 --> 0:27:50.6
+And this is what we discussed already.
+
+0:27:50.9 --> 0:27:51.1
+Yeah.
+
+0:27:51.4 --> 0:27:51.8
+All right.
+
+0:27:51.9 --> 0:27:52.2
+All right.
+
+0:27:52.7 --> 0:27:55.7
+Well, sorry, I saw the message a little late that you were
+
+0:27:55.7 --> 0:27:56.6
+recording.
+
+0:27:57.2 --> 0:27:58.5
+I was already in transit.
+
+0:28:00.0 --> 0:28:00.9
+Yeah, no problem.
+
+0:28:01.5 --> 0:28:04.0
+Well, Rene, thanks for joining us.
+
+0:28:04.0 --> 0:28:08.3
+I think the call to action is for people to check out your
+
+0:28:08.3 --> 0:28:12.6
+previous research, but also check out this delving post and
+
+0:28:12.6 --> 0:28:14.9
+really give some thought into it.
+
+0:28:14.9 --> 0:28:19.2
+Particularly, I guess, you're encouraging the further
+
+0:28:19.2 --> 0:28:23.8
+collaboration between the Lightning ecosystem and Lightning
+
+0:28:23.8 --> 0:28:28.2
+devs and protocol work with the burgeoning Arc ecosystem as
+
+0:28:28.2 --> 0:28:32.0
+a more collaborative as opposed to maybe developing
+
+0:28:32.0 --> 0:28:34.5
+different payment systems.
+
+0:28:34.9 --> 0:28:38.4
+While also still noting that Arc is also its own payment
+
+0:28:38.4 --> 0:28:39.7
+system as well.
+
+0:28:40.2 --> 0:28:43.4
+Yes, and maybe to emphasize on the point, like, I don't
+
+0:28:43.4 --> 0:28:45.8
+disagree with the current narrative.
+
+0:28:45.9 --> 0:28:48.4
+I'm just saying there may be other potentials that may be
+
+0:28:48.4 --> 0:28:49.5
+more ignored yet.
+
+0:28:49.8 --> 0:28:51.8
+That's, I think, it's important to note.
+
+0:28:53.1 --> 0:28:53.8
+All right.
+
+0:28:54.2 --> 0:28:55.3
+Thanks for your time, Rene.
+
+0:28:55.5 --> 0:28:58.3
+Thanks for carving out your schedule to chat with us.
+
+0:28:58.4 --> 0:28:58.6
+Cheers.
+
+0:28:59.2 --> 0:28:59.9
+Thanks for your work.
+
+0:29:00.1 --> 0:29:00.4
+Bye-bye.
+
+0:29:02.5 --> 0:29:05.4
+Draft BIP for silent payment descriptors.
+
+0:29:06.6 --> 0:29:09.1
+Craig's on to help us walk us through this.
+
+0:29:09.1 --> 0:29:13.6
+Craig, you posted to the Bitcoin dev mailing list a draft B
+
+0:29:13.6 --> 0:29:17.8
+IP for defining a new top-level script expression SP for
+
+0:29:17.8 --> 0:29:19.4
+silent payments.
+
+0:29:20.1 --> 0:29:23.2
+I pull out a quote that I saw in your post.
+
+0:29:23.2 --> 0:29:27.3
+Quote, there is a practical need for a silent payments
+
+0:29:27.3 --> 0:29:31.1
+output descriptor format in order to enable wallet inter
+
+0:29:31.1 --> 0:29:34.3
+operability and backup slash recovery.
+
+0:29:35.0 --> 0:29:35.4
+Unquote.
+
+0:29:35.9 --> 0:29:40.0
+You mentioned, Craig, a practical need, and perhaps we can
+
+0:29:40.0 --> 0:29:42.8
+use your work on Sparrow as an example.
+
+0:29:43.8 --> 0:29:47.3
+Sparrow supports descriptor wallets and sending to silent
+
+0:29:47.3 --> 0:29:49.0
+payment addresses.
+
+0:29:49.7 --> 0:29:52.1
+So why do you need a silent payment descriptor?
+
+0:29:53.6 --> 0:29:54.5
+Great question.
+
+0:29:54.9 --> 0:29:58.2
+So Sparrow does not actually support descriptor wallets.
+
+0:29:58.4 --> 0:29:59.6
+Well, sorry, silent payments.
+
+0:30:00.0 --> 0:30:01.8
+Descriptor wallets, I should say.
+
+0:30:01.9 --> 0:30:05.1
+Because I need the silent payment descriptors first.
+
+0:30:06.1 --> 0:30:10.2
+But it does in general support the other already defined
+
+0:30:10.2 --> 0:30:11.5
+descriptor wallets.
+
+0:30:12.0 --> 0:30:15.0
+So why would we need this thing called an output descriptor
+
+0:30:15.0 --> 0:30:15.3
+?
+
+0:30:15.4 --> 0:30:17.9
+I think it's good to always zoom out first and we can kind
+
+0:30:17.9 --> 0:30:18.9
+of come back in.
+
+0:30:20.4 --> 0:30:23.7
+What we have with a wallet is, you know, a variety of
+
+0:30:23.7 --> 0:30:27.4
+metadata, which helps us define what the wallet is.
+
+0:30:28.1 --> 0:30:30.5
+And if we can define that metadata in a standards way, the
+
+0:30:30.5 --> 0:30:34.1
+standards compliant way, we can use that to transfer that
+
+0:30:34.1 --> 0:30:37.9
+metadata around between one piece of wallet software and
+
+0:30:37.9 --> 0:30:38.8
+another.
+
+0:30:39.3 --> 0:30:42.5
+And that allows us to, for example, take a Sparrow wallet
+
+0:30:42.5 --> 0:30:45.3
+and put it into Bitcoin Core and vice versa.
+
+0:30:45.4 --> 0:30:48.2
+And that's quite a useful thing to be able to do because it
+
+0:30:48.2 --> 0:30:51.5
+means that we're not locked into any kind of walled garden.
+
+0:30:53.2 --> 0:30:55.2
+You can even do that, for example, with the BitKey, which
+
+0:30:55.2 --> 0:30:57.6
+is otherwise quite a walled garden.
+
+0:30:57.7 --> 0:31:00.7
+But you can actually get the descriptor out and you can put
+
+0:31:00.7 --> 0:31:03.8
+it into Sparrow and you can actually see as a watch-only
+
+0:31:03.8 --> 0:31:05.5
+wallet your BitKey wallet.
+
+0:31:05.7 --> 0:31:09.7
+So there's a variety of different pieces of software out
+
+0:31:09.7 --> 0:31:13.0
+there which allow you to move your descriptor around.
+
+0:31:13.2 --> 0:31:15.7
+Now, previous to this, we had something called an XPUB,
+
+0:31:15.7 --> 0:31:18.1
+which probably most people are familiar with.
+
+0:31:18.6 --> 0:31:20.8
+And that was typically the way that we did it.
+
+0:31:20.8 --> 0:31:23.0
+But that proved to have a lot of limitations.
+
+0:31:23.9 --> 0:31:26.3
+And people started to create other things called YPUBs and
+
+0:31:26.3 --> 0:31:29.2
+ZPUBs, but it just wasn't really a road that was going
+
+0:31:29.2 --> 0:31:30.1
+anywhere.
+
+0:31:30.6 --> 0:31:32.8
+So the descriptor is the modern way to do it.
+
+0:31:33.2 --> 0:31:38.8
+And what we have with sort of BIP32 HD wallets is a variety
+
+0:31:38.8 --> 0:31:43.8
+of different BIPs, BIP380 and 381 all the way up to 387,
+
+0:31:43.8 --> 0:31:48.2
+which give us a variety of different ways to define an HD
+
+0:31:48.2 --> 0:31:48.9
+wallet.
+
+0:31:49.7 --> 0:31:52.4
+Now, when it comes to silent payments, we have an entirely
+
+0:31:52.4 --> 0:31:53.8
+new kind of wallet.
+
+0:31:54.0 --> 0:31:58.0
+We have a wallet which is not defined by iterating an index
+
+0:31:58.0 --> 0:31:58.0
+.
+
+0:31:58.0 --> 0:32:00.6
+So typically with an HD wallet, you start off with index
+
+0:32:00.6 --> 0:32:02.7
+zero and you create your first address.
+
+0:32:02.8 --> 0:32:05.2
+And then you go to index one, you create your next address
+
+0:32:05.2 --> 0:32:05.9
+and so forth.
+
+0:32:06.5 --> 0:32:10.7
+Silent payments, the addresses are actually defined by some
+
+0:32:10.7 --> 0:32:14.5
+metadata as before, but then by the inputs of every
+
+0:32:14.5 --> 0:32:19.2
+transaction that actually spend to that output, that silent
+
+0:32:19.2 --> 0:32:20.9
+payments output.
+
+0:32:21.4 --> 0:32:23.3
+And that is a very different style.
+
+0:32:23.3 --> 0:32:25.5
+So we're not incrementing an index anymore.
+
+0:32:26.3 --> 0:32:28.7
+And as a result, we need to have a completely different way
+
+0:32:28.7 --> 0:32:30.8
+of defining what is this wallet.
+
+0:32:31.3 --> 0:32:35.4
+So what we need to do here is create a new silent payments
+
+0:32:35.4 --> 0:32:38.8
+output descriptor, which contains the metadata that it
+
+0:32:38.8 --> 0:32:43.5
+requires, that kind of base metadata, but also gives a hint
+
+0:32:43.5 --> 0:32:47.6
+to the wallet to say, how do I treat this metadata in order
+
+0:32:47.6 --> 0:32:51.9
+to recover or to scan for the outputs that I want to create
+
+0:32:51.9 --> 0:32:52.3
+?
+
+0:32:52.7 --> 0:32:55.9
+So that's kind of the overall need is to be able to define
+
+0:32:55.9 --> 0:32:59.3
+these wallets in a way which is standards compliant.
+
+0:33:00.4 --> 0:33:01.0
+Right.
+
+0:33:01.0 --> 0:33:06.0
+So basically for regular wallets, you get a sequence of
+
+0:33:06.0 --> 0:33:10.6
+addresses that is defined by a main secret and then a deriv
+
+0:33:10.6 --> 0:33:11.4
+ation path.
+
+0:33:11.8 --> 0:33:14.4
+And usually the last step of the derivation is an index
+
+0:33:14.4 --> 0:33:17.8
+that gets incremented to generate all the addresses.
+
+0:33:18.8 --> 0:33:23.2
+In silent payments, as you said, there is no incrementation
+
+0:33:23.2 --> 0:33:27.4
+because it's always the same keys combined or tweaked with
+
+0:33:27.4 --> 0:33:31.2
+the keys of the inputs of a transaction that pays to the
+
+0:33:31.2 --> 0:33:32.1
+output.
+
+0:33:32.1 --> 0:33:37.0
+So basically the main secret here is just the two keys of
+
+0:33:37.0 --> 0:33:38.7
+the recipient.
+
+0:33:39.6 --> 0:33:42.9
+And then all the other meta information derives from the
+
+0:33:42.9 --> 0:33:47.2
+transactions, which is the very cool thing about silent
+
+0:33:47.2 --> 0:33:51.8
+payments that allows you to reuse your payment instructions
+
+0:33:51.8 --> 0:33:56.2
+without actually reusing output scripts on the chain.
+
+0:33:58.2 --> 0:34:03.3
+So you described basically a few more things that should be
+
+0:34:03.3 --> 0:34:07.6
+in the output descriptor for silent payments.
+
+0:34:07.9 --> 0:34:12.0
+I believe there was a birthday in there and there was a
+
+0:34:12.0 --> 0:34:16.5
+discussion ongoing about whether or not labels should be in
+
+0:34:16.5 --> 0:34:17.4
+there.
+
+0:34:18.1 --> 0:34:19.9
+Could you go a little bit into the details of what
+
+0:34:19.9 --> 0:34:22.6
+additional information you think should be in these
+
+0:34:22.6 --> 0:34:23.6
+descriptors?
+
+0:34:24.6 --> 0:34:25.2
+Sure.
+
+0:34:25.3 --> 0:34:28.7
+So I think you mentioned that there are these two keys and
+
+0:34:28.7 --> 0:34:31.1
+I think it's a good place to start.
+
+0:34:31.5 --> 0:34:35.6
+So the metadata that I've been referring to basically comes
+
+0:34:35.6 --> 0:34:37.1
+down to two key pairs.
+
+0:34:37.3 --> 0:34:41.1
+So we have two of these public-private key pairs.
+
+0:34:41.8 --> 0:34:44.9
+And when we talk about a silent payments address, we are
+
+0:34:44.9 --> 0:34:49.2
+actually just talking about concatenating the two public
+
+0:34:49.2 --> 0:34:52.6
+keys of these key pairs together.
+
+0:34:52.6 --> 0:34:55.7
+And that actually makes the silent payments address, which
+
+0:34:55.7 --> 0:34:58.5
+is the static address that you can send to over and over
+
+0:34:58.5 --> 0:35:00.7
+again without having address reused.
+
+0:35:01.6 --> 0:35:06.2
+So taking these two key pairs and then saying, well, you
+
+0:35:06.2 --> 0:35:10.7
+know, how else can we use them in a way that's kind of easy
+
+0:35:10.7 --> 0:35:14.0
+to understand and easy to work with.
+
+0:35:14.7 --> 0:35:18.4
+If we want to have a watch-only wallet, basically we want
+
+0:35:18.4 --> 0:35:21.7
+to scan for all of the outputs that have been sent to the
+
+0:35:21.7 --> 0:35:23.6
+silent payments address.
+
+0:35:24.0 --> 0:35:28.7
+What we do is we take the two keys, I should say.
+
+0:35:28.9 --> 0:35:31.4
+One is called the scan key and the other one is called the
+
+0:35:31.4 --> 0:35:34.6
+spend key, which kind of reflects very much their nature.
+
+0:35:35.2 --> 0:35:38.6
+So if we take the private key of the scan key and the
+
+0:35:38.6 --> 0:35:42.4
+public key of the spend key, we are then able to take that
+
+0:35:42.4 --> 0:35:45.9
+metadata and construct a watch-only wallet.
+
+0:35:45.9 --> 0:35:48.5
+In other words, find all of the outputs but not be able to
+
+0:35:48.5 --> 0:35:49.3
+spend them.
+
+0:35:49.8 --> 0:35:53.1
+And if we then take the private key of the scan key and the
+
+0:35:53.1 --> 0:35:56.1
+private key of the spend key, we are able to create a
+
+0:35:56.1 --> 0:35:59.1
+wallet which is able to spend those outputs.
+
+0:35:59.3 --> 0:36:01.7
+Not only find them, but spend them as well.
+
+0:36:02.2 --> 0:36:05.7
+So what I've done in the descriptor is take those keys and
+
+0:36:05.7 --> 0:36:07.5
+define them as terms.
+
+0:36:08.0 --> 0:36:10.9
+So when we have a silent payments address, we take the two
+
+0:36:10.9 --> 0:36:13.7
+public keys, we put an SP on the front and we've got this
+
+0:36:13.7 --> 0:36:16.6
+thing which looks like SP1Q and a whole lot of characters
+
+0:36:16.6 --> 0:36:17.7
+that follow.
+
+0:36:17.8 --> 0:36:19.2
+That's your silent payment address.
+
+0:36:19.9 --> 0:36:24.1
+What we then do to create a watch-only wallet is we put SP
+
+0:36:24.1 --> 0:36:25.4
+scan on the front.
+
+0:36:25.4 --> 0:36:29.6
+We have the scan private key, the spend public key, as I've
+
+0:36:29.6 --> 0:36:33.0
+said, and we then have that as a unit which allows us to
+
+0:36:33.0 --> 0:36:35.2
+then find all of the outputs.
+
+0:36:35.6 --> 0:36:39.0
+And finally, the spending wallet, we put SP spend on the
+
+0:36:39.0 --> 0:36:39.6
+front.
+
+0:36:39.7 --> 0:36:42.8
+We put the two private keys of those key pairs together.
+
+0:36:43.2 --> 0:36:45.6
+And then we have a unit which allows us to create a
+
+0:36:45.6 --> 0:36:46.9
+spending wallet.
+
+0:36:47.0 --> 0:36:48.2
+So it all kind of follows through.
+
+0:36:48.3 --> 0:36:52.4
+We've got three different ways to be able to combine the
+
+0:36:52.4 --> 0:36:54.3
+keys of these two key pairs.
+
+0:36:54.8 --> 0:36:57.1
+So I think that that's an important concept.
+
+0:36:57.3 --> 0:37:01.4
+Because it's very similar in many ways to the SP scan is
+
+0:37:01.4 --> 0:37:04.9
+very much like an XPub and the SP spend is very much like
+
+0:37:04.9 --> 0:37:06.0
+an XProof.
+
+0:37:06.3 --> 0:37:08.9
+And you can think about it in those ways as you map your
+
+0:37:08.9 --> 0:37:11.9
+understanding from an HD wallet onto a silent payments
+
+0:37:11.9 --> 0:37:12.6
+wallet.
+
+0:37:13.1 --> 0:37:17.5
+So we put that into an SP open-close bracket which says we
+
+0:37:17.5 --> 0:37:21.4
+'re looking at a silent payments wallet.
+
+0:37:21.4 --> 0:37:24.5
+And then, as you mentioned, we then have two optional
+
+0:37:24.5 --> 0:37:26.0
+additional arguments.
+
+0:37:26.7 --> 0:37:30.0
+So again, we have this SP open bracket in either the SP
+
+0:37:30.0 --> 0:37:33.5
+scan or the SP spend, depending on what we're trying to
+
+0:37:33.5 --> 0:37:36.6
+define, what kind of wallet, whether it's a watch only or a
+
+0:37:36.6 --> 0:37:40.1
+spending metadata that we're trying to send around.
+
+0:37:40.6 --> 0:37:41.8
+And then we have the birthday.
+
+0:37:42.3 --> 0:37:45.1
+Now, usually descriptors don't include a birthday.
+
+0:37:45.1 --> 0:37:48.5
+So this is definitely a proposal which takes us in a
+
+0:37:48.5 --> 0:37:52.4
+different direction than one we've been in before.
+
+0:37:52.6 --> 0:37:54.5
+And the question is, obviously, why?
+
+0:37:55.0 --> 0:37:59.7
+Now, the reason is that we, with silent payments, have to
+
+0:37:59.7 --> 0:38:01.5
+scan for outputs.
+
+0:38:02.1 --> 0:38:05.5
+And scanning for outputs is a computationally difficult
+
+0:38:05.5 --> 0:38:06.5
+thing to do.
+
+0:38:06.9 --> 0:38:09.8
+What we have to do is actually look at every single taproot
+
+0:38:09.8 --> 0:38:13.0
+output on the chain and determine if it's an output sent to
+
+0:38:13.0 --> 0:38:13.5
+us.
+
+0:38:13.7 --> 0:38:16.8
+And the way that we do that is we have to perform in many
+
+0:38:16.8 --> 0:38:17.8
+other things.
+
+0:38:17.9 --> 0:38:20.9
+But the most expensive thing is we have to form this EC
+
+0:38:20.9 --> 0:38:24.8
+point multiplication, which is a heavyweight cryptographic
+
+0:38:24.8 --> 0:38:25.7
+operation.
+
+0:38:25.9 --> 0:38:28.7
+And we have to do that every single output on the chain in
+
+0:38:28.7 --> 0:38:31.8
+order to be able to determine whether it's an output sent
+
+0:38:31.8 --> 0:38:32.3
+to us.
+
+0:38:32.9 --> 0:38:36.5
+So for the first time ever, we have this kind of quite oner
+
+0:38:36.5 --> 0:38:40.0
+ous method of being able to find our funds.
+
+0:38:40.0 --> 0:38:44.8
+And for that reason, primarily, we've included a birthday
+
+0:38:44.8 --> 0:38:46.3
+in this output.
+
+0:38:46.3 --> 0:38:51.7
+Because otherwise, you will have to scan from wherever the
+
+0:38:51.7 --> 0:38:56.2
+beginning is, whatever that block art merge.
+
+0:38:56.9 --> 0:39:01.0
+Yeah, I just wanted to double down a little bit on the
+
+0:39:01.0 --> 0:39:02.0
+birthday thing.
+
+0:39:03.1 --> 0:39:04.7
+Or not double down, double click.
+
+0:39:07.0 --> 0:39:09.4
+Birthdays of wallets make sense also in the context of
+
+0:39:09.4 --> 0:39:11.0
+other wallets.
+
+0:39:11.1 --> 0:39:14.5
+Because, of course, you cannot have been paid to a wallet
+
+0:39:14.5 --> 0:39:16.1
+before you created it.
+
+0:39:16.1 --> 0:39:21.2
+So I think other wallet backup formats had already used the
+
+0:39:21.2 --> 0:39:25.2
+same concept in order to make it cheaper for light wallets
+
+0:39:25.2 --> 0:39:27.2
+to find all their wallet history.
+
+0:39:27.3 --> 0:39:32.0
+Just remembering at what block height a wallet was created
+
+0:39:32.0 --> 0:39:36.6
+would enable the light wallet to only scan blocks from that
+
+0:39:36.6 --> 0:39:37.8
+height on.
+
+0:39:37.8 --> 0:39:44.2
+Whether that is using client-side block filtering or asking
+
+0:39:44.2 --> 0:39:49.4
+the full node or the server to tell you about it.
+
+0:39:49.6 --> 0:39:53.2
+Or whether it's scanning the outputs, the pay-to-tab route
+
+0:39:53.2 --> 0:39:55.8
+outputs for silent payments to yourself.
+
+0:39:56.4 --> 0:39:59.0
+Scanning less because you know it cannot be before a
+
+0:39:59.0 --> 0:40:03.2
+certain block height seems like a reasonable optimization.
+
+0:40:04.4 --> 0:40:07.4
+So in that sense, I think it's not that different.
+
+0:40:07.5 --> 0:40:10.6
+Except that the cost might be more due to having to scan
+
+0:40:10.6 --> 0:40:13.2
+every single pay-to-tab route output.
+
+0:40:14.6 --> 0:40:19.6
+So previously, the output script descriptor format did not
+
+0:40:19.6 --> 0:40:21.5
+include a birthday.
+
+0:40:21.7 --> 0:40:24.1
+And you're proposing to include it here for the silent
+
+0:40:24.1 --> 0:40:24.8
+payment.
+
+0:40:25.4 --> 0:40:29.0
+I saw that there might have been a little pushback on that.
+
+0:40:30.3 --> 0:40:30.5
+Yeah.
+
+0:40:31.2 --> 0:40:34.2
+Yeah, I think mainly, as I said, because it hasn't been
+
+0:40:34.2 --> 0:40:35.3
+done before.
+
+0:40:36.2 --> 0:40:38.2
+And look, I mean, this is still a proposal and we still
+
+0:40:38.2 --> 0:40:41.0
+have to decide whether it is the right way to go.
+
+0:40:41.0 --> 0:40:44.1
+But what I think we need to hear is from the various
+
+0:40:44.1 --> 0:40:47.8
+developers who are building silent payment wallets.
+
+0:40:48.4 --> 0:40:50.7
+I am reasonably certain that they're all going to be
+
+0:40:50.7 --> 0:40:53.0
+strongly in favor of having a birthday.
+
+0:40:53.1 --> 0:40:56.3
+Because the reality is that if you are a like client and
+
+0:40:56.3 --> 0:40:59.6
+you have to try and scan all of these outputs, you can
+
+0:40:59.6 --> 0:41:01.5
+imagine how onerous it is.
+
+0:41:01.5 --> 0:41:05.1
+Just trying to imagine a phone trying to download all of
+
+0:41:05.1 --> 0:41:08.7
+the information, first of all, that it requires.
+
+0:41:08.8 --> 0:41:10.8
+And there's a number of different ways to do that.
+
+0:41:11.0 --> 0:41:14.2
+But then to actually perform all of this computation.
+
+0:41:15.1 --> 0:41:17.6
+And you soon start to realize that if you have to go all
+
+0:41:17.6 --> 0:41:21.0
+the way back to, say, where Taproot activated,
+
+0:41:21.6 --> 0:41:24.9
+you're going to have to do a lot more work than if somebody
+
+0:41:24.9 --> 0:41:27.1
+created a wallet a month ago.
+
+0:41:27.7 --> 0:41:29.3
+So that's, I think, where...
+
+0:41:29.3 --> 0:41:31.0
+Yes, definitely.
+
+0:41:31.7 --> 0:41:35.0
+Yeah, I think you could probably limit silent payment
+
+0:41:35.0 --> 0:41:38.6
+payments to the introduction of silent payments as a
+
+0:41:38.6 --> 0:41:39.1
+concept.
+
+0:41:39.4 --> 0:41:42.1
+So not all the way back to Pay2Taproot activating.
+
+0:41:42.7 --> 0:41:45.9
+But still, yes, scanning multiple years worth of data is a
+
+0:41:45.9 --> 0:41:48.1
+lot more work than a month or so.
+
+0:41:48.3 --> 0:41:52.9
+And then there's also, I just want to mention it, it's
+
+0:41:52.9 --> 0:41:57.6
+somewhat unrelated, but there's two ways how to recover
+
+0:41:57.6 --> 0:41:59.3
+your wallet state.
+
+0:41:59.4 --> 0:42:02.9
+One is to just look for unspent UTXOs that are yours if you
+
+0:42:02.9 --> 0:42:06.2
+'re just interested in knowing your balance.
+
+0:42:06.7 --> 0:42:09.2
+And then if you want the full history, you do have to scan
+
+0:42:09.2 --> 0:42:12.6
+all Pay2Taproot outputs since the creation of your wallet.
+
+0:42:12.8 --> 0:42:13.6
+All right.
+
+0:42:14.9 --> 0:42:17.2
+So, yeah, sorry.
+
+0:42:17.9 --> 0:42:21.0
+The question is, do you have to scan multiple years or just
+
+0:42:21.0 --> 0:42:24.5
+the last month or whenever your wallet was created?
+
+0:42:24.9 --> 0:42:27.4
+And you think that this might be attractive to many people
+
+0:42:27.4 --> 0:42:28.9
+that have been working on,
+
+0:42:29.5 --> 0:42:33.6
+especially like client developers that have been working on
+
+0:42:33.6 --> 0:42:35.1
+silent payments.
+
+0:42:35.8 --> 0:42:39.7
+I think the, yeah, it hadn't been done before.
+
+0:42:39.8 --> 0:42:43.5
+And I think if I understood correctly, one of the pushbacks
+
+0:42:43.5 --> 0:42:46.9
+is that the output script descriptor format is only for
+
+0:42:46.9 --> 0:42:49.0
+describing the output scripts.
+
+0:42:49.2 --> 0:42:52.6
+And where it started is according to the person that
+
+0:42:52.6 --> 0:42:55.8
+specified the output script descriptors.
+
+0:42:57.1 --> 0:43:02.1
+The information when a wallet was born is not necessarily a
+
+0:43:02.1 --> 0:43:04.8
+description of the scripts.
+
+0:43:05.4 --> 0:43:08.7
+I think it makes sense, though, if we think of output
+
+0:43:08.7 --> 0:43:13.0
+script descriptors as a way of describing the whole body of
+
+0:43:13.0 --> 0:43:18.4
+relevant addresses and wallet context to have a starting
+
+0:43:18.4 --> 0:43:19.1
+point.
+
+0:43:19.1 --> 0:43:21.9
+And if it's your backup, obviously you can trust that
+
+0:43:21.9 --> 0:43:24.8
+matter information because you stored it yourself.
+
+0:43:26.4 --> 0:43:26.6
+Yeah.
+
+0:43:27.1 --> 0:43:28.5
+Yeah, I think so.
+
+0:43:28.6 --> 0:43:32.7
+And I think, you know, what we need to do as a developer
+
+0:43:32.7 --> 0:43:34.9
+community is agree on what we want.
+
+0:43:35.2 --> 0:43:37.9
+It is currently an optional addition.
+
+0:43:38.1 --> 0:43:39.1
+You don't have to have it.
+
+0:43:39.2 --> 0:43:41.1
+So, if you really don't like it, you don't have to put it
+
+0:43:41.1 --> 0:43:41.5
+in.
+
+0:43:42.4 --> 0:43:46.5
+But as I say, I think the reality of not having it in could
+
+0:43:46.5 --> 0:43:51.2
+make that on many different, you know, platforms, depending
+
+0:43:51.2 --> 0:43:52.0
+on your approach,
+
+0:43:52.0 --> 0:43:54.5
+depending on the resources that that particular piece of
+
+0:43:54.5 --> 0:43:55.9
+software has available to it.
+
+0:43:56.3 --> 0:43:58.5
+I think without it, you could make it practically
+
+0:43:58.5 --> 0:44:00.4
+impossible to ever recover the wallet.
+
+0:44:00.9 --> 0:44:04.3
+So, you know, you could argue for the purity of not having
+
+0:44:04.3 --> 0:44:08.4
+a wallet birthday, or you could argue for the practicality
+
+0:44:08.4 --> 0:44:11.0
+of can the user recover their funds.
+
+0:44:11.1 --> 0:44:14.6
+And I'm certainly in the latter camp.
+
+0:44:14.6 --> 0:44:19.3
+That's, I'm kind of always want to be on the user's side
+
+0:44:19.3 --> 0:44:22.6
+when it comes to this kind of thing.
+
+0:44:23.2 --> 0:44:25.4
+Well, that's the way that I will lean anyway.
+
+0:44:25.6 --> 0:44:28.6
+But again, we must decide as a developer community what we
+
+0:44:28.6 --> 0:44:29.1
+want.
+
+0:44:30.0 --> 0:44:30.5
+Right.
+
+0:44:30.8 --> 0:44:34.1
+Could we briefly talk about whether or not labels should
+
+0:44:34.1 --> 0:44:37.6
+also be stored in that descriptor and maybe what labels are
+
+0:44:37.6 --> 0:44:37.9
+?
+
+0:44:39.0 --> 0:44:39.4
+Sure.
+
+0:44:39.6 --> 0:44:44.4
+So, labels are a way of being able to tweak the spend key,
+
+0:44:44.4 --> 0:44:45.3
+right?
+
+0:44:45.4 --> 0:44:49.5
+So, that you can basically have a variety of different
+
+0:44:49.5 --> 0:44:51.4
+silent payment addresses.
+
+0:44:51.4 --> 0:44:58.4
+Now, remember, the silent payment address is SP plus the
+
+0:44:58.4 --> 0:45:02.9
+scan public key plus the spend key.
+
+0:45:03.1 --> 0:45:06.5
+So, you can, by tweaking that spend key, you can get to a
+
+0:45:06.5 --> 0:45:10.0
+point where you can have different silent payment addresses
+
+0:45:10.0 --> 0:45:10.3
+.
+
+0:45:10.5 --> 0:45:13.2
+And it turns out to be relatively efficient to scan for
+
+0:45:13.2 --> 0:45:14.3
+them in this way.
+
+0:45:14.5 --> 0:45:18.6
+Now, the big downside to using labels is that it is trivial
+
+0:45:18.6 --> 0:45:22.2
+to see that all of these addresses are actually linked to
+
+0:45:22.2 --> 0:45:23.4
+each other.
+
+0:45:23.5 --> 0:45:26.5
+So, don't think of it as a way of creating different NIMS
+
+0:45:26.5 --> 0:45:29.1
+that you can use online because they will all be
+
+0:45:29.1 --> 0:45:32.2
+immediately, you can tell that they're all the same person.
+
+0:45:32.8 --> 0:45:35.6
+So, actually, practically, there's not a lot of use cases
+
+0:45:35.6 --> 0:45:37.4
+for it in my personal view.
+
+0:45:37.8 --> 0:45:40.2
+I think that I'm not saying that there aren't any use cases
+
+0:45:40.2 --> 0:45:40.4
+.
+
+0:45:40.4 --> 0:45:43.8
+And one particularly, I think, compelling use case is for
+
+0:45:43.8 --> 0:45:45.2
+an exchange to use it.
+
+0:45:45.2 --> 0:45:48.6
+So, if you think about when I deposit to an exchange, I
+
+0:45:48.6 --> 0:45:51.3
+only want to have one verified address.
+
+0:45:51.5 --> 0:45:53.9
+We know how exchanges like to verify things.
+
+0:45:54.8 --> 0:45:58.2
+And they can have a variety of these different addresses.
+
+0:45:58.4 --> 0:45:59.9
+They can scan for them efficiently.
+
+0:46:00.3 --> 0:46:03.1
+And they don't care that everyone knows it's the same
+
+0:46:03.1 --> 0:46:04.3
+entity, right?
+
+0:46:04.4 --> 0:46:06.7
+So, that's, I think, one area where labels do actually make
+
+0:46:06.7 --> 0:46:07.1
+sense.
+
+0:46:07.5 --> 0:46:07.9
+Go ahead, Mike.
+
+0:46:07.9 --> 0:46:12.4
+I just wanted to expound on that in the sense that even if
+
+0:46:12.4 --> 0:46:16.5
+the exchange gives out all of these silent payment
+
+0:46:16.5 --> 0:46:20.6
+addresses that are just differing on the labels,
+
+0:46:21.1 --> 0:46:24.0
+so the scan key is the same, the private key looks
+
+0:46:24.0 --> 0:46:25.2
+different.
+
+0:46:25.2 --> 0:46:28.5
+So, anyone comparing these sees that they belong to the
+
+0:46:28.5 --> 0:46:31.3
+same owner because the scan keys are the same.
+
+0:46:32.3 --> 0:46:35.5
+The addresses that are being created are unlinked because
+
+0:46:35.5 --> 0:46:38.3
+they are tweaked with the input data,
+
+0:46:38.4 --> 0:46:40.9
+and it is an irreversible process.
+
+0:46:40.9 --> 0:46:44.9
+So, you cannot see what silent payment address got paid
+
+0:46:44.9 --> 0:46:48.5
+when these outputs are being created with the inputs.
+
+0:46:48.6 --> 0:46:53.1
+So, the privacy laws here would be on multiple people
+
+0:46:53.1 --> 0:46:58.8
+looking at the address that gets paid and recognizing it as
+
+0:46:58.8 --> 0:46:59.0
+,
+
+0:46:59.9 --> 0:47:05.8
+sorry, the address that is provided to the users to deposit
+
+0:47:05.8 --> 0:47:05.8
+,
+
+0:47:06.5 --> 0:47:10.1
+and people easily being able to recognize that they all
+
+0:47:10.1 --> 0:47:11.6
+belong to one entity,
+
+0:47:12.0 --> 0:47:15.3
+but not on the outputs that are being created, which look
+
+0:47:15.3 --> 0:47:18.4
+indistinguishable from any other type of outputs.
+
+0:47:20.0 --> 0:47:22.1
+Yes, that is 100% correct.
+
+0:47:22.6 --> 0:47:25.5
+So, typically, if you wanted to have a personal address and
+
+0:47:25.5 --> 0:47:26.7
+a business address,
+
+0:47:26.7 --> 0:47:29.6
+this is not an approach you would necessarily want to use
+
+0:47:29.6 --> 0:47:32.2
+because anyone could see that it's the same thing,
+
+0:47:32.3 --> 0:47:34.6
+and that wouldn't ideally be probably something that you
+
+0:47:34.6 --> 0:47:35.4
+would want to do.
+
+0:47:35.9 --> 0:47:40.0
+So, as I say, I think there are limited use cases.
+
+0:47:40.0 --> 0:47:44.1
+Now, if you wanted to use the same seed and create
+
+0:47:44.1 --> 0:47:47.4
+completely separate silent payment addresses,
+
+0:47:47.7 --> 0:47:51.8
+you could actually just use a different derivation path to
+
+0:47:51.8 --> 0:47:53.5
+create that key pair, right?
+
+0:47:53.5 --> 0:47:57.7
+So, you have the idea of a BIP32 account in order to create
+
+0:47:57.7 --> 0:47:59.6
+the different key pairs.
+
+0:47:59.7 --> 0:48:02.1
+So, you could have an account zero and account one and so
+
+0:48:02.1 --> 0:48:02.5
+forth,
+
+0:48:02.6 --> 0:48:05.2
+and that's a different approach which would allow you to
+
+0:48:05.2 --> 0:48:06.8
+create silent payment addresses
+
+0:48:06.8 --> 0:48:08.6
+that were completely separate from each other.
+
+0:48:09.8 --> 0:48:13.9
+Just asking back, would that have any efficiency in
+
+0:48:13.9 --> 0:48:14.3
+scanning
+
+0:48:14.3 --> 0:48:17.3
+versus just having completely separate silent payment
+
+0:48:17.3 --> 0:48:20.4
+addresses, keys, and pairs?
+
+0:48:21.7 --> 0:48:23.0
+No, it would not.
+
+0:48:23.1 --> 0:48:24.7
+There's absolutely no benefit.
+
+0:48:24.9 --> 0:48:27.1
+The only benefit is that you can reuse the same seed.
+
+0:48:27.3 --> 0:48:29.6
+That's the only benefit there.
+
+0:48:30.5 --> 0:48:30.7
+Right.
+
+0:48:30.8 --> 0:48:36.3
+So, the backup of the main secret might be known, but you
+
+0:48:36.3 --> 0:48:38.0
+might still need to,
+
+0:48:38.2 --> 0:48:41.0
+well, you'd probably want to remember which ones you
+
+0:48:41.0 --> 0:48:41.6
+derived.
+
+0:48:41.6 --> 0:48:45.1
+Maybe you'd use an index or something to easily scan for
+
+0:48:45.1 --> 0:48:45.6
+them,
+
+0:48:46.1 --> 0:48:53.2
+but the cost would then double or, well, increase linearly
+
+0:48:53.2 --> 0:48:55.3
+with the number of silent payment addresses
+
+0:48:55.3 --> 0:48:56.1
+that you're watching.
+
+0:48:57.4 --> 0:48:58.6
+That is correct, yeah.
+
+0:48:58.9 --> 0:49:00.9
+That's one of the reasons that we need to make silent
+
+0:49:00.9 --> 0:49:03.5
+payment address scanning as efficient as we can,
+
+0:49:03.5 --> 0:49:06.0
+because the reality is lots of people are not only going to
+
+0:49:06.0 --> 0:49:07.3
+want different accounts,
+
+0:49:07.4 --> 0:49:09.5
+but just simply have different seeds as well.
+
+0:49:09.6 --> 0:49:14.0
+So, I think that we're in a world where we cannot rely on
+
+0:49:14.0 --> 0:49:19.1
+clever tricks to bring scanning costs down.
+
+0:49:19.2 --> 0:49:21.6
+I think we're going to have to try and make the scanning
+
+0:49:21.6 --> 0:49:23.0
+costs low in and of itself.
+
+0:49:23.1 --> 0:49:26.6
+Otherwise, silent payments as a payments network, if you
+
+0:49:26.6 --> 0:49:27.5
+can think of it that way,
+
+0:49:27.6 --> 0:49:30.3
+will never really become a mainstream thing.
+
+0:49:31.3 --> 0:49:35.5
+So, labels are in the silent payments output descriptor at
+
+0:49:35.5 --> 0:49:36.2
+this time,
+
+0:49:36.4 --> 0:49:39.5
+because you can obviously define them.
+
+0:49:39.7 --> 0:49:44.1
+And the way that labels works is actually an integer index,
+
+0:49:44.5 --> 0:49:47.5
+and it starts off at zero, but zero is defined for change.
+
+0:49:47.6 --> 0:49:50.3
+So, typically, we think it's changed as a different chain
+
+0:49:50.3 --> 0:49:51.3
+in an HD wallet.
+
+0:49:51.7 --> 0:49:53.3
+Here, it is just a different label.
+
+0:49:53.3 --> 0:49:56.1
+So, we just use a different label, we send that label,
+
+0:49:56.4 --> 0:49:58.9
+and we know that that is internal to the wallet.
+
+0:49:59.0 --> 0:50:01.3
+No one is going to publish that address.
+
+0:50:02.1 --> 0:50:06.2
+Then we can start from one for the externally published
+
+0:50:06.2 --> 0:50:08.8
+silent payment addresses,
+
+0:50:09.2 --> 0:50:11.4
+and we can go as high as we want.
+
+0:50:11.5 --> 0:50:14.5
+We can just keep putting that number up.
+
+0:50:14.5 --> 0:50:18.7
+So, the reason that we had defined it in the silent
+
+0:50:18.7 --> 0:50:20.4
+payments output descriptor
+
+0:50:20.4 --> 0:50:23.4
+is that so we know how far to go and which numbers to look
+
+0:50:23.4 --> 0:50:23.8
+at.
+
+0:50:24.1 --> 0:50:26.6
+Otherwise, we just have to, well, there is no defined
+
+0:50:26.6 --> 0:50:27.8
+method at this time.
+
+0:50:27.9 --> 0:50:31.8
+We don't actually know which method to use.
+
+0:50:32.9 --> 0:50:36.3
+Then, I guess this begs a question for me,
+
+0:50:36.3 --> 0:50:40.5
+which is, do we want a birthday per descriptor or a
+
+0:50:40.5 --> 0:50:42.1
+birthday per label?
+
+0:50:43.0 --> 0:50:47.1
+Because it sounds like if you increase the label count and
+
+0:50:47.1 --> 0:50:48.0
+add another label,
+
+0:50:48.4 --> 0:50:49.5
+you'd only want to scan.
+
+0:50:50.0 --> 0:50:50.8
+Oh, never mind.
+
+0:50:50.8 --> 0:50:52.3
+We can scan efficiently for labels.
+
+0:50:52.5 --> 0:50:53.5
+I retract my question.
+
+0:50:55.2 --> 0:50:55.4
+Sure.
+
+0:50:55.5 --> 0:50:56.0
+That's correct.
+
+0:50:56.1 --> 0:51:00.4
+Yes, we can scan relatively efficiently for labels.
+
+0:51:00.7 --> 0:51:02.4
+So, it's not too serious there.
+
+0:51:03.4 --> 0:51:07.5
+Yeah, look, again, I wouldn't say that personally labels
+
+0:51:07.5 --> 0:51:08.7
+are my favorite thing.
+
+0:51:08.8 --> 0:51:12.1
+I think it's possible to lose yourself in a lot of label-
+
+0:51:12.1 --> 0:51:13.4
+related detail.
+
+0:51:14.5 --> 0:51:17.4
+Again, I think it's up to the developer community to state
+
+0:51:17.4 --> 0:51:19.5
+whether they want labels in there currently.
+
+0:51:19.7 --> 0:51:20.2
+They are optional.
+
+0:51:20.4 --> 0:51:21.6
+So, you don't have to put them in.
+
+0:51:21.7 --> 0:51:25.8
+If you don't want to, you know, there has been some push
+
+0:51:25.8 --> 0:51:28.3
+back to say every additional label that you add,
+
+0:51:28.4 --> 0:51:31.8
+thinking of it kind of like an HD wallet, you know,
+
+0:51:31.8 --> 0:51:34.0
+that you're going to be issuing a lot of different silent
+
+0:51:34.0 --> 0:51:34.8
+payment addresses
+
+0:51:34.8 --> 0:51:37.6
+and incrementing this index like you would an HD wallet.
+
+0:51:38.0 --> 0:51:42.4
+I don't like that manner of thinking too much.
+
+0:51:42.9 --> 0:51:45.4
+I think that we should be getting away from that.
+
+0:51:45.7 --> 0:51:48.4
+I definitely don't think we should be trying to introduce a
+
+0:51:48.4 --> 0:51:49.0
+gap limit
+
+0:51:49.0 --> 0:51:51.9
+and bringing all of the problems of the gap limit into the
+
+0:51:51.9 --> 0:51:53.3
+silent payments world.
+
+0:51:53.4 --> 0:51:56.8
+I think we need to make a determined stand to avoid that.
+
+0:51:57.2 --> 0:52:00.7
+That would really, for me, be quite a big loss if we did.
+
+0:52:01.2 --> 0:52:04.1
+So, that's kind of my thinking broadly on labels.
+
+0:52:04.1 --> 0:52:08.1
+Yeah, increasing the labels like that doesn't make any
+
+0:52:08.1 --> 0:52:09.2
+sense to me at all.
+
+0:52:09.3 --> 0:52:13.2
+I think maybe you would want to use labels, as you said,
+
+0:52:13.3 --> 0:52:17.4
+in the context of a business receiving payments that need
+
+0:52:17.4 --> 0:52:20.1
+to be assigned to different accounts.
+
+0:52:20.6 --> 0:52:24.8
+Or if you, for example, want to know where you're using a
+
+0:52:24.8 --> 0:52:28.1
+silent payment address as a donation address
+
+0:52:28.1 --> 0:52:30.9
+and you want to know what people are donating for.
+
+0:52:30.9 --> 0:52:35.3
+So, you might have different ones, one for your blog, one
+
+0:52:35.3 --> 0:52:38.3
+for your question and answer platform website,
+
+0:52:38.4 --> 0:52:39.8
+one for your GitHub account.
+
+0:52:40.2 --> 0:52:44.3
+Or if you're really going overboard, maybe one per blog
+
+0:52:44.3 --> 0:52:47.7
+post that you write so you know which one got paid.
+
+0:52:48.3 --> 0:52:52.4
+But certainly not for every single instance where you get
+
+0:52:52.4 --> 0:52:52.4
+paid.
+
+0:52:52.4 --> 0:52:55.4
+Because the whole point of silent payments is that the
+
+0:52:55.4 --> 0:52:58.7
+address is reusable and will not ever generate the same
+
+0:52:58.7 --> 0:52:59.8
+output scripts again.
+
+0:53:00.0 --> 0:53:05.3
+So, you do not actually have the problems that you have
+
+0:53:05.3 --> 0:53:10.2
+with legacy or existing wallet systems where the addresses
+
+0:53:10.2 --> 0:53:10.6
+are,
+
+0:53:11.3 --> 0:53:15.4
+address reuse directly links the funds together across
+
+0:53:15.4 --> 0:53:17.4
+different transactions
+
+0:53:17.4 --> 0:53:20.5
+and reveals that the same entity was involved in multiple
+
+0:53:20.5 --> 0:53:21.5
+transactions.
+
+0:53:21.8 --> 0:53:24.0
+That problem does not exist in that form for silent
+
+0:53:24.0 --> 0:53:24.7
+payments.
+
+0:53:24.9 --> 0:53:26.9
+That's the whole point of silent payments.
+
+0:53:27.4 --> 0:53:31.9
+So, creating new labels for every single payment use case
+
+0:53:31.9 --> 0:53:35.9
+is totally misunderstanding the concept.
+
+0:53:37.2 --> 0:53:39.0
+I completely agree, Matt.
+
+0:53:39.0 --> 0:53:41.3
+No objection for me on that.
+
+0:53:42.5 --> 0:53:44.0
+Craig, you mentioned...
+
+0:53:44.0 --> 0:53:44.8
+Go ahead.
+
+0:53:45.3 --> 0:53:47.5
+I was going to say, you mentioned the developer community.
+
+0:53:47.7 --> 0:53:49.1
+Part of this is in or off.
+
+0:53:50.0 --> 0:53:54.1
+I know some wallets have already supported receiving to
+
+0:53:54.1 --> 0:53:56.4
+silent payment addresses.
+
+0:53:57.0 --> 0:53:58.1
+I think Cake Wallet.
+
+0:53:58.6 --> 0:54:00.3
+I think there's been some others.
+
+0:54:00.9 --> 0:54:02.8
+What are they doing now?
+
+0:54:03.0 --> 0:54:07.1
+And maybe rolling into, like, what's the community's
+
+0:54:07.1 --> 0:54:09.0
+feedback on your proposed bit?
+
+0:54:11.0 --> 0:54:14.0
+Right now, there are no silent payments output descriptors
+
+0:54:14.0 --> 0:54:16.1
+defined in any wallet.
+
+0:54:16.6 --> 0:54:18.5
+So, these wallets are just kind of showing it in an
+
+0:54:18.5 --> 0:54:19.3
+interface.
+
+0:54:19.5 --> 0:54:22.9
+I don't think they have any kind of...
+
+0:54:22.9 --> 0:54:26.2
+Well, there's no standards-compliant way of conveying that
+
+0:54:26.2 --> 0:54:27.6
+wallet metadata around,
+
+0:54:27.8 --> 0:54:29.8
+apart from sending around the seed, which, of course, we
+
+0:54:29.8 --> 0:54:30.5
+always have.
+
+0:54:32.4 --> 0:54:36.6
+I think in terms of the silent payments developer community
+
+0:54:36.6 --> 0:54:36.9
+,
+
+0:54:37.1 --> 0:54:41.2
+everyone's, I think, pretty fixed on the idea of a birthday
+
+0:54:41.2 --> 0:54:41.2
+.
+
+0:54:41.2 --> 0:54:44.6
+And, again, I really want to emphasize that the amount of
+
+0:54:44.6 --> 0:54:46.4
+computation required here
+
+0:54:46.4 --> 0:54:49.2
+is at least an order of magnitude more.
+
+0:54:49.3 --> 0:54:51.4
+than we've ever had before.
+
+0:54:51.4 --> 0:54:53.1
+At least, it's probably more than that.
+
+0:54:53.1 --> 0:54:54.6
+It's a really substantial amount.
+
+0:54:55.3 --> 0:54:58.6
+And I think it's the main reason we don't have silent
+
+0:54:58.6 --> 0:55:00.2
+payments today.
+
+0:55:00.3 --> 0:55:03.0
+I mean, if you think about what silent payments brings us,
+
+0:55:03.1 --> 0:55:04.6
+they bring us a static payment code.
+
+0:55:04.7 --> 0:55:07.5
+We don't have to keep asking people for an address over and
+
+0:55:07.5 --> 0:55:08.2
+over again.
+
+0:55:08.8 --> 0:55:10.8
+It effectively eliminates address reuse,
+
+0:55:11.0 --> 0:55:13.1
+which is one of the major problems identified in the
+
+0:55:13.1 --> 0:55:14.3
+original white paper.
+
+0:55:14.7 --> 0:55:16.6
+And it eliminates the gap limit.
+
+0:55:16.6 --> 0:55:18.2
+And if we think about it right now,
+
+0:55:18.3 --> 0:55:22.5
+you can trivially grief any BDC pay server instance by, you
+
+0:55:22.5 --> 0:55:22.7
+know,
+
+0:55:22.7 --> 0:55:25.2
+just requesting an invoice over and over again and not
+
+0:55:25.2 --> 0:55:26.4
+paying that invoice.
+
+0:55:26.5 --> 0:55:30.0
+So we've got three really major problems on Bitcoin layer
+
+0:55:30.0 --> 0:55:30.5
+one,
+
+0:55:30.7 --> 0:55:32.9
+all of which are addressed by silent payments.
+
+0:55:32.9 --> 0:55:36.0
+We have this huge downside in that we have this massive
+
+0:55:36.0 --> 0:55:37.5
+computational burden,
+
+0:55:37.6 --> 0:55:40.0
+which is required by those receiving the funds.
+
+0:55:40.5 --> 0:55:44.6
+If we can reduce that computational burden to an extent
+
+0:55:44.6 --> 0:55:46.6
+where it becomes manageable by ideas,
+
+0:55:46.7 --> 0:55:47.6
+like having a birthday,
+
+0:55:48.1 --> 0:55:51.3
+then we can maybe bring silent payments to be a practical
+
+0:55:51.3 --> 0:55:54.1
+alternative to the current HD warrants we have today.
+
+0:55:54.4 --> 0:55:55.8
+If we fail to do so,
+
+0:55:55.8 --> 0:55:57.9
+then silent payments will just always remain a nice
+
+0:55:57.9 --> 0:56:00.4
+developer idea that never really became a practical
+
+0:56:00.4 --> 0:56:01.6
+payments network.
+
+0:56:02.1 --> 0:56:04.7
+And that's really what I think we need to decide on here.
+
+0:56:04.7 --> 0:56:05.0
+For me,
+
+0:56:05.1 --> 0:56:07.9
+I think it's worth breaking a little bit from the past,
+
+0:56:08.0 --> 0:56:09.9
+even if it horrifies some people,
+
+0:56:10.3 --> 0:56:13.7
+because ultimately we want this thing to work.
+
+0:56:13.9 --> 0:56:14.1
+We are,
+
+0:56:14.2 --> 0:56:15.2
+we are practical people.
+
+0:56:15.4 --> 0:56:18.7
+We are not just here to conjure up ideas for our own
+
+0:56:18.7 --> 0:56:19.7
+benefit.
+
+0:56:19.9 --> 0:56:21.4
+We want to create usable products.
+
+0:56:21.8 --> 0:56:24.2
+And that's where I'm coming from.
+
+0:56:24.3 --> 0:56:25.1
+That's my position.
+
+0:56:26.0 --> 0:56:26.2
+So,
+
+0:56:26.8 --> 0:56:27.7
+yeah,
+
+0:56:28.0 --> 0:56:28.6
+I don't know if I,
+
+0:56:28.7 --> 0:56:30.5
+if I answered a question there,
+
+0:56:30.6 --> 0:56:30.8
+actually,
+
+0:56:30.9 --> 0:56:31.1
+but.
+
+0:56:32.8 --> 0:56:33.3
+No,
+
+0:56:33.4 --> 0:56:35.1
+I think that's a good way to,
+
+0:56:35.2 --> 0:56:36.1
+to maybe wrap up.
+
+0:56:36.2 --> 0:56:36.9
+It sounds like,
+
+0:56:37.1 --> 0:56:37.4
+you know,
+
+0:56:37.4 --> 0:56:38.9
+that's also how you,
+
+0:56:39.4 --> 0:56:39.9
+how you ended.
+
+0:56:40.0 --> 0:56:44.1
+There's also a good call to action for listeners who may be
+
+0:56:44.1 --> 0:56:49.5
+developers working on wallet services or products to review
+
+0:56:49.5 --> 0:56:49.5
+.
+
+0:56:49.6 --> 0:56:53.6
+The bit provide feedback to the draft and yourself.
+
+0:56:54.7 --> 0:56:54.7
+And,
+
+0:56:54.8 --> 0:56:56.3
+and I guess,
+
+0:56:56.5 --> 0:56:56.8
+you know,
+
+0:56:56.8 --> 0:56:58.3
+there's a lot of debate around this birthday.
+
+0:56:58.5 --> 0:57:01.5
+It sounds like hopefully you all can figure out a way to
+
+0:57:01.5 --> 0:57:05.1
+keep that optimization in from a usability perspective for
+
+0:57:05.1 --> 0:57:05.7
+sure.
+
+0:57:06.1 --> 0:57:06.8
+And yeah,
+
+0:57:07.2 --> 0:57:08.3
+Mercer or Craig,
+
+0:57:08.3 --> 0:57:10.1
+anything before we wrap up this item?
+
+0:57:11.7 --> 0:57:12.2
+Well,
+
+0:57:12.5 --> 0:57:15.0
+there was a big discussion going on,
+
+0:57:15.1 --> 0:57:15.6
+on the mailing,
+
+0:57:15.8 --> 0:57:16.1
+sorry,
+
+0:57:16.2 --> 0:57:17.0
+not on the mailing list,
+
+0:57:17.1 --> 0:57:17.8
+on the repository.
+
+0:57:17.8 --> 0:57:21.3
+If you're interested in weighing in on birthday,
+
+0:57:21.4 --> 0:57:22.1
+no birthday,
+
+0:57:22.6 --> 0:57:26.7
+please check out the BIP repository pull request to,
+
+0:57:26.7 --> 0:57:28.2
+to chime in.
+
+0:57:28.3 --> 0:57:30.6
+There's some to read,
+
+0:57:30.8 --> 0:57:32.1
+the details to read there.
+
+0:57:32.5 --> 0:57:35.0
+I think the mailing list was also,
+
+0:57:35.3 --> 0:57:36.5
+I haven't looked actually,
+
+0:57:36.8 --> 0:57:38.3
+but yeah,
+
+0:57:38.9 --> 0:57:40.8
+you know where to chime in,
+
+0:57:41.3 --> 0:57:44.4
+especially if you're working on a silent payments wallet.
+
+0:57:44.4 --> 0:57:45.7
+And other than that,
+
+0:57:45.7 --> 0:57:46.5
+I'm pretty excited.
+
+0:57:46.6 --> 0:57:48.6
+People are working on silent payments because I think it's
+
+0:57:48.6 --> 0:57:49.1
+awesome.
+
+0:57:51.5 --> 0:57:51.8
+Cool.
+
+0:57:52.0 --> 0:57:53.1
+I don't really have any,
+
+0:57:53.3 --> 0:57:54.3
+anything to add.
+
+0:57:54.8 --> 0:57:55.9
+Other than to say,
+
+0:57:56.0 --> 0:57:57.7
+please rather go to,
+
+0:57:57.8 --> 0:57:59.1
+to the PR,
+
+0:57:59.4 --> 0:58:00.5
+the men,
+
+0:58:00.5 --> 0:58:00.7
+men,
+
+0:58:00.8 --> 0:58:00.8
+men,
+
+0:58:00.8 --> 0:58:00.9
+men,
+
+0:58:01.1 --> 0:58:01.4
+list of,
+
+0:58:01.5 --> 0:58:03.7
+I think now getting a little bit sort of out of date.
+
+0:58:03.8 --> 0:58:05.5
+And I don't want to try and have the discussion in two
+
+0:58:05.5 --> 0:58:06.6
+different places at once.
+
+0:58:06.6 --> 0:58:08.6
+So PR is the right place to go.
+
+0:58:09.6 --> 0:58:13.6
+And that's the most recent kind of thoughts are posted
+
+0:58:13.6 --> 0:58:13.8
+there,
+
+0:58:13.8 --> 0:58:14.1
+I think.
+
+0:58:16.4 --> 0:58:16.8
+Excellent.
+
+0:58:17.0 --> 0:58:17.2
+Craig,
+
+0:58:17.4 --> 0:58:18.3
+thank you for your time.
+
+0:58:18.6 --> 0:58:19.8
+And thanks for your work on Sparrow.
+
+0:58:21.3 --> 0:58:22.0
+Excellent guys.
+
+0:58:22.1 --> 0:58:24.8
+Thanks for having me on and letting me blather on about
+
+0:58:24.8 --> 0:58:26.0
+silent payments.
+
+0:58:26.9 --> 0:58:27.5
+All right.
+
+0:58:27.6 --> 0:58:27.9
+Cheers.
+
+0:58:28.7 --> 0:58:29.0
+Ciao.
+
+0:58:31.3 --> 0:58:33.9
+Moving to our releases and release candidates segment,
+
+0:58:33.9 --> 0:58:38.0
+we have Bitcoin core 30.2 release candidate one that we've
+
+0:58:38.0 --> 0:58:39.5
+sort of touched on earlier.
+
+0:58:39.6 --> 0:58:40.6
+In the news item,
+
+0:58:41.3 --> 0:58:44.3
+Gustavo is going to get into a couple of the PRs that were
+
+0:58:44.3 --> 0:58:45.2
+in there.
+
+0:58:45.8 --> 0:58:46.8
+As Merge mentioned,
+
+0:58:46.9 --> 0:58:48.4
+this is officially released.
+
+0:58:48.5 --> 0:58:50.0
+Now you can go to Bitcoin core.org.
+
+0:58:50.1 --> 0:58:53.1
+You can see the Bitcoin core 30.2 release.
+
+0:58:53.7 --> 0:58:57.8
+You can also see the release notes as well.
+
+0:59:00.5 --> 0:59:01.0
+You know,
+
+0:59:01.1 --> 0:59:03.4
+I think the big item is obviously the,
+
+0:59:03.4 --> 0:59:07.2
+the two that we mentioned around wallet deletion.
+
+0:59:07.4 --> 0:59:08.9
+There's two PRs around that.
+
+0:59:09.0 --> 0:59:10.7
+There's a few around tests,
+
+0:59:10.8 --> 0:59:12.2
+a few around the build system,
+
+0:59:12.2 --> 0:59:15.9
+but I think that those fixes are the most notable.
+
+0:59:17.3 --> 0:59:17.8
+Yeah.
+
+0:59:18.0 --> 0:59:18.4
+So
+
+0:59:18.4 --> 0:59:23.4
+not just starting to get into the notable colon
+
+0:59:23.4 --> 0:59:24.8
+documentation changes section,
+
+0:59:25.0 --> 0:59:25.1
+if,
+
+0:59:25.2 --> 0:59:25.9
+if that's okay.
+
+0:59:26.6 --> 0:59:27.2
+Yeah.
+
+0:59:27.3 --> 0:59:27.7
+Perfect.
+
+0:59:28.1 --> 0:59:28.7
+Yeah.
+
+0:59:28.7 --> 0:59:30.3
+So as Merge mentioned,
+
+0:59:30.8 --> 0:59:35.9
+the first item in this list is Bitcoin core 34.156 and
+
+0:59:35.9 --> 0:59:38.4
+Bitcoin core 34.215.
+
+0:59:39.0 --> 0:59:41.6
+There are both the fixes in this new release.
+
+0:59:41.6 --> 0:59:43.7
+So it's important to never,
+
+0:59:44.0 --> 0:59:48.1
+to not use Bitcoin core 30 or 30.1 and skip directly to
+
+0:59:48.1 --> 0:59:49.6
+Bitcoin core 30.2.
+
+0:59:50.0 --> 0:59:52.2
+The first PR is about the fix.
+
+0:59:52.8 --> 0:59:53.3
+Sorry,
+
+0:59:53.4 --> 0:59:54.5
+let me jump in right there.
+
+0:59:54.9 --> 0:59:57.0
+If you're migrating a legacy wallet,
+
+0:59:57.7 --> 1:00:00.5
+please don't use 30 or 30.1.
+
+1:00:01.2 --> 1:00:02.4
+For everything else,
+
+1:00:02.4 --> 1:00:03.1
+it's fine.
+
+1:00:03.5 --> 1:00:04.8
+Just very specifically,
+
+1:00:05.0 --> 1:00:06.3
+if you're migrating a wallet,
+
+1:00:07.1 --> 1:00:08.9
+please don't go around saying,
+
+1:00:09.0 --> 1:00:10.8
+don't use 30 and 30.1.
+
+1:00:11.2 --> 1:00:12.5
+Because for most people,
+
+1:00:12.7 --> 1:00:14.0
+it shouldn't be a problem.
+
+1:00:14.5 --> 1:00:15.2
+But yeah,
+
+1:00:15.3 --> 1:00:16.8
+people can upgrade if they want,
+
+1:00:17.0 --> 1:00:20.1
+and should probably upgrade when they're ready to do so.
+
+1:00:21.0 --> 1:00:21.8
+Thank you, Merge.
+
+1:00:21.9 --> 1:00:22.1
+Yeah.
+
+1:00:22.1 --> 1:00:22.3
+Sorry,
+
+1:00:22.4 --> 1:00:23.4
+I forgot to mention that.
+
+1:00:23.5 --> 1:00:23.8
+But yeah,
+
+1:00:23.9 --> 1:00:24.7
+very important to,
+
+1:00:24.8 --> 1:00:24.9
+to,
+
+1:00:25.0 --> 1:00:25.2
+to,
+
+1:00:25.2 --> 1:00:26.0
+to mention that is,
+
+1:00:26.1 --> 1:00:28.7
+this is specifically about migrating legacy wallets.
+
+1:00:29.1 --> 1:00:29.5
+So,
+
+1:00:30.0 --> 1:00:30.2
+well,
+
+1:00:30.2 --> 1:00:33.2
+not going to try to get into too many details here because
+
+1:00:33.2 --> 1:00:34.8
+we already covered this at the beginning,
+
+1:00:34.8 --> 1:00:37.6
+but maybe as a refresher for someone that wasn't listening
+
+1:00:37.6 --> 1:00:38.7
+at the beginning,
+
+1:00:39.3 --> 1:00:41.3
+this two PRs fix,
+
+1:00:41.6 --> 1:00:44.7
+two bugs that are closely related,
+
+1:00:45.1 --> 1:00:47.2
+where when you're trying to migrate,
+
+1:00:47.7 --> 1:00:48.5
+specifically on the first,
+
+1:00:48.6 --> 1:00:50.5
+when you're trying to migrate a legacy wallet,
+
+1:00:51.2 --> 1:00:52.9
+and the migration fails,
+
+1:00:53.4 --> 1:00:55.9
+if that specific file is unnamed,
+
+1:00:56.5 --> 1:01:01.0
+then the cleanup logic will accidentally remove the,
+
+1:01:01.0 --> 1:01:01.6
+all,
+
+1:01:01.8 --> 1:01:03.1
+all the wallets directory.
+
+1:01:03.5 --> 1:01:05.6
+The reason why that happens is because,
+
+1:01:06.3 --> 1:01:06.9
+the,
+
+1:01:06.9 --> 1:01:07.2
+the,
+
+1:01:07.4 --> 1:01:10.8
+the cleanup logic wants to remove the newly created
+
+1:01:10.8 --> 1:01:14.2
+descriptor wallet directory that was created,
+
+1:01:14.2 --> 1:01:15.0
+uh,
+
+1:01:15.0 --> 1:01:15.8
+during the migration,
+
+1:01:15.8 --> 1:01:17.4
+but because the migration failed,
+
+1:01:17.9 --> 1:01:19.2
+it wants to clean up that.
+
+1:01:19.3 --> 1:01:21.8
+But because that file is,
+
+1:01:22.1 --> 1:01:22.2
+on,
+
+1:01:22.3 --> 1:01:24.6
+comes from an unnamed legacy wallet,
+
+1:01:24.8 --> 1:01:27.8
+it will not create its own subdirectory directory.
+
+1:01:28.4 --> 1:01:29.6
+It will leave,
+
+1:01:29.6 --> 1:01:29.6
+live,
+
+1:01:29.7 --> 1:01:30.0
+live,
+
+1:01:30.0 --> 1:01:30.1
+live,
+
+1:01:30.1 --> 1:01:32.3
+live in the parent directory of wallets,
+
+1:01:32.4 --> 1:01:35.2
+and that directory will be deleted,
+
+1:01:35.3 --> 1:01:35.9
+deleting the,
+
+1:01:35.9 --> 1:01:36.4
+the whole,
+
+1:01:36.9 --> 1:01:37.2
+uh,
+
+1:01:37.2 --> 1:01:38.4
+all the wallet files.
+
+1:01:38.6 --> 1:01:40.1
+In the second PR,
+
+1:01:40.1 --> 1:01:41.5
+this is something different.
+
+1:01:41.7 --> 1:01:43.4
+It comes from a tool,
+
+1:01:43.8 --> 1:01:44.0
+uh,
+
+1:01:44.0 --> 1:01:44.8
+from the wallet tool,
+
+1:01:45.0 --> 1:01:46.3
+create from dump command,
+
+1:01:46.3 --> 1:01:47.2
+uh,
+
+1:01:47.3 --> 1:01:50.3
+where if the wallet name is an empty string,
+
+1:01:50.5 --> 1:01:51.2
+uh,
+
+1:01:51.2 --> 1:01:53.6
+then there could be an issue where the,
+
+1:01:53.8 --> 1:01:57.1
+all the wallets directory could be deleted as well.
+
+1:01:57.2 --> 1:01:57.4
+So,
+
+1:01:57.4 --> 1:02:00.5
+both fix ensure that only the,
+
+1:02:01.0 --> 1:02:01.1
+this,
+
+1:02:01.2 --> 1:02:02.2
+this issue won't happen.
+
+1:02:02.3 --> 1:02:02.4
+So,
+
+1:02:02.5 --> 1:02:05.4
+even if the legacy wallet is unnamed or it has an empty
+
+1:02:05.4 --> 1:02:06.0
+string,
+
+1:02:06.2 --> 1:02:09.1
+then only the newly created wallets files are removed and
+
+1:02:09.1 --> 1:02:11.4
+not the parent wallets directory.
+
+1:02:11.6 --> 1:02:11.7
+Yes,
+
+1:02:11.8 --> 1:02:12.0
+Merch.
+
+1:02:13.3 --> 1:02:13.8
+Sorry,
+
+1:02:13.9 --> 1:02:16.1
+just because the details matter here a little bit.
+
+1:02:16.8 --> 1:02:17.0
+Um,
+
+1:02:17.7 --> 1:02:20.9
+the wallet being unnamed is not sufficient for this to bug
+
+1:02:20.9 --> 1:02:23.5
+out and for wallets to be deleted.
+
+1:02:24.1 --> 1:02:24.6
+The,
+
+1:02:24.8 --> 1:02:25.8
+uh,
+
+1:02:25.8 --> 1:02:29.7
+issue happens when an unnamed wallet is,
+
+1:02:29.7 --> 1:02:30.4
+uh,
+
+1:02:30.8 --> 1:02:33.4
+migrated and the migration fails.
+
+1:02:33.8 --> 1:02:34.4
+So,
+
+1:02:34.4 --> 1:02:37.0
+there's other circumstances that need to,
+
+1:02:37.0 --> 1:02:40.9
+to happen in order for that bug to be triggered.
+
+1:02:41.6 --> 1:02:41.8
+And,
+
+1:02:41.8 --> 1:02:42.8
+uh,
+
+1:02:42.8 --> 1:02:43.8
+just to be clear,
+
+1:02:43.9 --> 1:02:47.4
+this may also affect other wallets because if other wallets
+
+1:02:47.4 --> 1:02:51.4
+live in the wallets directory or in a wallet subdirectory,
+
+1:02:51.7 --> 1:02:53.8
+when the migration fails,
+
+1:02:54.7 --> 1:02:54.9
+you,
+
+1:02:55.4 --> 1:02:56.0
+it would,
+
+1:02:56.1 --> 1:02:56.8
+um,
+
+1:02:57.4 --> 1:02:59.5
+delete for an unnamed wallet,
+
+1:03:00.0 --> 1:03:01.1
+the whole wallets directory,
+
+1:03:01.3 --> 1:03:02.7
+including subdirectories.
+
+1:03:03.6 --> 1:03:03.7
+So,
+
+1:03:04.0 --> 1:03:05.2
+um,
+
+1:03:05.3 --> 1:03:05.8
+if you,
+
+1:03:06.4 --> 1:03:06.6
+the,
+
+1:03:06.6 --> 1:03:09.9
+the worst case scenario basically for me would be if you
+
+1:03:09.9 --> 1:03:11.8
+just created a new wallet and
+
+1:03:12.3 --> 1:03:14.2
+hadn't backed that one up yet,
+
+1:03:14.2 --> 1:03:18.3
+and then also migrated a legacy wallet that whose migration
+
+1:03:18.3 --> 1:03:20.4
+fails in that same directory,
+
+1:03:20.4 --> 1:03:21.7
+you might create,
+
+1:03:21.7 --> 1:03:22.1
+uh,
+
+1:03:22.1 --> 1:03:24.9
+lose the newly created wallet rather than the backed up
+
+1:03:24.9 --> 1:03:25.5
+wallet.
+
+1:03:26.0 --> 1:03:31.2
+So anyway, don't migrate wallets with 30.0 or 30.1.
+
+1:03:31.5 --> 1:03:33.8
+Please use 30.2 instead.
+
+1:03:34.9 --> 1:03:40.6
+And yeah, so far we have no reports of anyone losing funds.
+
+1:03:40.6 --> 1:03:42.3
+I hope that stays the way.
+
+1:03:42.8 --> 1:03:46.1
+That's why we're putting this out so often and in so much
+
+1:03:46.1 --> 1:03:46.7
+detail.
+
+1:03:47.9 --> 1:03:48.9
+Please be safe.
+
+1:03:50.7 --> 1:03:52.4
+Thank you, Merge, for that.
+
+1:03:52.6 --> 1:03:57.9
+Let's move forward with Bitcoin Core 34.800.85.
+
+1:03:58.4 --> 1:04:02.6
+So here, this is a follow-up to a PR we covered in the last
+
+1:04:02.6 --> 1:04:03.2
+newsletter
+
+1:04:03.2 --> 1:04:08.1
+where the algorithm used for cluster linearization
+
+1:04:08.1 --> 1:04:11.5
+as part of the cluster mempool project, the algorithm was
+
+1:04:11.5 --> 1:04:12.5
+changed.
+
+1:04:13.1 --> 1:04:17.9
+So this comes as a follow-up of that where some functions
+
+1:04:17.9 --> 1:04:23.5
+such as fixed linearization and post-linearized, well, are
+
+1:04:23.5 --> 1:04:25.3
+either eliminated
+
+1:04:25.3 --> 1:04:29.6
+or the number of calls to that function are reduced.
+
+1:04:29.8 --> 1:04:34.3
+So fixed linearization would happen on the previous setup
+
+1:04:34.3 --> 1:04:39.1
+when there would be a topological error after running the
+
+1:04:39.1 --> 1:04:40.6
+previous algorithm.
+
+1:04:40.6 --> 1:04:44.8
+And fixed linearization would make sure that the ancestor
+
+1:04:44.8 --> 1:04:46.3
+constraints
+
+1:04:46.3 --> 1:04:50.6
+would be properly used.
+
+1:04:51.2 --> 1:04:54.5
+So, however, this new function kind of does that more
+
+1:04:54.5 --> 1:04:55.6
+effectively
+
+1:04:55.6 --> 1:04:58.1
+when doing the first linearization,
+
+1:04:58.4 --> 1:05:01.6
+which is why fixed linearization function as a separate
+
+1:05:01.6 --> 1:05:02.2
+function
+
+1:05:02.2 --> 1:05:03.1
+isn't that useful.
+
+1:05:03.2 --> 1:05:07.3
+And it's now integrated into the general linearized
+
+1:05:07.3 --> 1:05:07.8
+function.
+
+1:05:08.1 --> 1:05:11.1
+And so maybe let's zoom out a little bit.
+
+1:05:11.2 --> 1:05:12.5
+When you collect a cluster,
+
+1:05:13.0 --> 1:05:15.6
+you can pick any single transaction in the cluster
+
+1:05:15.6 --> 1:05:17.7
+and then just follow any child relationship
+
+1:05:17.7 --> 1:05:19.3
+and any parent relationship
+
+1:05:19.3 --> 1:05:21.8
+to find more unconfirmed transactions.
+
+1:05:22.4 --> 1:05:24.7
+And then of those new transactions you find,
+
+1:05:24.8 --> 1:05:27.2
+you follow all the child and parent relationships
+
+1:05:27.9 --> 1:05:30.1
+and find other unconfirmed transactions.
+
+1:05:30.4 --> 1:05:33.4
+So you might be moving up and down in the graph sideways.
+
+1:05:34.2 --> 1:05:37.2
+So just after collecting the cluster,
+
+1:05:37.5 --> 1:05:39.5
+you just have the list of transactions
+
+1:05:39.5 --> 1:05:42.9
+and they might not actually be sorted in a topological
+
+1:05:42.9 --> 1:05:43.5
+order.
+
+1:05:43.8 --> 1:05:47.1
+So I hope you remember in blocks,
+
+1:05:47.2 --> 1:05:48.7
+when we confirm transactions,
+
+1:05:49.2 --> 1:05:51.1
+parents have to appear before children.
+
+1:05:51.3 --> 1:05:54.3
+Otherwise, the UTXOs we're spending in a child
+
+1:05:54.3 --> 1:05:56.1
+don't exist yet, right?
+
+1:05:57.2 --> 1:06:00.5
+So just collecting everything that is in the cluster
+
+1:06:00.5 --> 1:06:03.4
+would not necessarily be topologically correct.
+
+1:06:04.1 --> 1:06:07.1
+Apparently, there was a function previously called fixed
+
+1:06:07.1 --> 1:06:08.4
+linearization,
+
+1:06:08.6 --> 1:06:11.7
+which then would immediately at least make it topologically
+
+1:06:11.7 --> 1:06:13.0
+valid,
+
+1:06:13.2 --> 1:06:15.4
+even if it's not optimized yet.
+
+1:06:15.9 --> 1:06:20.6
+But really, we only need the clusters to be linearized
+
+1:06:20.6 --> 1:06:22.0
+when we interact with the cluster,
+
+1:06:22.0 --> 1:06:24.8
+when we want to know what goes in the next block
+
+1:06:24.8 --> 1:06:26.2
+or what should be evicted.
+
+1:06:26.7 --> 1:06:29.8
+Or is there a replacement happening in that cluster?
+
+1:06:30.7 --> 1:06:35.0
+So from my very cursory look into this pull request,
+
+1:06:35.6 --> 1:06:39.0
+I understand that the linearization basically has just,
+
+1:06:39.5 --> 1:06:43.1
+we do the work only when it is required.
+
+1:06:43.3 --> 1:06:46.2
+We deferred doing the work upfront after importing
+
+1:06:46.2 --> 1:06:48.1
+or discovering the cluster.
+
+1:06:48.5 --> 1:06:50.5
+We only do it when we need it,
+
+1:06:51.3 --> 1:06:53.6
+when we need a linearized cluster
+
+1:06:53.6 --> 1:06:55.8
+and we need the order to be correct.
+
+1:06:56.0 --> 1:06:56.9
+Then we run it.
+
+1:06:57.1 --> 1:07:00.3
+And that's why we have integrated the fixed linearization
+
+1:07:00.3 --> 1:07:00.8
+call
+
+1:07:00.8 --> 1:07:02.8
+into linearize directly.
+
+1:07:03.1 --> 1:07:06.6
+So it only happens when we need the linearized cluster.
+
+1:07:09.1 --> 1:07:10.2
+That's exactly right.
+
+1:07:10.5 --> 1:07:12.2
+Thank you much for that extra context.
+
+1:07:13.1 --> 1:07:14.8
+So I just want to add that,
+
+1:07:14.9 --> 1:07:16.9
+as we mentioned in the last episode,
+
+1:07:17.5 --> 1:07:20.8
+if you want to learn more about this new algorithm,
+
+1:07:21.5 --> 1:07:23.5
+the spanning forest linearization algorithm
+
+1:07:23.5 --> 1:07:26.1
+introduced for the cluster mempool project,
+
+1:07:26.3 --> 1:07:29.7
+you should listen to the episode 385,
+
+1:07:29.8 --> 1:07:32.4
+which was the year end episode
+
+1:07:32.4 --> 1:07:37.4
+where Peter Will Sipa was a guest in the episode
+
+1:07:37.4 --> 1:07:40.4
+that explained all the details related to these changes.
+
+1:07:40.5 --> 1:07:47.1
+We move forward with Bitcoin Core 34197.
+
+1:07:47.1 --> 1:07:52.1
+So here, a field that is part of the response
+
+1:07:52.1 --> 1:07:55.0
+of the getpeer info RPC command,
+
+1:07:55.6 --> 1:07:59.4
+the starting height field is removed by default
+
+1:07:59.4 --> 1:08:02.7
+from the response and becomes deprecated
+
+1:08:02.7 --> 1:08:08.6
+and is scheduled for removal in version 32 of Bitcoin Core.
+
+1:08:09.1 --> 1:08:12.6
+You can always use a configuration option
+
+1:08:12.6 --> 1:08:16.2
+to retain the field in the response if you wish to do so.
+
+1:08:16.6 --> 1:08:18.1
+So what is this field?
+
+1:08:18.2 --> 1:08:22.7
+This field represents what a peer will self-report
+
+1:08:22.7 --> 1:08:25.1
+as his chain tip height.
+
+1:08:26.2 --> 1:08:31.8
+However, and this comes from a peer's version message.
+
+1:08:32.1 --> 1:08:33.8
+However, this is self-reported
+
+1:08:34.7 --> 1:08:38.1
+and is considered unreliable.
+
+1:08:38.6 --> 1:08:40.7
+This field was previously useful,
+
+1:08:41.3 --> 1:08:48.8
+but was in the specific PR 20,624,
+
+1:08:49.8 --> 1:08:52.4
+which was merged more than five years ago.
+
+1:08:52.9 --> 1:08:54.2
+Its use was removed.
+
+1:08:55.0 --> 1:08:58.4
+So it's now considered no longer used
+
+1:08:58.4 --> 1:08:59.6
+in Bitcoin Core's logic
+
+1:08:59.6 --> 1:09:03.2
+and is also not considered a reliable source.
+
+1:09:03.7 --> 1:09:06.0
+So it was decided to be deprecated
+
+1:09:06.0 --> 1:09:08.3
+and removed from the response.
+
+1:09:10.3 --> 1:09:22.2
+Basically, there's a warning that is added
+
+1:09:22.2 --> 1:09:25.7
+when you call the command import descriptors
+
+1:09:25.7 --> 1:09:29.4
+and you're using a manuscript descriptor
+
+1:09:29.4 --> 1:09:31.6
+that contains a value
+
+1:09:31.6 --> 1:09:35.4
+that specifies a relative time lock
+
+1:09:35.4 --> 1:09:37.5
+that has no consensus meaning
+
+1:09:37.5 --> 1:09:40.2
+either in BIP68 of relative time locks
+
+1:09:40.2 --> 1:09:45.3
+or BIP112 of OPCSV check sequence verify.
+
+1:09:45.9 --> 1:09:50.2
+So basically, this is a warning that is added
+
+1:09:50.2 --> 1:09:53.5
+to let you know that the value
+
+1:09:53.5 --> 1:09:55.7
+that you have inserted in this field
+
+1:09:55.7 --> 1:09:58.9
+might not be what you think it is
+
+1:09:58.9 --> 1:10:00.9
+if it has no consensus meaning.
+
+1:10:01.1 --> 1:10:05.0
+For example, one of these BIPs
+
+1:10:05.0 --> 1:10:07.8
+says that only the first 16 bits
+
+1:10:07.8 --> 1:10:10.0
+that are inserted in this value
+
+1:10:10.0 --> 1:10:12.7
+are considered for the relative time lock.
+
+1:10:12.8 --> 1:10:13.4
+So for example,
+
+1:10:13.4 --> 1:10:15.1
+if you enter a value that is higher
+
+1:10:15.1 --> 1:10:19.5
+than that such as 65,536,
+
+1:10:19.9 --> 1:10:21.9
+it would have no consensus meaning.
+
+1:10:22.2 --> 1:10:24.9
+So it would be equal as one.
+
+1:10:25.4 --> 1:10:28.1
+It would have no effect, no meaning.
+
+1:10:28.3 --> 1:10:30.6
+So this warning just lets you know
+
+1:10:30.6 --> 1:10:32.5
+that you might be doing something,
+
+1:10:33.6 --> 1:10:35.5
+you might get a result
+
+1:10:35.5 --> 1:10:36.5
+that you weren't expecting.
+
+1:10:37.1 --> 1:10:39.2
+And this is completely fine
+
+1:10:39.2 --> 1:10:40.3
+if you know what you're doing.
+
+1:10:40.4 --> 1:10:41.0
+So for example,
+
+1:10:41.6 --> 1:10:43.9
+the Lightning Network uses this field
+
+1:10:43.9 --> 1:10:45.1
+and specifically,
+
+1:10:45.8 --> 1:10:48.1
+you intend to use non-consensus value
+
+1:10:48.1 --> 1:10:49.9
+to encode extra data.
+
+1:10:50.4 --> 1:10:51.7
+But if you were using it
+
+1:10:51.7 --> 1:10:53.0
+outside of those use cases,
+
+1:10:53.4 --> 1:10:54.6
+this warning helps you know
+
+1:10:54.6 --> 1:10:56.9
+that you might get an unexpected result.
+
+1:10:58.4 --> 1:10:59.6
+Any extra thoughts?
+
+1:10:59.9 --> 1:11:00.6
+No, perfect.
+
+1:11:01.0 --> 1:11:05.6
+We move on with LDK 4213.
+
+1:11:06.5 --> 1:11:08.7
+So here, the folds are added
+
+1:11:08.7 --> 1:11:10.9
+when constructing blinded paths.
+
+1:11:11.3 --> 1:11:13.5
+So there's two different contexts.
+
+1:11:13.7 --> 1:11:16.8
+LDK could construct a blinded path
+
+1:11:16.8 --> 1:11:19.2
+that is for an offers context.
+
+1:11:19.6 --> 1:11:24.8
+The goal there is to minimize the byte size
+
+1:11:24.8 --> 1:11:26.9
+because you want to be able to display this
+
+1:11:26.9 --> 1:11:28.0
+in a QR code
+
+1:11:28.0 --> 1:11:33.2
+or an easy copy and pastable data.
+
+1:11:33.6 --> 1:11:36.0
+So the logic there is
+
+1:11:36.0 --> 1:11:38.0
+how can we reduce the byte size?
+
+1:11:38.4 --> 1:11:40.8
+And we do that by reducing the padding
+
+1:11:40.8 --> 1:11:43.9
+and building a compact blinded path.
+
+1:11:43.9 --> 1:11:46.5
+So using the short channel ID
+
+1:11:46.5 --> 1:11:53.2
+to define the target.
+
+1:11:53.6 --> 1:11:54.3
+So however,
+
+1:11:54.9 --> 1:11:56.4
+this reduces privacy
+
+1:11:56.4 --> 1:11:59.0
+and aims for byte size reduction.
+
+1:11:59.4 --> 1:11:59.7
+However,
+
+1:11:59.8 --> 1:12:01.9
+if this is not for an offered context,
+
+1:12:02.3 --> 1:12:04.0
+so there's no logic
+
+1:12:04.0 --> 1:12:05.7
+of displaying this on a QR code,
+
+1:12:06.0 --> 1:12:08.9
+then the goal is to maximize the privacy
+
+1:12:08.9 --> 1:12:11.7
+and there a non-compact blinded path is used.
+
+1:12:12.0 --> 1:12:14.0
+So just a regular channel ID,
+
+1:12:14.1 --> 1:12:14.9
+not a short one.
+
+1:12:15.0 --> 1:12:18.1
+And it also adds extra four hops,
+
+1:12:18.6 --> 1:12:19.5
+including the recipients.
+
+1:12:19.9 --> 1:12:22.8
+So it's also harder to de-anonymize.
+
+1:12:23.4 --> 1:12:24.8
+And what would we mean
+
+1:12:24.8 --> 1:12:26.3
+by non-offers context?
+
+1:12:27.0 --> 1:12:29.7
+We specifically mean message,
+
+1:12:30.1 --> 1:12:31.3
+onion messages related
+
+1:12:31.3 --> 1:12:34.2
+to the sync payment protocol
+
+1:12:34.2 --> 1:12:37.6
+or other non-offers
+
+1:12:37.6 --> 1:12:39.5
+onion messages types.
+
+1:12:39.9 --> 1:12:41.5
+So it doesn't mean
+
+1:12:41.5 --> 1:12:42.8
+that this is a Bolt 11
+
+1:12:42.8 --> 1:12:44.4
+or like this,
+
+1:12:44.5 --> 1:12:45.6
+you might think that
+
+1:12:45.6 --> 1:12:47.2
+when saying non-offers,
+
+1:12:47.7 --> 1:12:48.4
+no, this just means
+
+1:12:48.4 --> 1:12:49.9
+other types of onion messages
+
+1:12:49.9 --> 1:12:50.8
+that are not related
+
+1:12:50.8 --> 1:12:52.1
+to an onion,
+
+1:12:52.4 --> 1:12:53.5
+to an offers context.
+
+1:12:53.7 --> 1:12:54.0
+Yes, Marge?
+
+1:12:55.2 --> 1:12:56.5
+Let me try to illustrate
+
+1:12:56.5 --> 1:12:57.4
+this a little more.
+
+1:12:57.9 --> 1:12:59.3
+Let's assume that Mike
+
+1:12:59.3 --> 1:13:01.7
+is a Lightning service provider
+
+1:13:01.7 --> 1:13:03.1
+that is very well known
+
+1:13:03.1 --> 1:13:03.9
+in the network
+
+1:13:03.9 --> 1:13:05.3
+and has hundreds
+
+1:13:05.3 --> 1:13:06.4
+of Lightning channels.
+
+1:13:07.1 --> 1:13:07.7
+And therefore,
+
+1:13:07.9 --> 1:13:09.0
+it is a good point
+
+1:13:09.0 --> 1:13:09.7
+in the network
+
+1:13:09.7 --> 1:13:11.3
+to use as an entry point
+
+1:13:11.3 --> 1:13:12.4
+to a blinded path.
+
+1:13:12.9 --> 1:13:13.6
+Blinded paths
+
+1:13:13.6 --> 1:13:14.8
+are basically
+
+1:13:14.8 --> 1:13:16.3
+multiple hops
+
+1:13:16.3 --> 1:13:17.6
+that are encoded
+
+1:13:17.6 --> 1:13:19.0
+already by the recipient
+
+1:13:19.0 --> 1:13:22.2
+that describe the tail end
+
+1:13:22.2 --> 1:13:25.3
+of the multi-hop payment.
+
+1:13:26.2 --> 1:13:27.7
+And they are provided
+
+1:13:27.7 --> 1:13:28.7
+by the recipient
+
+1:13:28.7 --> 1:13:29.9
+to the sender.
+
+1:13:30.3 --> 1:13:31.2
+So when the sender
+
+1:13:31.2 --> 1:13:33.6
+crafts their multi-hop payment,
+
+1:13:34.0 --> 1:13:34.9
+usually the sender
+
+1:13:34.9 --> 1:13:36.1
+would know all of the hops
+
+1:13:36.1 --> 1:13:37.0
+between themselves
+
+1:13:37.0 --> 1:13:37.8
+and the recipient,
+
+1:13:38.4 --> 1:13:39.2
+whereas the recipient
+
+1:13:39.2 --> 1:13:40.1
+only learns
+
+1:13:40.1 --> 1:13:41.5
+about the most recent hop.
+
+1:13:41.9 --> 1:13:42.6
+So we have
+
+1:13:42.6 --> 1:13:44.0
+very good sender privacy
+
+1:13:44.0 --> 1:13:44.7
+by default
+
+1:13:44.7 --> 1:13:45.6
+in the Lightning network,
+
+1:13:45.8 --> 1:13:47.1
+but low privacy
+
+1:13:47.1 --> 1:13:48.0
+by the recipient.
+
+1:13:48.7 --> 1:13:49.5
+Blinded paths
+
+1:13:49.5 --> 1:13:52.0
+allows the recipient
+
+1:13:52.0 --> 1:13:53.8
+to get some privacy
+
+1:13:53.8 --> 1:13:54.6
+by saying,
+
+1:13:55.0 --> 1:13:55.2
+hey,
+
+1:13:55.2 --> 1:13:56.2
+if you find the path
+
+1:13:56.2 --> 1:13:56.6
+to Mike,
+
+1:13:56.7 --> 1:13:58.5
+the big Lightning service provider,
+
+1:13:58.9 --> 1:14:01.3
+then the rest of the hops
+
+1:14:01.3 --> 1:14:02.3
+are encoded here
+
+1:14:02.3 --> 1:14:03.1
+already in the onion
+
+1:14:03.1 --> 1:14:04.0
+that I provide,
+
+1:14:04.6 --> 1:14:05.7
+and from there,
+
+1:14:05.8 --> 1:14:06.8
+it'll find its way
+
+1:14:06.8 --> 1:14:07.3
+to me,
+
+1:14:07.5 --> 1:14:08.0
+the recipient.
+
+1:14:09.0 --> 1:14:10.1
+So that's the idea
+
+1:14:10.1 --> 1:14:11.2
+of the blinded path.
+
+1:14:11.7 --> 1:14:12.0
+So,
+
+1:14:12.2 --> 1:14:13.1
+for example,
+
+1:14:13.1 --> 1:14:14.2
+if I had a channel
+
+1:14:14.2 --> 1:14:15.3
+directly with Mike,
+
+1:14:15.7 --> 1:14:16.6
+my blinded path
+
+1:14:16.6 --> 1:14:17.6
+would simply be
+
+1:14:17.6 --> 1:14:19.0
+once it reaches this Mike,
+
+1:14:19.1 --> 1:14:20.6
+there's another one hop
+
+1:14:20.6 --> 1:14:21.7
+that goes to me,
+
+1:14:21.9 --> 1:14:23.2
+and Mike,
+
+1:14:23.4 --> 1:14:24.9
+as the Lightning service provider
+
+1:14:24.9 --> 1:14:26.0
+gets this onion,
+
+1:14:26.4 --> 1:14:27.0
+sees the onion
+
+1:14:27.0 --> 1:14:27.9
+as pretty small,
+
+1:14:28.3 --> 1:14:29.1
+and can guess,
+
+1:14:29.2 --> 1:14:29.4
+oh,
+
+1:14:30.0 --> 1:14:30.5
+there's a payment
+
+1:14:30.5 --> 1:14:31.2
+to merge.
+
+1:14:32.0 --> 1:14:32.5
+However,
+
+1:14:33.0 --> 1:14:34.6
+if you just make
+
+1:14:34.6 --> 1:14:35.2
+that onion
+
+1:14:35.2 --> 1:14:36.1
+a little bigger
+
+1:14:36.1 --> 1:14:37.6
+and pretend
+
+1:14:37.6 --> 1:14:38.3
+that there's
+
+1:14:38.3 --> 1:14:39.7
+two or three more hops
+
+1:14:39.7 --> 1:14:40.8
+after merge
+
+1:14:40.8 --> 1:14:42.3
+from Mike to merge,
+
+1:14:42.9 --> 1:14:44.3
+then you are padding
+
+1:14:44.3 --> 1:14:47.3
+that blinded path
+
+1:14:47.3 --> 1:14:51.8
+to obfuscate
+
+1:14:51.8 --> 1:14:52.2
+that you're
+
+1:14:52.2 --> 1:14:53.1
+the final recipient,
+
+1:14:53.1 --> 1:14:55.1
+to the prior,
+
+1:14:55.4 --> 1:14:56.4
+to the entry point
+
+1:14:56.4 --> 1:14:57.4
+of the blinded path.
+
+1:14:58.0 --> 1:14:58.8
+And that's what
+
+1:14:58.8 --> 1:14:59.5
+we're talking here
+
+1:14:59.5 --> 1:15:00.9
+about here.
+
+1:15:01.5 --> 1:15:01.8
+So,
+
+1:15:02.0 --> 1:15:03.7
+encoding that
+
+1:15:03.7 --> 1:15:04.8
+additional data
+
+1:15:04.8 --> 1:15:06.7
+with the onion hops
+
+1:15:06.7 --> 1:15:08.1
+in the blinded path
+
+1:15:08.1 --> 1:15:09.8
+takes a lot of space,
+
+1:15:10.1 --> 1:15:10.9
+and if you're presenting
+
+1:15:10.9 --> 1:15:12.5
+an offer on a QR code,
+
+1:15:12.7 --> 1:15:13.7
+that would make it
+
+1:15:13.7 --> 1:15:14.7
+very nitty-gritty,
+
+1:15:15.0 --> 1:15:15.9
+small, detailed
+
+1:15:15.9 --> 1:15:17.0
+QR code
+
+1:15:17.0 --> 1:15:18.3
+that might not scan well.
+
+1:15:19.0 --> 1:15:19.2
+So,
+
+1:15:19.4 --> 1:15:19.9
+presumably,
+
+1:15:20.2 --> 1:15:21.2
+that's why
+
+1:15:21.2 --> 1:15:22.1
+the
+
+1:15:22.1 --> 1:15:25.2
+padding is only used
+
+1:15:25.2 --> 1:15:26.0
+when the data
+
+1:15:26.0 --> 1:15:27.2
+is transferred digitally
+
+1:15:27.2 --> 1:15:28.1
+rather than
+
+1:15:28.1 --> 1:15:29.5
+presented as a QR code.
+
+1:15:31.4 --> 1:15:32.0
+Thank you,
+
+1:15:32.0 --> 1:15:32.1
+thank you,
+
+1:15:32.1 --> 1:15:32.1
+thank you,
+
+1:15:32.2 --> 1:15:32.3
+Merch,
+
+1:15:32.4 --> 1:15:33.1
+for that extra
+
+1:15:33.1 --> 1:15:33.8
+explanation.
+
+1:15:33.9 --> 1:15:34.7
+That was very,
+
+1:15:34.7 --> 1:15:35.9
+very simple to understand.
+
+1:15:36.6 --> 1:15:37.0
+So,
+
+1:15:37.0 --> 1:15:37.8
+we move forward
+
+1:15:37.8 --> 1:15:40.0
+with Eclare
+
+1:15:40.0 --> 1:15:41.4
+3217.
+
+1:15:41.7 --> 1:15:42.1
+So,
+
+1:15:42.2 --> 1:15:43.0
+this one is related
+
+1:15:43.0 --> 1:15:43.9
+to the next one,
+
+1:15:44.0 --> 1:15:46.7
+LND 10367,
+
+1:15:46.8 --> 1:15:47.9
+but it's more complete.
+
+1:15:48.1 --> 1:15:48.2
+So,
+
+1:15:48.2 --> 1:15:48.5
+basically,
+
+1:15:48.5 --> 1:15:50.1
+what is done here
+
+1:15:50.1 --> 1:15:51.2
+is that
+
+1:15:51.2 --> 1:15:52.5
+there was an update
+
+1:15:52.5 --> 1:15:54.9
+in the Bolt's proposal
+
+1:15:54.9 --> 1:15:56.2
+related to
+
+1:15:56.2 --> 1:15:57.2
+mitigating
+
+1:15:57.2 --> 1:15:58.4
+channel jamming
+
+1:15:58.4 --> 1:15:59.1
+attacks.
+
+1:15:59.3 --> 1:15:59.5
+So,
+
+1:15:59.7 --> 1:16:00.0
+what is the
+
+1:16:00.0 --> 1:16:01.8
+channel jamming
+
+1:16:01.8 --> 1:16:02.2
+attacks?
+
+1:16:02.7 --> 1:16:03.6
+It's a
+
+1:16:03.6 --> 1:16:04.6
+DOS attack
+
+1:16:04.6 --> 1:16:05.6
+where
+
+1:16:05.6 --> 1:16:07.3
+someone will,
+
+1:16:07.5 --> 1:16:08.6
+on purpose,
+
+1:16:09.7 --> 1:16:11.3
+make
+
+1:16:11.3 --> 1:16:12.8
+your liquidity,
+
+1:16:13.0 --> 1:16:13.4
+your nodes'
+
+1:16:13.5 --> 1:16:13.9
+liquidity,
+
+1:16:14.4 --> 1:16:15.1
+get stuck.
+
+1:16:15.2 --> 1:16:15.4
+So,
+
+1:16:15.5 --> 1:16:17.1
+if they send
+
+1:16:17.1 --> 1:16:17.5
+a payment
+
+1:16:17.5 --> 1:16:18.3
+and use you
+
+1:16:18.3 --> 1:16:19.8
+as part of
+
+1:16:19.8 --> 1:16:21.1
+a forwarding
+
+1:16:21.1 --> 1:16:22.3
+or a routing
+
+1:16:22.3 --> 1:16:22.7
+node,
+
+1:16:22.9 --> 1:16:23.5
+they can,
+
+1:16:23.6 --> 1:16:24.2
+on purpose,
+
+1:16:24.4 --> 1:16:24.9
+make their
+
+1:16:24.9 --> 1:16:26.1
+HTLC fail
+
+1:16:26.1 --> 1:16:27.2
+and lock up
+
+1:16:27.2 --> 1:16:27.7
+your liquidity.
+
+1:16:28.0 --> 1:16:28.5
+And this is what
+
+1:16:28.5 --> 1:16:30.3
+a channel jamming
+
+1:16:30.3 --> 1:16:30.9
+attack is
+
+1:16:30.9 --> 1:16:32.1
+in general terms.
+
+1:16:32.3 --> 1:16:32.5
+So,
+
+1:16:33.0 --> 1:16:34.0
+there was a proposal
+
+1:16:34.0 --> 1:16:35.1
+previously called
+
+1:16:35.1 --> 1:16:36.7
+HTLC endorsement
+
+1:16:36.7 --> 1:16:38.5
+that has now
+
+1:16:38.5 --> 1:16:39.3
+been replaced
+
+1:16:39.3 --> 1:16:40.6
+with now called
+
+1:16:40.6 --> 1:16:42.1
+accountability
+
+1:16:42.1 --> 1:16:43.1
+or
+
+1:16:43.1 --> 1:16:44.6
+just in general
+
+1:16:44.6 --> 1:16:45.1
+accountability
+
+1:16:45.1 --> 1:16:45.6
+accountable
+
+1:16:45.6 --> 1:16:46.7
+HTLCs.
+
+1:16:47.7 --> 1:16:48.0
+So,
+
+1:16:48.7 --> 1:16:49.3
+this
+
+1:16:49.3 --> 1:16:50.1
+Eclair PR
+
+1:16:50.1 --> 1:16:51.1
+3217,
+
+1:16:51.4 --> 1:16:51.9
+basically what it
+
+1:16:51.9 --> 1:16:52.6
+does is that
+
+1:16:52.6 --> 1:16:53.1
+it adds,
+
+1:16:53.7 --> 1:16:54.7
+it implements
+
+1:16:54.7 --> 1:16:56.2
+this Boltz
+
+1:16:56.2 --> 1:16:57.0
+1280
+
+1:16:57.0 --> 1:16:58.2
+PR
+
+1:16:58.2 --> 1:16:59.3
+that is currently
+
+1:16:59.3 --> 1:17:00.5
+still in a
+
+1:17:00.5 --> 1:17:01.4
+proposed state,
+
+1:17:01.9 --> 1:17:02.5
+but Eclair has
+
+1:17:02.5 --> 1:17:03.1
+taken a step
+
+1:17:03.1 --> 1:17:04.1
+forward and has
+
+1:17:04.1 --> 1:17:05.1
+actually implemented
+
+1:17:05.1 --> 1:17:05.6
+this.
+
+1:17:06.5 --> 1:17:07.2
+And basically
+
+1:17:07.2 --> 1:17:08.2
+the logic around
+
+1:17:08.2 --> 1:17:08.8
+the change,
+
+1:17:09.1 --> 1:17:09.8
+we can get into
+
+1:17:09.8 --> 1:17:10.4
+more details,
+
+1:17:10.6 --> 1:17:11.7
+but in general,
+
+1:17:11.8 --> 1:17:12.7
+the logic here
+
+1:17:12.7 --> 1:17:13.7
+is that previously
+
+1:17:13.7 --> 1:17:15.2
+this was kind
+
+1:17:15.2 --> 1:17:16.0
+of a prediction
+
+1:17:16.0 --> 1:17:17.4
+signal that
+
+1:17:17.4 --> 1:17:18.4
+was trying to
+
+1:17:18.4 --> 1:17:19.0
+create a
+
+1:17:19.0 --> 1:17:19.6
+reputational
+
+1:17:19.6 --> 1:17:20.8
+system for
+
+1:17:20.8 --> 1:17:22.4
+different nodes
+
+1:17:22.4 --> 1:17:23.2
+and it's like,
+
+1:17:23.3 --> 1:17:23.5
+okay,
+
+1:17:23.7 --> 1:17:25.6
+this node wants
+
+1:17:25.6 --> 1:17:26.2
+me to route
+
+1:17:26.2 --> 1:17:26.7
+this payment
+
+1:17:26.7 --> 1:17:27.3
+for him,
+
+1:17:27.5 --> 1:17:28.1
+so I will,
+
+1:17:28.6 --> 1:17:29.5
+in the past,
+
+1:17:29.6 --> 1:17:30.3
+this has always
+
+1:17:30.3 --> 1:17:30.9
+worked out,
+
+1:17:31.1 --> 1:17:32.3
+so I endorsed
+
+1:17:32.3 --> 1:17:33.3
+this HTLC
+
+1:17:33.3 --> 1:17:34.3
+coming from this
+
+1:17:34.3 --> 1:17:34.6
+peer,
+
+1:17:34.8 --> 1:17:35.4
+and I will
+
+1:17:35.4 --> 1:17:36.5
+let the
+
+1:17:36.5 --> 1:17:37.6
+next node
+
+1:17:37.6 --> 1:17:38.5
+know that I
+
+1:17:38.5 --> 1:17:39.5
+have endorsed
+
+1:17:39.5 --> 1:17:41.3
+this peer.
+
+1:17:42.0 --> 1:17:42.6
+However,
+
+1:17:43.4 --> 1:17:45.8
+this didn't
+
+1:17:45.8 --> 1:17:46.9
+really work
+
+1:17:46.9 --> 1:17:48.0
+out properly
+
+1:17:48.0 --> 1:17:49.7
+because it
+
+1:17:49.7 --> 1:17:50.4
+was considered
+
+1:17:50.4 --> 1:17:51.3
+that nodes
+
+1:17:51.3 --> 1:17:51.7
+were,
+
+1:17:52.6 --> 1:17:53.3
+excuse me,
+
+1:17:53.3 --> 1:17:53.9
+it was considered
+
+1:17:53.9 --> 1:17:54.5
+that nodes
+
+1:17:54.5 --> 1:17:54.9
+were,
+
+1:17:55.6 --> 1:17:56.7
+this was more
+
+1:17:56.7 --> 1:17:57.2
+a prediction
+
+1:17:57.2 --> 1:17:58.3
+signal instead
+
+1:17:58.3 --> 1:17:58.9
+of being an
+
+1:17:58.9 --> 1:17:59.5
+enforced
+
+1:17:59.5 --> 1:18:00.3
+responsibility
+
+1:18:00.3 --> 1:18:00.9
+signal,
+
+1:18:01.1 --> 1:18:01.5
+so now
+
+1:18:01.5 --> 1:18:02.4
+this has
+
+1:18:02.4 --> 1:18:02.7
+shifted
+
+1:18:02.7 --> 1:18:03.6
+towards an
+
+1:18:03.6 --> 1:18:04.1
+accountability
+
+1:18:04.1 --> 1:18:05.4
+system
+
+1:18:05.4 --> 1:18:06.7
+where instead
+
+1:18:06.7 --> 1:18:07.2
+it's,
+
+1:18:07.6 --> 1:18:08.2
+I will hold
+
+1:18:08.2 --> 1:18:08.8
+you accountable
+
+1:18:08.8 --> 1:18:10.1
+for this
+
+1:18:10.1 --> 1:18:11.2
+liquidity that
+
+1:18:11.2 --> 1:18:11.9
+you're locking
+
+1:18:11.9 --> 1:18:13.3
+up for this
+
+1:18:13.3 --> 1:18:13.7
+payment,
+
+1:18:14.0 --> 1:18:14.6
+and if you
+
+1:18:14.6 --> 1:18:15.3
+fail to do,
+
+1:18:15.6 --> 1:18:15.9
+if you,
+
+1:18:16.1 --> 1:18:16.6
+if something
+
+1:18:16.6 --> 1:18:17.8
+fails in this
+
+1:18:17.8 --> 1:18:19.2
+routing,
+
+1:18:19.6 --> 1:18:20.6
+then I can
+
+1:18:20.6 --> 1:18:22.1
+then come
+
+1:18:22.1 --> 1:18:22.9
+back and say,
+
+1:18:23.2 --> 1:18:24.3
+I'm going to
+
+1:18:24.3 --> 1:18:24.8
+hold him
+
+1:18:24.8 --> 1:18:25.6
+accountable for
+
+1:18:25.6 --> 1:18:26.5
+failing this
+
+1:18:26.5 --> 1:18:26.8
+payment,
+
+1:18:27.3 --> 1:18:28.2
+and I'm
+
+1:18:28.2 --> 1:18:28.4
+going to
+
+1:18:28.4 --> 1:18:28.9
+treat in
+
+1:18:28.9 --> 1:18:29.3
+the future
+
+1:18:29.3 --> 1:18:29.8
+this no
+
+1:18:29.8 --> 1:18:30.3
+differently
+
+1:18:30.3 --> 1:18:31.7
+because it
+
+1:18:31.7 --> 1:18:32.1
+didn't work
+
+1:18:32.1 --> 1:18:33.4
+out in
+
+1:18:33.4 --> 1:18:33.9
+this scenario.
+
+1:18:34.5 --> 1:18:34.8
+So,
+
+1:18:35.0 --> 1:18:35.2
+Eclair
+
+1:18:35.2 --> 1:18:36.0
+implements
+
+1:18:36.0 --> 1:18:36.4
+this,
+
+1:18:36.9 --> 1:18:37.4
+it's still
+
+1:18:37.4 --> 1:18:39.2
+in proposal
+
+1:18:39.2 --> 1:18:39.9
+stage,
+
+1:18:40.1 --> 1:18:40.4
+the bolts
+
+1:18:40.4 --> 1:18:41.1
+1280,
+
+1:18:41.3 --> 1:18:41.7
+so it
+
+1:18:41.7 --> 1:18:42.2
+might still
+
+1:18:42.2 --> 1:18:42.7
+change,
+
+1:18:43.1 --> 1:18:43.5
+and Eclair
+
+1:18:43.5 --> 1:18:44.4
+is often
+
+1:18:44.4 --> 1:18:45.4
+just updating
+
+1:18:45.4 --> 1:18:46.9
+its implementation
+
+1:18:46.9 --> 1:18:47.9
+as this
+
+1:18:47.9 --> 1:18:48.7
+moves forward,
+
+1:18:49.2 --> 1:18:49.4
+and the
+
+1:18:49.4 --> 1:18:49.9
+next PR
+
+1:18:49.9 --> 1:18:50.4
+LND
+
+1:18:50.4 --> 1:18:51.4
+10 to
+
+1:18:51.4 --> 1:18:52.7
+267,
+
+1:18:53.2 --> 1:18:54.5
+it kind
+
+1:18:54.5 --> 1:18:54.8
+of just
+
+1:18:54.8 --> 1:18:55.8
+renames it
+
+1:18:55.8 --> 1:18:56.7
+without making
+
+1:18:56.7 --> 1:18:57.0
+any
+
+1:18:57.0 --> 1:18:57.6
+functional
+
+1:18:57.6 --> 1:18:58.2
+changes,
+
+1:18:58.4 --> 1:18:59.0
+probably
+
+1:18:59.0 --> 1:18:59.8
+still waiting
+
+1:18:59.8 --> 1:19:00.5
+for the
+
+1:19:00.5 --> 1:19:01.1
+PR to
+
+1:19:01.1 --> 1:19:02.6
+get in
+
+1:19:02.6 --> 1:19:03.4
+later stages
+
+1:19:03.4 --> 1:19:04.1
+before making
+
+1:19:04.1 --> 1:19:04.7
+more functional
+
+1:19:04.7 --> 1:19:05.2
+changes.
+
+1:19:05.4 --> 1:19:05.5
+Yes,
+
+1:19:05.6 --> 1:19:05.8
+Merch?
+
+1:19:06.6 --> 1:19:07.7
+I wanted
+
+1:19:07.7 --> 1:19:08.2
+to add a
+
+1:19:08.2 --> 1:19:08.6
+little bit.
+
+1:19:08.7 --> 1:19:08.8
+So,
+
+1:19:08.9 --> 1:19:09.3
+there's two
+
+1:19:09.3 --> 1:19:09.8
+different
+
+1:19:09.8 --> 1:19:10.3
+jamming
+
+1:19:10.3 --> 1:19:10.8
+attacks.
+
+1:19:11.4 --> 1:19:12.1
+One is
+
+1:19:12.1 --> 1:19:13.0
+fast jamming,
+
+1:19:13.0 --> 1:19:13.3
+one is
+
+1:19:13.3 --> 1:19:13.9
+slow jamming.
+
+1:19:14.1 --> 1:19:14.7
+Fast jamming
+
+1:19:14.7 --> 1:19:15.2
+is when you
+
+1:19:15.2 --> 1:19:15.8
+make a lot
+
+1:19:15.8 --> 1:19:16.4
+of small
+
+1:19:16.4 --> 1:19:16.9
+payments
+
+1:19:16.9 --> 1:19:17.4
+quickly,
+
+1:19:17.7 --> 1:19:18.7
+and you're
+
+1:19:18.7 --> 1:19:19.4
+trying to
+
+1:19:19.4 --> 1:19:20.7
+jam up
+
+1:19:20.7 --> 1:19:21.7
+the limited
+
+1:19:21.7 --> 1:19:22.3
+number of
+
+1:19:22.3 --> 1:19:22.9
+HTLC
+
+1:19:22.9 --> 1:19:23.7
+slots on
+
+1:19:23.7 --> 1:19:24.1
+a channel.
+
+1:19:24.6 --> 1:19:24.8
+So,
+
+1:19:24.9 --> 1:19:25.3
+you can't
+
+1:19:25.3 --> 1:19:25.6
+have more
+
+1:19:25.6 --> 1:19:25.8
+than
+
+1:19:26.7 --> 1:19:28.3
+three HTLCs
+
+1:19:28.3 --> 1:19:28.6
+on a
+
+1:19:28.6 --> 1:19:29.0
+channel at
+
+1:19:29.0 --> 1:19:29.4
+a time.
+
+1:19:29.8 --> 1:19:30.3
+If you
+
+1:19:30.3 --> 1:19:31.0
+use them
+
+1:19:31.0 --> 1:19:31.5
+all up,
+
+1:19:31.9 --> 1:19:32.5
+no payments
+
+1:19:32.5 --> 1:19:32.9
+can be
+
+1:19:32.9 --> 1:19:33.4
+routed through
+
+1:19:33.4 --> 1:19:33.9
+the channel.
+
+1:19:34.7 --> 1:19:35.1
+The
+
+1:19:35.1 --> 1:19:36.8
+resolution to
+
+1:19:36.8 --> 1:19:37.5
+that is
+
+1:19:37.5 --> 1:19:38.8
+that every
+
+1:19:38.8 --> 1:19:39.3
+HTLC
+
+1:19:39.3 --> 1:19:39.9
+should cost
+
+1:19:39.9 --> 1:19:41.3
+some fee
+
+1:19:41.3 --> 1:19:42.1
+in advance.
+
+1:19:42.3 --> 1:19:42.8
+The advance
+
+1:19:42.8 --> 1:19:43.2
+fees
+
+1:19:43.2 --> 1:19:44.4
+mitigate this
+
+1:19:44.4 --> 1:19:44.7
+issue.
+
+1:19:45.5 --> 1:19:45.9
+The
+
+1:19:45.9 --> 1:19:47.6
+alternative
+
+1:19:47.6 --> 1:19:48.3
+is slow
+
+1:19:48.3 --> 1:19:48.8
+jamming,
+
+1:19:49.0 --> 1:19:49.4
+where instead
+
+1:19:49.4 --> 1:19:50.0
+of trying
+
+1:19:50.0 --> 1:19:52.0
+to jam
+
+1:19:52.0 --> 1:19:52.6
+up the
+
+1:19:52.6 --> 1:19:53.6
+HTLC
+
+1:19:53.6 --> 1:19:54.2
+slots,
+
+1:19:54.4 --> 1:19:54.9
+you jam
+
+1:19:54.9 --> 1:19:55.6
+up the
+
+1:19:55.6 --> 1:19:57.4
+liquidity
+
+1:19:57.4 --> 1:19:57.8
+in the
+
+1:19:57.8 --> 1:19:58.1
+channel.
+
+1:19:58.7 --> 1:19:58.8
+So,
+
+1:19:59.0 --> 1:19:59.5
+instead of
+
+1:19:59.5 --> 1:20:00.2
+making many
+
+1:20:00.2 --> 1:20:01.3
+fast payments
+
+1:20:01.3 --> 1:20:02.7
+on a
+
+1:20:02.7 --> 1:20:04.0
+channel
+
+1:20:04.0 --> 1:20:06.9
+to consume
+
+1:20:06.9 --> 1:20:07.4
+a lot of
+
+1:20:07.4 --> 1:20:08.0
+the HTLC
+
+1:20:08.0 --> 1:20:08.6
+slots,
+
+1:20:09.2 --> 1:20:09.5
+you
+
+1:20:09.5 --> 1:20:11.1
+instead
+
+1:20:11.1 --> 1:20:12.0
+make very
+
+1:20:12.0 --> 1:20:13.0
+large payments
+
+1:20:13.0 --> 1:20:14.0
+and take a
+
+1:20:14.0 --> 1:20:14.8
+long time to
+
+1:20:14.8 --> 1:20:15.4
+resolve them.
+
+1:20:16.1 --> 1:20:17.0
+And if
+
+1:20:17.0 --> 1:20:17.8
+all of the
+
+1:20:17.8 --> 1:20:18.6
+liquidity is
+
+1:20:18.6 --> 1:20:19.2
+locked up in
+
+1:20:19.2 --> 1:20:19.6
+a channel,
+
+1:20:20.0 --> 1:20:20.8
+you can't
+
+1:20:20.8 --> 1:20:21.4
+make payments
+
+1:20:21.4 --> 1:20:22.1
+due to
+
+1:20:22.1 --> 1:20:23.1
+there not
+
+1:20:23.1 --> 1:20:23.5
+being any
+
+1:20:23.5 --> 1:20:24.4
+liquidity rather
+
+1:20:24.4 --> 1:20:25.2
+than HTLC
+
+1:20:25.2 --> 1:20:25.7
+slots.
+
+1:20:26.4 --> 1:20:26.6
+The
+
+1:20:26.6 --> 1:20:27.5
+reputational
+
+1:20:27.5 --> 1:20:28.7
+system that
+
+1:20:28.7 --> 1:20:30.2
+Lightning
+
+1:20:30.2 --> 1:20:31.0
+developers have
+
+1:20:31.0 --> 1:20:31.7
+been developing
+
+1:20:31.7 --> 1:20:32.3
+for a long
+
+1:20:32.3 --> 1:20:33.4
+time is
+
+1:20:33.4 --> 1:20:34.3
+intended to
+
+1:20:34.3 --> 1:20:34.9
+fix the
+
+1:20:34.9 --> 1:20:35.5
+slow jamming
+
+1:20:35.5 --> 1:20:36.0
+problem,
+
+1:20:36.9 --> 1:20:38.3
+where you
+
+1:20:38.3 --> 1:20:39.0
+only,
+
+1:20:39.8 --> 1:20:41.7
+you basically
+
+1:20:41.7 --> 1:20:42.6
+split up your
+
+1:20:42.6 --> 1:20:43.5
+resources and
+
+1:20:43.5 --> 1:20:43.9
+you say,
+
+1:20:44.4 --> 1:20:45.6
+only half of
+
+1:20:45.6 --> 1:20:46.2
+my liquidity
+
+1:20:46.2 --> 1:20:47.2
+can be used
+
+1:20:47.2 --> 1:20:48.9
+by peers
+
+1:20:48.9 --> 1:20:49.3
+users that
+
+1:20:49.3 --> 1:20:50.9
+are not
+
+1:20:50.9 --> 1:20:51.5
+trusted,
+
+1:20:52.0 --> 1:20:52.5
+don't have
+
+1:20:52.5 --> 1:20:53.4
+good reputation
+
+1:20:53.4 --> 1:20:54.5
+and the
+
+1:20:54.5 --> 1:20:55.1
+rest of the
+
+1:20:55.1 --> 1:20:56.1
+reputation is
+
+1:20:56.1 --> 1:20:56.9
+reserved for,
+
+1:20:57.7 --> 1:20:58.6
+sorry, it's
+
+1:20:58.6 --> 1:20:59.1
+the other way
+
+1:20:59.1 --> 1:20:59.4
+around.
+
+1:21:00.0 --> 1:21:00.6
+Half of the
+
+1:21:00.6 --> 1:21:02.9
+liquidity is
+
+1:21:02.9 --> 1:21:05.3
+available to
+
+1:21:05.3 --> 1:21:05.9
+people that
+
+1:21:05.9 --> 1:21:06.7
+don't have high
+
+1:21:06.7 --> 1:21:07.6
+reputation and
+
+1:21:07.6 --> 1:21:08.2
+the rest of the
+
+1:21:08.2 --> 1:21:09.2
+liquidity is also
+
+1:21:09.2 --> 1:21:10.0
+available to
+
+1:21:10.0 --> 1:21:11.3
+users that have
+
+1:21:11.3 --> 1:21:12.5
+high reputation.
+
+1:21:13.1 --> 1:21:13.6
+And I believe
+
+1:21:13.6 --> 1:21:14.9
+they originally
+
+1:21:14.9 --> 1:21:16.2
+tried to move
+
+1:21:16.2 --> 1:21:17.1
+forward with the
+
+1:21:17.1 --> 1:21:18.2
+reputation in the
+
+1:21:18.2 --> 1:21:18.6
+sense of
+
+1:21:18.6 --> 1:21:19.2
+endorsing,
+
+1:21:19.6 --> 1:21:20.0
+you would
+
+1:21:20.0 --> 1:21:20.4
+tell your
+
+1:21:20.4 --> 1:21:21.2
+peer, this
+
+1:21:21.2 --> 1:21:21.7
+is from a
+
+1:21:21.7 --> 1:21:22.4
+good source,
+
+1:21:22.9 --> 1:21:24.1
+please treat
+
+1:21:24.1 --> 1:21:24.8
+it as
+
+1:21:24.8 --> 1:21:26.5
+endorsed, and
+
+1:21:26.5 --> 1:21:26.9
+then you
+
+1:21:26.9 --> 1:21:27.6
+would say,
+
+1:21:28.2 --> 1:21:28.5
+well, I
+
+1:21:28.5 --> 1:21:29.1
+trust that
+
+1:21:29.1 --> 1:21:29.9
+peer and
+
+1:21:29.9 --> 1:21:30.7
+they endorsed
+
+1:21:30.7 --> 1:21:31.3
+it, so I
+
+1:21:31.3 --> 1:21:31.9
+will endorse
+
+1:21:31.9 --> 1:21:32.6
+it to my
+
+1:21:32.6 --> 1:21:32.9
+peer.
+
+1:21:33.5 --> 1:21:34.8
+And someone
+
+1:21:34.8 --> 1:21:35.5
+found a bug
+
+1:21:35.5 --> 1:21:36.3
+at a hackathon
+
+1:21:36.3 --> 1:21:37.9
+with that, so
+
+1:21:37.9 --> 1:21:38.4
+they turned
+
+1:21:38.4 --> 1:21:38.9
+around the
+
+1:21:38.9 --> 1:21:39.6
+approach to
+
+1:21:39.6 --> 1:21:39.8
+the
+
+1:21:39.8 --> 1:21:40.3
+accountability.
+
+1:21:42.2 --> 1:21:43.4
+exactly, because
+
+1:21:43.4 --> 1:21:44.1
+in the end,
+
+1:21:44.5 --> 1:21:45.8
+even if you
+
+1:21:45.8 --> 1:21:46.6
+trust a
+
+1:21:46.6 --> 1:21:47.3
+peer that's
+
+1:21:47.3 --> 1:21:47.9
+sending you
+
+1:21:47.9 --> 1:21:48.7
+this payment,
+
+1:21:49.3 --> 1:21:49.8
+this peer
+
+1:21:49.8 --> 1:21:51.5
+cannot ensure
+
+1:21:51.5 --> 1:21:52.1
+that it's
+
+1:21:52.1 --> 1:21:52.5
+going to
+
+1:21:52.5 --> 1:21:53.8
+not fail.
+
+1:21:54.4 --> 1:21:55.7
+Instead, what
+
+1:21:55.7 --> 1:21:56.3
+accountability
+
+1:21:56.3 --> 1:21:57.5
+means is that
+
+1:21:57.5 --> 1:21:58.2
+it holds
+
+1:21:58.2 --> 1:21:59.9
+responsible the
+
+1:21:59.9 --> 1:22:00.5
+downstream
+
+1:22:00.5 --> 1:22:02.0
+peers for
+
+1:22:02.0 --> 1:22:02.7
+their timely
+
+1:22:02.7 --> 1:22:03.7
+resolution of
+
+1:22:03.7 --> 1:22:04.4
+the HTLC.
+
+1:22:05.2 --> 1:22:06.4
+So, this
+
+1:22:06.4 --> 1:22:06.9
+is in
+
+1:22:06.9 --> 1:22:07.1
+BOLDS
+
+1:22:07.1 --> 1:22:08.3
+1280, which
+
+1:22:08.3 --> 1:22:09.3
+is still in
+
+1:22:09.3 --> 1:22:10.2
+proposed state
+
+1:22:10.2 --> 1:22:11.2
+and draft.
+
+1:22:13.3 --> 1:22:14.4
+However, also,
+
+1:22:15.1 --> 1:22:15.9
+for the
+
+1:22:15.9 --> 1:22:16.4
+next PR,
+
+1:22:16.6 --> 1:22:16.9
+LND
+
+1:22:16.9 --> 1:22:18.8
+10367,
+
+1:22:19.4 --> 1:22:19.7
+here,
+
+1:22:20.2 --> 1:22:22.5
+this is also
+
+1:22:22.5 --> 1:22:23.7
+based on a
+
+1:22:23.7 --> 1:22:24.8
+proposal in
+
+1:22:24.8 --> 1:22:25.5
+the BLIPS
+
+1:22:25.5 --> 1:22:26.1
+repository,
+
+1:22:26.5 --> 1:22:26.8
+BLIPS
+
+1:22:26.8 --> 1:22:28.5
+number 67,
+
+1:22:29.1 --> 1:22:29.8
+which is
+
+1:22:29.8 --> 1:22:30.7
+based on
+
+1:22:30.7 --> 1:22:31.2
+BOLDS
+
+1:22:31.2 --> 1:22:32.0
+1280.
+
+1:22:33.0 --> 1:22:33.7
+So, LND
+
+1:22:33.7 --> 1:22:35.1
+basically just
+
+1:22:35.1 --> 1:22:35.6
+makes a
+
+1:22:35.6 --> 1:22:36.3
+surface change
+
+1:22:36.3 --> 1:22:36.8
+where it
+
+1:22:36.8 --> 1:22:38.1
+renames the
+
+1:22:38.1 --> 1:22:38.7
+endorsement
+
+1:22:38.7 --> 1:22:39.8
+signal to
+
+1:22:39.8 --> 1:22:40.8
+accountable,
+
+1:22:41.6 --> 1:22:42.6
+but it's
+
+1:22:42.6 --> 1:22:43.3
+probably still
+
+1:22:43.3 --> 1:22:43.8
+waiting for
+
+1:22:43.8 --> 1:22:44.7
+BLIPS 67
+
+1:22:44.7 --> 1:22:45.5
+to be merged
+
+1:22:45.5 --> 1:22:46.5
+before making
+
+1:22:46.5 --> 1:22:47.4
+other functional
+
+1:22:47.4 --> 1:22:47.9
+changes.
+
+1:22:49.6 --> 1:22:51.0
+Finally, we
+
+1:22:51.0 --> 1:22:51.3
+have
+
+1:22:51.3 --> 1:22:52.4
+RustBitcoin
+
+1:22:52.4 --> 1:22:54.0
+5450 and
+
+1:22:54.0 --> 1:22:54.8
+RustBitcoin
+
+1:22:54.8 --> 1:22:56.0
+5434,
+
+1:22:56.4 --> 1:22:57.4
+which are
+
+1:22:57.4 --> 1:22:58.1
+both
+
+1:22:58.1 --> 1:23:00.7
+changes to
+
+1:23:00.7 --> 1:23:01.7
+the transaction
+
+1:23:01.7 --> 1:23:02.3
+decoded to
+
+1:23:02.3 --> 1:23:03.0
+add extra
+
+1:23:03.0 --> 1:23:04.1
+validation rules,
+
+1:23:04.6 --> 1:23:05.1
+specifically
+
+1:23:05.1 --> 1:23:06.5
+to add
+
+1:23:06.5 --> 1:23:07.4
+better protocol
+
+1:23:07.4 --> 1:23:08.4
+rule validation.
+
+1:23:09.1 --> 1:23:09.3
+So,
+
+1:23:10.1 --> 1:23:10.6
+the first
+
+1:23:10.6 --> 1:23:10.9
+one,
+
+1:23:11.1 --> 1:23:12.0
+5450,
+
+1:23:12.6 --> 1:23:13.0
+here,
+
+1:23:13.2 --> 1:23:13.9
+it's just
+
+1:23:13.9 --> 1:23:14.4
+a validation
+
+1:23:14.4 --> 1:23:15.2
+added to
+
+1:23:15.2 --> 1:23:15.8
+reject
+
+1:23:15.8 --> 1:23:16.7
+knowing
+
+1:23:16.7 --> 1:23:17.1
+Coinbase
+
+1:23:17.1 --> 1:23:17.7
+transactions
+
+1:23:17.7 --> 1:23:18.5
+that contain
+
+1:23:18.5 --> 1:23:19.0
+a null
+
+1:23:19.0 --> 1:23:19.5
+prevout.
+
+1:23:19.7 --> 1:23:19.9
+So,
+
+1:23:20.2 --> 1:23:21.0
+obviously,
+
+1:23:21.2 --> 1:23:21.5
+a Coinbase
+
+1:23:21.5 --> 1:23:22.1
+transaction
+
+1:23:22.1 --> 1:23:23.0
+doesn't have
+
+1:23:23.0 --> 1:23:24.8
+inputs because
+
+1:23:24.8 --> 1:23:25.8
+these are
+
+1:23:25.8 --> 1:23:26.5
+newly created
+
+1:23:26.5 --> 1:23:26.9
+Bitcoin,
+
+1:23:27.5 --> 1:23:28.2
+so it is
+
+1:23:28.2 --> 1:23:28.6
+the only
+
+1:23:28.6 --> 1:23:29.2
+transaction
+
+1:23:29.2 --> 1:23:29.6
+that can
+
+1:23:29.6 --> 1:23:30.2
+have a null
+
+1:23:30.2 --> 1:23:30.8
+prevout,
+
+1:23:31.3 --> 1:23:32.2
+but other
+
+1:23:32.2 --> 1:23:32.8
+transactions
+
+1:23:32.8 --> 1:23:33.4
+should not,
+
+1:23:33.5 --> 1:23:33.9
+so this
+
+1:23:33.9 --> 1:23:34.9
+just adds
+
+1:23:34.9 --> 1:23:35.3
+a safety
+
+1:23:35.3 --> 1:23:35.7
+to make
+
+1:23:35.7 --> 1:23:36.2
+sure that
+
+1:23:36.2 --> 1:23:36.5
+other
+
+1:23:36.5 --> 1:23:36.9
+transactions
+
+1:23:36.9 --> 1:23:38.1
+will never
+
+1:23:38.1 --> 1:23:38.9
+have a null
+
+1:23:38.9 --> 1:23:39.4
+prevout.
+
+1:23:39.4 --> 1:23:40.0
+And
+
+1:23:40.0 --> 1:23:41.2
+RustBitcoin
+
+1:23:41.2 --> 1:23:42.0
+5434,
+
+1:23:42.3 --> 1:23:43.0
+this is just
+
+1:23:43.0 --> 1:23:44.7
+a rule that
+
+1:23:44.7 --> 1:23:45.5
+rejects Coinbase
+
+1:23:45.5 --> 1:23:46.2
+transactions
+
+1:23:46.2 --> 1:23:47.2
+that have
+
+1:23:47.2 --> 1:23:48.4
+a script
+
+1:23:48.4 --> 1:23:49.2
+SIG length
+
+1:23:49.2 --> 1:23:50.2
+outside of
+
+1:23:50.2 --> 1:23:51.0
+the 2 to
+
+1:23:51.0 --> 1:23:51.7
+100 byte
+
+1:23:51.7 --> 1:23:52.1
+range,
+
+1:23:52.4 --> 1:23:52.9
+which is
+
+1:23:52.9 --> 1:23:53.3
+another
+
+1:23:53.3 --> 1:23:53.9
+consensus
+
+1:23:53.9 --> 1:23:54.2
+rule.
+
+1:23:54.9 --> 1:23:55.6
+And this
+
+1:23:55.6 --> 1:23:56.5
+completes the
+
+1:23:56.5 --> 1:23:57.2
+whole section
+
+1:23:57.2 --> 1:23:57.8
+of the
+
+1:23:57.8 --> 1:23:58.4
+Notable Code
+
+1:23:58.4 --> 1:23:59.0
+and Documentation
+
+1:23:59.0 --> 1:23:59.4
+Changes
+
+1:23:59.4 --> 1:24:00.7
+and Newsletter
+
+1:24:00.7 --> 1:24:01.6
+287.
+
+1:24:03.7 --> 1:24:04.3
+Awesome.
+
+1:24:04.6 --> 1:24:04.8
+Thanks,
+
+1:24:04.9 --> 1:24:05.3
+Gustavo.
+
+1:24:06.1 --> 1:24:07.0
+I think we
+
+1:24:07.0 --> 1:24:08.1
+can wrap up.
+
+1:24:08.2 --> 1:24:08.5
+We want to
+
+1:24:08.5 --> 1:24:09.7
+thank Craig
+
+1:24:09.7 --> 1:24:10.5
+for joining
+
+1:24:10.5 --> 1:24:11.2
+us and
+
+1:24:11.2 --> 1:24:11.9
+Rene for
+
+1:24:11.9 --> 1:24:12.3
+joining us
+
+1:24:12.3 --> 1:24:13.0
+in a separate
+
+1:24:13.0 --> 1:24:14.0
+recording and
+
+1:24:14.0 --> 1:24:15.7
+Gustavo and
+
+1:24:15.7 --> 1:24:16.3
+Merch for
+
+1:24:16.3 --> 1:24:17.1
+co-hosting and
+
+1:24:17.1 --> 1:24:18.0
+everyone for
+
+1:24:18.0 --> 1:24:18.3
+listening.
+
+1:24:18.4 --> 1:24:19.5
+We'll hear you next week.
+
+1:24:20.4 --> 1:24:21.2
+Hear you soon.
+
+1:24:22.0 --> 1:24:22.3
+Cheers.

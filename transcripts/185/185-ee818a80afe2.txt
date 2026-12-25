@@ -1,0 +1,2816 @@
+0:00:00.0 --> 0:00:04.1
+Welcome everyone to Bitcoin Optech newsletter number 273
+
+0:00:04.1 --> 0:00:05.9
+recap on Twitter Spaces.
+
+0:00:06.6 --> 0:00:09.9
+Today we're going to be discussing a security disclosure
+
+0:00:09.9 --> 0:00:12.9
+affecting Lightning implementations,
+
+0:00:13.5 --> 0:00:17.5
+a paper about BitVM and how arbitrary programs execution
+
+0:00:17.5 --> 0:00:20.1
+outcomes can control the flow of
+
+0:00:20.1 --> 0:00:25.1
+Bitcoins, a proposed BIP for adding Musig2 fields to PSBTs,
+
+0:00:25.1 --> 0:00:27.4
+six interesting updates to
+
+0:00:27.4 --> 0:00:33.0
+ecosystem software and we specifically highlight a Bitcoin
+
+0:00:33.0 --> 0:00:36.7
+core PR for mini Tapscript and more.
+
+0:00:37.3 --> 0:00:39.5
+I'm Mike Schmidt, I'm contributor at Optech and also
+
+0:00:39.5 --> 0:00:41.6
+executive director at Brink where we fund
+
+0:00:41.6 --> 0:00:45.8
+Bitcoin open source developers. Merch? Hi, I'm Merch, I
+
+0:00:45.8 --> 0:00:47.7
+work at Chaincode Labs.
+
+0:00:48.5 --> 0:00:53.3
+Robin? Hi, I'm Robin, I work on SilverSync and I created
+
+0:00:53.3 --> 0:00:54.3
+BitVM.
+
+0:00:54.8 --> 0:00:59.8
+Antoine? Hey, I'm Antoine Ponceau. I work at VisualSardine
+
+0:00:59.8 --> 0:01:02.1
+and I contribute to Bitcoin Core.
+
+0:01:02.1 --> 0:01:06.5
+Thank you both for joining us this week. We have a few news
+
+0:01:06.5 --> 0:01:09.0
+items we'll cover in sequential order.
+
+0:01:09.7 --> 0:01:12.7
+The first one is a security disclosure affecting Lightning
+
+0:01:12.7 --> 0:01:16.2
+implementations. The mailing list post title
+
+0:01:16.2 --> 0:01:21.5
+included the nickname "All your mempool are belong to us."
+
+0:01:21.5 --> 0:01:26.1
+And this was actually a disclosure that happened late in
+
+0:01:26.1 --> 0:01:29.5
+the newsletter publication process.
+
+0:01:29.5 --> 0:01:33.6
+So we only gave sort of a high level overview in late to
+
+0:01:33.6 --> 0:01:37.5
+the specific issue that Antoine Riard posted on the Bitcoin
+
+0:01:37.5 --> 0:01:38.7
+Dev and Lightning mailing list.
+
+0:01:38.7 --> 0:01:42.7
+We plan to have a bit more detail in next week's newsletter
+
+0:01:42.7 --> 0:01:46.1
+, but there were a few items that I saw in the post that I
+
+0:01:46.1 --> 0:01:47.7
+thought were interesting.
+
+0:01:49.7 --> 0:01:53.4
+Antoine writes, "Amid technical discussions on L2 payment
+
+0:01:53.4 --> 0:01:59.0
+channels and incentive compatibility of the mempool against
+
+0:01:59.0 --> 0:01:59.0
+denial of service rules,
+
+0:01:59.0 --> 0:02:03.8
+anti-denial of service rules, a new transaction relay jam
+
+0:02:03.8 --> 0:02:08.3
+ming attack affecting Lightning channels was discovered.
+
+0:02:08.3 --> 0:02:11.6
+This attack is practical and immediately exposed Lightning
+
+0:02:11.6 --> 0:02:16.2
+routing hops carrying HTLC traffic to loss of potential
+
+0:02:16.2 --> 0:02:17.5
+funds security risks."
+
+0:02:17.5 --> 0:02:21.5
+And I believe that Antoine is referring to this class of
+
+0:02:21.5 --> 0:02:24.5
+attacks as replacement cycling attacks.
+
+0:02:24.5 --> 0:02:30.4
+And as of now, since the security vulnerability was respons
+
+0:02:30.4 --> 0:02:35.5
+ibly disclosed, Core Lightning, Eclair, LDK, and LND all
+
+0:02:35.5 --> 0:02:35.5
+contain mitigations that make the attack
+
+0:02:35.5 --> 0:02:42.4
+less practical. Murch, that's the level of depth that I
+
+0:02:42.4 --> 0:02:45.8
+went into with this one since we alluded to covering it
+
+0:02:45.8 --> 0:02:46.8
+more in next week's newsletter.
+
+0:02:46.8 --> 0:02:49.8
+I'm not sure if you have any insights on this.
+
+0:02:49.8 --> 0:02:55.2
+I glanced at it and it seems to me that basically the
+
+0:02:55.2 --> 0:03:00.9
+attack would require two participants along a multi-hop
+
+0:03:00.9 --> 0:03:04.8
+payment to coordinate against the user between them.
+
+0:03:04.8 --> 0:03:11.7
+And it would essentially involve forcing the forwarder to
+
+0:03:11.7 --> 0:03:17.3
+go on chain with an outdated penalty transaction that has a
+
+0:03:17.3 --> 0:03:21.0
+very low fee rate while that is either not going to confirm
+
+0:03:21.0 --> 0:03:24.0
+or not even going to get into the mempool.
+
+0:03:24.0 --> 0:03:31.3
+And then the fee rate on the penalty transaction.
+
+0:03:31.3 --> 0:03:40.3
+And then the two attackers would take first back the funds
+
+0:03:40.3 --> 0:03:45.0
+by also going on chain with the HTLC or by letting it time
+
+0:03:45.0 --> 0:03:49.4
+out and then also redeeming the HTLC because the penalty
+
+0:03:49.4 --> 0:03:51.0
+transaction couldn't go through due to the low fee rates.
+
+0:03:51.0 --> 0:03:52.0
+Due to the low fee rates.
+
+0:03:52.0 --> 0:03:56.0
+That's what I understood briefly glancing at it.
+
+0:03:56.0 --> 0:03:58.0
+If someone has better information, please correct me.
+
+0:03:58.0 --> 0:04:00.0
+I don't think it's related to the penalty transaction.
+
+0:04:00.0 --> 0:04:03.2
+It's just related to the commitment transaction and going
+
+0:04:03.2 --> 0:04:09.0
+to chain through the HTLC success on one side and
+
+0:04:09.0 --> 0:04:14.7
+preventing the harness node from being able to claim the HT
+
+0:04:14.7 --> 0:04:18.0
+LC using the HTLC success on the other side.
+
+0:04:18.0 --> 0:04:19.0
+Yeah.
+
+0:04:19.0 --> 0:04:19.0
+Yeah.
+
+0:04:19.0 --> 0:04:20.0
+Correct.
+
+0:04:20.0 --> 0:04:22.0
+It's not the penalty transaction.
+
+0:04:22.0 --> 0:04:24.7
+Just the commitment transaction with the HTLC in two
+
+0:04:24.7 --> 0:04:26.0
+different variants.
+
+0:04:26.0 --> 0:04:27.0
+Thanks.
+
+0:04:27.0 --> 0:04:28.0
+I can speak a little bit about this.
+
+0:04:28.0 --> 0:04:29.0
+That's all right.
+
+0:04:29.0 --> 0:04:30.0
+Can you hear me?
+
+0:04:30.0 --> 0:04:31.0
+Do it.
+
+0:04:31.0 --> 0:04:32.0
+Yeah.
+
+0:04:32.0 --> 0:04:34.0
+So this is about the HTLC transaction.
+
+0:04:34.0 --> 0:04:36.6
+So essentially, as a router, you want to make sure HTLC
+
+0:04:36.6 --> 0:04:38.0
+routing is atomic for you.
+
+0:04:38.0 --> 0:04:42.6
+So if someone has offered HTLC to you and you've offered it
+
+0:04:42.6 --> 0:04:46.3
+to someone else downstream, that if the person downstream
+
+0:04:46.3 --> 0:04:48.7
+claims it, that you get the pre-image and then you can
+
+0:04:48.7 --> 0:04:50.0
+claim the incoming, right?
+
+0:04:50.0 --> 0:04:51.0
+The upstream one.
+
+0:04:51.0 --> 0:04:55.3
+And so this is essentially a game that people could play
+
+0:04:55.3 --> 0:04:59.0
+where they, you put the time, as soon as it's time.
+
+0:04:59.0 --> 0:05:01.0
+So let's say you don't get the HTLC pre-image, right?
+
+0:05:01.0 --> 0:05:03.0
+Intentionally, they withhold it.
+
+0:05:03.0 --> 0:05:04.0
+So you put the timeout on the mempool.
+
+0:05:04.0 --> 0:05:07.3
+Then the attacker sees the timeout on the mempool,
+
+0:05:07.3 --> 0:05:11.1
+immediately RBFs it with their success, and then RBFs their
+
+0:05:11.1 --> 0:05:14.0
+own success with another transaction, right?
+
+0:05:14.0 --> 0:05:17.0
+So basically the pre-image will never hit the chain.
+
+0:05:17.0 --> 0:05:19.0
+So they keep doing this essentially.
+
+0:05:19.0 --> 0:05:23.7
+So you never hear about the, you never see on chain the HT
+
+0:05:23.7 --> 0:05:27.0
+LC pre-image, and thus you can never pull it in.
+
+0:05:27.0 --> 0:05:30.0
+So then the incoming will then timeout, right?
+
+0:05:30.0 --> 0:05:33.0
+And then the downstream will then take it.
+
+0:05:33.0 --> 0:05:36.1
+So essentially it's just violating the atomicity there, if
+
+0:05:36.1 --> 0:05:37.0
+that makes sense.
+
+0:05:37.0 --> 0:05:40.5
+There's a lot of like, this is assuming a pretty strong
+
+0:05:40.5 --> 0:05:44.0
+network level attacker where they can see a lot of things
+
+0:05:44.0 --> 0:05:46.5
+in various mempools, connect to lots of miners, but it's
+
+0:05:46.5 --> 0:05:50.0
+something to be engineered to defend against.
+
+0:05:50.0 --> 0:05:53.6
+And Sibs, are you familiar with the mitigations to this
+
+0:05:53.6 --> 0:05:57.0
+issue that help but only make it less practical?
+
+0:05:57.0 --> 0:05:59.4
+Yeah, I mean, so I have my own opinions, but yeah, I can
+
+0:05:59.4 --> 0:06:01.0
+just describe the mitigations.
+
+0:06:01.0 --> 0:06:04.0
+So some do things like looking at the mempool.
+
+0:06:04.0 --> 0:06:10.0
+So if you see your, if you see the HTLC timeout get double
+
+0:06:10.0 --> 0:06:14.3
+spent by the other person's success, and then that gets RBF
+
+0:06:14.3 --> 0:06:17.8
+ed as well, that means you can immediately just replay
+
+0:06:17.8 --> 0:06:20.0
+essentially your transaction.
+
+0:06:20.0 --> 0:06:23.9
+You actually, you do need to tweak the witness TX ID to get
+
+0:06:23.9 --> 0:06:26.0
+your node to gossip it again.
+
+0:06:26.0 --> 0:06:29.0
+But you know, so you can like, for example, re-sign the
+
+0:06:29.0 --> 0:06:33.0
+transaction, re-broadcast it again with the different nonce
+
+0:06:33.0 --> 0:06:33.0
+.
+
+0:06:33.0 --> 0:06:35.5
+So that basically every time they cycle it out, you put it
+
+0:06:35.5 --> 0:06:36.0
+back in.
+
+0:06:36.0 --> 0:06:38.2
+And remember that every time they cycle it out, they're
+
+0:06:38.2 --> 0:06:40.0
+paying fees every single time they do this.
+
+0:06:40.0 --> 0:06:45.0
+So imagine within a block, you do this 10 times.
+
+0:06:45.0 --> 0:06:48.8
+That means they're paying 10 times the going rate and fees
+
+0:06:48.8 --> 0:06:52.0
+to cycle this out, if you can understand that.
+
+0:06:52.0 --> 0:06:54.0
+And so basically that's one.
+
+0:06:54.0 --> 0:06:56.5
+So you can look at the mempool and re-broadcast, or you can
+
+0:06:56.5 --> 0:06:58.0
+just blindly re-broadcast.
+
+0:06:58.0 --> 0:07:02.1
+So I know, I know from more familiarity that Core Lightning
+
+0:07:02.1 --> 0:07:05.0
+simply just re-broadcasts at a certain interval, right?
+
+0:07:05.0 --> 0:07:07.0
+So it'll, it'll try again, right?
+
+0:07:07.0 --> 0:07:10.6
+So like five, you know, two minutes later, it just re-broad
+
+0:07:10.6 --> 0:07:15.7
+casts again, grinds it new nonce, re-broadcasts it such that
+
+0:07:15.7 --> 0:07:18.4
+again, the attacker would have to, let's say, if it's every
+
+0:07:18.4 --> 0:07:21.1
+two minutes and every block is about 10 minutes each, that
+
+0:07:21.1 --> 0:07:25.1
+the attacker has to pay basically five transaction fees to
+
+0:07:25.1 --> 0:07:27.0
+stop you from getting in your transaction in that block.
+
+0:07:27.0 --> 0:07:29.0
+And then you can imagine, right?
+
+0:07:29.0 --> 0:07:33.0
+Another mitigation is extending your expiry delta, meaning
+
+0:07:33.0 --> 0:07:35.7
+how long you have to get this into the mempool is your
+
+0:07:35.7 --> 0:07:37.0
+security parameter.
+
+0:07:37.0 --> 0:07:39.7
+So if you increase this, if you let's say you double the
+
+0:07:39.7 --> 0:07:42.5
+security parameter, now it's twice as expensive on top for
+
+0:07:42.5 --> 0:07:44.0
+the attacker, right?
+
+0:07:44.0 --> 0:07:47.5
+And so essentially multiplying the cost and then trying to
+
+0:07:47.5 --> 0:07:50.9
+reduce the success rate of the attacker simultaneously,
+
+0:07:50.9 --> 0:07:53.0
+reducing their expected value.
+
+0:07:53.0 --> 0:07:54.0
+Okay.
+
+0:07:54.0 --> 0:07:54.0
+That makes sense.
+
+0:07:54.0 --> 0:07:57.0
+And as you guys can go over it more in depth next week too.
+
+0:07:57.0 --> 0:07:58.0
+Yeah.
+
+0:07:58.0 --> 0:08:01.7
+I threw a hail Mary to Antoine Riard this morning, seeing
+
+0:08:01.7 --> 0:08:04.0
+if he was able to join us, but he, he wasn't.
+
+0:08:04.0 --> 0:08:07.1
+So maybe we'll have him explain some of the background and
+
+0:08:07.1 --> 0:08:09.0
+how he came across this next week.
+
+0:08:09.0 --> 0:08:13.5
+I think we can move on in the newsletter to the second news
+
+0:08:13.5 --> 0:08:17.9
+item, which we titled payments contingent on arbitrary
+
+0:08:17.9 --> 0:08:19.0
+computation.
+
+0:08:19.0 --> 0:08:23.4
+And you may also have seen this over Bitcoin Twitter the
+
+0:08:23.4 --> 0:08:26.0
+last week by its name, BitVM.
+
+0:08:26.0 --> 0:08:32.7
+And we have the author Robin here to explain the paper and
+
+0:08:32.7 --> 0:08:37.1
+introduce the idea and what the feedback's been from the
+
+0:08:37.1 --> 0:08:38.0
+community.
+
+0:08:38.0 --> 0:08:40.0
+Robin, I'll let you have the floor here.
+
+0:08:40.0 --> 0:08:41.0
+Okay.
+
+0:08:41.0 --> 0:08:42.0
+Okay.
+
+0:08:42.0 --> 0:08:43.0
+Thanks.
+
+0:08:43.0 --> 0:08:47.6
+So BitVM is a computing paradigm to express Turing complete
+
+0:08:47.6 --> 0:08:50.0
+smart contracts on Bitcoin.
+
+0:08:50.0 --> 0:08:55.0
+What it essentially does is it mimics, not a CK rollup,
+
+0:08:55.0 --> 0:08:58.0
+sorry, an optimistic rollup on Bitcoin.
+
+0:08:58.0 --> 0:09:01.0
+That means you have two roles.
+
+0:09:01.0 --> 0:09:03.0
+You have a prover and a verifier.
+
+0:09:03.0 --> 0:09:07.6
+And the prover simply makes a claim that some function
+
+0:09:07.6 --> 0:09:12.0
+returned for some particular inputs, some particular output
+
+0:09:12.0 --> 0:09:12.0
+.
+
+0:09:12.0 --> 0:09:16.2
+And if the claim is correct, then everybody's happy and
+
+0:09:16.2 --> 0:09:19.0
+people can just proceed bilaterally.
+
+0:09:19.0 --> 0:09:23.8
+But if the prover lied, then the verifier can disprove them
+
+0:09:23.8 --> 0:09:25.0
+succinctly.
+
+0:09:25.0 --> 0:09:29.1
+And this way we can essentially compute any function on
+
+0:09:29.1 --> 0:09:30.0
+Bitcoin.
+
+0:09:30.0 --> 0:09:34.0
+What is a, Robin, maybe, maybe give a one-on-one.
+
+0:09:34.0 --> 0:09:37.0
+What's the most basic example that you found people can
+
+0:09:37.0 --> 0:09:40.0
+understand for doing something like this?
+
+0:09:40.0 --> 0:09:43.7
+Yeah, something very simple would be that you could play
+
+0:09:43.7 --> 0:09:46.0
+games like tic-tac-toe or chess or something like that.
+
+0:09:46.0 --> 0:09:48.0
+And so maybe walk through the process.
+
+0:09:48.0 --> 0:09:51.4
+What would need to happen, you know, from the conceptual
+
+0:09:51.4 --> 0:09:56.0
+idea that folks understand of like tic-tac-toe?
+
+0:09:56.0 --> 0:09:59.4
+How does that translate into being able to do anything
+
+0:09:59.4 --> 0:10:01.0
+related to on-chain?
+
+0:10:04.0 --> 0:10:07.1
+Yeah, well, in the case of tic-tac-toe, like in general, in
+
+0:10:07.1 --> 0:10:10.0
+the case of games, you have two phases.
+
+0:10:10.0 --> 0:10:13.1
+The first one is the inputs, which is the player making
+
+0:10:13.1 --> 0:10:14.0
+their moves.
+
+0:10:14.0 --> 0:10:17.7
+And the second phase is to evaluate how the game ended and
+
+0:10:17.7 --> 0:10:19.0
+who won the game.
+
+0:10:19.0 --> 0:10:24.1
+And, yeah, the moves, that would be quite simple because
+
+0:10:24.1 --> 0:10:28.0
+people just commit to particular inputs.
+
+0:10:28.0 --> 0:10:33.0
+They just simply reveal hashes to commit to inputs.
+
+0:10:33.0 --> 0:10:39.0
+And once they come to a stage in the game where, you know,
+
+0:10:39.0 --> 0:10:43.0
+you can, where one of the parties won,
+
+0:10:43.0 --> 0:10:47.0
+then you can simply execute a circuit.
+
+0:10:47.0 --> 0:10:53.1
+And that circuit just, yeah, evaluates the game rules of
+
+0:10:53.1 --> 0:10:57.0
+the game, given that particular state.
+
+0:10:57.0 --> 0:11:03.0
+That the user's, you know, that the user's inputs led to.
+
+0:11:03.0 --> 0:11:06.2
+And maybe you can get into how the rules of the game in
+
+0:11:06.2 --> 0:11:12.0
+this example are encoded and how Taproot comes into that.
+
+0:11:12.0 --> 0:11:14.0
+Yes, of course.
+
+0:11:14.0 --> 0:11:17.3
+So the scripting capabilities of Bitcoin script are quite
+
+0:11:17.3 --> 0:11:18.0
+limited.
+
+0:11:18.0 --> 0:11:22.0
+We cannot do many high level things.
+
+0:11:22.0 --> 0:11:30.3
+For example, the arithmetics, they are the most complex
+
+0:11:30.3 --> 0:11:34.0
+arithmetic that we can do is addition or subtraction.
+
+0:11:34.0 --> 0:11:36.4
+We cannot even do multiplication or division or something
+
+0:11:36.4 --> 0:11:37.0
+like that.
+
+0:11:37.0 --> 0:11:43.0
+So the expressiveness of this language is very limited.
+
+0:11:43.0 --> 0:11:48.0
+But what it can do is it can express Boolean expressions.
+
+0:11:48.0 --> 0:11:53.0
+You can do and or not, NAND, XOR, and stuff like that.
+
+0:11:53.0 --> 0:11:58.2
+And since we can represent any function as a Boolean
+
+0:11:58.2 --> 0:12:05.0
+circuit, we can essentially represent any function.
+
+0:12:05.0 --> 0:12:08.4
+And that allows us to express the tick tick toe game rules
+
+0:12:08.4 --> 0:12:11.0
+in form of Boolean circuits in Bitcoin.
+
+0:12:11.0 --> 0:12:17.0
+And also, like we are limited by the script size limit.
+
+0:12:17.0 --> 0:12:19.0
+The script size limit is currently four megabytes.
+
+0:12:19.0 --> 0:12:22.6
+Like essentially, you could have a single transaction with
+
+0:12:22.6 --> 0:12:25.0
+like a huge script of four megabytes.
+
+0:12:25.0 --> 0:12:28.0
+But yeah, it's not very practical.
+
+0:12:28.0 --> 0:12:32.0
+In practice, we want it to be as compact as possible.
+
+0:12:32.0 --> 0:12:36.7
+So what we can do is we split up that big circuit into
+
+0:12:36.7 --> 0:12:38.0
+small chunks.
+
+0:12:38.0 --> 0:12:42.4
+And then the verifier can essentially perform something
+
+0:12:42.4 --> 0:12:49.0
+like a binary search over the claim of the prover and find
+
+0:12:49.0 --> 0:12:54.0
+that particular part of the circuit where the prover made
+
+0:12:54.0 --> 0:12:57.0
+an inconsistent claim or where he lied essentially about
+
+0:12:57.0 --> 0:12:58.0
+some execution.
+
+0:12:58.0 --> 0:13:02.2
+And this way we can disprove even very complex circuits
+
+0:13:02.2 --> 0:13:06.0
+that would be way too large to execute them on chain.
+
+0:13:06.0 --> 0:13:11.1
+We can disprove them very succinctly within just a couple
+
+0:13:11.1 --> 0:13:21.0
+rounds of a game of like query and response.
+
+0:13:21.0 --> 0:13:24.1
+So the verifier asks for a particular gate or like for a
+
+0:13:24.1 --> 0:13:26.0
+particular subset of the circuit.
+
+0:13:26.0 --> 0:13:29.3
+And then the prover has to provide the inputs and outputs
+
+0:13:29.3 --> 0:13:32.0
+to that particular subset of the circuit.
+
+0:13:32.0 --> 0:13:39.0
+And if they ever equivocate and give conflicting inputs,
+
+0:13:39.0 --> 0:13:42.0
+then the verifier can take the prover's money.
+
+0:13:42.0 --> 0:13:44.0
+We have a question from the audience.
+
+0:13:44.0 --> 0:13:47.0
+Moff, do you have a question or comment for Robin?
+
+0:13:47.0 --> 0:13:49.0
+Yes, I do.
+
+0:13:49.0 --> 0:13:50.0
+Thank you.
+
+0:13:50.0 --> 0:13:55.0
+I just wanted to ask, is there a correlation between a bit
+
+0:13:55.0 --> 0:14:00.0
+and the concept of a bit to a Satoshi or is it more
+
+0:14:00.0 --> 0:14:04.7
+correlated to a UTXO or you can have a few so and so bits
+
+0:14:04.7 --> 0:14:07.0
+for every UTXO?
+
+0:14:07.0 --> 0:14:12.0
+You can have multiple bit commitments per UTXO.
+
+0:14:12.0 --> 0:14:16.6
+So it's essentially like having variables and you can have
+
+0:14:16.6 --> 0:14:18.0
+some variable.
+
+0:14:18.0 --> 0:14:19.0
+Let's call it a variable.
+
+0:14:19.0 --> 0:14:19.0
+Let's call it a.
+
+0:14:19.0 --> 0:14:24.0
+And in one script, you give it the value, I don't know, 42.
+
+0:14:24.0 --> 0:14:28.2
+And then if you give that same variable a different value
+
+0:14:28.2 --> 0:14:32.9
+in a different script, then you automatically reveal a
+
+0:14:32.9 --> 0:14:38.0
+fraud proof that the verifier can use to take your money.
+
+0:14:38.0 --> 0:14:39.0
+What are the limitations?
+
+0:14:39.0 --> 0:14:40.0
+What are the limitations?
+
+0:14:40.0 --> 0:14:44.1
+You mentioned the example of, well, we can't put this all
+
+0:14:44.1 --> 0:14:46.0
+in a single transaction.
+
+0:14:46.0 --> 0:14:50.8
+So you kind of hid the programming or the gates within a
+
+0:14:50.8 --> 0:14:56.0
+taproot script path, if I'm understanding correctly.
+
+0:14:56.0 --> 0:14:58.0
+But there's some limitations there as well.
+
+0:14:58.0 --> 0:15:02.1
+Is there a limitation to the programmability of the type of
+
+0:15:02.1 --> 0:15:06.0
+arbitrary program execution you're talking about?
+
+0:15:06.0 --> 0:15:08.0
+And if so, maybe get into that.
+
+0:15:08.0 --> 0:15:12.8
+I would say in terms of like how large of a computation we
+
+0:15:12.8 --> 0:15:18.2
+can express, we are almost unlimited for basically any
+
+0:15:18.2 --> 0:15:19.0
+practical purpose.
+
+0:15:20.0 --> 0:15:22.3
+So we can express very large circuits since we can do that
+
+0:15:22.3 --> 0:15:25.0
+binary search, which is quite efficient.
+
+0:15:25.0 --> 0:15:30.2
+So even if the circuit becomes like billions of gates, we
+
+0:15:30.2 --> 0:15:35.7
+can find the incorrect gates within, I don't know, 30
+
+0:15:35.7 --> 0:15:38.0
+queries or something.
+
+0:15:38.0 --> 0:15:42.4
+However, there is a fundamental limitation in the sense
+
+0:15:42.4 --> 0:15:46.7
+that this entire BitVM works in the prover verifier setting
+
+0:15:46.7 --> 0:15:47.0
+.
+
+0:15:47.0 --> 0:15:49.3
+So you have two parties, you have a prover making claims
+
+0:15:49.3 --> 0:15:51.0
+and a verifier verifying these claims.
+
+0:15:51.0 --> 0:15:55.2
+And that is very different than what we are used to from
+
+0:15:55.2 --> 0:15:59.7
+other smart contracting platforms, because usually every
+
+0:15:59.7 --> 0:16:03.1
+user can permissionlessly interact with every contract
+
+0:16:03.1 --> 0:16:06.0
+without having to sign up or without having to participate
+
+0:16:06.0 --> 0:16:10.0
+in some setup ceremony or something.
+
+0:16:10.0 --> 0:16:11.0
+So we can also have a prover.
+
+0:16:11.0 --> 0:16:13.0
+And BitVM is very limited in that sense.
+
+0:16:13.0 --> 0:16:16.9
+The best we can do so far is that we can have one prover
+
+0:16:16.9 --> 0:16:19.0
+and multiple verifiers.
+
+0:16:19.0 --> 0:16:22.0
+For example, one prover and 100 verifiers.
+
+0:16:22.0 --> 0:16:26.5
+And if a single of these verifiers is honest, then they can
+
+0:16:26.5 --> 0:16:29.0
+hold the prover accountable.
+
+0:16:29.0 --> 0:16:34.8
+And yeah, that can give us, for example, bridges or like
+
+0:16:34.8 --> 0:16:40.0
+two way packs that are similar to federated two way packs,
+
+0:16:40.0 --> 0:16:42.6
+but they are better than federated two way packs in the
+
+0:16:42.6 --> 0:16:46.6
+sense that you require only a single honest party for the
+
+0:16:46.6 --> 0:16:48.0
+pack to be secure.
+
+0:16:48.0 --> 0:16:52.6
+And yeah, the more people participate, the better this
+
+0:16:52.6 --> 0:16:54.0
+assumption is.
+
+0:16:54.0 --> 0:16:56.8
+One in a hundred is not as good as one in a thousand or one
+
+0:16:56.8 --> 0:16:58.0
+in 10,000.
+
+0:16:58.0 --> 0:17:00.0
+Can I ask a question real quick?
+
+0:17:00.0 --> 0:17:01.0
+Yes, please.
+
+0:17:01.0 --> 0:17:02.0
+Yeah, so I have a question.
+
+0:17:02.0 --> 0:17:07.0
+How, so in this, you've got the verifier and the prover.
+
+0:17:07.0 --> 0:17:10.0
+How many steps can the verifier force, right?
+
+0:17:10.0 --> 0:17:12.1
+Because you said, okay, there's like a billion, let's say
+
+0:17:12.1 --> 0:17:13.0
+there's a billion gates.
+
+0:17:13.0 --> 0:17:17.8
+Could the verifier sloppily select challenges to just lock
+
+0:17:17.8 --> 0:17:21.0
+up YouTube cells for a billion steps?
+
+0:17:21.0 --> 0:17:23.6
+Or is there like a way of forcing their hand to do
+
+0:17:23.6 --> 0:17:25.0
+something smarter?
+
+0:17:25.0 --> 0:17:26.0
+Does that make sense?
+
+0:17:26.0 --> 0:17:29.9
+Yeah, the verifier, like what you're saying is, how do we
+
+0:17:29.9 --> 0:17:34.0
+deal with a malicious verifier that doesn't want to dispute
+
+0:17:34.0 --> 0:17:34.0
+?
+
+0:17:34.0 --> 0:17:36.0
+Yeah, they don't actually want the funds to get unlocked.
+
+0:17:36.0 --> 0:17:37.0
+Yeah.
+
+0:17:37.0 --> 0:17:39.0
+Or they want to delay it as long as possible.
+
+0:17:39.0 --> 0:17:40.0
+Yeah.
+
+0:17:40.0 --> 0:17:41.0
+Yeah, that is definitely possible.
+
+0:17:41.0 --> 0:17:45.4
+Like a verifier can essentially waste their queries because
+
+0:17:45.4 --> 0:17:47.0
+the number of queries has to be limited.
+
+0:17:47.0 --> 0:17:51.4
+Because another case is that a malicious verifier makes a
+
+0:17:51.4 --> 0:17:53.0
+baseless dispute.
+
+0:17:53.0 --> 0:17:56.5
+Like they claim that the prover's claim was incorrect, even
+
+0:17:56.5 --> 0:17:58.0
+though it was correct.
+
+0:17:58.0 --> 0:18:01.0
+Then challenging the prover should end at some point.
+
+0:18:01.0 --> 0:18:07.0
+At some point, the prover should win and it should be
+
+0:18:07.0 --> 0:18:12.0
+enough of disputing him if he's correct.
+
+0:18:12.0 --> 0:18:16.0
+So the number of total queries has to be limited.
+
+0:18:16.0 --> 0:18:20.3
+But yeah, it has to be exactly as many queries as you need
+
+0:18:20.3 --> 0:18:24.0
+to disprove any statement that is incorrect.
+
+0:18:24.0 --> 0:18:27.7
+So yeah, if you have a billion gates and you can perfectly
+
+0:18:27.7 --> 0:18:30.7
+binary search them, then it would have like these 30
+
+0:18:30.7 --> 0:18:32.0
+queries or something.
+
+0:18:32.0 --> 0:18:36.6
+And yeah, of course, the circuit has to be designed in a
+
+0:18:36.6 --> 0:18:41.0
+way that you can always disprove incorrect prover.
+
+0:18:41.0 --> 0:18:45.6
+Also, the other thing is like I think you were aiming at
+
+0:18:45.6 --> 0:18:49.7
+the multi verifier setting where you have like 100 ver
+
+0:18:49.7 --> 0:18:51.0
+ifiers and a single prover.
+
+0:18:51.0 --> 0:18:53.4
+My question was just about the first one, but you can
+
+0:18:53.4 --> 0:18:54.0
+continue.
+
+0:18:54.0 --> 0:18:55.0
+Yeah.
+
+0:18:55.0 --> 0:18:59.2
+Like in the multi verifier setting, it's important that you
+
+0:18:59.2 --> 0:19:02.0
+can run these challenges in parallel.
+
+0:19:02.0 --> 0:19:05.8
+So if one of these verifiers is dishonest and just wastes
+
+0:19:05.8 --> 0:19:09.0
+their queries, then that doesn't matter.
+
+0:19:09.0 --> 0:19:13.9
+Because as long as there is a single honest verifier, they
+
+0:19:13.9 --> 0:19:19.7
+can run in parallel of the correct challenge and then they
+
+0:19:19.7 --> 0:19:21.0
+will win.
+
+0:19:21.0 --> 0:19:22.0
+Thanks.
+
+0:19:22.0 --> 0:19:25.4
+So it was, I think I heard that you said you could
+
+0:19:25.4 --> 0:19:29.9
+implement a two way peg that is based on fraud proofs
+
+0:19:29.9 --> 0:19:32.0
+essentially with this mechanism.
+
+0:19:32.0 --> 0:19:40.8
+Would this for example, be a, how complex would a circuit
+
+0:19:40.8 --> 0:19:44.3
+have to be to replicate something like the liquid peg, for
+
+0:19:44.3 --> 0:19:45.0
+example?
+
+0:19:45.0 --> 0:19:46.0
+Great question.
+
+0:19:46.0 --> 0:19:55.0
+So there are essentially two ways to approach this.
+
+0:19:55.0 --> 0:19:59.0
+Either you build a circuit that is specifically crafted for
+
+0:19:59.0 --> 0:20:01.0
+this particular use case.
+
+0:20:01.0 --> 0:20:04.0
+And I would not really recommend that.
+
+0:20:04.0 --> 0:20:07.2
+I think it's better to create a virtual machine, like
+
+0:20:07.2 --> 0:20:10.0
+somewhat like an abstract virtual machine.
+
+0:20:10.0 --> 0:20:13.4
+And then you have state commitments of that virtual machine
+
+0:20:13.4 --> 0:20:17.4
+, essentially like a Merkle tree over its memory containing
+
+0:20:17.4 --> 0:20:20.0
+both the data and the program and the program counter.
+
+0:20:20.0 --> 0:20:24.8
+And then you can have just commitments to state transitions
+
+0:20:24.8 --> 0:20:29.6
+, essentially one hash to the next hash, like state A, hash
+
+0:20:29.6 --> 0:20:32.0
+of state A to hash of state B.
+
+0:20:32.0 --> 0:20:36.4
+That would be a claim for the machine, translated from
+
+0:20:36.4 --> 0:20:38.0
+state A to state B.
+
+0:20:38.0 --> 0:20:40.9
+And then we can have like a huge list of the state
+
+0:20:40.9 --> 0:20:42.0
+commitments.
+
+0:20:42.0 --> 0:20:45.6
+Let's say state A to state B, state B to state C, state C
+
+0:20:45.6 --> 0:20:47.0
+to state D and so on.
+
+0:20:47.0 --> 0:20:50.8
+And then the verifier can perform binary search over those
+
+0:20:50.8 --> 0:20:52.0
+state commitments.
+
+0:20:52.0 --> 0:20:54.9
+And then he will quickly find the first incorrect state
+
+0:20:54.9 --> 0:20:56.0
+transition of the VM.
+
+0:20:56.0 --> 0:21:00.5
+And then they can use specifically crafted circuits to dis
+
+0:21:00.5 --> 0:21:04.0
+prove that one state transition of the VM.
+
+0:21:04.0 --> 0:21:09.4
+And if we have that, then we can reduce the complexity for
+
+0:21:09.4 --> 0:21:12.7
+developers a lot, because then we can have some kind of
+
+0:21:12.7 --> 0:21:15.5
+high level language that compiles down to that virtual
+
+0:21:15.5 --> 0:21:16.0
+machine.
+
+0:21:16.0 --> 0:21:20.7
+And that will make it much easier to implement high level
+
+0:21:20.7 --> 0:21:26.0
+applications such as a pack similar to liquid, for example.
+
+0:21:26.0 --> 0:21:28.8
+And it would also be better to audit it because all aud
+
+0:21:28.8 --> 0:21:31.0
+itors could focus on the same circuit.
+
+0:21:31.0 --> 0:21:34.0
+Everybody would just verify the circuit of that single VM.
+
+0:21:34.0 --> 0:21:37.4
+And not every developer would have to craft their own
+
+0:21:37.4 --> 0:21:41.0
+circuits and like essentially start from scratch.
+
+0:21:41.0 --> 0:21:43.0
+So two weeks?
+
+0:21:43.0 --> 0:21:45.0
+At most.
+
+0:21:45.0 --> 0:21:46.0
+At most.
+
+0:21:46.0 --> 0:21:47.0
+At most.
+
+0:21:47.0 --> 0:21:48.0
+At most.
+
+0:21:48.0 --> 0:21:50.0
+I mean, it's very hard to say.
+
+0:21:50.0 --> 0:21:52.0
+We are in a very early day.
+
+0:21:52.0 --> 0:21:55.0
+That idea is only not even two weeks old.
+
+0:21:55.0 --> 0:22:00.0
+And yeah, I just wanted to publish it to get more people
+
+0:22:00.0 --> 0:22:04.0
+involved and get more eyes on the idea.
+
+0:22:04.0 --> 0:22:09.2
+And yeah, now we are trying to implement concrete things as
+
+0:22:09.2 --> 0:22:11.0
+soon as possible.
+
+0:22:11.0 --> 0:22:16.5
+And yeah, hopefully we will have some kind of VM by the end
+
+0:22:16.5 --> 0:22:19.0
+of this month, hopefully.
+
+0:22:19.0 --> 0:22:22.2
+Some hacky version that is just for experimental purposes,
+
+0:22:22.2 --> 0:22:23.0
+hopefully.
+
+0:22:23.0 --> 0:22:27.3
+So basically what you're saying is you have a virtual
+
+0:22:27.3 --> 0:22:32.1
+machine in which you can run some programs, a program that
+
+0:22:32.1 --> 0:22:36.2
+increases and decreases the funds under management of a peg
+
+0:22:36.2 --> 0:22:38.0
+would, for example, be such a program.
+
+0:22:38.0 --> 0:22:43.7
+And if you can sufficiently simply express that in the VM,
+
+0:22:43.7 --> 0:22:45.0
+you could.
+
+0:22:45.0 --> 0:22:50.4
+I hope someone paying someone else in the sidechain wouldn
+
+0:22:50.4 --> 0:22:55.7
+'t necessarily require an on-chain transaction, but maybe
+
+0:22:55.7 --> 0:23:00.0
+someone depositing or withdrawing from the sidechain would
+
+0:23:00.0 --> 0:23:04.7
+then cause a state transition in conjunction with the
+
+0:23:04.7 --> 0:23:06.0
+payment on-chain.
+
+0:23:06.0 --> 0:23:10.8
+And that could be verified basically by exclusion principle
+
+0:23:10.8 --> 0:23:11.0
+.
+
+0:23:11.0 --> 0:23:13.0
+We couldn't find a fault with this.
+
+0:23:13.0 --> 0:23:14.0
+Yeah.
+
+0:23:15.0 --> 0:23:16.0
+Essentially that, yes.
+
+0:23:18.0 --> 0:23:21.1
+One thing that I don't think we've emphasized here is the
+
+0:23:21.1 --> 0:23:25.5
+fact that there are no consensus changes required to use
+
+0:23:25.5 --> 0:23:27.0
+this technology.
+
+0:23:27.0 --> 0:23:31.1
+And so you can actually start working on this right now,
+
+0:23:31.1 --> 0:23:33.0
+like Robin mentioned.
+
+0:23:33.0 --> 0:23:34.0
+So it's very interesting.
+
+0:23:34.0 --> 0:23:37.6
+In fact, later in the newsletter, there's a little proof of
+
+0:23:37.6 --> 0:23:41.4
+concept demonstration using BitVM for a certain type of
+
+0:23:41.4 --> 0:23:44.0
+circuit that someone put together.
+
+0:23:44.0 --> 0:23:46.0
+We can get into that a little bit later.
+
+0:23:46.0 --> 0:23:50.2
+We noted in the newsletter that, you know, there needs to
+
+0:23:50.2 --> 0:23:55.4
+be a potential large amount of data or processing that goes
+
+0:23:55.4 --> 0:24:00.0
+in before setting up this sort of these gates.
+
+0:24:00.0 --> 0:24:03.0
+And that's obviously, you know, quote unquote downside.
+
+0:24:03.0 --> 0:24:08.3
+But maybe, Robin, based on this idea, being out all of, you
+
+0:24:08.3 --> 0:24:11.7
+know, two weeks, have you gotten feedback on other
+
+0:24:11.7 --> 0:24:14.7
+potential downsides to this approach or improvements to the
+
+0:24:14.7 --> 0:24:18.0
+way the white paper was originally drafted?
+
+0:24:18.0 --> 0:24:25.7
+Yeah, like, I think like the main downsides are definitely
+
+0:24:25.7 --> 0:24:30.0
+that it's not permissionless.
+
+0:24:30.0 --> 0:24:34.5
+You have to have this setup of multiple verifiers and a
+
+0:24:34.5 --> 0:24:36.0
+single prover.
+
+0:24:36.0 --> 0:24:39.2
+And you have to trust that at least one of these verifiers
+
+0:24:39.2 --> 0:24:40.0
+is honest.
+
+0:24:40.0 --> 0:24:43.0
+It's by far the biggest downside.
+
+0:24:43.0 --> 0:24:47.6
+The second downside, of course, as you just mentioned, is
+
+0:24:47.6 --> 0:24:49.0
+the setup cost.
+
+0:24:49.0 --> 0:24:53.4
+And in general, I think, yeah, people would expect
+
+0:24:53.4 --> 0:24:58.1
+something like the EVM where everybody can easily interact
+
+0:24:58.1 --> 0:24:59.0
+with it.
+
+0:24:59.0 --> 0:25:04.0
+And I suspect that this won't be the case.
+
+0:25:04.0 --> 0:25:09.4
+It will be more like having the BitVM facilitating some
+
+0:25:09.4 --> 0:25:11.0
+kind of pack.
+
+0:25:11.0 --> 0:25:15.0
+And the good thing there is, even though if that pack is
+
+0:25:15.0 --> 0:25:19.1
+super slow and super cumbersome to use, it is sufficient to
+
+0:25:19.1 --> 0:25:21.0
+pack Bitcoin to some other chain.
+
+0:25:21.0 --> 0:25:25.4
+And once you have some kind of very trust minimized to way
+
+0:25:25.4 --> 0:25:31.2
+pack, then that asset on the sidechain does have value or
+
+0:25:31.2 --> 0:25:34.0
+like is packed to the Bitcoin's value.
+
+0:25:34.0 --> 0:25:37.7
+And as soon as you have that, then you can have atomic sw
+
+0:25:37.7 --> 0:25:41.0
+aps between the sidechain and the main chain.
+
+0:25:41.0 --> 0:25:44.8
+And normal users would just use those atomic swaps to like
+
+0:25:44.8 --> 0:25:48.0
+quickly swap between one chain and the other.
+
+0:25:48.0 --> 0:25:53.4
+And yeah, the other pack, like the real two way pack, only
+
+0:25:53.4 --> 0:25:58.9
+something like liquidity providers would use it as it is
+
+0:25:58.9 --> 0:26:03.0
+very slow and maybe also expensive to use and expensive to
+
+0:26:03.0 --> 0:26:04.0
+set up and stuff.
+
+0:26:04.0 --> 0:26:08.2
+But yeah, the main point is once it exists, then we can
+
+0:26:08.2 --> 0:26:10.0
+have BTC on sidechains.
+
+0:26:10.0 --> 0:26:12.6
+And then on that sidechain, we can do essentially
+
+0:26:12.6 --> 0:26:15.0
+everything that we are used to from other chains.
+
+0:26:15.0 --> 0:26:17.3
+And we can have essentially every feature that we would
+
+0:26:17.3 --> 0:26:18.0
+like to have.
+
+0:26:18.0 --> 0:26:21.0
+It sounds like a very interesting and promising idea.
+
+0:26:21.0 --> 0:26:24.0
+And I think the community is really excited about it.
+
+0:26:24.0 --> 0:26:27.0
+So thanks for putting your time towards it, Robin.
+
+0:26:27.0 --> 0:26:29.0
+And thanks for joining us and explaining it.
+
+0:26:29.0 --> 0:26:31.0
+Thanks a lot for having me.
+
+0:26:31.0 --> 0:26:35.4
+Like I mentioned, we do talk about tap leaf circuits a bit
+
+0:26:35.4 --> 0:26:36.0
+later.
+
+0:26:36.0 --> 0:26:38.0
+You're welcome to stay on for that.
+
+0:26:38.0 --> 0:26:41.0
+Otherwise, if you're busy, you're free to drop as well.
+
+0:26:41.0 --> 0:26:42.0
+I'll stay.
+
+0:26:42.0 --> 0:26:44.0
+I'll stay.
+
+0:26:44.0 --> 0:26:49.2
+Final news item for this week is proposed BIP from USIG2
+
+0:26:49.2 --> 0:26:51.0
+fields in PSBTs.
+
+0:26:51.0 --> 0:26:55.6
+As a recap, PSBTs are a structured data format for the
+
+0:26:55.6 --> 0:27:00.0
+exchange of information about a Bitcoin transaction.
+
+0:27:00.0 --> 0:27:02.2
+That includes a bunch of information, including the
+
+0:27:02.2 --> 0:27:03.0
+signature data.
+
+0:27:03.0 --> 0:27:07.0
+The initial version was PSBTV0 in BIP174.
+
+0:27:07.0 --> 0:27:13.7
+And then PSBTV2 came along and allowed additional inputs or
+
+0:27:13.7 --> 0:27:16.0
+outputs to be added to a PSBT.
+
+0:27:16.0 --> 0:27:23.7
+And now this proposed BIP adds mu-sig2 BIP327 multi-sign
+
+0:27:23.7 --> 0:27:26.0
+ature data to PSBTs.
+
+0:27:26.0 --> 0:27:32.0
+So these new fields apply to both PSBT v0 and v2.
+
+0:27:32.0 --> 0:27:37.0
+And thus, this doesn't appear to be a PSBT v3 proposal.
+
+0:27:37.0 --> 0:27:42.0
+It just adds fields to the previous PSBT versions.
+
+0:27:42.0 --> 0:27:46.0
+And the mu-sig2 related fields that are in the proposal
+
+0:27:46.0 --> 0:27:49.0
+apply to inputs and outputs.
+
+0:27:49.0 --> 0:27:53.4
+So for inputs, the proposed fields are participant public
+
+0:27:53.4 --> 0:27:58.7
+keys, the mu-sig2 public nots, participant partial
+
+0:27:58.7 --> 0:28:00.0
+signatures.
+
+0:28:00.0 --> 0:28:04.0
+And for outputs, it's just the participant public keys.
+
+0:28:04.0 --> 0:28:07.3
+So that's what's being proposed here by Andrew Chow and the
+
+0:28:07.3 --> 0:28:09.0
+Bitcoin dev mailing list with his draft BIP.
+
+0:28:10.0 --> 0:28:14.3
+Merch and guests, I don't know if anybody has a comment or
+
+0:28:14.3 --> 0:28:16.0
+addition to that summary.
+
+0:28:16.0 --> 0:28:20.0
+I think that's pretty much it.
+
+0:28:20.0 --> 0:28:25.0
+If you want to construct a mu-sig2 payment with multiple
+
+0:28:25.0 --> 0:28:29.1
+participants and you don't have a completely signed
+
+0:28:29.1 --> 0:28:30.0
+transaction yet,
+
+0:28:30.0 --> 0:28:35.0
+you need a way to transfer that partial state.
+
+0:28:35.0 --> 0:28:41.7
+Yeah, this seems to be an approach on how to transfer that
+
+0:28:41.7 --> 0:28:43.0
+intermediate state.
+
+0:28:44.0 --> 0:28:47.7
+We noted in the newsletter that AJ Towns was asking about
+
+0:28:47.7 --> 0:28:51.8
+adapter signature related fields, if they would also be
+
+0:28:51.8 --> 0:28:54.0
+added as part of this BIP.
+
+0:28:54.0 --> 0:28:57.2
+And it sounded like that would potentially be a future
+
+0:28:57.2 --> 0:29:00.7
+separate BIP as it wasn't part of the consideration for the
+
+0:29:00.7 --> 0:29:02.0
+original proposal.
+
+0:29:03.0 --> 0:29:07.2
+Next section from the newsletter is our client and services
+
+0:29:07.2 --> 0:29:10.0
+section that we do monthly.
+
+0:29:10.0 --> 0:29:14.0
+The first item of six is BIP 329 Python library being
+
+0:29:14.0 --> 0:29:15.0
+released.
+
+0:29:16.0 --> 0:29:20.0
+So back in newsletter 215, we covered the proposed BIP to
+
+0:29:20.0 --> 0:29:22.0
+standardize the wallet label format.
+
+0:29:23.0 --> 0:29:25.8
+We also discussed that with the BIP author Craig Ra in
+
+0:29:25.8 --> 0:29:27.0
+podcast 215.
+
+0:29:27.0 --> 0:29:31.0
+So if you're curious about what this wallet label stuff is,
+
+0:29:31.0 --> 0:29:32.0
+refer back to that.
+
+0:29:33.0 --> 0:29:38.0
+That proposal later became BIP 329, which includes the
+
+0:29:38.0 --> 0:29:43.0
+ability to label different pieces of Bitcoin related data,
+
+0:29:43.0 --> 0:29:46.6
+including addresses, transactions, pub keys, inputs,
+
+0:29:46.6 --> 0:29:47.0
+outputs, and Xpubs.
+
+0:29:47.0 --> 0:29:51.4
+And so you can attach some arbitrary label if you want to
+
+0:29:51.4 --> 0:29:56.0
+say where it's from or what it's for or some note about it.
+
+0:29:56.0 --> 0:29:58.0
+The label ability gives you to do that.
+
+0:29:58.0 --> 0:30:02.4
+And this library that we covered this week is a set of
+
+0:30:02.4 --> 0:30:09.5
+Python code to read, write, encrypt, and decrypt any BIP 32
+
+0:30:09.5 --> 0:30:12.0
+9 compliant wallet label files.
+
+0:30:13.0 --> 0:30:15.4
+So it's an ability to interact with that file format using
+
+0:30:15.4 --> 0:30:16.0
+Python.
+
+0:30:19.0 --> 0:30:21.5
+Next item we covered was LN testing tool Doppler being
+
+0:30:21.5 --> 0:30:23.0
+announced.
+
+0:30:23.0 --> 0:30:28.0
+So Doppler is a DSL, which is a domain specific language,
+
+0:30:28.0 --> 0:30:33.0
+which is a way to write something for a particular business
+
+0:30:33.0 --> 0:30:34.0
+use case.
+
+0:30:34.0 --> 0:30:38.2
+In this case, lightning and Bitcoin nodes and transactions
+
+0:30:38.2 --> 0:30:40.0
+in an abbreviated way.
+
+0:30:40.0 --> 0:30:44.0
+So it's a special language for constructing topologies of
+
+0:30:44.0 --> 0:30:47.8
+Bitcoin and lightning nodes and how they are interacting
+
+0:30:47.8 --> 0:30:49.0
+with one another.
+
+0:30:50.0 --> 0:30:54.0
+So the relations between those nodes and then also the
+
+0:30:54.0 --> 0:30:57.9
+ability then to have on-chain and off-chain payments
+
+0:30:57.9 --> 0:31:00.0
+designated in that DSL.
+
+0:31:01.0 --> 0:31:04.0
+And the purpose of this tool is for lightning testing.
+
+0:31:04.0 --> 0:31:08.0
+And there's been a few related projects recently.
+
+0:31:08.0 --> 0:31:11.0
+So this sort of idea may ring a bell.
+
+0:31:11.0 --> 0:31:18.2
+We spoke in newsletter 269 and podcast 269 about the SIM LN
+
+0:31:18.2 --> 0:31:22.0
+tool, which generates realistic lightning payment activity,
+
+0:31:22.0 --> 0:31:25.4
+which is not quite the same, but you can kind of feel the
+
+0:31:25.4 --> 0:31:28.8
+same energy towards wanting to create testing data, testing
+
+0:31:28.8 --> 0:31:31.0
+infrastructure around lightning.
+
+0:31:31.0 --> 0:31:35.2
+And then also in newsletter 269 and podcast 269, we talked
+
+0:31:35.2 --> 0:31:38.0
+about the scaling lightning testing toolkit.
+
+0:31:38.0 --> 0:31:42.2
+And we spoke about that with Henrik from Torque and what
+
+0:31:42.2 --> 0:31:43.0
+their goals are there as well.
+
+0:31:43.0 --> 0:31:46.9
+So if you're curious about those alternative or I guess
+
+0:31:46.9 --> 0:31:51.0
+they're not necessarily in competition, but different types
+
+0:31:51.0 --> 0:31:53.0
+of lightning testing tools out there.
+
+0:31:54.0 --> 0:32:01.1
+Next piece of software was cold card, the firmware 5.2.0
+
+0:32:01.1 --> 0:32:06.4
+being released, which added version 2 PSBT support for our
+
+0:32:06.4 --> 0:32:09.0
+discussion earlier about PSBTs.
+
+0:32:09.0 --> 0:32:12.7
+Also adds a feature to allow for multiple seeds on the same
+
+0:32:12.7 --> 0:32:14.0
+hardware device.
+
+0:32:14.0 --> 0:32:19.5
+And then also adds additional BIP39 features, particularly
+
+0:32:19.5 --> 0:32:24.4
+around BIP39 passphrases in various usages within that
+
+0:32:24.4 --> 0:32:26.0
+firmware as well.
+
+0:32:26.0 --> 0:32:30.4
+Next piece of software was one I alluded to earlier, which
+
+0:32:30.4 --> 0:32:35.0
+is Tapleaf Circuits, which is a demonstration of BITVM.
+
+0:32:35.0 --> 0:32:39.0
+And it's using these Bristol circuits within the BITVM
+
+0:32:39.0 --> 0:32:42.0
+approach that we spoke about earlier.
+
+0:32:42.0 --> 0:32:46.0
+I am not familiar with Bristol circuits.
+
+0:32:46.0 --> 0:32:51.3
+And I think this is an interesting demonstration, but I'm
+
+0:32:51.3 --> 0:32:54.7
+not sure if Robin, you have any insights on what was put
+
+0:32:54.7 --> 0:32:56.0
+together with this demonstration.
+
+0:32:56.0 --> 0:33:01.7
+Yeah, Bristol circuits are just a format to express binary
+
+0:33:01.7 --> 0:33:03.0
+circuits.
+
+0:33:03.0 --> 0:33:06.0
+You probably have seen it before.
+
+0:33:06.0 --> 0:33:07.0
+Like I didn't know the name either.
+
+0:33:07.0 --> 0:33:11.6
+But when I saw an example of a Bristol circuit, I remember
+
+0:33:11.6 --> 0:33:13.0
+that I had seen that before.
+
+0:33:13.0 --> 0:33:20.5
+Yeah, and what SuperTestNet did there was that he
+
+0:33:20.5 --> 0:33:25.4
+implemented a couple of simple circuits like addition, or I
+
+0:33:25.4 --> 0:33:30.0
+think also the tic-tac-toe circuit, and a couple of other
+
+0:33:30.0 --> 0:33:30.0
+circuits.
+
+0:33:30.0 --> 0:33:33.3
+And what's cool about it is that there are already some
+
+0:33:33.3 --> 0:33:36.4
+high-level tools that allow you to compile more or less
+
+0:33:36.4 --> 0:33:40.7
+high-level language like Python, something like that, down
+
+0:33:40.7 --> 0:33:43.0
+to Bristol circuits.
+
+0:33:43.0 --> 0:33:46.4
+And then Bristol circuits you can easily compile to Bitcoin
+
+0:33:46.4 --> 0:33:47.0
+script.
+
+0:33:47.0 --> 0:33:51.4
+Pretty cool that before we could even cover BITVM in the
+
+0:33:51.4 --> 0:33:56.0
+newsletter that there was already a proof of concept from
+
+0:33:56.0 --> 0:34:00.6
+somebody who's not even affiliated with the proposal, to my
+
+0:34:00.6 --> 0:34:03.0
+knowledge, and already applied some of that research.
+
+0:34:03.0 --> 0:34:06.0
+And so it's pretty cool to see how quickly things can move.
+
+0:34:06.0 --> 0:34:07.0
+He's somewhat affiliated.
+
+0:34:07.0 --> 0:34:08.0
+Okay.
+
+0:34:08.0 --> 0:34:10.2
+I mentioned him in the paper as well, like he's in the
+
+0:34:10.2 --> 0:34:11.0
+acknowledgments.
+
+0:34:11.0 --> 0:34:14.0
+And he was in that group.
+
+0:34:14.0 --> 0:34:17.3
+We had a Telegram group called Hackers EKP Verifier into
+
+0:34:17.3 --> 0:34:18.0
+Bitcoin.
+
+0:34:18.0 --> 0:34:22.2
+And he was part of that group, and he definitely inspired a
+
+0:34:22.2 --> 0:34:24.0
+lot of things about BITVM.
+
+0:34:24.0 --> 0:34:27.7
+Next piece of software that we highlighted was the Samurai
+
+0:34:27.7 --> 0:34:31.0
+Wallet 0.99.98i being released.
+
+0:34:31.0 --> 0:34:34.8
+It added additional support for PSBTs in the form of
+
+0:34:34.8 --> 0:34:37.0
+animated QR code scanning.
+
+0:34:37.0 --> 0:34:42.0
+Some additional labeling with regards to UTXOs.
+
+0:34:42.0 --> 0:34:46.6
+"You can mark any associated change UTXOs from your
+
+0:34:46.6 --> 0:34:50.9
+broadcasted transaction as do not spend to aid with UTXO
+
+0:34:50.9 --> 0:34:53.0
+management."
+
+0:34:53.0 --> 0:34:56.0
+And some additional batch sending features.
+
+0:34:56.0 --> 0:34:59.8
+Batch sending was already possible, but now you can do that
+
+0:34:59.8 --> 0:35:04.5
+in a more programmatic way via JSON instead of just in the
+
+0:35:04.5 --> 0:35:05.0
+GUI.
+
+0:35:05.0 --> 0:35:10.1
+And also there's some QR code format around the import
+
+0:35:10.1 --> 0:35:12.0
+feature as well.
+
+0:35:12.0 --> 0:35:15.6
+Final piece of software is some signing device firmware
+
+0:35:15.6 --> 0:35:17.0
+titled named Crux.
+
+0:35:17.0 --> 0:35:20.7
+It's "open source firmware that enables anyone to build
+
+0:35:20.7 --> 0:35:24.0
+their own Bitcoin signing device via off-the-shelf parts."
+
+0:35:24.0 --> 0:35:28.0
+And so the firmware then converts those devices into air-g
+
+0:35:28.0 --> 0:35:33.0
+apped devices that can sign transactions for multi-signature
+
+0:35:33.0 --> 0:35:36.0
+or single-signature wallets.
+
+0:35:36.0 --> 0:35:41.0
+And there was a note in the README for this project, quote,
+
+0:35:41.0 --> 0:35:43.3
+"This software has not been audited by a third party. Use
+
+0:35:43.3 --> 0:35:45.0
+at your own risk."
+
+0:35:45.0 --> 0:35:50.0
+And in this latest version of the firmware, version 23.09.0
+
+0:35:50.0 --> 0:35:53.9
+, the release notes did state that new features are finally
+
+0:35:53.9 --> 0:35:57.3
+coming out of beta and making their way into this stable
+
+0:35:57.3 --> 0:35:58.0
+release.
+
+0:35:58.0 --> 0:36:01.3
+So pretty cool there. I haven't played with it, but it
+
+0:36:01.3 --> 0:36:03.0
+sounds interesting.
+
+0:36:03.0 --> 0:36:05.0
+Moving on to the releases and release candidates section.
+
+0:36:05.0 --> 0:36:10.0
+We've grouped two Bitcoin Core related release candidates
+
+0:36:10.0 --> 0:36:12.0
+into a single item here.
+
+0:36:12.0 --> 0:36:17.0
+Bitcoin Core 24.2 RC2 and Bitcoin Core 25.1 RC1.
+
+0:36:17.0 --> 0:36:21.0
+Merch, I think you have some commentary on these release
+
+0:36:21.0 --> 0:36:22.0
+candidates.
+
+0:36:22.0 --> 0:36:27.0
+Yeah, so 25.1 is actually released now.
+
+0:36:27.0 --> 0:36:32.0
+I think 24.2 is on the second release candidate.
+
+0:36:32.0 --> 0:36:37.2
+Generally, the point releases are only for backporting bug
+
+0:36:37.2 --> 0:36:38.0
+fixes.
+
+0:36:38.0 --> 0:36:41.0
+We do not release new features in point releases usually.
+
+0:36:41.0 --> 0:36:47.7
+So here, one of the things that stood out to me on both of
+
+0:36:47.7 --> 0:36:50.0
+these is that fee estimation,
+
+0:36:50.0 --> 0:36:54.2
+there was a fixed backported to avoid serving still fee
+
+0:36:54.2 --> 0:36:55.0
+estimates.
+
+0:36:55.0 --> 0:36:59.3
+I believe that was related to the node being offline for a
+
+0:36:59.3 --> 0:37:00.0
+few hours,
+
+0:37:00.0 --> 0:37:04.0
+but coming online before the history of the transactions
+
+0:37:04.0 --> 0:37:07.0
+and their mempool had completely timed out.
+
+0:37:07.0 --> 0:37:11.2
+And then it would happily serve up fee estimates from a few
+
+0:37:11.2 --> 0:37:12.0
+hours ago.
+
+0:37:12.0 --> 0:37:15.0
+And there was a fix for that.
+
+0:37:15.0 --> 0:37:16.0
+Yeah.
+
+0:37:16.0 --> 0:37:19.6
+And then there just seemed to be a bunch of other smaller
+
+0:37:19.6 --> 0:37:20.0
+fixes.
+
+0:37:20.0 --> 0:37:23.0
+Something about bash 32 address handling.
+
+0:37:23.0 --> 0:37:25.0
+And yeah.
+
+0:37:25.0 --> 0:37:30.6
+So if you are someone that depends on Bitcoin Core software
+
+0:37:30.6 --> 0:37:36.7
+in production use and is interested in not upgrading to the
+
+0:37:36.7 --> 0:37:38.0
+new version directly,
+
+0:37:38.0 --> 0:37:41.0
+but maybe upgrading to a point release of a prior version,
+
+0:37:41.0 --> 0:37:44.7
+you might want to start playing around with this in your
+
+0:37:44.7 --> 0:37:46.0
+testing environment.
+
+0:37:46.0 --> 0:37:49.0
+And let us know if you find any issues.
+
+0:37:49.0 --> 0:37:52.6
+As we move to the notable code and documentation changes
+
+0:37:52.6 --> 0:37:56.0
+section, I'll take the opportunity to solicit any questions
+
+0:37:56.0 --> 0:37:56.0
+,
+
+0:37:56.0 --> 0:37:59.6
+either at request speaker access or comment on the thread
+
+0:37:59.6 --> 0:38:02.0
+associated with this Twitter space.
+
+0:38:02.0 --> 0:38:05.0
+And we'll try to get to your question by the end of the
+
+0:38:05.0 --> 0:38:06.0
+podcast here.
+
+0:38:06.0 --> 0:38:10.2
+Normally we don't bring on special guests just for a poll
+
+0:38:10.2 --> 0:38:15.3
+request, but I think this one was interesting enough to
+
+0:38:15.3 --> 0:38:19.0
+bring in Antoine to talk about Bitcoin Core 27255,
+
+0:38:19.0 --> 0:38:23.0
+which quote ports Miniscript to Tapscript.
+
+0:38:23.0 --> 0:38:25.0
+Antoine, what does that mean?
+
+0:38:25.0 --> 0:38:26.0
+Antoine, what does that mean?
+
+0:38:26.0 --> 0:38:27.0
+Antoine, what does that mean?
+
+0:38:27.0 --> 0:38:28.0
+Yeah.
+
+0:38:28.0 --> 0:38:31.6
+So Miniscript, as probably most of the listeners already
+
+0:38:31.6 --> 0:38:35.0
+know, is a framework for safely using Bitcoin Script,
+
+0:38:35.0 --> 0:38:39.8
+as in you'll be able to use more features available already
+
+0:38:39.8 --> 0:38:42.0
+today in Bitcoin Script.
+
+0:38:42.0 --> 0:38:48.0
+However, it was designed for P2WSH for SegWit version 0.
+
+0:38:48.0 --> 0:38:56.0
+And with Staproot and Tapscript, which specifies the
+
+0:38:56.0 --> 0:39:02.0
+scripts in the first leaf versions for Staproot,
+
+0:39:02.0 --> 0:39:06.0
+some of the properties changed for the script.
+
+0:39:06.0 --> 0:39:11.2
+So Miniscript, the framework had to be adapted with small
+
+0:39:11.2 --> 0:39:15.7
+tweaks in order to be able to use Miniscript with Staps
+
+0:39:15.7 --> 0:39:17.0
+cript as well.
+
+0:39:17.0 --> 0:39:19.1
+So that's a lot of the way that we're going to use Minis
+
+0:39:19.1 --> 0:39:20.0
+cript for the app.
+
+0:39:20.0 --> 0:39:23.0
+And we noted -- oh, go ahead, Murch.
+
+0:39:23.0 --> 0:39:25.6
+Yeah, I just wanted to jump in to give a little more
+
+0:39:25.6 --> 0:39:28.0
+background on Miniscript in the first place.
+
+0:39:28.0 --> 0:39:32.5
+So what comes together here is output script descriptors
+
+0:39:32.5 --> 0:39:34.0
+and Miniscript.
+
+0:39:34.0 --> 0:39:38.9
+So probably a lot of you have heard about output descript
+
+0:39:38.9 --> 0:39:43.0
+ors in the past few years.
+
+0:39:43.0 --> 0:39:48.9
+They are sort of a better or newer take on a concept called
+
+0:39:48.9 --> 0:39:51.0
+Extended Pub Key.
+
+0:39:51.0 --> 0:39:54.3
+So an output script descriptor allows you to describe a
+
+0:39:54.3 --> 0:40:01.0
+whole set of output scripts that all follow as the same
+
+0:40:01.0 --> 0:40:02.0
+recipe.
+
+0:40:02.0 --> 0:40:06.1
+And other than an Extended Pub where you only encode a
+
+0:40:06.1 --> 0:40:11.0
+private -- sorry, a public key and a chain of public keys
+
+0:40:11.0 --> 0:40:12.0
+that derive from it,
+
+0:40:12.0 --> 0:40:17.2
+with an output script descriptor you can have more complex
+
+0:40:17.2 --> 0:40:18.0
+scripts.
+
+0:40:18.0 --> 0:40:23.4
+And one way with which you can describe these output
+
+0:40:23.4 --> 0:40:28.0
+scripts in your range descriptor is with Miniscript,
+
+0:40:28.0 --> 0:40:32.0
+which is a higher level description language that is human
+
+0:40:32.0 --> 0:40:36.4
+readable and describes what outcome you're trying to
+
+0:40:36.4 --> 0:40:37.0
+achieve.
+
+0:40:37.0 --> 0:40:43.0
+And then can be used to compile down to a script primitive
+
+0:40:43.0 --> 0:40:46.0
+in the actual Bitcoin transactions.
+
+0:40:46.0 --> 0:40:48.7
+Antoine, if I'm butchering that, please jump in and correct
+
+0:40:48.7 --> 0:40:49.0
+me.
+
+0:40:49.0 --> 0:40:55.2
+But what this generally allows is that we can have way more
+
+0:40:55.2 --> 0:40:57.0
+complex output scripts,
+
+0:40:57.0 --> 0:41:01.5
+but back them up in a similar fashion to how we used to
+
+0:41:01.5 --> 0:41:03.0
+back up XPUBs.
+
+0:41:03.0 --> 0:41:09.9
+So you can, for example, have a set of outputs that after a
+
+0:41:09.9 --> 0:41:13.7
+certain time out become spendable by a smaller quorum of
+
+0:41:13.7 --> 0:41:14.0
+keys.
+
+0:41:14.0 --> 0:41:19.8
+And you can define that in a single output script descript
+
+0:41:19.8 --> 0:41:20.0
+or.
+
+0:41:20.0 --> 0:41:23.3
+And another wallet that also implements support for output
+
+0:41:23.3 --> 0:41:28.0
+descriptors and Miniscript can import that and also recover
+
+0:41:28.0 --> 0:41:30.0
+and spend those funds.
+
+0:41:30.0 --> 0:41:34.0
+So there are a handful of wallets that are already working
+
+0:41:34.0 --> 0:41:35.0
+on support.
+
+0:41:35.0 --> 0:41:36.0
+Of course, Bitcoin Core.
+
+0:41:36.0 --> 0:41:42.3
+I also know that there's Rob Hamilton has a wallet that
+
+0:41:42.3 --> 0:41:44.0
+works a lot with Miniscript.
+
+0:41:44.0 --> 0:41:47.8
+And Antoine himself works on Liana wallet, which also is
+
+0:41:47.8 --> 0:41:50.0
+heavily integrated with Miniscript.
+
+0:41:50.0 --> 0:41:56.7
+So basically we are in the bigger picture establishing a
+
+0:41:56.7 --> 0:42:01.0
+standard on how we can have more complex output scripts
+
+0:42:01.0 --> 0:42:02.0
+easily backupable.
+
+0:42:03.0 --> 0:42:05.0
+Anything that you would add there, Antoine?
+
+0:42:05.0 --> 0:42:07.0
+Yeah, no, it was a pretty good description.
+
+0:42:07.0 --> 0:42:12.2
+Also, maybe trying to raise your awareness that even if you
+
+0:42:12.2 --> 0:42:16.1
+'re only using a single key, you could always rely on
+
+0:42:16.1 --> 0:42:18.0
+implicit information,
+
+0:42:18.0 --> 0:42:23.2
+such as the absence of a corresponding output descriptors,
+
+0:42:23.2 --> 0:42:27.2
+just to assume that you always ever use this key in single
+
+0:42:27.2 --> 0:42:29.0
+key scripts.
+
+0:42:29.0 --> 0:42:36.2
+But as the number of single key scripts augments, the
+
+0:42:36.2 --> 0:42:39.5
+number of types of scripts that you have to break for to
+
+0:42:39.5 --> 0:42:41.0
+recover backup increases,
+
+0:42:41.0 --> 0:42:45.0
+and it's also still always relying on implicit information.
+
+0:42:45.0 --> 0:42:49.5
+So I would advise always having an IoT-PD script or even
+
+0:42:49.5 --> 0:42:52.0
+for non-complex scripting.
+
+0:42:52.0 --> 0:42:55.0
+Yeah, I guess that wasn't completely clear.
+
+0:42:55.0 --> 0:42:58.6
+The XPub doesn't tell you what type of output script it
+
+0:42:58.6 --> 0:43:00.0
+associates with.
+
+0:43:00.0 --> 0:43:04.8
+So even if you find an XPub, you might need to try all
+
+0:43:04.8 --> 0:43:08.0
+types of outputs in order to find your funds,
+
+0:43:08.0 --> 0:43:12.6
+and maybe a bunch of different derivation paths, because
+
+0:43:12.6 --> 0:43:16.4
+different wallets over years have used different derivation
+
+0:43:16.4 --> 0:43:19.0
+paths to even for single SIG.
+
+0:43:19.0 --> 0:43:22.3
+And with an output script descriptor, it would be very
+
+0:43:22.3 --> 0:43:25.7
+explicit on what keys are exactly being derived and what
+
+0:43:25.7 --> 0:43:28.0
+output scripts they're being used for.
+
+0:43:28.0 --> 0:43:29.0
+Thank you, Antoine.
+
+0:43:29.0 --> 0:43:34.6
+Question for you in relation to Liana Wallet and some of
+
+0:43:34.6 --> 0:43:38.0
+the other work you guys are working on at Wizard Sardine.
+
+0:43:38.0 --> 0:43:42.0
+Do you plan to use Minitap scripts in Liana?
+
+0:43:42.0 --> 0:43:43.0
+Yeah, absolutely.
+
+0:43:43.0 --> 0:43:48.0
+For now, we are still waiting on signing devices support
+
+0:43:48.0 --> 0:43:49.0
+for Taproot.
+
+0:43:49.0 --> 0:43:51.8
+So pretty much like we waited for Minitap scripts, we need
+
+0:43:51.8 --> 0:43:57.7
+to now design us to also support Minitap scripts, but it's
+
+0:43:57.7 --> 0:43:59.0
+much smaller of an upgrade.
+
+0:43:59.0 --> 0:44:04.0
+But yes, we do definitely plan on using Taproot.
+
+0:44:04.0 --> 0:44:07.8
+Basically, if we could, we would have gone Taproot only
+
+0:44:07.8 --> 0:44:12.3
+since the beginning, because right now, in using Liana, you
+
+0:44:12.3 --> 0:44:15.0
+are having multiple spanning paths.
+
+0:44:15.0 --> 0:44:21.7
+So you have one path that is immediately available, and you
+
+0:44:21.7 --> 0:44:25.9
+have one to an additional path that are time locks for
+
+0:44:25.9 --> 0:44:27.0
+recovery.
+
+0:44:27.0 --> 0:44:31.1
+You probably don't want to have the recovery path hit the
+
+0:44:31.1 --> 0:44:34.0
+chain before you actually need them.
+
+0:44:34.0 --> 0:44:36.0
+And that's what Taproot enables.
+
+0:44:36.0 --> 0:44:42.2
+For privacy reasons, for cost reasons, you probably don't
+
+0:44:42.2 --> 0:44:45.0
+want people to know what are your time locks.
+
+0:44:45.0 --> 0:44:47.5
+You don't want to be sticking out because you are using
+
+0:44:47.5 --> 0:44:50.0
+your special time locks that nobody else is using.
+
+0:44:50.0 --> 0:44:54.4
+So yeah, it would definitely be a great improvement to L
+
+0:44:54.4 --> 0:44:58.0
+iana, and we are definitely going to make use of it.
+
+0:44:58.0 --> 0:45:04.7
+It's great to see Bitcoin businesses involved with innov
+
+0:45:04.7 --> 0:45:10.0
+ating the technology and contributing to the technology.
+
+0:45:10.0 --> 0:45:13.7
+In this instance, Wizard Sardine, Liana, and the work that
+
+0:45:13.7 --> 0:45:15.0
+you've done here.
+
+0:45:15.0 --> 0:45:19.0
+We've highlighted in the past as well, the work that
+
+0:45:19.0 --> 0:45:24.3
+Brendan Black, Reardon Code, did at BitGo with regards to
+
+0:45:24.3 --> 0:45:27.0
+their work on Musig.
+
+0:45:27.0 --> 0:45:32.0
+Obviously, this is all a voluntary space, and you have the
+
+0:45:32.0 --> 0:45:36.0
+right to sit back and wait for things to come.
+
+0:45:36.0 --> 0:45:40.4
+But there's also folks in there getting in there and making
+
+0:45:40.4 --> 0:45:44.2
+the changes that would help Bitcoin, help their piece of
+
+0:45:44.2 --> 0:45:46.0
+software and their business.
+
+0:45:46.0 --> 0:45:50.7
+So applaud Wizard Sardine and company for stepping in and
+
+0:45:50.7 --> 0:45:54.0
+putting effort towards this.
+
+0:45:54.0 --> 0:45:59.0
+Next PR we have is to the Eclair Repository, 2703.
+
+0:45:59.0 --> 0:46:03.7
+And this is a change that I have a couple of quotes I'll
+
+0:46:03.7 --> 0:46:08.0
+pull from the release notes in the PR itself.
+
+0:46:08.0 --> 0:46:13.4
+"Some channels only have a few SATs available to send, but
+
+0:46:13.4 --> 0:46:17.5
+are not currently disabled, leading other peers to try to
+
+0:46:17.5 --> 0:46:19.0
+use them and fail.
+
+0:46:19.0 --> 0:46:22.7
+We now lower the maximum HTLC amount when the balance goes
+
+0:46:22.7 --> 0:46:25.0
+below a configurable threshold.
+
+0:46:25.0 --> 0:46:28.3
+This should reduce the number of failed payment attempts
+
+0:46:28.3 --> 0:46:30.0
+and benefit the network."
+
+0:46:30.0 --> 0:46:34.2
+And another interesting point from the release notes was Ec
+
+0:46:34.2 --> 0:46:38.0
+lair used to disable a channel when there was no liquidity
+
+0:46:38.0 --> 0:46:40.0
+on the Eclair side,
+
+0:46:40.0 --> 0:46:43.0
+so that other nodes would stop trying to use it.
+
+0:46:43.0 --> 0:46:47.4
+But other Lightning implementations use disabled channels
+
+0:46:47.4 --> 0:46:50.0
+as a sign that the peer is offline.
+
+0:46:50.0 --> 0:46:53.3
+So in order to be consistent with other implementations, Ec
+
+0:46:53.3 --> 0:46:57.0
+lair now disables channels when the peer is offline
+
+0:46:57.0 --> 0:47:00.2
+and signal that a channel has very low balance by setting
+
+0:47:00.2 --> 0:47:05.0
+the HTLC maximum MSAT value to a low value.
+
+0:47:05.0 --> 0:47:11.8
+LND 7267 makes it possible to create routes to blinded
+
+0:47:11.8 --> 0:47:13.0
+paths within LND.
+
+0:47:13.0 --> 0:47:18.4
+In Newsletter 269 we covered LND's ability to support
+
+0:47:18.4 --> 0:47:22.6
+sending payments to blinded paths and allowing receiving
+
+0:47:22.6 --> 0:47:28.0
+payments to paths where a single hop was hidden or blinded.
+
+0:47:28.0 --> 0:47:31.6
+And so now you can actually create those routes to blinded
+
+0:47:31.6 --> 0:47:32.0
+paths.
+
+0:47:32.0 --> 0:47:35.3
+And this brings LND closer to full support for being able
+
+0:47:35.3 --> 0:47:37.0
+to make blinded payments.
+
+0:47:37.0 --> 0:47:39.0
+So that's good to see.
+
+0:47:39.0 --> 0:47:44.0
+And the last PR for this week is to the BDK repository 1041
+
+0:47:44.0 --> 0:47:44.0
+.
+
+0:47:44.0 --> 0:47:49.0
+"Add Bitcoin DRPC Chain Source Module."
+
+0:47:49.0 --> 0:47:52.3
+So essentially in BDK there's the ability to have different
+
+0:47:52.3 --> 0:47:54.0
+sources of blockchain data.
+
+0:47:54.0 --> 0:47:59.0
+I believe they support Electrum and Explora as already
+
+0:47:59.0 --> 0:48:01.0
+baked in chain sources.
+
+0:48:01.0 --> 0:48:06.0
+And now the Bitcoin Core blockchain data is an option to
+
+0:48:06.0 --> 0:48:10.0
+the Bitcoin DRPC as of the merge of this PR.
+
+0:48:10.0 --> 0:48:13.6
+Merch, Robin, Instagives, Antoine, anything before we wrap
+
+0:48:13.6 --> 0:48:14.0
+up?
+
+0:48:14.0 --> 0:48:17.0
+I maybe have a question for Instagives.
+
+0:48:17.0 --> 0:48:21.3
+Sorry, I was looking at something else for a moment when
+
+0:48:21.3 --> 0:48:23.0
+you brought up the clear thing.
+
+0:48:23.0 --> 0:48:28.7
+I thought that when you update the maximum HTLC amount that
+
+0:48:28.7 --> 0:48:35.4
+triggers a channel rebroadcast and you can only do one of
+
+0:48:35.4 --> 0:48:37.0
+those every hour or so.
+
+0:48:37.0 --> 0:48:41.2
+So how effective is that as a mechanism to signal that a
+
+0:48:41.2 --> 0:48:47.0
+smaller payment can be routed through a channel if you use
+
+0:48:47.0 --> 0:48:53.1
+the HTLC max amount as the cap to signal that your channel
+
+0:48:53.1 --> 0:48:54.0
+is lopsided?
+
+0:48:54.0 --> 0:48:57.0
+And isn't that also a privacy leak?
+
+0:48:58.0 --> 0:49:01.0
+Yeah, I mean, I think you know as much as I do.
+
+0:49:01.0 --> 0:49:03.0
+I haven't touched the gossip really.
+
+0:49:03.0 --> 0:49:06.0
+So, I mean, it sounds reasonable what you're saying.
+
+0:49:06.0 --> 0:49:10.0
+Okay, sorry for the like reply, Mike.
+
+0:49:10.0 --> 0:49:15.5
+Yeah, there was a couple things noted in that PR of ways to
+
+0:49:15.5 --> 0:49:21.5
+signal the low liquidity, either a very large HTLC minimum
+
+0:49:21.5 --> 0:49:27.4
+MSAT or a very low HTLC maximum MSAT or just really high
+
+0:49:27.4 --> 0:49:29.0
+relay fees.
+
+0:49:29.0 --> 0:49:30.0
+I can't answer that.
+
+0:49:30.0 --> 0:49:33.1
+I can't answer that your question directly, but there was
+
+0:49:33.1 --> 0:49:36.0
+some discussion about the different ways to signal this.
+
+0:49:36.0 --> 0:49:40.0
+I don't see any other questions so we can wrap up.
+
+0:49:40.0 --> 0:49:42.0
+Oh, Antoine, did you have something to say?
+
+0:49:42.0 --> 0:49:43.0
+Yeah, no, I'm good.
+
+0:49:43.0 --> 0:49:44.0
+Thanks for having me.
+
+0:49:44.0 --> 0:49:48.8
+And if anybody has any questions, I'm also happy to answer
+
+0:49:48.8 --> 0:49:55.0
+them now or after and comments to the podcast, whatever.
+
+0:49:55.0 --> 0:49:58.8
+More into the weeds of the implementation of Minitab Script
+
+0:49:58.8 --> 0:50:01.0
+if anybody is curious, I guess.
+
+0:50:01.0 --> 0:50:02.0
+Oh, we do have a question.
+
+0:50:02.0 --> 0:50:02.0
+Let's see.
+
+0:50:02.0 --> 0:50:02.0
+Perhaps unrelated question.
+
+0:50:02.0 --> 0:50:02.0
+What is the UX importing a descriptor wallet?
+
+0:50:02.0 --> 0:50:02.0
+BSMS file?
+
+0:50:02.0 --> 0:50:02.0
+So, right now in Liana what we use is just a text input.
+
+0:50:02.0 --> 0:50:02.0
+So you would copy paste a string of text to import the
+
+0:50:02.0 --> 0:50:02.0
+descriptor to import the wallet.
+
+0:50:02.0 --> 0:50:06.3
+Oh, we do have a question.
+
+0:50:06.5 --> 0:50:07.0
+Let's see.
+
+0:50:08.9 --> 0:50:10.5
+Perhaps unrelated question.
+
+0:50:10.7 --> 0:50:13.5
+What is the UX importing a descriptor wallet?
+
+0:50:13.8 --> 0:50:15.5
+B S M S file.
+
+0:50:19.8 --> 0:50:22.7
+So right now in Liana,
+
+0:50:22.7 --> 0:50:25.5
+what we use is just a text input.
+
+0:50:25.7 --> 0:50:28.5
+So you would copy paste a string of text to import the
+
+0:50:28.5 --> 0:50:29.4
+descriptor,
+
+0:50:29.7 --> 0:50:30.8
+to import the wallet.
+
+0:50:31.6 --> 0:50:33.2
+Looks like that's it for questions.
+
+0:50:33.6 --> 0:50:36.8
+Thanks to Antoine for joining us and Robin as our special
+
+0:50:36.8 --> 0:50:37.8
+guests and
+
+0:50:37.8 --> 0:50:43.6
+Insta Gibbs as our omnipresent expert who can chime in.
+
+0:50:44.1 --> 0:50:45.8
+And as always to merch,
+
+0:50:45.9 --> 0:50:48.0
+my co-host and thank you all for joining.
+
+0:50:48.3 --> 0:50:49.1
+We'll see you next week.
+
+0:50:49.5 --> 0:50:49.7
+Cheers.
+
+0:50:50.8 --> 0:50:51.1
+Bye.
+
+0:50:52.4 --> 0:50:52.9
+Cheers.
+
+0:50:53.4 --> 0:50:54.2
+Enjoy your lunch.

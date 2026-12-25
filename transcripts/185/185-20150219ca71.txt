@@ -1,0 +1,3728 @@
+0:00:00.0 --> 0:00:04.1
+Welcome to Bitcoin Optech newsletter number 353 recap.
+
+0:00:04.9 --> 0:00:07.9
+Today we're going to be talking about BIP30 and a potential
+
+0:00:07.9 --> 0:00:10.3
+consensus failure vulnerability.
+
+0:00:10.7 --> 0:00:13.2
+We're going to talk about avoiding BIP32 path reuse.
+
+0:00:13.8 --> 0:00:16.8
+We have a Bitcoin Core PR review club around Bitcoin Core's
+
+0:00:16.8 --> 0:00:18.3
+multi-process project.
+
+0:00:18.9 --> 0:00:22.1
+And we have our regular releases and notable code segments
+
+0:00:22.1 --> 0:00:22.9
+as well.
+
+0:00:23.6 --> 0:00:25.8
+I'm Mike Schmidt, contributor at Optech and executive
+
+0:00:25.8 --> 0:00:26.9
+director at Rink.
+
+0:00:27.5 --> 0:00:27.7
+Merch?
+
+0:00:28.3 --> 0:00:29.8
+Hi, I'm Merch.
+
+0:00:30.0 --> 0:00:31.2
+I work at localhost.
+
+0:00:32.1 --> 0:00:32.6
+Ruben?
+
+0:00:33.2 --> 0:00:34.2
+Hi, I'm Ruben.
+
+0:00:34.6 --> 0:00:37.0
+I'm co-directing 2140.
+
+0:00:37.7 --> 0:00:38.3
+Salvatore.
+
+0:00:39.2 --> 0:00:41.4
+Hi, I work at Ledger on Bitcoin stuff.
+
+0:00:42.5 --> 0:00:42.9
+Stefan?
+
+0:00:43.4 --> 0:00:44.2
+Hey, I'm Stikis.
+
+0:00:44.3 --> 0:00:45.9
+I work on Bitcoin Core at Rink.
+
+0:00:46.6 --> 0:00:49.0
+Well, thank you all for joining us for the newsletter this
+
+0:00:49.0 --> 0:00:49.5
+week.
+
+0:00:49.6 --> 0:00:52.1
+We have a few interesting topics that we'll kick off here
+
+0:00:52.1 --> 0:00:55.0
+with BIP30 consensus failure vulnerability
+
+0:00:55.0 --> 0:00:56.4
+from the news section.
+
+0:00:57.2 --> 0:01:01.6
+In newsletter 346, we covered the PR to Bitcoin Core that
+
+0:01:01.6 --> 0:01:03.9
+merged the removal of checkpoints
+
+0:01:03.9 --> 0:01:04.7
+in the code.
+
+0:01:05.0 --> 0:01:09.6
+We also had on Marco in podcast 346 where he discussed the
+
+0:01:09.6 --> 0:01:12.2
+pull request and the background
+
+0:01:12.2 --> 0:01:13.6
+around checkpoints.
+
+0:01:13.8 --> 0:01:18.0
+This week, we're covering Ruben, your Bitcoin dev mailing
+
+0:01:18.0 --> 0:01:20.3
+list post where you noticed that
+
+0:01:20.3 --> 0:01:24.5
+while splunking through old blocks as part of your Swift
+
+0:01:24.5 --> 0:01:28.3
+sync work, that BIP30 had an unresolved
+
+0:01:28.3 --> 0:01:29.6
+consensus bug.
+
+0:01:29.9 --> 0:01:32.6
+Can you walk us through a little bit about what's going on
+
+0:01:32.6 --> 0:01:33.0
+here?
+
+0:01:33.9 --> 0:01:34.4
+Yeah, sure.
+
+0:01:35.0 --> 0:01:38.9
+So this is related to the checkpoints because the check
+
+0:01:38.9 --> 0:01:41.4
+points sort of allow us to go back
+
+0:01:41.4 --> 0:01:44.5
+and reorg back to a point where the bug becomes possible.
+
+0:01:45.9 --> 0:01:48.7
+But I think to explain the bug, I would need to sort of
+
+0:01:48.7 --> 0:01:50.9
+explain what BIP30 is in the first
+
+0:01:50.9 --> 0:01:51.2
+place.
+
+0:01:51.6 --> 0:01:57.1
+And with BIP30, essentially, before we had BIP30, there was
+
+0:01:57.1 --> 0:01:59.7
+a duplicates Coinbase output
+
+0:01:59.7 --> 0:02:03.1
+bug where someone could create a Coinbase transaction, a
+
+0:02:03.1 --> 0:02:05.1
+miner, if they create a block.
+
+0:02:05.6 --> 0:02:09.0
+And then in another block, they could create the exact same
+
+0:02:09.0 --> 0:02:10.5
+Coinbase transaction.
+
+0:02:10.7 --> 0:02:13.6
+And that would create a duplicate transaction ID because
+
+0:02:13.6 --> 0:02:15.3
+the transaction would be exactly
+
+0:02:15.3 --> 0:02:15.8
+the same.
+
+0:02:16.8 --> 0:02:19.8
+And because of this, actually, there have been two
+
+0:02:19.8 --> 0:02:22.7
+instances of duplicate outputs on the
+
+0:02:22.7 --> 0:02:23.5
+Bitcoin blockchain today.
+
+0:02:24.5 --> 0:02:28.5
+And BIP30 sought to somewhat resolve that in a way that
+
+0:02:28.5 --> 0:02:31.5
+wasn't complete nor very neat.
+
+0:02:32.0 --> 0:02:35.6
+But it did so by basically, whenever you create an output,
+
+0:02:35.6 --> 0:02:37.5
+it would say like, okay, well, let's
+
+0:02:37.5 --> 0:02:38.3
+check the UTXL set.
+
+0:02:38.4 --> 0:02:40.0
+Let's see if that output already exists.
+
+0:02:40.5 --> 0:02:43.3
+And if it already exists, then it's not valid.
+
+0:02:44.0 --> 0:02:47.1
+And so that was how BIP30 tackled this problem.
+
+0:02:47.9 --> 0:02:50.8
+And BIP30 was activated retroactively.
+
+0:02:51.1 --> 0:02:55.0
+So it validates all the way from Genesis, even though it
+
+0:02:55.0 --> 0:02:58.6
+didn't get implemented until 2012.
+
+0:02:59.0 --> 0:03:02.9
+And the two duplicate outputs that we have today, they are
+
+0:03:02.9 --> 0:03:05.4
+basically marked as exceptions.
+
+0:03:06.2 --> 0:03:09.0
+So that's the only case where BIP30 says like, okay, fine,
+
+0:03:09.0 --> 0:03:10.7
+we know that these exist.
+
+0:03:10.9 --> 0:03:11.9
+So we'll let them through.
+
+0:03:12.4 --> 0:03:13.7
+But everything else is not allowed.
+
+0:03:14.6 --> 0:03:20.4
+And BIP30 only is active until 2013.
+
+0:03:21.6 --> 0:03:22.8
+BIP34 activates.
+
+0:03:23.8 --> 0:03:26.8
+And there is a little caveat that BIP34 actually has to
+
+0:03:26.8 --> 0:03:29.7
+activate for BIP30 to deactivate.
+
+0:03:29.8 --> 0:03:33.1
+And BIP34 basically says, hey, instead of checking whether
+
+0:03:33.1 --> 0:03:35.6
+every output is unique, let's make sure
+
+0:03:35.6 --> 0:03:38.2
+every output is unique by enforcing that every Coinbase
+
+0:03:38.2 --> 0:03:41.2
+transaction needs to have the block
+
+0:03:41.2 --> 0:03:44.1
+height in it, which ensures that every block height only
+
+0:03:44.1 --> 0:03:46.6
+occurs once, which theoretically ensures
+
+0:03:46.6 --> 0:03:49.3
+that now every Coinbase output is unique.
+
+0:03:50.3 --> 0:03:53.0
+And subsequently, every other output that might spend from
+
+0:03:53.0 --> 0:03:53.3
+it.
+
+0:03:54.2 --> 0:03:57.9
+So this actually isn't a complete fix.
+
+0:03:58.0 --> 0:03:59.5
+And that's why we have the consensus cleanup.
+
+0:03:59.7 --> 0:04:00.8
+But that's a different story.
+
+0:04:00.9 --> 0:04:02.5
+And that is not really relevant for this.
+
+0:04:02.6 --> 0:04:05.3
+But I'm just pointing out BIP34 is not perfect either.
+
+0:04:05.4 --> 0:04:07.2
+But for what we're talking about here, it doesn't really
+
+0:04:07.2 --> 0:04:07.7
+matter.
+
+0:04:08.3 --> 0:04:11.5
+So the specific bug is related to the duplicate outputs
+
+0:04:11.5 --> 0:04:13.8
+that are in the Bitcoin blockchain.
+
+0:04:15.1 --> 0:04:17.5
+And essentially what happens is let's just give a
+
+0:04:17.5 --> 0:04:20.5
+theoretical example with easier block
+
+0:04:20.5 --> 0:04:20.7
+heights.
+
+0:04:20.7 --> 0:04:24.6
+Let's say a block height 100, a Coinbase output is being
+
+0:04:24.6 --> 0:04:25.2
+mined.
+
+0:04:25.6 --> 0:04:28.7
+Then a block 200, the exact same Coinbase transaction with
+
+0:04:28.7 --> 0:04:30.9
+the exact same output is being mined again.
+
+0:04:31.6 --> 0:04:34.8
+The way Bitcoin Core handled this in the past and handles
+
+0:04:34.8 --> 0:04:37.0
+it today is that the first output
+
+0:04:37.0 --> 0:04:38.9
+gets overwritten with the second output.
+
+0:04:39.7 --> 0:04:42.6
+And so there should have been, in theory, two outputs.
+
+0:04:43.1 --> 0:04:46.0
+But in practice, there is only one output in the DUTXO set.
+
+0:04:46.4 --> 0:04:48.3
+And this can only get spent once.
+
+0:04:49.3 --> 0:04:52.0
+So, so far, this is actually kind of okay in the sense that
+
+0:04:52.0 --> 0:04:53.3
+it's not ideal.
+
+0:04:53.4 --> 0:04:55.9
+The miner lost some money, but arguably it was their own
+
+0:04:55.9 --> 0:04:57.9
+fault for creating the same Coinbase outputs.
+
+0:04:59.3 --> 0:05:03.2
+We're not for the fact that in the case of a reorg, so let
+
+0:05:03.2 --> 0:05:05.1
+'s say at block 200, this duplicate
+
+0:05:05.1 --> 0:05:06.0
+output was mined.
+
+0:05:06.0 --> 0:05:10.1
+Now let's say there's a reorg back to, let's say block 100.
+
+0:05:11.2 --> 0:05:14.0
+Well, in a reorg, every output that got created gets unc
+
+0:05:14.0 --> 0:05:14.8
+reated.
+
+0:05:15.5 --> 0:05:17.5
+And so first the output got overwritten.
+
+0:05:17.8 --> 0:05:21.8
+And now the output that got overwritten gets removed.
+
+0:05:22.1 --> 0:05:25.4
+And so we end up with zero outputs in the DUTXO set.
+
+0:05:25.8 --> 0:05:29.7
+Whereas someone who just validated from Genesis until block
+
+0:05:29.7 --> 0:05:32.9
+100 will have one output in the DUTXO set.
+
+0:05:33.6 --> 0:05:36.4
+So there's a consensus discrepancy.
+
+0:05:36.4 --> 0:05:39.9
+And if that output then gets spent, which is also kind of
+
+0:05:39.9 --> 0:05:43.1
+like, well, it's possible, but it's an old output.
+
+0:05:43.1 --> 0:05:45.5
+So it may or may not happen.
+
+0:05:45.5 --> 0:05:50.0
+But if it's also gets spent, then some part of the network
+
+0:05:50.0 --> 0:05:53.9
+that didn't witness the reorg, they will say like, well,
+
+0:05:53.9 --> 0:05:54.4
+what's this?
+
+0:05:54.4 --> 0:05:55.5
+I don't know this output.
+
+0:05:55.5 --> 0:05:57.4
+So that's an invalid block.
+
+0:05:57.8 --> 0:06:01.7
+Whereas those who did not witness the reorg, they will see
+
+0:06:01.7 --> 0:06:04.1
+it and they'll be like, sure.
+
+0:06:04.2 --> 0:06:04.8
+Yeah, that's fine.
+
+0:06:04.8 --> 0:06:05.7
+The output is getting spent.
+
+0:06:05.9 --> 0:06:07.8
+And so that's the consensus bug.
+
+0:06:08.2 --> 0:06:11.4
+So as luck may have it, or depending on how you look at it,
+
+0:06:11.4 --> 0:06:13.3
+like this is 2010.
+
+0:06:13.6 --> 0:06:15.9
+So in 2010, these duplicates happened.
+
+0:06:15.9 --> 0:06:20.3
+So we need a reorg back to 2010 for this to actually occur.
+
+0:06:20.5 --> 0:06:22.9
+And for this reason, it's sort of theoretical, right?
+
+0:06:23.0 --> 0:06:24.4
+Because in practice, this is not going to happen.
+
+0:06:25.3 --> 0:06:26.6
+But it is kind of ugly.
+
+0:06:27.5 --> 0:06:30.0
+And it's not nice.
+
+0:06:30.6 --> 0:06:33.7
+And the other thing is that we've had checkpoints thus far.
+
+0:06:33.8 --> 0:06:37.0
+But with the removal of the checkpoints, this is actually
+
+0:06:37.0 --> 0:06:39.1
+when the bug sort of comes into play.
+
+0:06:39.7 --> 0:06:42.0
+So one of the things we can do to fix it is we can say like
+
+0:06:42.0 --> 0:06:44.8
+, well, considering we're removing the checkpoints,
+
+0:06:45.5 --> 0:06:48.0
+we could also take that as an opportunity to fix it right
+
+0:06:48.0 --> 0:06:48.5
+now.
+
+0:06:49.0 --> 0:06:51.2
+Because removing the checkpoints is theoretically a hard
+
+0:06:51.2 --> 0:06:51.6
+fork.
+
+0:06:52.6 --> 0:06:54.0
+In practice, it's not going to matter.
+
+0:06:54.1 --> 0:06:57.9
+But in theory, adding a checkpoint is a soft fork.
+
+0:06:58.0 --> 0:06:59.5
+Removing a soft fork is a hard fork.
+
+0:07:00.8 --> 0:07:02.5
+So that would be one way to fix it.
+
+0:07:02.8 --> 0:07:06.2
+And the other way to fix it, which we could opt to do later
+
+0:07:06.2 --> 0:07:09.3
+, let's say we go ahead and the checkpoints get removed.
+
+0:07:09.9 --> 0:07:13.8
+What we could do is we could say, well, let's not allow a
+
+0:07:13.8 --> 0:07:18.3
+reorg unless the reorg reorgs out both the transactions.
+
+0:07:18.6 --> 0:07:21.2
+So the first at the theoretical block 100 and the second
+
+0:07:21.2 --> 0:07:22.5
+one at block 200.
+
+0:07:22.8 --> 0:07:25.9
+So you say, okay, well, if you're going to reorg back past
+
+0:07:25.9 --> 0:07:29.2
+the point of block 200, you have to reorg back all the way
+
+0:07:29.2 --> 0:07:30.2
+to block 99.
+
+0:07:30.7 --> 0:07:34.2
+And only if you do that, then every node will be in
+
+0:07:34.2 --> 0:07:35.4
+agreement.
+
+0:07:35.6 --> 0:07:39.5
+Because now both a new node that has spun up freshly on the
+
+0:07:39.5 --> 0:07:43.5
+network plus someone who witnessed the reorg, both of them,
+
+0:07:43.5 --> 0:07:45.2
+they will say like, okay, well, there's zero of these
+
+0:07:45.2 --> 0:07:45.7
+outputs.
+
+0:07:46.4 --> 0:07:49.0
+So that's sort of the alternative way of fixing it.
+
+0:07:49.4 --> 0:07:50.5
+I caught a mistake.
+
+0:07:51.3 --> 0:07:54.5
+If they both reorg back to 99 and then apply block 100,
+
+0:07:54.5 --> 0:07:56.2
+they both have one utix.
+
+0:07:56.7 --> 0:07:57.1
+Yes.
+
+0:07:59.4 --> 0:08:04.3
+So the consensus rule would be that either you have block
+
+0:08:04.3 --> 0:08:13.3
+100 to 200 in your consensus or 100 to 200 is not part of
+
+0:08:13.3 --> 0:08:14.1
+the chain.
+
+0:08:14.3 --> 0:08:16.1
+So that should solve it.
+
+0:08:16.6 --> 0:08:18.5
+So then you cannot mine block 100.
+
+0:08:19.3 --> 0:08:23.5
+You can only, you know, 201 is fine, but the same block 100
+
+0:08:23.5 --> 0:08:25.2
+cannot be mined again.
+
+0:08:26.3 --> 0:08:27.3
+Well, it could be.
+
+0:08:27.9 --> 0:08:31.4
+You just have to reorg back past 99 and then you could
+
+0:08:31.4 --> 0:08:34.4
+apply 100 to 150 again.
+
+0:08:34.4 --> 0:08:38.5
+And then you'd still have a synchronous network again.
+
+0:08:38.8 --> 0:08:42.8
+You just have to go back far enough to reprocess block 100.
+
+0:08:43.4 --> 0:08:44.7
+Isn't that what you're saying?
+
+0:08:45.5 --> 0:08:47.7
+Yeah, but it has to be a different block 100.
+
+0:08:47.9 --> 0:08:49.8
+So we have the canonical chain today.
+
+0:08:50.5 --> 0:08:51.6
+Do you disagree, Marge?
+
+0:08:52.2 --> 0:08:52.6
+Yes.
+
+0:08:53.5 --> 0:08:56.1
+Okay, well, would you want to work it out?
+
+0:08:56.1 --> 0:08:56.3
+Sure.
+
+0:08:56.7 --> 0:08:58.0
+So if, yeah, sure.
+
+0:08:58.4 --> 0:09:01.5
+So we said in block 100 and block 200, the same transaction
+
+0:09:01.5 --> 0:09:03.5
+gets created twice with the same outputs.
+
+0:09:03.9 --> 0:09:06.3
+The problem here is, of course, that creating the same
+
+0:09:06.3 --> 0:09:09.3
+output twice before, a second time before the first one is
+
+0:09:09.3 --> 0:09:09.8
+spent,
+
+0:09:09.9 --> 0:09:13.7
+leads to only one utix in the utix set.
+
+0:09:14.1 --> 0:09:16.6
+So if we reorg out the utix set.
+
+0:09:16.6 --> 0:09:18.4
+So we are in trouble.
+
+0:09:19.1 --> 0:09:23.5
+And the problem is now actually twofold, I think.
+
+0:09:24.2 --> 0:09:28.8
+First, when you go past block 200 on the way down, you re
+
+0:09:28.8 --> 0:09:33.5
+org out the existing utix 0 and there's zero utix 0 left.
+
+0:09:33.5 --> 0:09:34.0
+Yeah.
+
+0:09:34.0 --> 0:09:37.9
+But that only applies to blocks, to nodes that were past
+
+0:09:37.9 --> 0:09:41.9
+block 200 already, and not to nodes that re-sync from
+
+0:09:41.9 --> 0:09:45.4
+scratch, that come from the genesis block, because they
+
+0:09:45.4 --> 0:09:47.5
+would create the utix 0 at 100 already.
+
+0:09:48.1 --> 0:09:50.9
+So you could fix it two ways.
+
+0:09:50.9 --> 0:09:56.4
+One way is if you reorg below 200, you have to reorg below
+
+0:09:56.4 --> 0:10:01.9
+100 and reapply back up to the point that you reorg to.
+
+0:10:02.0 --> 0:10:05.9
+So if you reorg to 199, you would have to reprocess from
+
+0:10:05.9 --> 0:10:10.3
+100 to 199, and then you'd still, everybody would be in the
+
+0:10:10.3 --> 0:10:14.2
+same boat, the people that come from the genesis block, as
+
+0:10:14.2 --> 0:10:18.1
+well as the reorging parties have recreated the block at
+
+0:10:18.1 --> 0:10:19.2
+100.
+
+0:10:19.3 --> 0:10:21.3
+I think there's a different problem here, though.
+
+0:10:21.3 --> 0:10:26.8
+So when you reorg past the first creation of the utix 0,
+
+0:10:26.8 --> 0:10:31.4
+your node will probably crash, because it's trying to
+
+0:10:31.4 --> 0:10:33.3
+remove a utix 0 that doesn't exist.
+
+0:10:33.6 --> 0:10:36.4
+Yeah, that's not the case.
+
+0:10:36.4 --> 0:10:37.3
+That's handled as an exception.
+
+0:10:37.7 --> 0:10:41.1
+But yes, that's a good observation.
+
+0:10:41.1 --> 0:10:45.7
+So I think this doesn't work.
+
+0:10:46.8 --> 0:10:50.7
+You're right that you're fixing the problem, but you're
+
+0:10:50.7 --> 0:10:55.7
+fixing the problem in a hard fork way, because there will
+
+0:10:55.7 --> 0:11:00.1
+still be nodes out there that will not reapply.
+
+0:11:01.2 --> 0:11:03.6
+You're basically adding the utix 0 back in in a roundabout
+
+0:11:03.6 --> 0:11:07.0
+way, and there will be old nodes out there that will not do
+
+0:11:07.0 --> 0:11:07.6
+that.
+
+0:11:07.7 --> 0:11:09.4
+So you're hard forking them off the network.
+
+0:11:10.1 --> 0:11:10.4
+Correct.
+
+0:11:10.4 --> 0:11:10.7
+Okay.
+
+0:11:11.1 --> 0:11:11.3
+Yes.
+
+0:11:11.4 --> 0:11:11.7
+Yeah.
+
+0:11:12.1 --> 0:11:12.5
+Yeah, right.
+
+0:11:13.2 --> 0:11:13.4
+Yeah.
+
+0:11:13.8 --> 0:11:16.9
+And so that's why I arrived at the conclusion that you want
+
+0:11:16.9 --> 0:11:20.3
+to reorg back to block 99 and then have a completely
+
+0:11:20.3 --> 0:11:22.2
+different chain from there.
+
+0:11:22.8 --> 0:11:25.6
+And so that allows everybody to stay together.
+
+0:11:25.6 --> 0:11:29.1
+But I think it's also just completely reasonable to fix
+
+0:11:29.1 --> 0:11:32.8
+this in a hard fork type of way and just say, look, this is
+
+0:11:32.8 --> 0:11:36.5
+far in the past, similar to removing the checkpoints.
+
+0:11:37.1 --> 0:11:41.5
+Let's just add that utix 0 back in when the reorg occurs.
+
+0:11:41.5 --> 0:11:45.4
+And then make sure everybody has that utix 0 in the utix 0
+
+0:11:45.4 --> 0:11:45.8
+sets.
+
+0:11:46.2 --> 0:11:49.8
+That would also be a way of resolving this.
+
+0:11:49.8 --> 0:11:53.0
+I mean, if we're looking at this practically, if we have a
+
+0:11:53.0 --> 0:11:56.7
+reorg of more than 15 years of blockchain data, people can
+
+0:11:56.7 --> 0:11:58.8
+also just re-sync from scratch.
+
+0:11:59.3 --> 0:11:59.6
+Yes.
+
+0:11:59.8 --> 0:11:59.9
+Yeah.
+
+0:12:00.0 --> 0:12:03.8
+I mean, that would also be a, yeah.
+
+0:12:03.8 --> 0:12:06.9
+I think it's still like, it's still not a soft fork.
+
+0:12:07.4 --> 0:12:09.7
+Like you still have that hard fork problem that I just
+
+0:12:09.7 --> 0:12:10.6
+described.
+
+0:12:10.6 --> 0:12:10.8
+Right.
+
+0:12:10.8 --> 0:12:11.8
+So, so that's, but yeah.
+
+0:12:11.8 --> 0:12:12.1
+Yeah.
+
+0:12:12.1 --> 0:12:12.2
+Yeah.
+
+0:12:12.2 --> 0:12:12.6
+Of course.
+
+0:12:13.1 --> 0:12:17.2
+But yeah, I think this sort of like, you know, this goes
+
+0:12:17.2 --> 0:12:21.5
+sort of into more of a philosophical territory of like,
+
+0:12:21.5 --> 0:12:25.9
+well, what do we, why are we even validating this old stuff
+
+0:12:25.9 --> 0:12:27.2
+in the first place?
+
+0:12:27.2 --> 0:12:31.5
+And I think generally speaking, the way I look at that is
+
+0:12:31.5 --> 0:12:36.0
+that I think with Bitcoin, we strive for decentralization
+
+0:12:36.0 --> 0:12:41.1
+and that includes verifying everything, allowing for these
+
+0:12:41.1 --> 0:12:45.5
+theoretical, even though never going to happen reorgs.
+
+0:12:46.1 --> 0:12:48.6
+And so I think sort of part of the philosophy and part of
+
+0:12:48.6 --> 0:12:51.4
+the sort of like structure, just for that reason of sort of
+
+0:12:51.4 --> 0:12:54.1
+like trying to, trying to aim for an ideal, even though we
+
+0:12:54.1 --> 0:12:56.9
+'re never going to achieve it, like it's not never going to
+
+0:12:56.9 --> 0:12:59.9
+be perfectly decentralized, unattackable, whatever.
+
+0:13:00.6 --> 0:13:03.5
+I think striving for it is, is a good goal.
+
+0:13:04.0 --> 0:13:07.0
+And I think with that in mind, I think it is, it is perhaps
+
+0:13:07.0 --> 0:13:09.2
+good to fix something like this.
+
+0:13:09.7 --> 0:13:13.5
+But practically speaking, it's, it's inconsequential.
+
+0:13:13.9 --> 0:13:18.6
+So if we reorg back 15 or so years, it's, it's catastrophic
+
+0:13:18.6 --> 0:13:22.2
+already, but I guess Ruben, you're pointing out it can be
+
+0:13:22.2 --> 0:13:24.1
+even more catastrophic.
+
+0:13:24.3 --> 0:13:24.6
+That's right.
+
+0:13:24.7 --> 0:13:28.6
+And it sounds like you're advocating for a fix for more,
+
+0:13:28.6 --> 0:13:32.8
+more, maybe on principle or philosophy than like practical
+
+0:13:32.8 --> 0:13:33.5
+ity.
+
+0:13:33.7 --> 0:13:36.2
+I'm not even strongly advocating for anything.
+
+0:13:36.6 --> 0:13:38.9
+Like, like there are two reasons why I wrote this up.
+
+0:13:40.1 --> 0:13:43.5
+Now it's because, because we're removing the checkpoints.
+
+0:13:43.5 --> 0:13:46.6
+So considering removing the checkpoints is a hard fork.
+
+0:13:47.3 --> 0:13:51.4
+This is the moment we could fix it in, in, in, in a hard
+
+0:13:51.4 --> 0:13:55.3
+fork kind of way, because we're sort of doing a hard fork
+
+0:13:55.3 --> 0:13:56.0
+already anyway.
+
+0:13:56.4 --> 0:13:58.0
+So that's, that's one reason.
+
+0:13:58.0 --> 0:14:01.0
+The second is to just write this up, make sure people are
+
+0:14:01.0 --> 0:14:04.3
+aware that this is a thing and, and just put it out there.
+
+0:14:04.4 --> 0:14:07.4
+I don't have a very strong opinion on whether or not we
+
+0:14:07.4 --> 0:14:08.9
+should fix this or not.
+
+0:14:09.6 --> 0:14:11.3
+But I just wanted to put it out there and make sure
+
+0:14:11.3 --> 0:14:12.3
+everybody is aware of it.
+
+0:14:12.3 --> 0:14:15.6
+And I guess the second thing that is sort of, because like
+
+0:14:15.6 --> 0:14:18.9
+the second part of my post also just goes into, well, can't
+
+0:14:18.9 --> 0:14:21.4
+we get rid of BIP30 altogether?
+
+0:14:21.8 --> 0:14:25.7
+And the reason for that is that with BIP30, we are checking
+
+0:14:25.7 --> 0:14:30.2
+the UTXO sets up until 2013, up until BIP34 activates.
+
+0:14:30.6 --> 0:14:33.4
+We're checking with the UTXO set whether an output already
+
+0:14:33.4 --> 0:14:34.1
+exists.
+
+0:14:34.1 --> 0:14:38.3
+And this is, this is basically double the number of lookups
+
+0:14:38.3 --> 0:14:40.0
+onto the UTXO sets.
+
+0:14:40.6 --> 0:14:43.9
+Considering this is so far in the past, it doesn't really
+
+0:14:43.9 --> 0:14:47.4
+affect performance all that much, but it's not a very
+
+0:14:47.4 --> 0:14:48.6
+pretty way of doing things.
+
+0:14:49.0 --> 0:14:52.8
+And it gets in the way of alternative implementations such
+
+0:14:52.8 --> 0:14:56.4
+as UTXO, such as SwissSync that do not have direct access
+
+0:14:56.4 --> 0:14:57.9
+to the UTXO sets.
+
+0:14:58.6 --> 0:15:01.8
+And I think, uh, uh, Bitcoin, I'm not sure how they handle
+
+0:15:01.8 --> 0:15:02.2
+it.
+
+0:15:02.3 --> 0:15:05.3
+Well, I think what they do, which is also sort of like, uh,
+
+0:15:05.3 --> 0:15:08.2
+it's a different way of looking at it, but they, they just
+
+0:15:08.2 --> 0:15:11.6
+basically currently, they have the checkpoints, I believe.
+
+0:15:12.3 --> 0:15:14.6
+As, uh, just saying like, okay, well, everything up until
+
+0:15:14.6 --> 0:15:16.4
+the checkpoint is just valid.
+
+0:15:16.6 --> 0:15:19.1
+And so they, so they don't even check, uh, they don't do
+
+0:15:19.1 --> 0:15:22.0
+the BIP30 check because we have the checkpoint anyway.
+
+0:15:22.6 --> 0:15:24.8
+And again, I think, I don't think it's unreasonable, but
+
+0:15:24.8 --> 0:15:27.3
+from the philosophical perspective of it's nice for
+
+0:15:27.3 --> 0:15:28.9
+everybody to check everything.
+
+0:15:29.3 --> 0:15:31.7
+Uh, I think it would be nice to check that.
+
+0:15:31.8 --> 0:15:35.2
+And so I have a workaround, which basically is, Hey, let's
+
+0:15:35.2 --> 0:15:38.8
+just check, uh, every Coinbase outputs, check the TX ID,
+
+0:15:38.8 --> 0:15:42.2
+make sure it's unique up until the 2013 point.
+
+0:15:42.6 --> 0:15:46.0
+Uh, and if we do that, uh, it's roughly seven megabytes
+
+0:15:46.0 --> 0:15:48.1
+worth of, uh, of, uh, TX IDs.
+
+0:15:48.5 --> 0:15:49.4
+So it's not a lot.
+
+0:15:49.4 --> 0:15:52.4
+Uh, and then you can, uh, you can get rid of the, uh, you
+
+0:15:52.4 --> 0:15:54.4
+take so set checks altogether.
+
+0:15:54.4 --> 0:15:57.8
+You could get rid of the BIP30 code even, uh, and, uh, you
+
+0:15:57.8 --> 0:15:59.4
+'d have to add other code.
+
+0:15:59.4 --> 0:16:02.4
+So, you know, it's, it's not a net win in terms of the code
+
+0:16:02.4 --> 0:16:05.8
+, but again, this is one of those things where, uh, I think
+
+0:16:05.8 --> 0:16:07.4
+philosophically is nice.
+
+0:16:08.0 --> 0:16:08.9
+Uh, it's possible.
+
+0:16:09.1 --> 0:16:11.6
+Maybe we want to do it someday, uh, for Swift sync.
+
+0:16:11.7 --> 0:16:13.6
+We got to do it anyway already.
+
+0:16:13.6 --> 0:16:16.0
+If we, if we do want to do these checks, um, or something
+
+0:16:16.0 --> 0:16:17.0
+along these lines.
+
+0:16:17.2 --> 0:16:19.2
+So, so that's sort of the second part of the, of the post.
+
+0:16:20.4 --> 0:16:22.0
+Rich, anything else on this item?
+
+0:16:22.3 --> 0:16:22.6
+You're good.
+
+0:16:23.4 --> 0:16:25.4
+Ruben, thanks for jumping on and talking, talking us
+
+0:16:25.4 --> 0:16:28.5
+through this, this edge case is, uh, interesting.
+
+0:16:29.1 --> 0:16:29.8
+Yeah, no problem.
+
+0:16:29.8 --> 0:16:31.1
+We appreciate your time.
+
+0:16:31.2 --> 0:16:33.0
+You're free to drop a few of other things to do.
+
+0:16:33.1 --> 0:16:33.2
+Yep.
+
+0:16:33.3 --> 0:16:34.5
+I'm pretty busy.
+
+0:16:34.6 --> 0:16:35.2
+So I'm dropping out.
+
+0:16:35.3 --> 0:16:35.7
+See you guys.
+
+0:16:36.2 --> 0:16:36.6
+See ya.
+
+0:16:37.3 --> 0:16:39.9
+We're going to jump to the PR review club segment.
+
+0:16:40.3 --> 0:16:42.9
+And so we're going to skip the second news item briefly
+
+0:16:42.9 --> 0:16:46.8
+here and jump to the PR review club on add Bitcoin wrapper
+
+0:16:46.8 --> 0:16:48.1
+executable.
+
+0:16:48.6 --> 0:16:53.3
+This PR introduces a new Bitcoin binary.
+
+0:16:53.3 --> 0:16:57.1
+So not Bitcoin D, not Bitcoin CLI, but Bitcoin binary,
+
+0:16:57.1 --> 0:17:00.4
+which can be used to discover and launch various Bitcoin
+
+0:17:00.4 --> 0:17:01.6
+core binaries.
+
+0:17:02.3 --> 0:17:06.5
+The PR is part of the process separation or multi-process
+
+0:17:06.5 --> 0:17:07.5
+project.
+
+0:17:08.3 --> 0:17:12.6
+Stefan, um, you are involved with the PR review club.
+
+0:17:12.7 --> 0:17:15.1
+I know you didn't, didn't host this one, um, but I know you
+
+0:17:15.1 --> 0:17:15.9
+were involved.
+
+0:17:16.2 --> 0:17:19.5
+How would you summarize multi-process and this PR for our
+
+0:17:19.5 --> 0:17:20.5
+listeners?
+
+0:17:21.6 --> 0:17:22.6
+Um, yeah.
+
+0:17:22.7 --> 0:17:25.6
+So I guess to start with the purpose of this PR and then I
+
+0:17:25.6 --> 0:17:28.9
+'ll dive deeper into all the process and IPC as we go along.
+
+0:17:29.1 --> 0:17:30.7
+Um, I'm going to keep it fairly high level.
+
+0:17:31.2 --> 0:17:33.6
+Um, but basically, so the issue is that with the multi-
+
+0:17:33.6 --> 0:17:36.6
+process projects, we're going to be adding a few more bin
+
+0:17:36.6 --> 0:17:39.5
+aries to the already sizable list of binaries that we ship.
+
+0:17:39.9 --> 0:17:42.4
+So how do you fix having too many executables?
+
+0:17:42.6 --> 0:17:44.9
+You add, of course, one more executable to fix the problem.
+
+0:17:45.6 --> 0:17:48.7
+Um, so, or as in one executable to rule them all.
+
+0:17:49.3 --> 0:17:52.6
+Um, so dive a bit more into what that all means.
+
+0:17:52.7 --> 0:17:56.1
+So multi-process is probably the longest running project
+
+0:17:56.1 --> 0:17:59.1
+that we have in Bitcoin core started at even 2015.
+
+0:18:00.0 --> 0:18:03.3
+Um, and the initial goal there, and it's kind of changed a
+
+0:18:03.3 --> 0:18:07.2
+bit over the years, but the initial goal there was to
+
+0:18:07.2 --> 0:18:11.7
+enable breaking up the monolithic Bitcoin core process into
+
+0:18:11.7 --> 0:18:15.3
+multiple processes that could talk to each other with, uh,
+
+0:18:15.3 --> 0:18:18.1
+some stated goals being increased security by I say the
+
+0:18:18.1 --> 0:18:21.4
+different processes, but also for example, allowing
+
+0:18:21.4 --> 0:18:22.5
+different kinds of scalability.
+
+0:18:22.7 --> 0:18:24.3
+allowing you to run different processes on different
+
+0:18:24.3 --> 0:18:24.8
+machines.
+
+0:18:24.8 --> 0:18:27.5
+Maybe you want to run your Bitcoin D on a server and then
+
+0:18:27.5 --> 0:18:30.8
+it can agree on your local machine or any kind of, um,
+
+0:18:30.8 --> 0:18:32.0
+other configuration.
+
+0:18:32.3 --> 0:18:35.6
+Um, and you can even like swap different, uh, processes for
+
+0:18:35.6 --> 0:18:36.5
+each other.
+
+0:18:36.5 --> 0:18:38.3
+So it can even customize things a bit more.
+
+0:18:39.0 --> 0:18:43.4
+Um, but more recently, multi-process has really gotten kind
+
+0:18:43.4 --> 0:18:47.5
+of a new, uh, breath of air with the mining interface.
+
+0:18:47.6 --> 0:18:50.7
+Um, so strategy two has become quite a prominent project
+
+0:18:50.7 --> 0:18:54.1
+also in recent years and strategy two required some updates
+
+0:18:54.1 --> 0:18:55.9
+to the get block template RPC.
+
+0:18:56.5 --> 0:18:59.6
+That seemed to be quite difficult to accommodate well
+
+0:18:59.6 --> 0:19:03.9
+within the Bitcoin core RPC interface without loading lots
+
+0:19:03.9 --> 0:19:06.6
+of code into Bitcoin core code base, which is not ideal.
+
+0:19:07.0 --> 0:19:12.0
+So then the proposal was made to, um, build this interface
+
+0:19:12.0 --> 0:19:13.1
+over IPC.
+
+0:19:14.4 --> 0:19:15.9
+Uh, so basically using multiple process.
+
+0:19:16.7 --> 0:19:17.7
+What is IPC?
+
+0:19:17.7 --> 0:19:20.7
+IPC is inter-process communication, which is basically the
+
+0:19:20.7 --> 0:19:23.6
+concept that multiple bosses use to allow these different
+
+0:19:23.6 --> 0:19:25.2
+processes to talk to each other.
+
+0:19:25.2 --> 0:19:27.8
+So if you have the Bitcoin node process and the Bitcoin
+
+0:19:27.8 --> 0:19:30.7
+wall process and the Bitcoin group process, they all talk
+
+0:19:30.7 --> 0:19:32.3
+to each other to IPC.
+
+0:19:33.1 --> 0:19:36.1
+Um, and specifically for multi-process, we use the captain
+
+0:19:36.1 --> 0:19:39.8
+proto protocol, which is an existing protocol, um, that
+
+0:19:39.8 --> 0:19:41.7
+focuses specifically on this kind of communication.
+
+0:19:42.4 --> 0:19:45.9
+And then multi-process is basically a wrapper around Kevin
+
+0:19:45.9 --> 0:19:46.6
+Proto.
+
+0:19:47.1 --> 0:19:50.2
+So maybe to reduce confusion, but the process means both
+
+0:19:50.2 --> 0:19:53.5
+the project of separating Bitcoin core into multiple
+
+0:19:53.5 --> 0:19:56.8
+processes at runtime, as well as the name of the library
+
+0:19:56.8 --> 0:20:00.6
+that wraps a captain proto to do this kind of communication
+
+0:20:00.6 --> 0:20:00.6
+.
+
+0:20:00.9 --> 0:20:01.8
+Um, technically.
+
+0:20:03.5 --> 0:20:06.0
+Um, so yeah, mining has kind of taken the forefront or the
+
+0:20:06.0 --> 0:20:10.0
+mining interface rather has taken the forefront in recent,
+
+0:20:10.0 --> 0:20:11.7
+uh, multiprocess efforts.
+
+0:20:11.7 --> 0:20:17.2
+Um, which is also why, um, for, um, in upcoming release, um
+
+0:20:17.2 --> 0:20:22.6
+, we're going to start adding, um, multiprocess binaries as
+
+0:20:22.6 --> 0:20:24.1
+part release process.
+
+0:20:24.9 --> 0:20:25.6
+What does that mean?
+
+0:20:25.6 --> 0:20:26.7
+Let me start with what it doesn't mean.
+
+0:20:26.7 --> 0:20:30.2
+It doesn't mean that we're going to have binaries that, um,
+
+0:20:30.2 --> 0:20:33.5
+effectively do split up Bitcoin core into, for example, the
+
+0:20:33.5 --> 0:20:35.0
+GUI, the wallet, and the node process.
+
+0:20:35.0 --> 0:20:38.9
+At the moment, the multiprocess and the monolithic binaries
+
+0:20:38.9 --> 0:20:41.5
+are the exact same thing with the only difference that the
+
+0:20:41.5 --> 0:20:45.2
+multiprocess binaries allow communication over a unique
+
+0:20:45.2 --> 0:20:48.6
+socket so that other processes, such as for example, a str
+
+0:20:48.6 --> 0:20:52.4
+ident V2, um, sidecar can talk to the Bitcoin core, uh,
+
+0:20:52.4 --> 0:20:53.0
+process.
+
+0:20:54.8 --> 0:20:57.2
+Um, and let me have a quick break here before I go into the
+
+0:20:57.2 --> 0:21:01.3
+purpose of the PR that we covered in the review club.
+
+0:21:01.3 --> 0:21:01.9
+Does that make sense?
+
+0:21:02.1 --> 0:21:04.6
+Should I dive deeper into any of these components?
+
+0:21:04.8 --> 0:21:05.6
+I'm getting a thumbs up.
+
+0:21:05.6 --> 0:21:07.1
+So I'll carry on.
+
+0:21:07.6 --> 0:21:08.8
+Um, right.
+
+0:21:08.8 --> 0:21:11.6
+So if we're going to be adding two more binaries, namely
+
+0:21:11.6 --> 0:21:14.3
+Bitcoin national note and Bitcoin dash GUI, which are
+
+0:21:14.3 --> 0:21:15.4
+multiprocess binaries.
+
+0:21:15.8 --> 0:21:18.7
+There was some reviewers have raised some fears that this
+
+0:21:18.7 --> 0:21:23.6
+might get very confusing for users as to, um, them figuring
+
+0:21:23.6 --> 0:21:26.0
+out which binary you should be using for their purpose.
+
+0:21:26.8 --> 0:21:28.8
+Um, especially as we will be adding more of these binaries
+
+0:21:28.8 --> 0:21:29.5
+in the future.
+
+0:21:30.1 --> 0:21:33.5
+So then this PR tries to fix that by basically adding this
+
+0:21:33.5 --> 0:21:37.8
+new top level upper binary called Bitcoin, which accepts
+
+0:21:37.8 --> 0:21:40.3
+sub commands as well as arguments.
+
+0:21:40.4 --> 0:21:42.4
+And it's going to figure out based on the argument, which
+
+0:21:42.4 --> 0:21:43.9
+of these binaries it should launch.
+
+0:21:44.1 --> 0:21:47.4
+So for example, if you use this new binary and you say
+
+0:21:47.4 --> 0:21:51.3
+Bitcoin GUI, then this rapper knows that it has to launch,
+
+0:21:51.3 --> 0:21:55.0
+um, Bitcoin Qt or Bitcoin GUI, um, based on the parameters
+
+0:21:55.0 --> 0:21:56.4
+that you've passed.
+
+0:21:56.4 --> 0:21:58.2
+So if you pass like dash multiprocess, then it's going to
+
+0:21:58.2 --> 0:21:59.3
+launch the multiprocess binary.
+
+0:21:59.3 --> 0:22:01.6
+If you don't, you're going to launch the unethic binary.
+
+0:22:02.4 --> 0:22:05.1
+Um, and so this is a fairly simple thing.
+
+0:22:05.1 --> 0:22:08.6
+Like this wrapper does not do any Bitcoin, uh, validation
+
+0:22:08.6 --> 0:22:10.0
+logic or PTP or not.
+
+0:22:10.1 --> 0:22:13.0
+It just really takes commands and arguments, finds the bin
+
+0:22:13.0 --> 0:22:17.0
+aries, executes them and add some gel to make it easier for
+
+0:22:17.0 --> 0:22:17.5
+the users.
+
+0:22:17.5 --> 0:22:19.9
+So they can more easily find which, uh, commands are
+
+0:22:19.9 --> 0:22:20.6
+available.
+
+0:22:21.1 --> 0:22:22.9
+Um, and if you just can even be extended by adding like
+
+0:22:22.9 --> 0:22:26.0
+fuzzy search, if you do a typo, if you type it, you know,
+
+0:22:26.0 --> 0:22:28.3
+Bitcoin GI to the Bitcoin GUI.
+
+0:22:28.3 --> 0:22:30.6
+Then it's going to, you can tell you that, um, these things
+
+0:22:30.6 --> 0:22:31.1
+are fixed.
+
+0:22:31.1 --> 0:22:34.0
+So it makes that much more user friendly, but also it
+
+0:22:34.0 --> 0:22:37.3
+offers the benefits for the Bitcoin project that we can
+
+0:22:37.3 --> 0:22:39.1
+keep the interface stable.
+
+0:22:39.5 --> 0:22:42.3
+Even when we reorganize which binary switch ship or how
+
+0:22:42.3 --> 0:22:45.9
+they're named and so forth, because we have this wrapper
+
+0:22:45.9 --> 0:22:48.5
+that is the actual interface that can do the translation
+
+0:22:48.5 --> 0:22:50.0
+and I can keep things constant for the user.
+
+0:22:50.0 --> 0:22:52.4
+So it gives us a bit of flexibility and freedom as well,
+
+0:22:52.4 --> 0:22:53.7
+which is, um, nice benefit.
+
+0:22:55.4 --> 0:22:59.9
+In the example of the GUI, I would type Bitcoin GUI.
+
+0:23:00.1 --> 0:23:03.4
+And then the Bitcoin binary would do what to figure out if
+
+0:23:03.4 --> 0:23:07.7
+it's going to launch Bitcoin QT or the multiprocess Bitcoin
+
+0:23:07.7 --> 0:23:08.3
+hyphen.
+
+0:23:09.5 --> 0:23:12.8
+Um, it just inspects if you've passed a dash M, um,
+
+0:23:12.8 --> 0:23:15.3
+arguments to the Bitcoin binary.
+
+0:23:15.4 --> 0:23:18.4
+So that's the simple way to toggle between both options.
+
+0:23:19.5 --> 0:23:19.8
+Okay.
+
+0:23:20.3 --> 0:23:23.0
+So it's all, uh, command line option base.
+
+0:23:23.1 --> 0:23:25.8
+There isn't something like in a config file somewhere where
+
+0:23:25.8 --> 0:23:29.0
+I say, Hey, I always want to use the multiprocess or I
+
+0:23:29.0 --> 0:23:31.2
+always want to use the monolith.
+
+0:23:31.2 --> 0:23:34.4
+Um, I believe that was, um, suggested as an option for
+
+0:23:34.4 --> 0:23:36.0
+future improvements.
+
+0:23:36.9 --> 0:23:39.2
+Um, but I don't think that's the case at the moment now.
+
+0:23:40.2 --> 0:23:40.7
+Excellent.
+
+0:23:41.0 --> 0:23:44.9
+Well, we did highlight five interesting questions for those
+
+0:23:44.9 --> 0:23:48.9
+who want to dive deeper into this particular review club.
+
+0:23:49.0 --> 0:23:52.9
+Those summaries are up on the newsletter write-up, but I
+
+0:23:52.9 --> 0:23:56.6
+would also advocate folks go to the PR review club and you
+
+0:23:56.6 --> 0:24:00.5
+can review the whole meeting and it's dialogue there.
+
+0:24:00.6 --> 0:24:04.1
+But also I've found that the write-ups before the meeting
+
+0:24:04.1 --> 0:24:05.9
+are super informative.
+
+0:24:06.2 --> 0:24:09.3
+So if this is something that you're curious about or
+
+0:24:09.3 --> 0:24:13.1
+worried about or whatnot, you can check that out now.
+
+0:24:14.1 --> 0:24:17.0
+Stickies, anything else you think people should be aware of
+
+0:24:17.0 --> 0:24:20.4
+on multiprocess and, and this Bitcoin executable?
+
+0:24:21.0 --> 0:24:22.6
+Um, I mean, give it a try.
+
+0:24:22.8 --> 0:24:24.0
+It's a fairly easy.
+
+0:24:24.1 --> 0:24:26.2
+If you use to compile the Bitcoin core, you can check out
+
+0:24:26.2 --> 0:24:28.0
+the PR and, uh, try to compile it yourself.
+
+0:24:28.2 --> 0:24:29.2
+It's pretty easy.
+
+0:24:29.4 --> 0:24:30.2
+See if it works for you.
+
+0:24:30.3 --> 0:24:33.2
+If, uh, the go, we, if the interface is, uh, is useful and
+
+0:24:33.2 --> 0:24:34.8
+that'd be useful feedback.
+
+0:24:34.8 --> 0:24:37.9
+And this will be in, in 30 version third.
+
+0:24:38.6 --> 0:24:41.3
+Um, I don't think it's tagged for version 30.
+
+0:24:41.4 --> 0:24:43.8
+So I guess it depends on review's feedback.
+
+0:24:44.2 --> 0:24:48.0
+Um, but if it is merged before, um, branch off, then yes,
+
+0:24:48.0 --> 0:24:49.5
+it should be in 30.
+
+0:24:50.0 --> 0:24:50.9
+Okay, cool.
+
+0:24:51.3 --> 0:24:55.6
+So you probably said it and I missed it, but, um, when the
+
+0:24:55.6 --> 0:25:00.0
+ships and if it is in the 30 release, uh,
+
+0:25:00.0 --> 0:25:02.7
+how does this change what users need to do?
+
+0:25:02.7 --> 0:25:06.3
+If they already have script set up that call Bitcoin D in
+
+0:25:06.3 --> 0:25:08.6
+the background or whatever else,
+
+0:25:09.3 --> 0:25:10.3
+would it change anything?
+
+0:25:10.3 --> 0:25:15.4
+Or is it just new people that, uh, write their new command
+
+0:25:15.4 --> 0:25:18.9
+line arguments with Bitcoin instead of Bitcoin D?
+
+0:25:19.5 --> 0:25:21.7
+Uh, for them, it's going to be stable going forth.
+
+0:25:23.4 --> 0:25:24.9
+Uh, what's the practical implication?
+
+0:25:25.3 --> 0:25:25.5
+Yeah.
+
+0:25:25.5 --> 0:25:25.7
+Sorry.
+
+0:25:25.7 --> 0:25:26.6
+I forgot to mention that.
+
+0:25:26.6 --> 0:25:27.8
+So thanks for raising it.
+
+0:25:27.8 --> 0:25:30.2
+So at the moment there is, there are no plans or roadmaps
+
+0:25:30.2 --> 0:25:32.4
+to deprecate the current binaries.
+
+0:25:32.4 --> 0:25:36.3
+So maybe at some point in the future, Bitcoin D will not be
+
+0:25:36.3 --> 0:25:37.1
+a command.
+
+0:25:37.1 --> 0:25:37.8
+You can issue it anymore.
+
+0:25:37.8 --> 0:25:40.0
+But for now, this is purely additional.
+
+0:25:40.3 --> 0:25:43.3
+So you can run Bitcoin as space node, or you can run
+
+0:25:43.3 --> 0:25:45.0
+Bitcoin D as possible.
+
+0:25:45.8 --> 0:25:48.2
+Um, so nothing should change for existing users.
+
+0:25:48.3 --> 0:25:51.2
+This is all kind of add on extra for people that one uses
+
+0:25:51.2 --> 0:25:52.0
+new binary.
+
+0:25:52.5 --> 0:25:54.4
+You mentioned mining as the motivation.
+
+0:25:54.5 --> 0:25:55.3
+Maybe one more question.
+
+0:25:55.7 --> 0:25:59.0
+Is there, uh, in the writeup, we have the, you know,
+
+0:25:59.0 --> 0:26:01.0
+Bitcoin D and the GUI separated,
+
+0:26:01.0 --> 0:26:05.0
+but is there work on this mining piece or does the mining
+
+0:26:05.0 --> 0:26:07.4
+piece is something separate that
+
+0:26:07.4 --> 0:26:09.3
+talks to Bitcoin, the daemon?
+
+0:26:11.3 --> 0:26:14.0
+Um, yes, there's a couple of components there, right?
+
+0:26:14.0 --> 0:26:19.5
+So, so Bitcoin core has, um, interfaces and the mining IPC
+
+0:26:19.5 --> 0:26:22.2
+interface is one of those interfaces.
+
+0:26:23.0 --> 0:26:29.5
+So external applications or processes can through IPC talk
+
+0:26:29.5 --> 0:26:31.0
+to, or use the mining IPC interface
+
+0:26:31.0 --> 0:26:33.4
+rather to talk to Bitcoin core.
+
+0:26:34.1 --> 0:26:37.9
+So a client could implement the mining interface and then
+
+0:26:37.9 --> 0:26:40.1
+use IPC to basically communicate with
+
+0:26:40.1 --> 0:26:43.0
+Bitcoin core to get block templates or do something like
+
+0:26:43.0 --> 0:26:43.5
+that.
+
+0:26:44.2 --> 0:26:47.3
+So this, these new multiprocess binaries have an extra
+
+0:26:47.3 --> 0:26:50.4
+startup option called IPC binds, which
+
+0:26:50.4 --> 0:26:53.4
+allows these external processes to bind to them over a
+
+0:26:53.4 --> 0:26:54.5
+unique socket.
+
+0:26:55.1 --> 0:26:57.5
+So they can actually communicate with, for example, the
+
+0:26:57.5 --> 0:26:58.7
+mining interface.
+
+0:26:58.7 --> 0:27:01.3
+I believe at the moment, the mining interface is the only
+
+0:27:01.3 --> 0:27:03.4
+IPC interface that is exposed through
+
+0:27:03.4 --> 0:27:05.7
+IPC binds, but I need to double check, but I'm fairly sure
+
+0:27:05.7 --> 0:27:06.9
+that's the only one that people
+
+0:27:06.9 --> 0:27:07.4
+can use.
+
+0:27:08.5 --> 0:27:12.4
+So I can, I can flag that I want to open up communications
+
+0:27:12.4 --> 0:27:13.5
+via IPC.
+
+0:27:14.0 --> 0:27:17.9
+Are there binaries that Bitcoin core will be shipping at
+
+0:27:17.9 --> 0:27:20.3
+any time soon that will take advantage
+
+0:27:20.3 --> 0:27:20.6
+of that?
+
+0:27:20.7 --> 0:27:24.2
+Or is that just up to mining folks to develop their own for
+
+0:27:24.2 --> 0:27:25.5
+that interface?
+
+0:27:26.7 --> 0:27:31.1
+I'm not aware of any binaries that we plan to ship that use
+
+0:27:31.1 --> 0:27:32.3
+that soon.
+
+0:27:33.1 --> 0:27:35.1
+So at the moment it would just be, yeah.
+
+0:27:35.2 --> 0:27:37.0
+Third part of the, like type cards.
+
+0:27:37.1 --> 0:27:39.9
+I just try to be to template provider that could use
+
+0:27:39.9 --> 0:27:41.4
+something like that.
+
+0:27:41.8 --> 0:27:43.3
+This is short term, like in longer term, it kind of
+
+0:27:43.3 --> 0:27:44.9
+anything is possible, but we're trying
+
+0:27:44.9 --> 0:27:47.1
+to not do everything at the same time.
+
+0:27:48.0 --> 0:27:48.6
+All right.
+
+0:27:48.6 --> 0:27:52.2
+Well, I know we have a time constraint on your side here.
+
+0:27:52.3 --> 0:27:55.7
+So Stefan, thank you for joining us and representing this
+
+0:27:55.7 --> 0:27:57.3
+review club this week.
+
+0:27:57.6 --> 0:27:58.2
+You're very welcome.
+
+0:27:58.3 --> 0:28:01.0
+And to folks interested, we have a kernel review club
+
+0:28:01.0 --> 0:28:01.8
+tomorrow.
+
+0:28:02.0 --> 0:28:04.8
+I'll separate the UTXLs from certain validation functions.
+
+0:28:05.0 --> 0:28:07.3
+So if I'd just use them, feel free to join Bitcoin Core.re
+
+0:28:07.3 --> 0:28:07.8
+views.
+
+0:28:07.8 --> 0:28:12.2
+And for folks that don't know, in addition to his work as a
+
+0:28:12.2 --> 0:28:14.7
+Bitcoin Core engineer, in addition
+
+0:28:14.7 --> 0:28:18.6
+to coming on podcasts like this, he also helps run the
+
+0:28:18.6 --> 0:28:19.8
+review club.
+
+0:28:20.0 --> 0:28:23.5
+And he also does the write-ups for the Bitcoin Core review
+
+0:28:23.5 --> 0:28:25.6
+club for Optech each month.
+
+0:28:25.8 --> 0:28:26.7
+So thank you, Stefan.
+
+0:28:27.4 --> 0:28:27.9
+You're very welcome.
+
+0:28:28.6 --> 0:28:28.9
+Cheers.
+
+0:28:30.4 --> 0:28:32.1
+Jumping back to the news section.
+
+0:28:32.7 --> 0:28:36.1
+Second news item, avoiding BIP32 pass reuse.
+
+0:28:37.1 --> 0:28:40.5
+Kevin from Liana posted to the Delving Bitcoin forum a post
+
+0:28:40.5 --> 0:28:41.1
+titled,
+
+0:28:41.7 --> 0:28:44.9
+Avoiding XPub derivation reuse across wallets in a UX-
+
+0:28:44.9 --> 0:28:46.4
+friendly manner.
+
+0:28:46.8 --> 0:28:51.2
+He and Liana team are working on a feature for multi-wallet
+
+0:28:51.2 --> 0:28:52.5
+support in Liana.
+
+0:28:52.5 --> 0:28:56.7
+And he said he was not happy with any of the common ways to
+
+0:28:56.7 --> 0:28:58.4
+avoid XPub reuse.
+
+0:28:58.8 --> 0:29:01.4
+Kevin couldn't join us today to represent his idea, but Sal
+
+0:29:01.4 --> 0:29:03.3
+vatore, who's familiar with the
+
+0:29:03.3 --> 0:29:06.4
+topic and also participated in the discussion on Delving,
+
+0:29:06.4 --> 0:29:08.8
+is here to help us understand the
+
+0:29:08.8 --> 0:29:12.3
+issue, the current solutions, and any new solutions that
+
+0:29:12.3 --> 0:29:13.7
+are being discussed.
+
+0:29:15.0 --> 0:29:15.4
+Hello.
+
+0:29:15.7 --> 0:29:18.4
+And I hope I do a good job in representing Kevin's
+
+0:29:18.4 --> 0:29:20.0
+positions and ideas.
+
+0:29:20.9 --> 0:29:22.8
+Because they work on software wallets.
+
+0:29:23.1 --> 0:29:23.6
+I don't.
+
+0:29:23.7 --> 0:29:26.0
+I work more on the infrastructure that they use, but not
+
+0:29:26.0 --> 0:29:27.8
+directly on the software wallets themselves.
+
+0:29:28.8 --> 0:29:32.5
+And so the problem that he posted was about how to avoid XP
+
+0:29:32.5 --> 0:29:33.2
+ub reuse.
+
+0:29:33.2 --> 0:29:38.2
+So the XPubs are basically the keys that are used when you
+
+0:29:38.2 --> 0:29:40.1
+set up a wallet, whether it's
+
+0:29:40.1 --> 0:29:42.2
+single-signature, multi-signature, or more complicated
+
+0:29:42.2 --> 0:29:43.5
+stuff like the miniscreet wallets.
+
+0:29:44.5 --> 0:29:47.4
+And so for each of the cosigners, normally you would
+
+0:29:47.4 --> 0:29:49.0
+provide one XPub.
+
+0:29:49.7 --> 0:29:52.0
+And so if you have three cosigners, you will have one XPub
+
+0:29:52.0 --> 0:29:53.2
+for each cosigner.
+
+0:29:54.2 --> 0:30:00.1
+And so the way we derive XPubs from one seed was originally
+
+0:30:00.1 --> 0:30:03.0
+settled with bit32.
+
+0:30:03.4 --> 0:30:06.5
+So that we have one seed that can be used to derive all the
+
+0:30:06.5 --> 0:30:08.8
+possible public keys and private
+
+0:30:08.8 --> 0:30:11.8
+keys that you need for all your possible transactions that
+
+0:30:11.8 --> 0:30:14.1
+you want to be involved with the same seed.
+
+0:30:14.7 --> 0:30:18.7
+And so there are some other standards that evolved over
+
+0:30:18.7 --> 0:30:22.1
+time to kind of define how you will derive keys for
+
+0:30:22.1 --> 0:30:23.4
+specific use cases.
+
+0:30:24.1 --> 0:30:27.5
+And that worked well until people were basically doing just
+
+0:30:27.5 --> 0:30:29.6
+single-signature stuff.
+
+0:30:29.8 --> 0:30:33.5
+And basically all the type of wallets were uniform.
+
+0:30:33.7 --> 0:30:34.9
+The script was the same.
+
+0:30:35.3 --> 0:30:37.1
+The only thing that changes is the XPub.
+
+0:30:38.1 --> 0:30:41.0
+And so by just defining how you derive the keys, which is
+
+0:30:41.0 --> 0:30:46.2
+what bit32 calls the derivation path, that allows to kind
+
+0:30:46.2 --> 0:30:49.6
+of know from the seed how you derive the keys that you need
+
+0:30:49.6 --> 0:30:49.7
+.
+
+0:30:49.7 --> 0:30:52.2
+So all you care about was this derivation path.
+
+0:30:53.3 --> 0:30:58.3
+But since Bitcoin evolved over time and now we move to
+
+0:30:58.3 --> 0:31:03.1
+descriptors, descriptors allowed to kind of define many
+
+0:31:03.1 --> 0:31:04.9
+possible kinds of wallets.
+
+0:31:05.8 --> 0:31:09.7
+So basically now the derivation path is no longer enough.
+
+0:31:10.3 --> 0:31:13.0
+And so we discussed in other locations that while you, if
+
+0:31:13.0 --> 0:31:15.9
+you use anything more convenient than single signatures,
+
+0:31:15.9 --> 0:31:20.1
+basically you have to have a backup of the entire descript
+
+0:31:20.1 --> 0:31:20.6
+or.
+
+0:31:20.7 --> 0:31:25.0
+It describes not just all the involved, its pubs, but also
+
+0:31:25.0 --> 0:31:28.8
+the, but also the, what is the script exactly?
+
+0:31:28.9 --> 0:31:30.6
+So what are the spending conditions of this wallet?
+
+0:31:31.6 --> 0:31:35.2
+And now the problem still comes that, well, when you create
+
+0:31:35.2 --> 0:31:39.5
+a new wallet account with a wallet like Liana or Sparrow or
+
+0:31:39.5 --> 0:31:39.7
+any,
+
+0:31:39.7 --> 0:31:44.0
+uh, wallet that does, um, multi-signature, uh, you have to
+
+0:31:44.0 --> 0:31:47.4
+decide how to use, how, what XPUBs you use in this wallet.
+
+0:31:48.4 --> 0:31:51.7
+And functionally any XPUB is as good as any other XPUB
+
+0:31:51.7 --> 0:31:54.4
+because, uh, they all come from the same seed.
+
+0:31:54.4 --> 0:31:55.5
+So you would be able to sign.
+
+0:31:56.1 --> 0:31:59.2
+Uh, but there is a problem where if you reuse the same XPUB
+
+0:31:59.2 --> 0:32:03.1
+for multiple wallet accounts, that may be a different wall
+
+0:32:03.1 --> 0:32:04.5
+ets with different sets of people.
+
+0:32:05.1 --> 0:32:08.9
+Um, you know, if it works, it's still bad to reuse the same
+
+0:32:08.9 --> 0:32:09.2
+XPUB.
+
+0:32:09.2 --> 0:32:12.2
+Uh, because, uh, there's any XPUB means that, uh, the, the
+
+0:32:12.2 --> 0:32:14.9
+keys that should derive from this XPUB will be the same.
+
+0:32:14.9 --> 0:32:20.8
+Uh, and so in many situations, uh, and so this allows an
+
+0:32:20.8 --> 0:32:25.6
+attacker to potentially link different outputs that belong
+
+0:32:25.6 --> 0:32:28.2
+to the same entity, the same person, even if they are in
+
+0:32:28.2 --> 0:32:29.9
+different wallet accounts formally.
+
+0:32:30.6 --> 0:32:32.9
+Uh, but just observing the blockchain, uh, just see that
+
+0:32:32.9 --> 0:32:35.0
+there is the same public key in different wallets.
+
+0:32:35.3 --> 0:32:38.0
+Uh, and so they would notice that, okay, somehow the same,
+
+0:32:38.0 --> 0:32:40.7
+the same entity, the same person is involved in these two
+
+0:32:40.7 --> 0:32:42.1
+different UXOs.
+
+0:32:42.4 --> 0:32:44.2
+It's these two different transactions.
+
+0:32:44.6 --> 0:32:46.3
+And so that's at least better for privacy.
+
+0:32:47.6 --> 0:32:49.5
+And so we want to avoid that.
+
+0:32:50.1 --> 0:32:53.0
+And, uh, the way wallets currently, of course, wallets have
+
+0:32:53.0 --> 0:32:55.5
+been aware of this problem for a long time.
+
+0:32:55.6 --> 0:32:59.2
+Uh, but normally the way they solve this problem is to
+
+0:32:59.2 --> 0:33:02.6
+either ask the user where, which account you want to derive
+
+0:33:02.6 --> 0:33:03.2
+XPUB from.
+
+0:33:03.6 --> 0:33:07.2
+Uh, maybe they have part of the derivation path fixed, but
+
+0:33:07.2 --> 0:33:09.5
+then the, uh, the account index.
+
+0:33:09.6 --> 0:33:13.5
+So, um, for example, in bid 44, uh, which was probably the
+
+0:33:13.5 --> 0:33:16.9
+first to introduce this kind of, uh, account, uh, deriv
+
+0:33:16.9 --> 0:33:17.4
+ation.
+
+0:33:17.7 --> 0:33:20.5
+Uh, the first three steps of the derivation path are called
+
+0:33:20.5 --> 0:33:24.2
+the purpose, which is kind of identifying what kind of, uh,
+
+0:33:24.2 --> 0:33:25.1
+wallet you're using.
+
+0:33:25.6 --> 0:33:28.4
+Uh, the calling type, which was used to kind of distinguish
+
+0:33:28.4 --> 0:33:32.0
+, uh, if you'd use the same, uh, schemes for Bitcoin or for
+
+0:33:32.0 --> 0:33:33.2
+Ethereum, for other currents,
+
+0:33:33.2 --> 0:33:35.4
+for a cryptocurrency and everything at least you can
+
+0:33:35.4 --> 0:33:37.8
+partition keys that you use for different cryptocurrencies.
+
+0:33:38.6 --> 0:33:41.8
+And then the account index, which is the third derivation
+
+0:33:41.8 --> 0:33:42.3
+step.
+
+0:33:42.7 --> 0:33:44.9
+And so by using a different account index, you are sure
+
+0:33:44.9 --> 0:33:47.9
+that you use a different, uh, different public keys.
+
+0:33:48.8 --> 0:33:52.0
+And so if you make a wallet, like, um, when you, when you
+
+0:33:52.0 --> 0:33:56.1
+start, when you are setting up a new wallet account in a,
+
+0:33:56.1 --> 0:33:59.6
+in a wallet, you can ask the user, okay, what account you
+
+0:33:59.6 --> 0:34:00.2
+want to use.
+
+0:34:00.2 --> 0:34:03.2
+And if the user is careful, they can be sure that they don
+
+0:34:03.2 --> 0:34:05.8
+'t, uh, use, uh, the same account index.
+
+0:34:06.0 --> 0:34:09.3
+But of course, this is something that for, for people who
+
+0:34:09.3 --> 0:34:12.9
+are not experts, uh, it's, it's hard to understand what is
+
+0:34:12.9 --> 0:34:14.4
+the account index.
+
+0:34:14.4 --> 0:34:16.0
+Why do I have to choose an account index?
+
+0:34:16.6 --> 0:34:18.8
+Um, and you know, people are experts, you know, like
+
+0:34:18.8 --> 0:34:20.2
+information gets lost.
+
+0:34:20.6 --> 0:34:23.0
+How, like you might have used this account index years ago
+
+0:34:23.0 --> 0:34:24.2
+and you don't remember.
+
+0:34:24.6 --> 0:34:28.2
+Uh, so it's something that, um, it, it, it is, um, not
+
+0:34:28.2 --> 0:34:31.9
+great for the UX and there is risk risk of making mistakes.
+
+0:34:33.2 --> 0:34:37.1
+Um, and so Kevin propose what are, uh, different approaches
+
+0:34:37.1 --> 0:34:39.7
+to, to solve this problem with a battery box.
+
+0:34:40.4 --> 0:34:42.5
+Uh, like if we don't want to ask the user, like what are
+
+0:34:42.5 --> 0:34:43.6
+things that we could do?
+
+0:34:44.2 --> 0:34:47.6
+Uh, and so, um, um, one, one idea would be that, well, we
+
+0:34:47.6 --> 0:34:51.3
+can keep track of all the public keys that we used in the
+
+0:34:51.3 --> 0:34:51.6
+past.
+
+0:34:51.6 --> 0:34:54.6
+So the Xpubs that we used in the past, uh, we, we have some
+
+0:34:54.6 --> 0:34:57.8
+storage somewhere, uh, but of course this works in theory.
+
+0:34:57.8 --> 0:34:59.8
+But then in practice, how do you synchronize this?
+
+0:34:59.8 --> 0:35:02.3
+Because, you know, you might set up a wallet account with a
+
+0:35:02.3 --> 0:35:04.3
+weekly and other word account with Sparrow.
+
+0:35:04.3 --> 0:35:07.7
+Also, uh, there is no standard of networks from the wallets
+
+0:35:07.7 --> 0:35:10.8
+also where, uh, where do you store this information?
+
+0:35:10.9 --> 0:35:12.4
+That's also not the legal question.
+
+0:35:13.2 --> 0:35:15.9
+Um, and, and, and so in general, if there are solutions
+
+0:35:15.9 --> 0:35:19.0
+that don't require state, they are easy to manage, easier
+
+0:35:19.0 --> 0:35:19.6
+to manage.
+
+0:35:20.8 --> 0:35:23.8
+And so among the solutions that are stateless, uh, so Kevin
+
+0:35:23.8 --> 0:35:27.3
+was proposing, um, uh, different solutions that are.
+
+0:35:27.8 --> 0:35:31.4
+Uh, either to use completely, uh, random paths.
+
+0:35:31.6 --> 0:35:35.8
+So anytime you use, uh, you create in your account, uh, you
+
+0:35:35.8 --> 0:35:38.4
+add a couple of division steps, let's say that are
+
+0:35:38.4 --> 0:35:39.2
+completely random.
+
+0:35:39.8 --> 0:35:42.6
+Um, and so as long as, uh, the, the, the number of bits
+
+0:35:42.6 --> 0:35:45.9
+that's used for the randomness is large enough, the chance
+
+0:35:45.9 --> 0:35:47.2
+that there is a collision is very low.
+
+0:35:47.8 --> 0:35:50.4
+Uh, probably even just a single division step would be,
+
+0:35:50.4 --> 0:35:52.9
+would be enough, but maybe to be sure you can use two
+
+0:35:52.9 --> 0:35:53.7
+division steps.
+
+0:35:54.4 --> 0:35:57.0
+Uh, and that will, uh, solve, uh, the problem.
+
+0:35:57.8 --> 0:36:02.0
+Um, other solution could be, uh, that you, you use not
+
+0:36:02.0 --> 0:36:06.0
+random, but kind of deterministic, uh, deterministic paths.
+
+0:36:06.0 --> 0:36:08.9
+And this is the solution that he was suggesting was to use
+
+0:36:08.9 --> 0:36:10.9
+time as deterministic information.
+
+0:36:10.9 --> 0:36:14.8
+So instead of using randomness, you use the, the time to
+
+0:36:14.8 --> 0:36:18.5
+kind of seed your, uh, uh, information, uh, merchant as a
+
+0:36:18.5 --> 0:36:18.9
+question.
+
+0:36:20.1 --> 0:36:23.3
+If you were to use randomness, wouldn't that mean that you
+
+0:36:23.3 --> 0:36:26.8
+need a new backup every time you create another, um, multi-
+
+0:36:26.8 --> 0:36:30.4
+sig wallet, even though you might already know all of the
+
+0:36:30.4 --> 0:36:31.5
+involved public keys.
+
+0:36:31.5 --> 0:36:33.9
+And they are reused across many wallets.
+
+0:36:33.9 --> 0:36:36.9
+Every time you introduce a new random number, you need a
+
+0:36:36.9 --> 0:36:37.7
+new backup.
+
+0:36:37.7 --> 0:36:38.0
+Right.
+
+0:36:38.0 --> 0:36:39.2
+So that seems like a.
+
+0:36:39.2 --> 0:36:39.7
+Uh,
+
+0:36:39.7 --> 0:36:40.6
+Yes.
+
+0:36:40.6 --> 0:36:43.9
+I would say if you do multi-signature, you do need a new
+
+0:36:43.9 --> 0:36:46.2
+backup for any account you create anyway.
+
+0:36:46.2 --> 0:36:50.6
+Uh, because when creating your account, you, you're not
+
+0:36:50.6 --> 0:36:53.0
+going to reuse this whole point of discussion.
+
+0:36:53.0 --> 0:36:54.8
+You don't want to reuse the Xpubs of the other people
+
+0:36:54.8 --> 0:36:55.3
+either.
+
+0:36:55.3 --> 0:36:58.0
+So everybody would, uh, we provide a new Xpub.
+
+0:36:58.7 --> 0:37:01.4
+Uh, and so you haven't a whole new set of Xpubs that you
+
+0:37:01.4 --> 0:37:03.2
+have to store a part of the descriptor.
+
+0:37:03.2 --> 0:37:06.0
+So the fact that you don't pick up the descriptor is kind
+
+0:37:06.0 --> 0:37:08.9
+of an assumption at this point, uh, when you use
+
+0:37:08.9 --> 0:37:13.1
+descriptor based wallets and, um, and yeah, so those are
+
+0:37:13.1 --> 0:37:15.7
+basically the two solutions because the other
+
+0:37:15.7 --> 0:37:18.5
+solution was to, to actually store state, I think in the,
+
+0:37:18.5 --> 0:37:20.9
+in the hardware wallet or in the software wallets
+
+0:37:20.9 --> 0:37:24.2
+or in synchronize them, we discussed why that's, that's a
+
+0:37:24.2 --> 0:37:25.2
+bit difficult.
+
+0:37:25.2 --> 0:37:27.6
+So I'd pause a moment to see this.
+
+0:37:28.8 --> 0:37:31.2
+Hopefully I summarize all the points that Kevin made in, in
+
+0:37:31.2 --> 0:37:32.4
+his initial post.
+
+0:37:32.4 --> 0:37:34.8
+I think it's, uh, that was, yeah, that was great.
+
+0:37:34.8 --> 0:37:36.4
+Super, super informative.
+
+0:37:36.4 --> 0:37:38.0
+And thanks for walking us through that.
+
+0:37:38.0 --> 0:37:39.2
+So, so that's all right.
+
+0:37:39.2 --> 0:37:40.8
+Um, yeah.
+
+0:37:40.8 --> 0:37:43.7
+So, I mean, just to reiterate for the audience, the prim
+
+0:37:43.7 --> 0:37:47.3
+itives are there to provide this functionality.
+
+0:37:47.3 --> 0:37:51.2
+It's just, how do we do this in a user, user-friendly
+
+0:37:51.2 --> 0:37:54.4
+manner while not having some sort of centralized
+
+0:37:54.4 --> 0:37:58.4
+coordinator who says, okay, now use this derivation path.
+
+0:37:58.4 --> 0:38:00.0
+Cause you used this one already.
+
+0:38:00.6 --> 0:38:03.6
+Um, which, which I think is the third, third option.
+
+0:38:03.6 --> 0:38:05.3
+Um, okay.
+
+0:38:05.3 --> 0:38:07.5
+So, uh, how has the discussion gone?
+
+0:38:07.5 --> 0:38:08.8
+Yeah.
+
+0:38:08.8 --> 0:38:11.7
+So, uh, I, there was some discussion.
+
+0:38:11.7 --> 0:38:14.6
+So I raised two concerns that are actually both relatively
+
+0:38:14.6 --> 0:38:16.0
+minor, minor concerns.
+
+0:38:16.0 --> 0:38:19.8
+So it was more like to make the, uh, to, to, to be sure
+
+0:38:19.8 --> 0:38:22.2
+that the discussion is aware of these points.
+
+0:38:22.8 --> 0:38:26.0
+Uh, so one is that, um, so in the examples that Kevin made,
+
+0:38:26.0 --> 0:38:28.4
+he was using entirely random derivation
+
+0:38:28.4 --> 0:38:28.9
+paths.
+
+0:38:28.9 --> 0:38:32.5
+So no longer using at all the structure that comes from bit
+
+0:38:32.5 --> 0:38:34.2
+44 or similar bits.
+
+0:38:35.2 --> 0:38:38.7
+Um, and I suggested that, uh, actually using at least the,
+
+0:38:38.7 --> 0:38:41.0
+the purpose and coin type,
+
+0:38:41.0 --> 0:38:44.2
+defined that bit, uh, still has a value because, uh,
+
+0:38:44.2 --> 0:38:47.1
+partitioning different key hierarchies based
+
+0:38:47.1 --> 0:38:50.1
+on the purpose, but especially the coin type for people who
+
+0:38:50.1 --> 0:38:52.3
+have multiple currencies can still be
+
+0:38:52.3 --> 0:38:52.7
+relevant.
+
+0:38:53.6 --> 0:38:56.2
+And, uh, some other wallets in particular, I know that led
+
+0:38:56.2 --> 0:38:57.1
+ger ledger does it.
+
+0:38:57.6 --> 0:39:00.6
+Uh, you can put restrictions for different applications
+
+0:39:00.6 --> 0:39:02.4
+that are for different cryptocurrencies
+
+0:39:02.4 --> 0:39:06.7
+so that they can fit, they can not derive keys that are not
+
+0:39:06.7 --> 0:39:08.4
+for that coin type.
+
+0:39:09.1 --> 0:39:13.6
+So this allows to put, uh, kind of, uh, different access
+
+0:39:13.6 --> 0:39:16.0
+level to, to different parts of the, uh, the
+
+0:39:16.0 --> 0:39:18.1
+key hierarchies so that, you know, that the theorem app
+
+0:39:18.1 --> 0:39:20.3
+will not be able to, uh, to access the,
+
+0:39:20.3 --> 0:39:21.7
+the keys of the beacon app in this place.
+
+0:39:21.7 --> 0:39:22.1
+Versa.
+
+0:39:22.1 --> 0:39:26.3
+So, uh, will still be useful to have at least, uh, those in
+
+0:39:26.3 --> 0:39:27.5
+, in the hierarchy, because anyway,
+
+0:39:27.5 --> 0:39:29.1
+they are fixed number, they are very small numbers.
+
+0:39:29.1 --> 0:39:31.1
+So it doesn't add much fiction.
+
+0:39:32.0 --> 0:39:35.3
+And, um, and the other point I made is that, uh, would be
+
+0:39:35.3 --> 0:39:37.0
+nice to try to avoid as much as
+
+0:39:37.0 --> 0:39:39.9
+possible to introduce randomness or, or entropy.
+
+0:39:40.5 --> 0:39:43.6
+Um, so because randomness is something that, uh,
+
+0:39:44.8 --> 0:39:47.7
+introduces more information content in this, in this backup
+
+0:39:47.7 --> 0:39:48.0
+.
+
+0:39:48.0 --> 0:39:51.1
+Uh, and, and the problem with this is that this information
+
+0:39:51.1 --> 0:39:52.5
+content is not something that you're
+
+0:39:52.5 --> 0:39:56.5
+just storing in a file, but for security, you also, you
+
+0:39:56.5 --> 0:39:58.7
+also have to verify this information
+
+0:39:58.7 --> 0:40:00.0
+on the, on the device screen.
+
+0:40:00.8 --> 0:40:03.6
+So you want to put as little information as possible there,
+
+0:40:03.6 --> 0:40:04.9
+because if you put more information,
+
+0:40:04.9 --> 0:40:07.5
+people are more likely to not, not check the information
+
+0:40:07.5 --> 0:40:08.0
+there.
+
+0:40:08.0 --> 0:40:11.1
+So if you put a lot of randomness, uh, for example, if you
+
+0:40:11.1 --> 0:40:14.7
+use, um, like three, four completely random
+
+0:40:14.7 --> 0:40:18.2
+derivation steps, uh, each derivation step is 32 bits of
+
+0:40:18.2 --> 0:40:20.3
+random, it's quite big random number.
+
+0:40:20.8 --> 0:40:24.7
+Um, and if, if you're not like, if you forget checking this
+
+0:40:24.7 --> 0:40:26.8
+number and attacker that maybe put
+
+0:40:26.8 --> 0:40:30.2
+small on your computer, the way you, they could, uh, steal
+
+0:40:30.2 --> 0:40:33.4
+money from you would be with a ransom attack,
+
+0:40:33.4 --> 0:40:37.3
+where basically you, they trick you into registering a
+
+0:40:37.3 --> 0:40:39.4
+wallet for which you don't actually know the
+
+0:40:39.4 --> 0:40:44.9
+derivation path, uh, by, by just actually deleting the, the
+
+0:40:44.9 --> 0:40:46.2
+, the real random numbers.
+
+0:40:46.2 --> 0:40:49.8
+Uh, so if you don't check with your backup, you, you, when
+
+0:40:49.8 --> 0:40:52.0
+you register the wallet on the device,
+
+0:40:52.0 --> 0:40:54.7
+uh, you might be using one of your Xpubs, but it's in a
+
+0:40:54.7 --> 0:40:56.6
+place that you don't know how to derive.
+
+0:40:57.5 --> 0:41:00.6
+And now the attacker is the only person that knows where
+
+0:41:00.6 --> 0:41:03.1
+the actual Xpubs were derived from.
+
+0:41:04.0 --> 0:41:06.4
+Uh, and so if you have, if you have a lot of randomness,
+
+0:41:06.4 --> 0:41:08.0
+you will not even be able to brute force
+
+0:41:08.0 --> 0:41:09.2
+where these keys came from.
+
+0:41:10.0 --> 0:41:14.7
+So this kind of creates a UX issue where the registration
+
+0:41:14.7 --> 0:41:16.8
+stat, which is security critical
+
+0:41:16.8 --> 0:41:19.5
+moment becomes a little bit worse in terms of UX.
+
+0:41:20.5 --> 0:41:23.0
+Um, and so among the solutions that, uh, Kevin proposed,
+
+0:41:23.0 --> 0:41:25.6
+for example, I think the, the one based
+
+0:41:25.6 --> 0:41:29.5
+on the date is, is a lot better because the date in the
+
+0:41:29.5 --> 0:41:32.4
+example he used would be, uh, encoded up to
+
+0:41:32.4 --> 0:41:32.8
+the second.
+
+0:41:33.4 --> 0:41:36.0
+And so the chance that you would produce two different Xp
+
+0:41:36.0 --> 0:41:37.9
+ubs in the same second is probably zero.
+
+0:41:38.4 --> 0:41:41.3
+Uh, and so you will never, uh, you're guaranteed that you
+
+0:41:41.3 --> 0:41:42.4
+will never use an Xpub.
+
+0:41:42.7 --> 0:41:46.6
+Uh, and the, the entropy of comparing a date on the device
+
+0:41:46.6 --> 0:41:48.4
+screen, I would say it's less than
+
+0:41:48.4 --> 0:41:49.8
+comparing a random number.
+
+0:41:49.8 --> 0:41:52.6
+So in terms of informational content comparing two numbers
+
+0:41:52.6 --> 0:41:54.2
+that look like a date, it's a lot
+
+0:41:54.2 --> 0:41:56.2
+easier than comparing two random numbers.
+
+0:41:56.2 --> 0:42:00.5
+So, so that's, um, uh, my, my favorite approach along the
+
+0:42:00.5 --> 0:42:01.1
+two.
+
+0:42:01.6 --> 0:42:03.6
+And I also try to suggest that actually.
+
+0:42:04.4 --> 0:42:07.8
+There are good points of, uh, time to figure out how to
+
+0:42:07.8 --> 0:42:10.0
+keep state synchronized, uh, because
+
+0:42:10.0 --> 0:42:12.2
+there are many potential potential benefits.
+
+0:42:13.0 --> 0:42:16.9
+Uh, but I do understand that it's a much harder, uh, much
+
+0:42:16.9 --> 0:42:18.4
+harder approach.
+
+0:42:19.6 --> 0:42:22.7
+I mentioned that because like, uh, there are other benefits
+
+0:42:22.7 --> 0:42:24.4
+for software wallets to have a place
+
+0:42:24.4 --> 0:42:25.8
+where they can store information.
+
+0:42:25.8 --> 0:42:29.7
+For example, uh, if you label coins that you used in the
+
+0:42:29.7 --> 0:42:31.5
+past, uh, this labels is something
+
+0:42:31.5 --> 0:42:32.7
+that you would like not to lose.
+
+0:42:33.4 --> 0:42:36.6
+Uh, and, uh, and there are potentially other things like
+
+0:42:36.6 --> 0:42:38.4
+other metadata associated to both
+
+0:42:38.4 --> 0:42:40.6
+your wallets and your transactions would be nice to have a
+
+0:42:40.6 --> 0:42:42.0
+standardized space of storing it.
+
+0:42:42.0 --> 0:42:45.3
+Um, and this is a small amount of data, but you would like
+
+0:42:45.3 --> 0:42:46.3
+not to lose it.
+
+0:42:46.3 --> 0:42:50.2
+So I think software wallets trash should actually do try to
+
+0:42:50.2 --> 0:42:53.6
+solve this problem because, uh, would, uh,
+
+0:42:53.6 --> 0:42:54.5
+solve many things.
+
+0:42:54.5 --> 0:42:57.5
+And in this, in this context specifically, it will allow to
+
+0:42:57.5 --> 0:42:59.9
+use just very small number for a direction
+
+0:42:59.9 --> 0:43:02.0
+path because you actually keep track of all the Xpubs that
+
+0:43:02.0 --> 0:43:02.9
+you, that you use.
+
+0:43:04.5 --> 0:43:07.8
+So it sounds like you're, you're leaning a bit towards the
+
+0:43:07.8 --> 0:43:09.4
+date as the unique piece.
+
+0:43:09.4 --> 0:43:13.6
+And I think, I think avoiding, if you're in the word state,
+
+0:43:13.6 --> 0:43:15.7
+that seems the most, uh, reasonable to me.
+
+0:43:15.7 --> 0:43:18.3
+Like it solves the problem in a quite nice way and then
+
+0:43:18.3 --> 0:43:22.0
+doesn't make the UX much worse in terms of registration.
+
+0:43:23.1 --> 0:43:24.4
+Mertz, do you have any thoughts?
+
+0:43:24.4 --> 0:43:25.2
+Mertz is good.
+
+0:43:25.6 --> 0:43:29.8
+Um, Salvatore, what's the, you have folks listening that
+
+0:43:29.8 --> 0:43:31.2
+are maybe building libraries,
+
+0:43:31.2 --> 0:43:32.0
+building software.
+
+0:43:32.0 --> 0:43:34.2
+What's the call to action here?
+
+0:43:34.2 --> 0:43:37.7
+Should they just jump in on this delving thread or do you
+
+0:43:37.7 --> 0:43:39.3
+have something else?
+
+0:43:39.3 --> 0:43:39.6
+Yeah.
+
+0:43:39.6 --> 0:43:42.0
+Like, uh, I will say, especially for people who are
+
+0:43:42.0 --> 0:43:44.4
+thinking about Bitcoin as a product,
+
+0:43:44.4 --> 0:43:47.9
+uh, that's, that's a very interesting product question on
+
+0:43:47.9 --> 0:43:48.9
+how to solve this problem because
+
+0:43:48.9 --> 0:43:50.6
+it affects all the software wallets basically.
+
+0:43:50.6 --> 0:43:53.9
+So, uh, solving it in, in the best possible way in terms of
+
+0:43:53.9 --> 0:43:55.6
+UX, uh, matters.
+
+0:43:55.6 --> 0:43:59.5
+It makes every, everybody, uh, everybody's experience
+
+0:43:59.5 --> 0:44:00.6
+slightly better.
+
+0:44:00.6 --> 0:44:05.2
+So if you have ideas, definitely, uh, contact, uh, respond
+
+0:44:05.2 --> 0:44:07.5
+on the boss or contact Kevin and
+
+0:44:07.5 --> 0:44:09.3
+let them know what are your ideas.
+
+0:44:10.5 --> 0:44:10.8
+Great.
+
+0:44:11.4 --> 0:44:14.9
+Salvatore, thanks for hanging on with us, um, to cover this
+
+0:44:14.9 --> 0:44:15.6
+news item.
+
+0:44:15.6 --> 0:44:18.0
+You're welcome to stay on or we understand if you have
+
+0:44:18.0 --> 0:44:19.0
+things to do and need to draw.
+
+0:44:19.6 --> 0:44:22.9
+I was wondering actually, Salvatore, whether you had
+
+0:44:22.9 --> 0:44:26.1
+thoughts on one of our last items here,
+
+0:44:26.1 --> 0:44:32.9
+the BIPs 1835, uh, changed to BIP 48, which is about deriv
+
+0:44:32.9 --> 0:44:35.4
+ation paths for multi-sig wallets.
+
+0:44:36.7 --> 0:44:40.8
+So I figured we could maybe pull that up if you want to
+
+0:44:40.8 --> 0:44:43.8
+stick around for that one, or if you're
+
+0:44:43.8 --> 0:44:46.7
+going to stick around anyway, we could pick your brain on
+
+0:44:46.7 --> 0:44:47.6
+that later.
+
+0:44:47.6 --> 0:44:48.5
+Yeah.
+
+0:44:48.5 --> 0:44:48.6
+Yeah.
+
+0:44:48.6 --> 0:44:50.7
+I can stick around so many while I have time to read it.
+
+0:44:52.3 --> 0:44:52.6
+Okay.
+
+0:44:52.6 --> 0:44:53.2
+All right.
+
+0:44:53.2 --> 0:44:53.6
+Perfect.
+
+0:44:53.6 --> 0:44:54.9
+Thanks for hanging on Salvatore.
+
+0:44:56.4 --> 0:44:56.8
+Okay.
+
+0:44:56.8 --> 0:45:00.1
+Moving to the releases and release candidates section.
+
+0:45:00.1 --> 0:45:05.2
+We have a good old trusty LND 0.19.0, this time beta RC4.
+
+0:45:05.6 --> 0:45:11.5
+I'm going to continue to point back to Merch's recap in 349
+
+0:45:11.5 --> 0:45:14.3
+of our podcast, where he did a good job of
+
+0:45:14.3 --> 0:45:14.9
+digging into this.
+
+0:45:14.9 --> 0:45:16.0
+Very nice.
+
+0:45:16.0 --> 0:45:18.2
+Notable code and documentation changes.
+
+0:45:18.2 --> 0:45:23.4
+Core Lightning 8227 is a PR that implements BLIP 50.
+
+0:45:24.0 --> 0:45:29.0
+And BLIP 50 was the, originally the Lightning service
+
+0:45:29.0 --> 0:45:33.2
+provider spec LSPS number zero that specified how
+
+0:45:33.2 --> 0:45:36.4
+communication should work between a Lightning wallet and
+
+0:45:36.4 --> 0:45:37.0
+its LSP.
+
+0:45:37.0 --> 0:45:40.9
+And we actually discussed that BLIP, which at the time was
+
+0:45:40.9 --> 0:45:43.6
+an LSPS spec back in newsletter and
+
+0:45:43.6 --> 0:45:45.0
+podcast 251.
+
+0:45:45.0 --> 0:45:49.2
+And we had the author of that specification, Severin B
+
+0:45:49.2 --> 0:45:50.0
+ueller on.
+
+0:45:50.9 --> 0:45:53.3
+We noted in the newsletter this week that the PR
+
+0:45:53.3 --> 0:45:56.1
+implementing this communication protocol,
+
+0:45:56.1 --> 0:46:01.5
+which is the LSPS zero, is related to and other specs can
+
+0:46:01.5 --> 0:46:05.7
+build upon, which is, this is BLIP 51,
+
+0:46:05.7 --> 0:46:10.1
+which specifies Lightning liquidity requests on top of LSPS
+
+0:46:10.1 --> 0:46:10.8
+zero.
+
+0:46:11.3 --> 0:46:16.9
+And that's also BLIP 52, which is just in time channels,
+
+0:46:16.9 --> 0:46:18.7
+which was LSPS number two.
+
+0:46:19.2 --> 0:46:23.8
+And both of those BLIPs were also covered in podcast 251
+
+0:46:23.8 --> 0:46:26.3
+when they were specified in the LSPS
+
+0:46:26.3 --> 0:46:27.4
+repository.
+
+0:46:27.4 --> 0:46:30.4
+So you have these three LSPS specs, one defining the
+
+0:46:30.4 --> 0:46:32.4
+communication between the Lightning wallet
+
+0:46:32.4 --> 0:46:33.7
+and its LSP.
+
+0:46:33.7 --> 0:46:36.4
+That is being implemented here in Core Lightning in
+
+0:46:36.4 --> 0:46:39.6
+anticipation of building these future Lightning
+
+0:46:39.6 --> 0:46:41.2
+service provider specs on top.
+
+0:46:43.3 --> 0:46:47.2
+Core Lightning 8162 is a PR titled "Handle closed channels
+
+0:46:47.2 --> 0:46:47.8
+better."
+
+0:46:48.5 --> 0:46:52.0
+Core Lightning won't forget still opening channels after
+
+0:46:52.0 --> 0:46:56.4
+2016 blocks, which is what it did previously,
+
+0:46:56.4 --> 0:46:58.9
+unless there are more than a hundred of them.
+
+0:46:58.9 --> 0:47:02.8
+So it's sort of retaining knowledge of pending open
+
+0:47:02.8 --> 0:47:07.8
+channels beyond what it did before, but with a limit of 100
+
+0:47:07.8 --> 0:47:08.0
+.
+
+0:47:08.8 --> 0:47:12.2
+Part of the motivation for this PR, I'll quote, "Michael of
+
+0:47:12.2 --> 0:47:14.8
+Bolt told me this long ago,
+
+0:47:14.8 --> 0:47:17.3
+that when fees spiked, some of their clients' opens got
+
+0:47:17.3 --> 0:47:17.8
+stuck.
+
+0:47:17.8 --> 0:47:21.7
+After two weeks, their node forgot them, and when fees came
+
+0:47:21.7 --> 0:47:23.8
+back down, the opens still failed."
+
+0:47:23.8 --> 0:47:24.7
+Unquote.
+
+0:47:25.3 --> 0:47:28.5
+So there was a little bit of the motivation there.
+
+0:47:28.5 --> 0:47:32.4
+Core Lightning now replies with "channel re-established
+
+0:47:32.4 --> 0:47:35.7
+even on long closed channels" and keeps those closed
+
+0:47:35.7 --> 0:47:39.6
+channels in memory, noting they're small and this will
+
+0:47:39.6 --> 0:47:42.8
+allow us to efficiently respond to re-establish them.
+
+0:47:43.6 --> 0:47:48.7
+Core Lightning 8166 is a PR titled "List HTLC's Pagination
+
+0:47:48.7 --> 0:47:49.1
+."
+
+0:47:49.6 --> 0:47:51.7
+This PR actually does a couple different things.
+
+0:47:51.7 --> 0:47:54.5
+One is the pagination that I'll get to, but the first thing
+
+0:47:54.5 --> 0:47:57.8
+in this PR is improve Core Lightning's
+
+0:47:57.8 --> 0:48:02.8
+weight API by replacing what was returned previously, which
+
+0:48:02.8 --> 0:48:05.2
+was just a generic details object,
+
+0:48:05.2 --> 0:48:07.2
+with something that is more distinct.
+
+0:48:07.2 --> 0:48:11.7
+There are objects for invoice, forward, and send pay types
+
+0:48:11.7 --> 0:48:12.4
+now.
+
+0:48:12.4 --> 0:48:15.3
+So you're not dealing with a generic interface, and I think
+
+0:48:15.3 --> 0:48:17.5
+it's gRPC compliant as well.
+
+0:48:18.9 --> 0:48:22.3
+In addition to that change, Core Lightning also has this "
+
+0:48:22.3 --> 0:48:25.2
+list HTLC's RPC" command that gets all of the
+
+0:48:25.2 --> 0:48:26.4
+HTLC's.
+
+0:48:26.4 --> 0:48:29.4
+Previously, that RPC returned all the results with that
+
+0:48:29.4 --> 0:48:32.8
+command, which is still the case now by default,
+
+0:48:32.8 --> 0:48:35.7
+I believe, but the RPC also has options to specify the
+
+0:48:35.7 --> 0:48:38.4
+maximum number of entries that are returned.
+
+0:48:38.4 --> 0:48:42.4
+So instead of getting 2,000 entries in response to list HT
+
+0:48:42.4 --> 0:48:44.5
+LC's, you could chunk it and get the first
+
+0:48:44.5 --> 0:48:47.8
+100, then the next 100, then the next 100, which is the pag
+
+0:48:47.8 --> 0:48:48.6
+ination piece.
+
+0:48:48.6 --> 0:48:53.6
+Core Lightning 8237 adds an option to the List Peer Chann
+
+0:48:53.6 --> 0:48:56.6
+els RPC for Core Lightning to search for a
+
+0:48:56.6 --> 0:48:59.9
+specific channel based on the channel's short channel
+
+0:48:59.9 --> 0:49:00.9
+identifier.
+
+0:49:01.8 --> 0:49:04.1
+You could do something like that previously, but it was
+
+0:49:04.1 --> 0:49:04.9
+more cumbersome,
+
+0:49:04.9 --> 0:49:08.2
+so they added this ability to pass this short channel ID to
+
+0:49:08.2 --> 0:49:10.6
+just pull it right out of the List Peer Channels.
+
+0:49:12.0 --> 0:49:17.2
+With this whole set of Core Lightning updates, are we about
+
+0:49:17.2 --> 0:49:19.6
+to see a Core Lightning release?
+
+0:49:21.2 --> 0:49:23.7
+I suspect yes, that has been the case in the past.
+
+0:49:25.6 --> 0:49:26.2
+But carry on.
+
+0:49:27.6 --> 0:49:34.1
+LDK 3700 adds failure reasons to LDK's HTLC handling failed
+
+0:49:34.1 --> 0:49:36.4
+events to provide additional information about
+
+0:49:36.4 --> 0:49:40.4
+why the HTLC failed. Seems pretty straightforward. I don't
+
+0:49:40.4 --> 0:49:42.6
+remember if it was LDK in the last few weeks,
+
+0:49:42.6 --> 0:49:45.9
+weeks we've had similar things where routing and other
+
+0:49:45.9 --> 0:49:50.1
+error type information is being more granularly
+
+0:49:51.0 --> 0:49:55.6
+given back to users, the API. Which leads also to RustBit
+
+0:49:55.6 --> 0:49:59.2
+coin 4387, which similar to the last PR,
+
+0:49:59.2 --> 0:50:03.0
+this PR for RustBitcoin adds more granularity to RustBit
+
+0:50:03.0 --> 0:50:05.6
+coin's handling of errors by adding more detailed
+
+0:50:05.6 --> 0:50:10.1
+error types beyond the previous generic error type that was
+
+0:50:10.1 --> 0:50:12.8
+used previously. I think specifically this
+
+0:50:12.8 --> 0:50:14.7
+was in the context of BIP32.
+
+0:50:15.4 --> 0:50:20.7
+BIPs 1835. Salvatore, hopefully we stalled long enough with
+
+0:50:20.7 --> 0:50:22.6
+all these Lightning PRs to
+
+0:50:22.6 --> 0:50:25.6
+see if you have a perspective on this. Murch, I know you're
+
+0:50:25.6 --> 0:50:27.6
+BIPs editor and you may have some thoughts as
+
+0:50:27.6 --> 0:50:29.6
+well, but Salvatore, did you have a few minutes to look at
+
+0:50:29.6 --> 0:50:29.9
+it?
+
+0:50:29.9 --> 0:50:35.8
+Salvatore, yeah. So BIP48 was basically kind of extending
+
+0:50:35.8 --> 0:50:39.2
+the approach of BIP44 for multi-sig.
+
+0:50:40.1 --> 0:50:43.6
+And basically what it does is that it adds a fourth half-
+
+0:50:43.6 --> 0:50:46.1
+dem derivational step. So we mentioned the
+
+0:50:46.1 --> 0:50:50.4
+first three are purpose going type and account. And so this
+
+0:50:50.4 --> 0:50:52.8
+adds a fourth derivational step, which is
+
+0:50:52.8 --> 0:50:57.2
+also half-dem, which is the script type. And so the BIP
+
+0:50:57.2 --> 0:51:00.8
+defined some script types for the part of
+
+0:51:00.8 --> 0:51:03.7
+multi-sig that was used at the time the BIP was made. So
+
+0:51:03.7 --> 0:51:11.8
+like native segwit, and... wait, I'm missing one
+
+0:51:12.9 --> 0:51:16.2
+because I think I don't see legacy in the BIP. But anyway,
+
+0:51:16.2 --> 0:51:18.0
+so basically different types of multi-sig,
+
+0:51:18.0 --> 0:51:21.5
+it doesn't really matter for discussion. It defines a
+
+0:51:21.5 --> 0:51:24.7
+different script type as a derivational step,
+
+0:51:24.7 --> 0:51:29.8
+as a standard way. And so this PR was about updating it
+
+0:51:29.8 --> 0:51:31.8
+because now there is also
+
+0:51:31.8 --> 0:51:35.0
+top root multi-sig. And so it adds a new script type number
+
+0:51:35.0 --> 0:51:36.9
+three for top root multi-sig.
+
+0:51:37.7 --> 0:51:41.6
+So formally also, yes, it makes sense to update the PR. At
+
+0:51:41.6 --> 0:51:45.4
+the same time, I will update the BIP. At the same
+
+0:51:45.4 --> 0:51:48.0
+time, I will say that the entire BIP is probably a bit
+
+0:51:48.0 --> 0:51:51.6
+obsolete by now, because now that there are
+
+0:51:51.6 --> 0:51:54.6
+descriptor-based wallets, there's some, as we discussed
+
+0:51:54.6 --> 0:51:56.6
+before, is that you do need a backup for
+
+0:51:56.6 --> 0:52:01.2
+the descriptor wallet, for the descriptor. Also because
+
+0:52:01.2 --> 0:52:05.5
+this seems to be written with the idea in mind that
+
+0:52:05.5 --> 0:52:08.7
+you will not need the backup, which is anyway false even in
+
+0:52:08.7 --> 0:52:11.8
+the context of multi-sig. Because if you lose the
+
+0:52:11.8 --> 0:52:17.6
+XPUB of one of your co-signers, then you're still not able
+
+0:52:17.6 --> 0:52:20.4
+to sign transactions, even if you have the
+
+0:52:20.4 --> 0:52:22.8
+other public keys. So this is something that we discussed
+
+0:52:22.8 --> 0:52:27.2
+over times. So this could only help you
+
+0:52:27.2 --> 0:52:30.1
+inside things where you control the keys and you're only
+
+0:52:30.1 --> 0:52:31.7
+using multi-sig for redundancy.
+
+0:52:32.6 --> 0:52:37.3
+Then probably BIP like this will help. But one of the valid
+
+0:52:37.3 --> 0:52:39.9
+reasons people use multi-sig is that
+
+0:52:39.9 --> 0:52:42.8
+different entities control different XPUBs. So I think it's
+
+0:52:42.8 --> 0:52:44.5
+actually a sane assumption to
+
+0:52:45.1 --> 0:52:48.3
+write software wallets that make sure that the user will
+
+0:52:48.3 --> 0:52:50.3
+not lose the descriptor.
+
+0:52:50.9 --> 0:52:54.2
+That's actually the safest approach. Like it's more food
+
+0:52:54.2 --> 0:52:57.6
+control to assume that there is value in not
+
+0:52:58.1 --> 0:53:01.1
+in be able to recover then without having a descriptor
+
+0:53:01.1 --> 0:53:04.1
+rather than teaching, teaching all the
+
+0:53:04.1 --> 0:53:06.3
+time that instead you have to have the backup for the
+
+0:53:06.3 --> 0:53:08.5
+descriptor. So that's my point of view on this.
+
+0:53:08.5 --> 0:53:10.4
+Marc, you have no thoughts?
+
+0:53:10.4 --> 0:53:15.1
+Marc- Well, just, I did also take a look at the BIP just
+
+0:53:15.1 --> 0:53:17.2
+now, and it does look like it's only
+
+0:53:17.2 --> 0:53:22.3
+wrapped segwit, native segwit, v0, multi-sig, and now paid
+
+0:53:22.3 --> 0:53:25.4
+to taproot. So really only these three types,
+
+0:53:25.4 --> 0:53:29.3
+and it didn't even define legacy. I think BIP 48 is fairly
+
+0:53:29.3 --> 0:53:33.0
+young. It only came out in 2020. So
+
+0:53:35.3 --> 0:53:39.4
+I guess legacy was sufficiently in the past at that point
+
+0:53:39.4 --> 0:53:40.8
+that it wasn't even defined.
+
+0:53:40.8 --> 0:53:44.9
+Marc- And another point is that actually the script type,
+
+0:53:44.9 --> 0:53:46.3
+it only says taproot,
+
+0:53:46.3 --> 0:53:50.5
+but taproot what? Is it multi-seg where? Is it a certain
+
+0:53:50.5 --> 0:53:53.7
+multi? I think there is multi-a and
+
+0:53:53.7 --> 0:53:56.3
+sorted multi-a, I think. I don't know if both of them
+
+0:53:56.3 --> 0:53:58.8
+defined as the descriptor. There is also
+
+0:53:58.8 --> 0:54:01.9
+music potentially. So you might have different approaches
+
+0:54:01.9 --> 0:54:03.9
+for multi-seg at all. So still,
+
+0:54:04.5 --> 0:54:06.7
+this is not necessarily enough information to even know the
+
+0:54:06.7 --> 0:54:07.5
+script type.
+
+0:54:07.5 --> 0:54:11.7
+Marc- That's a very good point. And maybe the BIP editor
+
+0:54:11.7 --> 0:54:13.8
+should have watched out a little more to
+
+0:54:13.8 --> 0:54:19.3
+to notice that. If you want, I think it just got merged a
+
+0:54:19.3 --> 0:54:22.8
+few days ago. So your comment would probably
+
+0:54:22.8 --> 0:54:26.3
+still be appreciated. Marc- Yeah.
+
+0:54:26.3 --> 0:54:30.6
+Marc- As I'm a bit skeptical on the whole BIP at this point
+
+0:54:30.6 --> 0:54:31.5
+, I think.
+
+0:54:34.8 --> 0:54:37.6
+Marc- But yeah, that reminds me that actually, maybe at
+
+0:54:37.6 --> 0:54:40.7
+this point, since this was changed to have the
+
+0:54:40.7 --> 0:54:44.7
+third script type as part of the BIP. So ledger devices
+
+0:54:44.7 --> 0:54:47.9
+allow to get these pubs from this
+
+0:54:47.9 --> 0:54:50.7
+version path, but you will have to ask confirmation to the
+
+0:54:50.7 --> 0:54:52.4
+user while for the script types that were
+
+0:54:52.4 --> 0:54:56.3
+already defined, you can do it silently. So for uniformity,
+
+0:54:56.3 --> 0:54:58.6
+maybe I can remember to update this from the
+
+0:54:58.6 --> 0:54:59.6
+next release of the app.
+
+0:54:59.6 --> 0:55:07.6
+Marc- BIPs 1800 merges BIP54, which specifies the consensus
+
+0:55:07.6 --> 0:55:09.5
+cleanup software proposal.
+
+0:55:10.5 --> 0:55:14.9
+Most recently on this show, we covered the same BIP, but
+
+0:55:14.9 --> 0:55:16.5
+when it was in draft form,
+
+0:55:16.5 --> 0:55:20.6
+and that was a newsletter and podcast 348. And that was
+
+0:55:20.6 --> 0:55:22.2
+with the BIP's author.
+
+0:55:23.2 --> 0:55:27.1
+Marc- We also have a consensus cleanup software page on the
+
+0:55:27.1 --> 0:55:30.1
+Optech topic wiki. It can point
+
+0:55:30.1 --> 0:55:34.2
+any listeners to other discussions we've had on it over
+
+0:55:34.2 --> 0:55:36.8
+time, as well as related pull requests and
+
+0:55:36.8 --> 0:55:40.4
+mailing list posts. So take a look there. Marc- I don't
+
+0:55:40.4 --> 0:55:42.3
+know if you want to add anything to that.
+
+0:55:42.3 --> 0:55:47.4
+Marc- Nope. I mean, as usual, the BIP is merged now. It's
+
+0:55:47.4 --> 0:55:48.8
+in draft status,
+
+0:55:48.8 --> 0:55:52.7
+Marc- which means that the author feels that the
+
+0:55:52.7 --> 0:55:55.7
+recommendation is complete enough that it
+
+0:55:55.7 --> 0:56:00.1
+can be permanently presented to the community, but it's not
+
+0:56:00.1 --> 0:56:03.5
+moved yet to proposed in the sense that
+
+0:56:03.5 --> 0:56:07.7
+it's recommended for activation. So if you have thoughts on
+
+0:56:07.7 --> 0:56:11.6
+any part of that BIP, comments are usually
+
+0:56:11.6 --> 0:56:18.7
+still in the comment period, so to speak, on this proposal.
+
+0:56:18.7 --> 0:56:24.0
+I assume that it will be moved to proposed
+
+0:56:24.0 --> 0:56:28.3
+in the coming, I don't know, weeks, months. And eventually
+
+0:56:28.3 --> 0:56:31.2
+maybe there will be a proposal on how
+
+0:56:31.2 --> 0:56:32.9
+to activate it as well.
+
+0:56:32.9 --> 0:56:38.8
+Marc- Last PR this week to the Bolt repository, Bolt 1245,
+
+0:56:38.8 --> 0:56:43.0
+which is a change to the Lightning Specs Bolt 11 invoice
+
+0:56:43.0 --> 0:56:44.0
+protocol.
+
+0:56:44.0 --> 0:56:46.8
+So during some fuzz testing, some engineers found that
+
+0:56:46.8 --> 0:56:51.3
+there were some unnecessary leading zeros in some Bolt 11
+
+0:56:51.3 --> 0:56:52.3
+fields.
+
+0:56:52.3 --> 0:56:56.2
+Marc- And that caused issues for LDK when they were parsing
+
+0:56:56.2 --> 0:57:00.4
+and then re-serializing an invoice that would actually
+
+0:57:00.4 --> 0:57:02.8
+cause the invoice hashes to change.
+
+0:57:03.6 --> 0:57:08.0
+So this change to the spec fixes that potential issue by
+
+0:57:08.0 --> 0:57:12.1
+requiring the minimal data length possible,
+
+0:57:12.1 --> 0:57:15.6
+which then would standardize the serialization and deserial
+
+0:57:15.6 --> 0:57:19.6
+ization for LDK, but it's probably a good idea regardless.
+
+0:57:19.6 --> 0:57:22.4
+The PR notes that this doesn't appear to have been
+
+0:57:22.4 --> 0:57:27.8
+occurring in regular practice or in the wild, but "Because
+
+0:57:27.8 --> 0:57:29.1
+this hasn't happened,
+
+0:57:29.1 --> 0:57:32.9
+and it breaks a straightforward way to handle Bolt 11 pars
+
+0:57:32.9 --> 0:57:35.0
+ing, there's no reason to retain it.
+
+0:57:35.0 --> 0:57:38.9
+So instead here, we simply forbid non minimally encoded
+
+0:57:38.9 --> 0:57:42.0
+features in Bolt 11 invoices."
+
+0:57:42.1 --> 0:57:44.1
+Well, that's it for this week.
