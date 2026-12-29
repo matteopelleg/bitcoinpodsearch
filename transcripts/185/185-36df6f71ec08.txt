@@ -1,0 +1,2297 @@
+0:00:00.0 --> 0:00:03.4
+Welcome everyone to Bitcoin Optech newsletter number 418 recap.
+
+0:00:04.2 --> 0:00:08.6
+Today we're going to be talking about static Bitcoin core binaries available
+
+0:00:08.6 --> 0:00:09.4
+for testing.
+
+0:00:09.9 --> 0:00:14.5
+We also have a discussion about transaction rate limiting in Bitcoin core, a
+
+0:00:14.5 --> 0:00:19.0
+proposed contract protocol for mitigating lightning channel jamming, and then we'll
+
+0:00:19.0 --> 0:00:24.9
+get into a critical BTC pay server security release with some action
+
+0:00:24.9 --> 0:00:29.0
+required for operators, and then we have our weekly notable code and
+
+0:00:29.0 --> 0:00:34.9
+documentation changes. This week, Murch Gustavo and I are joined by two guests. I'll let them
+
+0:00:34.9 --> 0:00:37.6
+introduce themselves. Mr. Michael Ford.
+
+0:00:40.5 --> 0:00:50.1
+Hi. Yeah, I'm Michael Ford or Fanquake on GitHub and Twitter. One of the Bitcoin core maintainers
+
+0:00:50.1 --> 0:00:55.3
+have been hacking around on that project for, yeah, quite some time now.
+
+0:00:57.2 --> 0:01:06.8
+Hi, I'm Martin Simzander. I recently joined Brink, as a full-time contributor, and I work
+
+0:01:06.8 --> 0:01:13.5
+on Bitcoin Core, mostly on P2P code, and yeah, nice to be here.
+
+0:01:14.4 --> 0:01:17.9
+Well, thank you both for joining. For listeners, we're going to go a little bit out of order
+
+0:01:17.9 --> 0:01:23.9
+in the news section in deference to our guests. So we will start actually with static Bitcoin
+
+0:01:23.9 --> 0:01:27.2
+core binaries available for testing news item.
+
+0:01:28.5 --> 0:01:35.9
+Fanquake, you announced test builds for static Bitcoin core binaries, and maybe, you know,
+
+0:01:36.3 --> 0:01:43.6
+one place to start would be just conceptually, what is a static binary, and then we can talk
+
+0:01:43.6 --> 0:01:48.0
+a little bit about the call to action around folks testing those types of builds.
+
+0:01:48.5 --> 0:01:50.3
+What is a static binary?
+
+0:01:50.5 --> 0:01:51.2
+Why is it valuable?
+
+0:01:51.2 --> 0:01:56.0
+for why is having a non-static binary potentially dangerous or problematic?
+
+0:02:00.1 --> 0:02:07.6
+So Bitcoin Core today ships, I guess what you could call sort of semi-static or nearly static binaries,
+
+0:02:08.3 --> 0:02:13.6
+where all of the sort of non-system related dependencies,
+
+0:02:14.3 --> 0:02:17.3
+so I think like Boost or Libavant or ZeroMQ,
+
+0:02:17.3 --> 0:02:22.8
+So when we compile our release binaries, we sort of bundle all of that code into the binaries.
+
+0:02:23.6 --> 0:02:30.4
+And then when a user downloads Bitcoin Core to run on their system, our binary will reach
+
+0:02:30.4 --> 0:02:34.4
+out to their OS and sort of load a few libraries from disk.
+
+0:02:35.6 --> 0:02:43.3
+So that's GCC, sorry, glibc, not used to be libgcc, maybe a few others.
+
+0:02:44.2 --> 0:02:57.4
+What I would like to do in terms of making our binaries fully static is that when a user downloads Bitcoin D and runs it on their system, the Bitcoin D doesn't reach out for anything.
+
+0:02:58.1 --> 0:03:08.4
+Basically, we would, as part of our release process, make everything that we need to run as Bitcoin D into the binary that the user downloads.
+
+0:03:10.3 --> 0:03:15.8
+So you asked about potential upsides or downsides, so obviously one downside of reaching out
+
+0:03:15.8 --> 0:03:22.1
+for things on the system at runtime is that if, you know, there was, for example, malicious
+
+0:03:22.1 --> 0:03:27.4
+code in one of these dependencies that you're really reaching for on the system, maybe you
+
+0:03:27.4 --> 0:03:31.0
+could pull that into your binary and bad things could happen.
+
+0:03:31.0 --> 0:03:39.3
+If we're reaching for things on the system, we also don't sort of fully know how Bitcoin
+
+0:03:39.3 --> 0:03:44.8
+D will behave at runtime, because obviously depending on the user's system, their version
+
+0:03:44.8 --> 0:03:47.7
+of GLibc is likely different.
+
+0:03:48.0 --> 0:03:53.0
+It might have different bugs, you know, they might have it configured or compiled in a
+
+0:03:53.0 --> 0:03:53.7
+different way.
+
+0:03:53.7 --> 0:04:01.5
+So having a static binary where we essentially know all of the code and all of its behavior
+
+0:04:01.5 --> 0:04:09.5
+ahead of time when we actually build it for a release means we can have sort of a much better
+
+0:04:09.5 --> 0:04:16.3
+idea of how these binaries will behave at runtime and essentially or ideally they should all behave
+
+0:04:16.3 --> 0:04:21.3
+the same way on everyone's systems at runtime if there's no external or runtime dependencies.
+
+0:04:22.2 --> 0:04:26.6
+Have there actually been issues in the past around this sort of behavior,
+
+0:04:26.8 --> 0:04:33.3
+or is it just mostly a known thing that there could be this deviation in behavior based on versions?
+
+0:04:35.7 --> 0:04:43.9
+Off the top of my head, I don't think we've had these kind of issues. Like historically,
+
+0:04:45.7 --> 0:04:54.0
+we've sort of always been bundling dependencies statically as much as possible, just generally
+
+0:04:54.0 --> 0:05:02.9
+to avoid this kind of problem. I mean, my work on this has mostly been just because I think this
+
+0:05:02.9 --> 0:05:08.6
+is sort of the, I guess, a kind of north star for how we can ship our binaries. Essentially,
+
+0:05:08.6 --> 0:05:15.9
+Obviously we create one nice little Bitcoin D blob that is fully self-contained and we
+
+0:05:15.9 --> 0:05:23.7
+ship that off to people and it can hopefully run in as many different environments or on
+
+0:05:23.7 --> 0:05:29.6
+as many different operating systems as possible and as uniformly as possible.
+
+0:05:31.6 --> 0:05:39.9
+Are there objections to this sort of approach? Or is it just sort of a universally endorsed good?
+
+0:05:43.0 --> 0:05:59.4
+I mean, so far on the pull request that is open, there's been no sort of definite objections. I think in general, you know, most people would agree that, you know, static binaries are
+
+0:05:59.4 --> 0:06:07.1
+nice. Yeah, I mean, there could be some objections, obviously, like when you bundle everything
+
+0:06:07.1 --> 0:06:13.0
+statically, okay, your binary gets slightly bigger. Yeah, so it might go from 10 or 11
+
+0:06:13.0 --> 0:06:18.7
+megabytes to 12 or 13 megabytes. In the context of Bitcoin, when you're downloading hundreds of
+
+0:06:18.7 --> 0:06:27.3
+gigabytes, you know, an extra couple of megabytes to get going probably isn't terrible. You know,
+
+0:06:27.3 --> 0:06:35.6
+there might be some pushback in regards to, well, you know, if a user was running Bitcoin D on a system that, you know, say, for example,
+
+0:06:37.2 --> 0:06:54.3
+sorry, let me restart. So one of the pushbacks, maybe, obviously, if we are bundling everything, and, for example, there was a bad bug in something like glibc that did affect Bitcoin D. So maybe in some code used to like resolve DNS addresses or something.
+
+0:06:55.4 --> 0:07:02.5
+Historically, users would receive that bug fix via their OS package manager or similar.
+
+0:07:03.9 --> 0:07:09.4
+Maybe they get that fixed the day after that bug is announced, whereas if we're bundling
+
+0:07:09.4 --> 0:07:15.6
+glibc, then obviously we actually have to push out a new release with the new bundled
+
+0:07:15.6 --> 0:07:18.1
+glibc code to fix that.
+
+0:07:18.8 --> 0:07:20.9
+There are some trade-offs here.
+
+0:07:20.9 --> 0:07:22.9
+Maybe you get slightly bigger binaries,
+
+0:07:23.3 --> 0:07:25.7
+you're trading off the risk of what if there is a bug
+
+0:07:25.7 --> 0:07:29.1
+in something like glibc that would affect us,
+
+0:07:30.5 --> 0:07:34.2
+how fast can we sort of fix that or how bad might that be?
+
+0:07:34.4 --> 0:07:36.0
+But I think in general,
+
+0:07:37.2 --> 0:07:39.5
+there isn't necessarily a lot of pushback,
+
+0:07:39.7 --> 0:07:43.5
+maybe some pushback from people who are running
+
+0:07:43.5 --> 0:07:48.5
+maybe more customized service setups or home setups,
+
+0:07:48.5 --> 0:07:54.0
+and this could possibly interfere with a sort of networking configuration or
+
+0:07:54.0 --> 0:07:59.2
+other things but that's also one of the reasons I'm trying to push for as much
+
+0:07:59.2 --> 0:08:04.6
+testing and exposure as possible for these binaries to try and figure out
+
+0:08:04.6 --> 0:08:11.9
+you know where are all these edge cases what might break yeah so generally I
+
+0:08:11.9 --> 0:08:18.2
+think I would expect a statically linked binary to be more portable so how
+
+0:08:18.2 --> 0:08:20.1
+How could this break networking code?
+
+0:08:20.6 --> 0:08:22.2
+I didn't see the connection there.
+
+0:08:24.9 --> 0:08:30.1
+So historically, GLibc has always assumed
+
+0:08:30.1 --> 0:08:34.8
+that it can load code and modules,
+
+0:08:35.1 --> 0:08:38.4
+or I should say modules or plug-ins from disk at runtime.
+
+0:08:38.8 --> 0:08:42.6
+And so for you that was relying on some of that behavior
+
+0:08:43.0 --> 0:08:47.4
+to somehow, or as part of their networking setup,
+
+0:08:47.4 --> 0:08:56.2
+It's possible there could be some breakage here, but yeah, we're yet to see anything
+
+0:08:56.2 --> 0:09:01.3
+like that in sort of any of the users or developers who have tested any of these binaries.
+
+0:09:02.7 --> 0:09:10.0
+So I'm hoping that's very unlikely to be the case, but that's sort of one possibility.
+
+0:09:11.2 --> 0:09:32.0
+Is the idea that this would be one option for download, or the only option for download if you're downloading the binaries, and then maybe also a vision of what systems could eventually be compatible with static binaries, like would this be something that could happen on Windows or Mac OS, etc.?
+
+0:09:33.8 --> 0:09:43.0
+I mean so we're obviously doing it for Linux initially. I'm not sure if it's even possible
+
+0:09:43.0 --> 0:09:52.7
+for us to build fully static Mac OS or Windows binaries. I don't think that's actually doable
+
+0:09:52.7 --> 0:09:58.9
+currently. But yeah, we're certainly doing it for Linux. I think in the ideal scenario,
+
+0:09:58.9 --> 0:10:06.8
+we would switch to these being sort of the default and sort of only binary to
+
+0:10:06.8 --> 0:10:13.1
+download. Obviously unless there was some you know some major issues or there
+
+0:10:13.1 --> 0:10:16.6
+are enough people coming out of the woodwork to say that you know these
+
+0:10:16.6 --> 0:10:20.3
+binaries are going to be incompatible with whatever their setups are or how
+
+0:10:20.3 --> 0:10:26.7
+they're running Bitcoin D or some other unforeseen problems. And ideally these
+
+0:10:26.7 --> 0:10:31.3
+These binaries are going to open up Bitcoin D to being able, sorry, are going to make
+
+0:10:31.3 --> 0:10:36.0
+it possible to run Bitcoin D in more places than it is possible to run it today.
+
+0:10:36.5 --> 0:10:44.1
+Because currently we ship a release binary that has a runtime requirement of glibc 2.31
+
+0:10:44.8 --> 0:10:51.6
+or later, which means you have to be running Ubuntu 20 or later, or Fedora version, whatever
+
+0:10:51.6 --> 0:10:59.3
+or later, whereas the statically built binary with GFC baked in can run, I think I've tested
+
+0:10:59.7 --> 0:11:07.6
+back to, you know, Ubuntu like 12.04, or now you could run it on muscle libc-based systems
+
+0:11:07.6 --> 0:11:14.6
+like Alpine, which, you know, shipped with muscle libc, but you couldn't run our Bitcoin
+
+0:11:14.6 --> 0:11:15.6
+D on those previously.
+
+0:11:15.6 --> 0:11:21.9
+you could run Bitcoin D in a container with essentially no operating system, like a scratch
+
+0:11:21.9 --> 0:11:29.1
+container. I think people have said they've tested it on Nix OS, which you could previously
+
+0:11:29.1 --> 0:11:36.3
+run Bitcoin D on, but you had to use like a Nix LD wrapper to sort of like make the runtime
+
+0:11:36.3 --> 0:11:40.0
+And libraries work properly, but now that's also no longer applied.
+
+0:11:42.7 --> 0:11:50.1
+So, trying to sum up some of the different trade-offs here, it sounds to me that the
+
+0:11:50.1 --> 0:11:57.1
+static binary is an awesome offer for systems that currently struggle to run it,
+
+0:11:57.4 --> 0:12:03.2
+Linux systems that is, like containers or other operating systems that are not
+
+0:12:03.2 --> 0:12:10.3
+directly served through the release usually, but then the bug fix thing,
+
+0:12:10.4 --> 0:12:17.7
+especially in our times right now where the LLM advancement is so rapid that
+
+0:12:17.7 --> 0:12:23.1
+we've seen numerous changes in how security engineering works lately.
+
+0:12:24.2 --> 0:12:29.4
+It seems to me that it would be best if both were offered in parallel static
+
+0:12:29.4 --> 0:12:35.7
+for those that need it and for operating systems where you would prefer to get the
+
+0:12:35.7 --> 0:12:46.0
+T-LIPC from the system to keep it that way. I know you touched on it previously, but could you
+
+0:12:46.0 --> 0:12:54.5
+elaborate on that again? Yeah, we could. If there was a demand for us still delivering both,
+
+0:12:54.5 --> 0:13:05.4
+If that's obviously something we could do, I mean, we could also think about maybe changing
+
+0:13:05.4 --> 0:13:12.2
+how we produce releases if it was, if it became apparent that there were so many bugs being
+
+0:13:12.2 --> 0:13:23.4
+found in glibc that we had to ship a new release every other week, that's certainly something
+
+0:13:23.4 --> 0:13:29.5
+I guess we could try and think about and try and combat I mean the amount of code
+
+0:13:29.5 --> 0:13:36.7
+that we do use in glibc is certainly not enormous so you know at least if there
+
+0:13:36.7 --> 0:13:42.9
+are bugs there generally the likelihood of them affecting sort of us is not
+
+0:13:42.9 --> 0:13:47.3
+super high but yeah there's nothing nothing set in stone here and we can
+
+0:13:47.3 --> 0:13:52.9
+certainly offer you know both binaries in parallel if there was a there was
+
+0:13:52.9 --> 0:14:01.0
+demand for that. What does this mean for reproducible builds? Is this an improvement
+
+0:14:01.0 --> 0:14:09.8
+in that department or basically the same? How should folks think about that? I mean
+
+0:14:10.6 --> 0:14:15.1
+hopefully the same is not slightly better. The same in that obviously these builds will
+
+0:14:15.1 --> 0:14:20.7
+They'll still continue to be 100% reproducible.
+
+0:14:22.2 --> 0:14:24.4
+That's something that is never going to change.
+
+0:14:24.7 --> 0:14:31.7
+And then if anything, they're slightly better in that, I guess, the entire sort of binary
+
+0:14:31.7 --> 0:14:37.9
+or the entire runtime of the binary is now encapsulated in the reproducible build.
+
+0:14:38.4 --> 0:14:44.3
+Like all of the code that we are shipping to the end user that is going to run as part
+
+0:14:44.3 --> 0:14:53.3
+of Bitcoin D is now built inside the reproducible build environment or produced from that environment
+
+0:14:53.3 --> 0:14:58.7
+as opposed to previously or currently we are producing a Bitcoin D that goes to the user
+
+0:14:58.7 --> 0:15:01.1
+fully reproducible, which
+
+0:15:01.1 --> 0:15:03.3
+which then reaches out to the system and
+
+0:15:03.3 --> 0:15:07.7
+grab some library that we haven't reproduced or haven't built.
+
+0:15:09.4 --> 0:15:13.5
+We have listeners that I suspect would want to help you out with this.
+
+0:15:13.7 --> 0:15:18.2
+Hearing Fanquake is calling out to the community to test this out.
+
+0:15:19.0 --> 0:15:22.9
+Our audience might be prime testers for something like this.
+
+0:15:23.4 --> 0:15:24.3
+What's the process?
+
+0:15:24.6 --> 0:15:25.7
+They're listening right now.
+
+0:15:26.2 --> 0:15:28.8
+Where do they go to get these test binaries?
+
+0:15:28.8 --> 0:15:34.9
+What kind of how should the testing go? Where do they report their results back to positive or negative?
+
+0:15:36.6 --> 0:15:39.2
+Yeah, we want to want to hear all the results
+
+0:15:39.7 --> 0:15:42.6
+positive and negative I posted to the
+
+0:15:43.4 --> 0:15:45.4
+Bitcoin dev mailing lists I
+
+0:15:46.5 --> 0:15:52.1
+think early last week and sort of linked to some test binaries that I had
+
+0:15:52.1 --> 0:15:57.4
+uploaded. Obviously people were also completely free to geeks build the
+
+0:15:57.4 --> 0:16:01.8
+binaries themselves and check the hashes against mine and then run and test those
+
+0:16:01.8 --> 0:16:08.0
+binaries. So you can track down the mailing list post and probably starting
+
+0:16:08.0 --> 0:16:14.4
+there is the the best place. It links to the pull request on github where you can
+
+0:16:14.4 --> 0:16:18.0
+leave feedback. You can obviously leave feedback directly on the mailing list as
+
+0:16:18.0 --> 0:16:26.0
+well. As of a couple of hours ago, I built a new suite of test binaries and put them
+
+0:16:26.0 --> 0:16:32.1
+up on my GitHub and I'll update the mailing list and the pull request shortly with links
+
+0:16:32.1 --> 0:16:39.7
+to those. But yeah, that's about it. Obviously, you know, email me directly as well or ping
+
+0:16:39.7 --> 0:16:42.3
+me on Twitter. I don't really mind how the feedback shows up.
+
+0:16:44.2 --> 0:17:03.2
+And in terms of testing, they build or they grab these binaries and is it just run the thing and if it loads in any state and doesn't crash, that's good or do you have specific things that should be done beyond just getting it to run Bitcoin D one time on Signet or whatever?
+
+0:17:04.9 --> 0:17:14.2
+I guess dropping these binaries into environments that obviously don't go and drop these binaries
+
+0:17:14.2 --> 0:17:22.4
+into production, but putting them into environments that represent production and your production
+
+0:17:22.4 --> 0:17:28.1
+networking configuration, or your production OS, taking the binaries there. Sure, you could
+
+0:17:28.1 --> 0:17:37.6
+run an IBD, but just running them in any capacity is probably going to be 90-ish percent of
+
+0:17:37.6 --> 0:17:44.0
+the work in terms of figuring out if the binaries are compatible with that environment, figuring
+
+0:17:44.0 --> 0:17:49.9
+out if they start up correctly, if DNS queries are working properly.
+
+0:17:50.7 --> 0:17:56.2
+A lot of what is going to be affected by the static builds is happening in the first few
+
+0:17:56.2 --> 0:18:02.1
+seconds than Bitcoin D sort of running and like booting so you know if you
+
+0:18:02.1 --> 0:18:06.5
+grab this binary and you throw it into a new container which is the same version
+
+0:18:06.5 --> 0:18:12.5
+as your production OS and you can sort of IBD Signet or something you know from
+
+0:18:12.5 --> 0:18:17.0
+scratch that that would be a good indication that Bitcoin D is going to is
+
+0:18:17.0 --> 0:18:18.9
+going to work there I think.
+
+0:18:20.0 --> 0:18:23.3
+Marj Gustavo Martin, any other questions for Fankwake?
+
+0:18:23.3 --> 0:18:29.5
+All right. Well, I think we have our call to action for our listeners here.
+
+0:18:30.7 --> 0:18:35.4
+Vanquik, we appreciate your work on this and joining us today to talk about it.
+
+0:18:36.1 --> 0:18:38.2
+If you have other things to do, we understand you're free to drop.
+
+0:18:40.3 --> 0:18:42.8
+Awesome. Thank you for having me.
+
+0:18:43.1 --> 0:18:43.2
+Cheers.
+
+0:18:44.7 --> 0:18:50.8
+Second news item this week titled replacing per peer transaction rate limiting with global rate
+
+0:18:50.8 --> 0:18:58.5
+limits. Martin, I saw you were involved with this discussion and the pull request that
+
+0:18:58.5 --> 0:19:05.7
+I think we covered back in newsletter 416. But Bitcoin Core just merged the redesign
+
+0:19:05.7 --> 0:19:11.8
+of how nodes sort of paste their transaction announcements to peers. Maybe it would be
+
+0:19:11.8 --> 0:19:18.6
+helpful for you to articulate how that's done currently and how it will be done in the future.
+
+0:19:18.6 --> 0:19:21.4
+And then maybe we'll have some questions for you based on that.
+
+0:19:22.6 --> 0:19:23.2
+Sure.
+
+0:19:24.5 --> 0:19:27.6
+So let me first say that I am not the author.
+
+0:19:27.9 --> 0:19:30.6
+I was just one of the reviewers, and it has also
+
+0:19:30.6 --> 0:19:32.3
+been a while since I've reviewed this.
+
+0:19:32.8 --> 0:19:36.9
+So I'm maybe not into it that much.
+
+0:19:37.2 --> 0:19:40.4
+But maybe I'll just begin with a philosophy,
+
+0:19:41.0 --> 0:19:43.8
+like why do we have transaction rate limiting in the first
+
+0:19:43.8 --> 0:19:44.2
+place?
+
+0:19:44.2 --> 0:19:54.6
+In principle, I would say our goal is that each node receives each transaction that has paid enough fees.
+
+0:19:55.6 --> 0:20:04.2
+But the important thing is what happens if we get a bunch of transactions at the same time.
+
+0:20:05.4 --> 0:20:18.3
+If we would announce these transactions to all of our PIs, all at the same time, we would have a huge search and traffic, and that is something we don't really want to do.
+
+0:20:18.8 --> 0:20:24.4
+So that is why, and that has been the case for many years, we have some kind of rate limiting.
+
+0:20:24.7 --> 0:20:29.9
+But rate limiting in the sense that we just delay it and smooth it out over time, but we don't throw away any transactions.
+
+0:20:31.4 --> 0:20:39.6
+And yeah, another thing that the right living it helps with that if like a low priority
+
+0:20:39.6 --> 0:20:48.0
+transaction like the low fee, for example, is right limited and delayed to send later
+
+0:20:48.0 --> 0:20:54.0
+and then it gets replaced by another transaction, then we even save some traffic because that
+
+0:20:54.0 --> 0:20:58.4
+transaction has never been announced.
+
+0:20:59.0 --> 0:21:08.7
+So yeah, that's why rate-limiting exists in the first place, and so far it was on a per-peer basis.
+
+0:21:10.2 --> 0:21:17.5
+So whenever we receive a transaction and accept it to a mempool, then we would put the transaction
+
+0:21:17.5 --> 0:21:22.6
+into a queue of all of our beers, and each beer had a separate queue. And then we would,
+
+0:21:22.6 --> 0:21:29.5
+whenever this peer has its turn on the then we would process some transaction
+
+0:21:29.5 --> 0:21:34.6
+according to the rate limited and announce the transaction to them and by
+
+0:21:34.6 --> 0:21:37.9
+announcing I just mean like announce the transaction ID we don't send the
+
+0:21:37.9 --> 0:21:42.4
+entire transaction yet but it's but given that that all of the transaction
+
+0:21:42.4 --> 0:21:47.4
+is happening for all of them it's still a lot of traffic if you like sum it up
+
+0:21:47.4 --> 0:21:47.9
+Sure.
+
+0:21:48.2 --> 0:21:50.8
+I think, yeah, just very briefly.
+
+0:21:51.4 --> 0:21:56.9
+So we would have separate queues for every peer, and then we would walk over the queues
+
+0:21:56.9 --> 0:22:00.6
+and interns, like each peer has its own timer.
+
+0:22:01.2 --> 0:22:06.5
+I don't remember exactly what the timing is, but you can maybe fill that in.
+
+0:22:06.8 --> 0:22:10.9
+And then we sort and send the highest fee rate transactions first, right?
+
+0:22:11.4 --> 0:22:11.7
+Exactly.
+
+0:22:12.1 --> 0:22:12.8
+Just up to the limit.
+
+0:22:13.5 --> 0:22:13.6
+Yeah.
+
+0:22:13.9 --> 0:22:14.8
+That's the important thing.
+
+0:22:14.8 --> 0:22:18.5
+We want to send the most important transactions first,
+
+0:22:18.6 --> 0:22:20.1
+like the ones that are most likely to get mined,
+
+0:22:20.4 --> 0:22:21.6
+so we sort them by fee rate,
+
+0:22:21.9 --> 0:22:26.5
+and that happens for each peer every time.
+
+0:22:26.8 --> 0:22:29.6
+And that is what has caused the problems in the past,
+
+0:22:29.8 --> 0:22:33.3
+because like what happened was like in 2023,
+
+0:22:33.3 --> 0:22:35.7
+there were like a huge amount of transactions coming
+
+0:22:35.7 --> 0:22:37.9
+because of some rune or inscription stuff.
+
+0:22:38.3 --> 0:22:41.7
+And as a result, we had like a very large queue
+
+0:22:41.7 --> 0:22:45.8
+like of 100,000 transactions or something in some cases,
+
+0:22:46.0 --> 0:22:48.8
+and we had to sort it for every peer, every time.
+
+0:22:49.2 --> 0:22:50.6
+And that was a lot of sorting,
+
+0:22:50.8 --> 0:22:56.8
+and it basically resulted in a CPU to now no service.
+
+0:22:57.7 --> 0:23:02.0
+So most of the nodes became very slow at the network.
+
+0:23:03.0 --> 0:23:07.9
+And back in 2023, we fixed this like a little bit ad hoc,
+
+0:23:08.0 --> 0:23:11.0
+I would say, like we would make it adaptive
+
+0:23:11.0 --> 0:23:15.4
+so that if there was a big backlog, then we would send it here more transaction.
+
+0:23:15.9 --> 0:23:18.2
+But we would still do it on a per-peer basis.
+
+0:23:19.8 --> 0:23:22.6
+And then there was another thing that improved it somewhat.
+
+0:23:22.8 --> 0:23:24.0
+We would just increase the rate.
+
+0:23:24.3 --> 0:23:29.9
+That was merged, I think, in 2025, also by AJ Towns, the author of the current PR.
+
+0:23:30.6 --> 0:23:35.3
+But it also just changed the rate, and it didn't address the problem at its root.
+
+0:23:36.2 --> 0:23:40.2
+And yeah, so now we come to the thing that, to the PR that got merged now.
+
+0:23:40.2 --> 0:23:44.0
+That, I would say, really addressed the problem at its root.
+
+0:23:44.6 --> 0:23:53.3
+And what it did was it changed it such that we had only one global queue where all of
+
+0:23:53.3 --> 0:23:56.8
+the transactions go in, and not one queue for each peer.
+
+0:23:58.0 --> 0:24:02.1
+So what happens now is when we receive a transaction, we put it into the global queue, basically.
+
+0:24:04.8 --> 0:24:11.2
+Every now and then we drain this queue and depending on whether the rate limit is switched or not,
+
+0:24:11.4 --> 0:24:17.8
+then we put some of the transaction into a separate queue for each peer.
+
+0:24:18.2 --> 0:24:24.9
+But that separate queue is very small, so sorting it and doing things with it is very fast.
+
+0:24:25.6 --> 0:24:30.2
+But the large one where all the backlog is, that is only one.
+
+0:24:30.2 --> 0:24:36.5
+Or like if we want to be like more specific that actually to one for inbound one for outbound, but yeah
+
+0:24:37.2 --> 0:24:38.8
+That's the idea of the change
+
+0:24:39.8 --> 0:24:45.6
+Right. So so basically we keep track of all the things that we want to announce in one global queue
+
+0:24:45.6 --> 0:24:51.0
+And we keep only that global queue sorted and then whenever we want to refill
+
+0:24:51.6 --> 0:24:58.1
+What we announced to peers we take the top of the global queue and put it into all of the peer buckets
+
+0:24:58.1 --> 0:25:04.0
+And I think we flushed the entire peer queue each time when we announced to the peer.
+
+0:25:04.2 --> 0:25:04.6
+Is that correct?
+
+0:25:05.4 --> 0:25:06.0
+Yes, we do.
+
+0:25:07.4 --> 0:25:11.4
+I mean, I think we still check if the peer still needs it.
+
+0:25:11.5 --> 0:25:17.5
+Maybe it has sent us the same transaction in the interim so we can remove it from the peer queue.
+
+0:25:17.9 --> 0:25:24.1
+And I think we also sort it again because maybe we have put things twice in there and then they're not in the same order.
+
+0:25:24.1 --> 0:25:29.8
+But this is all very fast because the queue is by definition not large.
+
+0:25:31.2 --> 0:25:37.0
+But yeah, but then whenever the peer gets its turn, then we send all of the transactions we can and we always empty the queue.
+
+0:25:37.3 --> 0:25:39.9
+And that's how it works now.
+
+0:25:41.8 --> 0:25:50.7
+What rate of transactions roughly would begin to cause an issue in the old way of doing things?
+
+0:25:50.7 --> 0:25:52.6
+I think it would be helpful for people to kind of wrap their
+
+0:25:52.6 --> 0:25:55.7
+mind around like what, what sort of volume actually triggers the
+
+0:25:55.7 --> 0:26:00.8
+CP where the CPU starts becoming an issue and you can observe it on the network.
+
+0:26:02.7 --> 0:26:07.1
+Uh, I would have to look up numbers, but as, if I remember correctly,
+
+0:26:07.1 --> 0:26:13.9
+like the old, uh, rate was that was allowed or that was, uh, by which
+
+0:26:13.9 --> 0:26:16.8
+we would drain the queue was like seven transactions per second.
+
+0:26:17.8 --> 0:26:24.2
+And, I mean, what would happen would that this rate needs to be like exceeded for an
+
+0:26:24.2 --> 0:26:25.0
+extended time.
+
+0:26:25.5 --> 0:26:31.8
+Like if it happens for just, if someone just dumps 100 transactions or something, that's
+
+0:26:31.8 --> 0:26:35.7
+not much happening because this will sort itself out quickly.
+
+0:26:36.0 --> 0:26:45.5
+But if over a period of days or weeks this rate is exceeded, then the transaction will
+
+0:26:45.5 --> 0:26:51.9
+just pile up over time and then they can get to these crazy numbers like 100,000 that were
+
+0:26:51.9 --> 0:26:53.7
+seen in 2023.
+
+0:26:54.6 --> 0:27:03.2
+Yeah, I think this was 2023, April, was that the runes launch or I think the runes launch
+
+0:27:03.2 --> 0:27:10.5
+on the halving and a bunch of the people that wanted runes wanted to be in the first block
+
+0:27:10.5 --> 0:27:14.5
+in order to claim new rune names and stuff like that.
+
+0:27:14.5 --> 0:27:22.0
+So we also saw the highest fee block, I think 13 Bitcoin or so in fees.
+
+0:27:23.0 --> 0:27:27.2
+And there were just thousands of transactions being added per minute.
+
+0:27:28.0 --> 0:27:31.4
+And then that happened for hours or days.
+
+0:27:32.0 --> 0:27:38.8
+And then because the outflow of the queues was limited, the queues grew much
+
+0:27:38.8 --> 0:27:46.1
+larger and eventually the sorting of each peer queue became so much work that it wouldn't be done
+
+0:27:46.1 --> 0:27:53.7
+by the time the next peer was supposed to get their message and the CPUs just fell behind on
+
+0:27:53.7 --> 0:28:01.3
+weaker machines. Yeah, maybe another thing that is interesting is that usually like when both of
+
+0:28:01.3 --> 0:28:08.3
+the peers relay transaction, then both of them work together and help to drain the queue.
+
+0:28:08.8 --> 0:28:13.7
+So like whenever my peer has sent me a transaction, I don't need to send it to them.
+
+0:28:15.0 --> 0:28:20.7
+But what made it much worse like in 2023 was that there were some peers that do not send
+
+0:28:20.7 --> 0:28:26.6
+any transactions themselves, but only one hours like spy notes or monitoring notes.
+
+0:28:26.6 --> 0:28:31.4
+And all of these would make the problem much worse because they would have the biggest
+
+0:28:31.4 --> 0:28:39.1
+queue, because in that case only one side would drain the queue and not both sides as
+
+0:28:39.1 --> 0:28:40.0
+in other cases.
+
+0:28:42.3 --> 0:28:50.2
+And maybe just a point of clarification, the fact that it was around the halving and it
+
+0:28:50.2 --> 0:28:54.4
+it was some spam scheme or whatever it was,
+
+0:28:55.9 --> 0:28:58.7
+the content of the transaction doesn't really matter.
+
+0:28:58.9 --> 0:29:01.0
+For example, if people just got really scared
+
+0:29:01.0 --> 0:29:04.0
+and decided to do a bunch of withdrawals from exchanges
+
+0:29:04.0 --> 0:29:05.9
+and the exchanges weren't doing batching
+
+0:29:05.9 --> 0:29:08.3
+and they had to send out each withdraw separately,
+
+0:29:08.5 --> 0:29:11.4
+you'd get the same sort of concern and behavior
+
+0:29:11.4 --> 0:29:14.9
+around limiting in CPU on the network, right?
+
+0:29:15.9 --> 0:29:18.2
+Yes, I think in a way it was good
+
+0:29:18.2 --> 0:29:19.5
+that it happened organically
+
+0:29:19.5 --> 0:29:25.4
+because if this had been some kind of attack, then the attacker could have not stopped or
+
+0:29:25.4 --> 0:29:32.5
+made it worse probably. But since it happened naturally in a way, at some point I guess
+
+0:29:32.5 --> 0:29:38.9
+the room craze was getting a little bit lower or whatever happened there. I didn't really follow
+
+0:29:38.9 --> 0:29:47.2
+that. But at least at some point the spam got a little bit less and then the whole problem kind
+
+0:29:47.2 --> 0:29:54.4
+of fixed itself before like the actual fix could be rolled out because that takes always a couple
+
+0:29:54.4 --> 0:29:56.5
+months or weeks at least.
+
+0:29:56.9 --> 0:30:04.6
+Yeah, so I think at first the limit was increased from 7 to 14 transactions per segment that
+
+0:30:04.6 --> 0:30:05.5
+would be relayed.
+
+0:30:06.4 --> 0:30:13.2
+And then, yeah, we've had a series of other fixes now, and especially now with the one
+
+0:30:13.2 --> 0:30:21.7
+global queue, the sorting problem specifically is of course no longer quadratic in the number
+
+0:30:21.7 --> 0:30:30.3
+of transactions, or not quadratic, but not a multiplied problem by peers times transactions,
+
+0:30:30.6 --> 0:30:35.0
+but only linear in the number of transactions, although it gets repeated.
+
+0:30:37.7 --> 0:30:44.0
+So I think this is now the last piece of that series of fixes that comprehensively addresses
+
+0:30:44.0 --> 0:30:44.5
+the issue.
+
+0:30:45.0 --> 0:30:51.8
+Like, one small detail is that the doubling from 7 to 14, it didn't happen initially,
+
+0:30:51.9 --> 0:30:53.0
+it only happened last year.
+
+0:30:53.6 --> 0:30:57.6
+Initially, we did the other fixes, then the doubling and now the final fix, basically.
+
+0:30:58.6 --> 0:30:58.9
+Well, hopefully.
+
+0:31:00.2 --> 0:31:04.9
+I think there's also now a dropping transactions.
+
+0:31:05.1 --> 0:31:10.5
+If you're getting too much from one peer, you stop accepting submissions from them.
+
+0:31:11.0 --> 0:31:11.8
+Do you remember that, right?
+
+0:31:12.0 --> 0:31:13.3
+Do you know about that?
+
+0:31:13.3 --> 0:31:14.9
+And I don't think so.
+
+0:31:15.6 --> 0:31:20.1
+Maybe I'm, maybe forgot something, but as far as I know, as long as it, I mean, as long
+
+0:31:20.1 --> 0:31:24.3
+as we accept the transaction and they have enough fee, we should.
+
+0:31:24.4 --> 0:31:26.4
+Well, maybe I'm making that up, nevermind then.
+
+0:31:29.4 --> 0:31:34.6
+And in terms of folks who are running a node, obviously the, I guess the intended behavior
+
+0:31:34.6 --> 0:31:39.1
+is there, there'd be no change in behavior or anything that they need to do.
+
+0:31:39.1 --> 0:31:46.6
+They get a version of Bitcoin Core that has this pull request in it and they'll just be, I guess,
+
+0:31:48.0 --> 0:31:56.5
+less susceptible to this, you know, CPU DOS when there's high transaction really on the network, right?
+
+0:31:56.8 --> 0:31:58.3
+Nothing else for folks to actually do.
+
+0:31:58.8 --> 0:31:59.6
+Yes, exactly.
+
+0:31:59.9 --> 0:32:05.0
+This is all something that happens under the hood and the normal user shouldn't notice anything
+
+0:32:05.0 --> 0:32:12.8
+except that, I mean, this year there was like a small dump event or something in February or
+
+0:32:12.8 --> 0:32:22.2
+something, and some nodes would experience some, no, not as bad, but some CPU, increased CPU again,
+
+0:32:22.5 --> 0:32:29.4
+and that hopefully does, would not happen anymore. Well, we did cover this poll request previously.
+
+0:32:29.4 --> 0:32:37.2
+It was 4.16. This is AJ Townes' poll request, I believe, who also did the post to delving
+
+0:32:37.2 --> 0:32:42.7
+Bitcoin with a full write-up to sort of have a discussion around it. We appreciate that,
+
+0:32:43.1 --> 0:32:48.8
+Martin, you took the time to join us today on the show to explain it for folks. But if
+
+0:32:48.8 --> 0:32:53.4
+anyone's curious about more of the details, check out the poll request itself as well
+
+0:32:53.4 --> 0:32:58.7
+as the delving discussion around it that we linked to from the newsletter this past week.
+
+0:32:58.7 --> 0:32:59.9
+Anything else, Martin?
+
+0:33:01.3 --> 0:33:02.7
+No, thank you. Thank you for having me.
+
+0:33:02.7 --> 0:33:04.8
+Alright, thanks for joining us. We appreciate your time.
+
+0:33:05.2 --> 0:33:05.4
+Cheers.
+
+0:33:06.9 --> 0:33:17.7
+Our last news item, which was the first news item chronologically, conditional message transfer contract to solve jamming.
+
+0:33:18.5 --> 0:33:27.0
+This was opposed to Delving from Antoine Raard, and sort of maybe more of a brainstorm than a proposal,
+
+0:33:27.8 --> 0:33:33.4
+but he is trying to help mitigate channel jamming on the Lightning network.
+
+0:33:34.4 --> 0:33:39.1
+And it's been a little bit since we talked about this Murch, but we did have a flurry of activity,
+
+0:33:39.2 --> 0:33:45.7
+what was it, a year, a year and a half ago, talking about different channel jamming mitigations.
+
+0:33:45.7 --> 0:33:55.2
+and we talked about this idea of fast jamming and slow jamming. So a lightning node has resources
+
+0:33:55.2 --> 0:34:01.9
+that are scarce. There's obviously the liquidity that you're moving back and forth in these
+
+0:34:01.9 --> 0:34:08.5
+channels and there's a scarcity there and then there's also the scarcity of the actual HTLC slots.
+
+0:34:08.5 --> 0:34:15.2
+And so when someone is trying to fast jam you, they're trying to fill up those scarce
+
+0:34:15.2 --> 0:34:20.7
+HTLC slots. And when they're slow jamming you, they're trying to hold on to that scarce liquidity.
+
+0:34:22.4 --> 0:34:30.1
+And we talked about different mitigations on both sides. On the fast jamming side,
+
+0:34:30.4 --> 0:34:36.3
+on the HTLC, the proposed defense was some sort of an upfront or unconditional fee to take up
+
+0:34:36.3 --> 0:34:43.2
+that HTLC slot. Whereas slow jamming was a bit harder. We talked about different proposals
+
+0:34:43.2 --> 0:34:50.0
+around reputation of the peer who's giving you the HTLC, HTLC endorsements. There's this
+
+0:34:50.0 --> 0:34:56.6
+notion of accountability, all intended to help mitigate slow jamming. So instead of
+
+0:34:56.6 --> 0:35:03.1
+directly charging for the amount of time that HTLC and that liquidity is held, nodes were
+
+0:35:03.1 --> 0:35:06.0
+trying to identify traffic that has behaved well in the past,
+
+0:35:06.6 --> 0:35:08.8
+and maybe give that traffic better access
+
+0:35:08.8 --> 0:35:10.0
+to those resources.
+
+0:35:10.6 --> 0:35:10.8
+Yeah, Murch?
+
+0:35:11.3 --> 0:35:11.6
+Yeah.
+
+0:35:12.2 --> 0:35:16.1
+To be clear, I think the concrete way this happens
+
+0:35:16.1 --> 0:35:20.0
+is that you set aside about half of your forwarding capacity,
+
+0:35:20.0 --> 0:35:24.4
+both in HTLC slots and in balance.
+
+0:35:25.0 --> 0:35:29.7
+And you only use that for reputable peers,
+
+0:35:29.7 --> 0:35:40.6
+So, peers that have previously behaved well and closed their multi-hop payments quickly,
+
+0:35:41.3 --> 0:35:48.1
+those over time would get a reputation with you and then you would let them allow the
+
+0:35:48.1 --> 0:35:54.7
+second half of your resources, whereas unknown peers or anyone really on the network can
+
+0:35:54.7 --> 0:36:04.4
+use the first half of your balance and HTLC slots, so this would make sure that the reputable
+
+0:36:04.8 --> 0:36:10.4
+Lightning Network participants that you're connected to would always have access to resources
+
+0:36:10.4 --> 0:36:20.0
+because they're generally kept aside. This proposal now by Antoine seems to specifically
+
+0:36:20.9 --> 0:36:28.0
+address slow jamming and or it attempts to address slow jamming and from what I
+
+0:36:28.0 --> 0:36:33.4
+did you want to do it or I read a little bit go ahead you're going I'm not gonna
+
+0:36:33.4 --> 0:36:39.9
+stop you all right so my understanding is that it tries to keep track of how
+
+0:36:39.9 --> 0:36:46.6
+long funds were held in a multi-hop payment or in an HDLC by making
+
+0:36:46.6 --> 0:36:55.8
+transaction commitments that record at what block height the the channel
+
+0:36:55.8 --> 0:37:03.6
+partners communicated and these updates would then eventually allow one of the
+
+0:37:03.6 --> 0:37:11.5
+channel peers to close the channel and contain take a fee for how long the or
+
+0:37:11.5 --> 0:37:16.1
+close the HTLC or close the channel I'm not entirely sure but and take fee
+
+0:37:16.1 --> 0:37:22.5
+depending on how long the HTLC was held and the longer it was held the more fee would be collected
+
+0:37:22.5 --> 0:37:31.0
+and it uses basically the Bitcoin blocks as a universal time to record when the channel
+
+0:37:31.0 --> 0:37:38.2
+partners communicate it and use that as a measure for the amount of fees that are due.
+
+0:37:39.4 --> 0:37:43.4
+So this would address slow jamming because slow jamming of course is based on
+
+0:37:43.4 --> 0:37:48.1
+on creating in HTLC and holding it for a long time,
+
+0:37:48.2 --> 0:37:53.1
+thereby denying the affected nodes resources.
+
+0:37:54.2 --> 0:37:56.8
+And if you get more fees over more time,
+
+0:37:57.3 --> 0:37:59.8
+that would make slow jamming more expensive
+
+0:38:00.5 --> 0:38:04.4
+and thereby mitigate the problem.
+
+0:38:05.3 --> 0:38:06.9
+Did you read more about it?
+
+0:38:07.7 --> 0:38:08.8
+Or do I miss something?
+
+0:38:09.0 --> 0:38:10.6
+I think that's a good summary.
+
+0:38:10.6 --> 0:38:18.5
+he calls this conditional message transfer contract that will let the two peers, as Murch
+
+0:38:18.5 --> 0:38:23.6
+said, you sort of have this, you can have cryptographically verifiable states associated
+
+0:38:23.6 --> 0:38:29.2
+with the different Bitcoin block heights. And I think that there's some maybe messaging
+
+0:38:29.2 --> 0:38:34.5
+between the two peers there to sort of sign off a long time that, hey, I don't have it
+
+0:38:34.5 --> 0:38:39.0
+yet, I don't have it yet, okay, now I do have it. And then there's sort of like a cooperative
+
+0:38:39.0 --> 0:38:44.2
+case, which would be they both agree that the person held for this many blocks and therefore
+
+0:38:44.2 --> 0:38:50.2
+the fee should be this. And then there's two failure branches in the conditional contract
+
+0:38:50.2 --> 0:38:56.9
+as well. One, I think the two branches are if either peer doesn't respond, although I
+
+0:38:56.9 --> 0:39:02.1
+would assume within NARA is also if they're uncooperative with the contract in some way.
+
+0:39:03.4 --> 0:39:08.5
+Yeah, so an attempt to mitigate slow jamming using hold fees, which we've talked about before. I
+
+0:39:08.5 --> 0:39:16.8
+John Law had some stuff on this. But there was just never an idea of how to enforce the hold fee
+
+0:39:17.3 --> 0:39:25.9
+and maybe to reiterate. The idea is this is liquidity that's being held. And it's sort of
+
+0:39:25.9 --> 0:39:30.3
+like there's a charge. You want to have a charge for that because otherwise your liquidity could
+
+0:39:30.3 --> 0:39:34.5
+be elsewhere. You could be splicing it into some other higher volume channel where you can make
+
+0:39:34.5 --> 0:39:39.4
+fees or whatever you might be doing with it and so sort of like a little bit of an interest
+
+0:39:39.4 --> 0:39:44.4
+rate for holding that and then trying to use the Bitcoin block height as the timestamp
+
+0:39:44.4 --> 0:39:46.3
+for how long that that was held.
+
+0:39:48.3 --> 0:39:52.7
+One part, and I think it was Lloyd that brought it up, he was the one who responded in the
+
+0:39:52.7 --> 0:39:58.8
+delving thread, but maybe Murchi can elaborate on this, but...
+
+0:39:58.8 --> 0:40:01.0
+I think it was Waxwing, actually.
+
+0:40:01.1 --> 0:40:02.1
+Oh, Waxwing, Waxwing.
+
+0:40:04.5 --> 0:40:12.2
+Block time, you know, roughly 10 minutes, but lightning network activity can be quite
+
+0:40:12.2 --> 0:40:13.2
+a bit faster.
+
+0:40:13.6 --> 0:40:19.6
+And so, I think what he brought up, at least in one of his points, was, is this granular
+
+0:40:19.6 --> 0:40:25.1
+enough to have, you know, it being basically 10-minute chunks that you're trying to penalize
+
+0:40:25.1 --> 0:40:25.5
+against?
+
+0:40:25.5 --> 0:40:28.7
+And I thought that was a good point.
+
+0:40:29.0 --> 0:40:30.8
+I don't think there's been a response to that yet,
+
+0:40:31.0 --> 0:40:31.8
+but Rich, do you have thoughts?
+
+0:40:32.2 --> 0:40:34.4
+Does it make sense to have such a-
+
+0:40:34.4 --> 0:40:37.5
+I think that's why I meant that it's probably only gonna work
+
+0:40:37.5 --> 0:40:38.8
+for slow jamming.
+
+0:40:39.4 --> 0:40:42.9
+For fast jamming, the upfront fee is pretty simple
+
+0:40:42.9 --> 0:40:45.0
+and I think still being pursued.
+
+0:40:46.4 --> 0:40:49.7
+For slow jamming, the problem is that you don't really,
+
+0:40:50.3 --> 0:40:53.4
+like you either give people access to the resources
+
+0:40:53.4 --> 0:41:00.0
+versus or not with the solution that is being pursued so far.
+
+0:41:01.0 --> 0:41:06.6
+But you can't really charge more if a HTLC is held longer.
+
+0:41:07.1 --> 0:41:13.3
+And this is the strength of this proposal
+
+0:41:13.3 --> 0:41:16.2
+is that you can charge a different price for an HTLC
+
+0:41:16.2 --> 0:41:17.6
+depending on the duration.
+
+0:41:17.6 --> 0:41:26.0
+And yeah, I think HTLC is by default usually time out within a day.
+
+0:41:26.4 --> 0:41:30.2
+Sometimes the maximum for stuff is I think two weeks.
+
+0:41:31.1 --> 0:41:36.9
+So one block or 10 blocks or a hundred blocks are big enough differences
+
+0:41:36.9 --> 0:41:42.4
+that you could have tiers of pricing that scale with the blocks.
+
+0:41:42.8 --> 0:41:43.8
+I think that could work.
+
+0:41:44.7 --> 0:41:48.5
+The proposal does strike me as relatively complicated.
+
+0:41:49.1 --> 0:41:51.7
+I think the construction is similarly complicated
+
+0:41:51.7 --> 0:41:54.3
+as HGLCs in the first place.
+
+0:41:55.1 --> 0:41:59.2
+We've had numerous bug fixes over the years
+
+0:41:59.2 --> 0:42:02.8
+with HGLCs being resolved incorrectly and so forth.
+
+0:42:03.2 --> 0:42:07.3
+I'm not sure if the complexity here
+
+0:42:07.8 --> 0:42:10.4
+is not maybe too high of a cost.
+
+0:42:10.7 --> 0:42:12.5
+That would be my bigger concern.
+
+0:42:14.6 --> 0:42:22.2
+Yeah, and then it seems fairly complicated because it has to account for when one of
+
+0:42:22.2 --> 0:42:30.1
+the peers disappears or stops responding and you still, so you need timing information
+
+0:42:30.1 --> 0:42:34.9
+but then you need to be able to resolve when a peer gets disconnected.
+
+0:42:35.6 --> 0:42:41.6
+You have to also handle when the peer becomes reconnected and was just organically disconnected
+
+0:42:41.6 --> 0:42:43.1
+briefly and so forth.
+
+0:42:43.1 --> 0:42:52.8
+So, I think this is a pretty early stage idea and I haven't seen much interest from other Lightning developers so far.
+
+0:42:53.6 --> 0:43:07.9
+Yeah, I think the call to action here would be obvious then. Hey, this is an early stage idea to mitigate channel jamming, check out the delving thread, participate in the discussion.
+
+0:43:07.9 --> 0:43:11.9
+If it's something that you're curious about, that would be I think our call to action here.
+
+0:43:12.0 --> 0:43:15.1
+I think we can wrap it up. All right.
+
+0:43:16.6 --> 0:43:21.8
+We can jump to releases and release candidates and the author of this segment as well as a
+
+0:43:21.8 --> 0:43:27.7
+notable code segment is Gustavo who's going to walk us through starting with this BTC
+
+0:43:27.7 --> 0:43:33.0
+pace server 2.4.2 security release these segments. Thanks Gustavo.
+
+0:43:33.0 --> 0:43:40.2
+Hey guys, thank you for the intro. So this week we have three releases, all security
+
+0:43:40.2 --> 0:43:47.5
+focused, the first one BTC based server version 2.42. We had briefly discussed it in the last
+
+0:43:47.5 --> 0:43:54.7
+week's episode. This is a security release that fixes a critical vulnerability that affects
+
+0:43:54.7 --> 0:44:01.1
+all releases before this version and it specifically is related to nodes that
+
+0:44:01.1 --> 0:44:08.8
+run bits and spaceser instances that run LND nodes. When you update to the new
+
+0:44:08.8 --> 0:44:18.4
+version your LND node will also update to at least version 0.21.1 and your
+
+0:44:18.4 --> 0:44:23.8
+macaroons which are your credentials to your LND node will automatically be
+
+0:44:23.8 --> 0:44:30.2
+rotated. However, you can also manually update your macro and credential files if you want
+
+0:44:30.2 --> 0:44:38.2
+to be extra careful. There was no reports yet of the vulnerability. There was this was
+
+0:44:38.2 --> 0:44:47.2
+reported by Craig Raw after him. He was vulnerable to this attack. So there are reports of this
+
+0:44:47.2 --> 0:44:52.6
+being exploited and funds being stolen, which indicates how urgent updating to the new version
+
+0:44:54.0 --> 0:44:59.1
+There's also a few other items included in this release,
+
+0:44:59.5 --> 0:45:11.4
+around, as discussed in last week's newsletter, related to how TOTP or time-based second-factor
+
+0:45:11.4 --> 0:45:18.8
+authenticator one-time passwords were also failing in the Greenfield API. So someone,
+
+0:45:19.0 --> 0:45:25.9
+an attacker, could bypass this 2FA system using the Greenfield API. So there's also
+
+0:45:25.9 --> 0:45:31.3
+fixes related to that, but the main reason for this security release is the LND issue.
+
+0:45:33.5 --> 0:45:37.4
+It's also important to clarify that this doesn't affect any user that was running
+
+0:45:37.4 --> 0:45:42.5
+any other implementation of Lightning, just LND and also on-chain wallets
+
+0:45:43.3 --> 0:45:46.2
+are also secure and not exposed to this risk.
+
+0:45:47.2 --> 0:45:52.8
+The next releases are both from the LND repository.
+
+0:45:53.5 --> 0:46:01.0
+You have version 0.21.2 and 0.20.3.
+
+0:46:01.9 --> 0:46:04.5
+Both of these releases are very similar.
+
+0:46:04.9 --> 0:46:11.0
+The difference between them is that one is for the version 21 and the other is for the version 20.
+
+0:46:11.0 --> 0:46:36.7
+The one that is for the version 21 includes additional fixes of features that didn't exist in version 20 such as related to auxiliary channels which are also known as taproot acid channels and also onion messages handling that also was added in version 21 so it's not included in the maintenance release of version 20.
+
+0:46:36.7 --> 0:46:43.0
+A lot of these fixes, we've covered them previously in the newsletter.
+
+0:46:44.1 --> 0:46:51.1
+For example, one is, we're going to talk about it in a second, is related to how the data
+
+0:46:51.1 --> 0:46:54.7
+race in a cooperative closed state machine flow.
+
+0:46:55.2 --> 0:47:01.7
+But there's other things such as onion message decoding, payment migration, invoice updates,
+
+0:47:01.7 --> 0:47:10.0
+HTLC expiry and resolution. So a lot of small fixes. Another one we covered, two we covered
+
+0:47:10.0 --> 0:47:17.3
+last week are also included in this release. So one was about when forwarding a blinded
+
+0:47:17.3 --> 0:47:25.6
+payment LND was unable to identify a node through its node ID, it was simply able to
+
+0:47:25.6 --> 0:47:28.9
+identify nodes through their Chord Channel ID.
+
+0:47:29.9 --> 0:47:33.2
+So that is also part of this maintenance release.
+
+0:47:34.0 --> 0:47:39.1
+If users are recommended to update to these new versions.
+
+0:47:39.7 --> 0:47:46.4
+And also version 21, the maintenance release for version 21 has some database and doesn't
+
+0:47:46.4 --> 0:47:52.9
+introduce new database migrations, but it includes important fixes to existent database
+
+0:47:52.9 --> 0:47:54.1
+migration paths.
+
+0:47:54.1 --> 0:47:59.6
+So that is also important for users of L&D to be aware.
+
+0:48:01.8 --> 0:48:05.3
+Now we start with the notable code and documentation changes section.
+
+0:48:06.4 --> 0:48:10.2
+Once again, this week is very heavy with bug fixes.
+
+0:48:10.8 --> 0:48:16.2
+We start with the Bitcoin Core repo item number 35493.
+
+0:48:16.2 --> 0:48:26.7
+Here, what's basically what is what the background is that the import descriptions RPC command
+
+0:48:26.7 --> 0:48:32.5
+was not properly updated when introducing MuSig2 descriptors.
+
+0:48:33.0 --> 0:48:39.9
+So in newsletter 266, we covered how Bitcoin Core was now able to import MuSig2 descriptors
+
+0:48:39.9 --> 0:48:41.9
+and how that was implemented.
+
+0:48:41.9 --> 0:48:49.9
+it. However, there was a bug where Bitcoin Core would treat this MuSig2 descriptors,
+
+0:48:50.5 --> 0:48:56.5
+similarly to how it would treat other type of descriptors. So, for example, it would always be
+
+0:48:56.5 --> 0:49:03.9
+looking for all corresponding private keys for every public key produced when expanding the
+
+0:49:03.9 --> 0:49:10.3
+descriptor, which would include the music aggregate key, which obviously doesn't have
+
+0:49:10.3 --> 0:49:15.5
+a standalone private key since it's the aggregation of multiple other keys. However,
+
+0:49:15.9 --> 0:49:21.5
+Bitcoin Core was looking for that in-existent private key and returning an error message
+
+0:49:21.5 --> 0:49:28.9
+indicating that there was a missing private key. So now Import Descriptive RPC is updated to
+
+0:49:28.9 --> 0:49:34.6
+not return an error when all private keys are present. Yes, Marj?
+
+0:49:35.6 --> 0:49:40.3
+Just to be clear, I think it is a warning that is being returned, not an error.
+
+0:49:41.1 --> 0:49:48.0
+So as I said, a MuSig2 public key is an aggregate public key and doesn't have a private
+
+0:49:48.0 --> 0:49:48.4
+key.
+
+0:49:49.5 --> 0:49:56.0
+The signature is produced by using multiple private keys together to create an aggregate
+
+0:49:56.0 --> 0:49:56.6
+signature.
+
+0:49:56.6 --> 0:50:05.2
+And so now the import descriptors RPC correctly recognizes if the private key to that aggregate
+
+0:50:05.2 --> 0:50:13.5
+public key doesn't exist. But if all the underlying private keys that are used to compose the signature
+
+0:50:13.5 --> 0:50:19.3
+are present, it no longer shows the warning, but it will show a warning if some of the private keys
+
+0:50:19.3 --> 0:50:26.7
+are there and not all. But yeah, it's just a warning. It was a false warning that has
+
+0:50:26.7 --> 0:50:27.8
+been fixed.
+
+0:50:29.3 --> 0:50:30.6
+Thank you for clarifying.
+
+0:50:32.0 --> 0:50:39.6
+Also, did you check? I think that was not released yet, right? So does not a bug fix
+
+0:50:39.6 --> 0:50:45.3
+in a released piece of software? I think this is just in the development branch, to be clear.
+
+0:50:46.3 --> 0:50:52.6
+right thanks for I didn't check exactly but that makes sense thank you for the
+
+0:50:52.6 --> 0:50:59.1
+clarifications so the next item now we jump into the core lining repo item 91
+
+0:50:59.1 --> 0:51:09.3
+50 here the RPC command ask Renee which we covered first in newsletter 316 which
+
+0:51:09.3 --> 0:51:20.4
+which is a new command that allows a correlating user to basically find minimum cost pathfinding
+
+0:51:20.9 --> 0:51:24.8
+based on an improved implementation of Picard payments.
+
+0:51:25.5 --> 0:51:31.8
+So this is really about finding the most efficient path for a payment.
+
+0:51:31.8 --> 0:51:42.4
+And here the update is that Ask Renee, when making failed payments as the liquidity information
+
+0:51:42.4 --> 0:51:45.1
+of Ask Renee would get updated.
+
+0:51:45.6 --> 0:51:51.5
+So when later trying to find a path, it would know that a payment failed through this route
+
+0:51:51.5 --> 0:51:53.1
+and it would update in consequence.
+
+0:51:53.3 --> 0:51:59.6
+However, when making successful payments, Ask Renee would not get updated at all.
+
+0:51:59.6 --> 0:52:06.6
+So, if the liquidity of a channel was consumed, there was no way for Ask Renee to know about
+
+0:52:06.6 --> 0:52:06.9
+that.
+
+0:52:07.2 --> 0:52:12.5
+So, the update here is to introduce some of the goal impressions, which is a new type
+
+0:52:12.5 --> 0:52:19.8
+of information that records successful payments when on Ask Renee to later to adjust its liquidity
+
+0:52:19.8 --> 0:52:22.5
+estimates for subsequent attempts.
+
+0:52:22.5 --> 0:52:30.6
+And the goal here, as Mark in the PR description, is to later introduce an RPC command called
+
+0:52:30.6 --> 0:52:36.2
+repeat pay for repetitive payments, which required having this first.
+
+0:52:38.0 --> 0:52:44.4
+So for example, something that you can learn is if you tried a channel before and the channel
+
+0:52:44.4 --> 0:52:51.0
+didn't have enough capacity in a direction to route a payment, you would record that
+
+0:52:51.0 --> 0:52:56.3
+the channel wasn't able to forward the payment in that direction and that impression would
+
+0:52:56.3 --> 0:52:59.8
+then over time be discarded.
+
+0:53:02.9 --> 0:53:10.2
+I think also the same is true for channels where it did work, where the estimated capacity
+
+0:53:10.2 --> 0:53:15.6
+would then be set to at least the amount or increased in the estimate.
+
+0:53:15.6 --> 0:53:21.7
+I wanted to issue a correction on what I said just earlier about Bitcoin Core 35,493.
+
+0:53:23.2 --> 0:53:25.7
+Import Descriptors was present in the 31 release.
+
+0:53:26.3 --> 0:53:31.6
+What I was thinking of was the Import Descriptors interface PR that we've been talking about
+
+0:53:31.6 --> 0:53:36.7
+recently in our office, not the Import Descriptors RPC, sorry about that.
+
+0:53:38.1 --> 0:53:40.4
+Great, thanks for clarifying.
+
+0:53:41.6 --> 0:53:49.6
+So, that's the main of core lining. However, there's also another item which is that now
+
+0:53:49.6 --> 0:53:56.0
+when generating BOLD12 offers denominated in another currency, they now have a 10-minute
+
+0:53:56.0 --> 0:54:03.4
+expiry by default because exchange rates fluctuate. So, you're kind of locking your exchange rate
+
+0:54:03.4 --> 0:54:07.9
+for a 10-minute period by default, which is obviously customizable.
+
+0:54:08.8 --> 0:54:18.5
+The next two items are now from the BIPs repository, so the first one, 2248, updates BIP 3, which
+
+0:54:18.5 --> 0:54:24.8
+defines all the BIP editors to remove Luke Dash Jr. following discussion on the mailing list.
+
+0:54:25.5 --> 0:54:28.3
+So maybe Murch, you want to add extra context here?
+
+0:54:29.4 --> 0:54:37.9
+Yeah, I propose that we remove Luke Dash from the BIP editors. This follows a period of time
+
+0:54:37.9 --> 0:54:44.5
+in which he has contributed very little bib editor work and then most recently has announced
+
+0:54:44.5 --> 0:54:49.9
+that he doesn't want to have anything to do with Bitcoin. He calls it a different name.
+
+0:54:51.8 --> 0:54:57.5
+I think it doesn't make sense to have a bib editor that doesn't want to contribute to Bitcoin
+
+0:54:57.5 --> 0:55:03.7
+anymore, especially privileges should only be held by people that use the privileges in order
+
+0:55:03.7 --> 0:55:09.6
+order to provide the service that they have the privileges for. The principle of least
+
+0:55:09.6 --> 0:55:16.6
+authority is that people who have privileges, that they don't use, lose those privileges.
+
+0:55:16.9 --> 0:55:21.8
+You should only have as much privileges as you need to do your job. If you're not doing
+
+0:55:21.8 --> 0:55:29.7
+a job, you don't need privileges. So there had also been a few other things where people
+
+0:55:29.7 --> 0:55:38.8
+had a mixed bag of strong or less strong feelings about it. But after basically five years of
+
+0:55:38.8 --> 0:55:45.8
+not contributing to the BIP Editor work, we removed the BIP Editor privileges of Luke
+
+0:55:45.8 --> 0:55:53.4
+Dasher. And this update just reflects that change because it lists the BIP Editors in
+
+0:55:53.4 --> 0:55:59.0
+BIP 3. And since Luke doesn't have BIP Editor privileges anymore, he was removed from the
+
+0:55:59.0 --> 0:56:06.6
+this thank you merge next one also from the bibs repository combines two
+
+0:56:06.6 --> 0:56:15.0
+different PRS 22 25 and 22 45 both related to bib 110 and both following
+
+0:56:15.0 --> 0:56:20.5
+its unsuccessful activation attempt and its fork into a minority proof of work
+
+0:56:20.5 --> 0:56:27.3
+chain the status has now been updated to close since this was unsuccessful
+
+0:56:27.3 --> 0:56:30.9
+successful attempt at anything you want to add here, Murch?
+
+0:56:31.8 --> 0:56:32.5
+Yeah.
+
+0:56:32.7 --> 0:56:39.8
+So I think we might have talked about this a while ago, but someone recently discovered
+
+0:56:39.8 --> 0:56:49.9
+that in February, the RDTS implementation got a change that clarified that they meant
+
+0:56:49.9 --> 0:56:56.8
+pay-to-anchor inputs to never have witness data, which is a different interpretation
+
+0:56:56.8 --> 0:57:06.3
+than the pay-to-anchor BIP proposed, which suggested that Bitcoin Core would treat pay-to-anchor
+
+0:57:06.3 --> 0:57:11.7
+inputs without witness data as standard, but didn't forbid witness data, because obviously
+
+0:57:11.7 --> 0:57:19.2
+an input that spends an output is a correct input, and inputs with witness data that spend
+
+0:57:19.2 --> 0:57:22.8
+the pay to anchor output are still consensus valid.
+
+0:57:23.3 --> 0:57:29.5
+So they added this consensus change in the February update to their release candidate
+
+0:57:29.5 --> 0:57:32.9
+or sorry, I think it was actually an activation client.
+
+0:57:33.7 --> 0:57:36.5
+And that was never documented in BIP110.
+
+0:57:36.9 --> 0:57:41.7
+So that had been under discussion for a few weeks in the BIPs repository, but people couldn't
+
+0:57:41.7 --> 0:57:51.7
+agree on the exact phrasing of how to record that additional consensus rule.
+
+0:57:52.1 --> 0:58:00.8
+So the poll requests that got merged just added a line that said that our DTS clients
+
+0:58:00.8 --> 0:58:07.4
+would reject pay-to-anchor inputs without, sorry, if they had witness data.
+
+0:58:07.4 --> 0:58:16.8
+So, anyway, that got merged and then because the Bit1.10 activation attempt was unsuccessful
+
+0:58:17.4 --> 0:58:20.4
+and obviously so with now.
+
+0:58:21.0 --> 0:58:27.6
+I think they found a fifth block last night, but we're about 1,000-something blocks ahead
+
+0:58:27.6 --> 0:58:34.4
+and it's pretty clear that the Bitcoin network didn't adopt Bit1.10, so it doesn't look
+
+0:58:34.4 --> 0:58:39.4
+like anyone who's working on Bitcoin is still working on BIP110 and the BIP was closed.
+
+0:58:41.3 --> 0:58:49.6
+Thank you Mariusz for clarifying. Now we move to the Eclair repo. So we got once again bug fixes
+
+0:58:49.6 --> 0:58:58.5
+here. The first one is 3346. This combines about four different adjustments that could have resulted
+
+0:58:58.5 --> 0:59:10.2
+it in bugs. So the first one is that Eclair could obtain a payment failure message from
+
+0:59:10.8 --> 0:59:19.3
+a recipient but could interpret it as if it was a routing node, a routing hop in, and
+
+0:59:19.3 --> 0:59:25.2
+then would then interpret the message as being a routing failure when in fact it was an issue
+
+0:59:25.2 --> 0:59:32.1
+with the recipient. So now Eclair verifies that the decrypted payment failure corresponds
+
+0:59:32.1 --> 0:59:40.6
+to an intermediate position before using it as routing information. Since either a malform
+
+0:59:40.6 --> 0:59:46.7
+or a maliciously crafted failure message from the recipient could have led Eclair to believe
+
+0:59:46.7 --> 0:59:52.0
+that it was an intermediate position and adjust its routing information, then even potentially
+
+0:59:52.0 --> 0:59:58.6
+this could have caused an out-of-bounds access that could crash a specific component of Eclair,
+
+0:59:58.8 --> 1:00:00.6
+the payment life cycle actor.
+
+1:00:00.9 --> 1:00:11.3
+Also, Eclair could receive, when trying to RBF or simply when trying to broadcast a non-chain
+
+1:00:11.3 --> 1:00:18.1
+transaction, if Eclair received a response from Bitcoin Core, an error message that it
+
+1:00:18.1 --> 1:00:25.8
+couldn't classify, that it couldn't properly map and recognize the error message, it could
+
+1:00:25.8 --> 1:00:33.3
+simply stop retrying to broadcast the transaction. However, as we know in Lightning, there are
+
+1:00:33.3 --> 1:00:39.4
+time-sensitive transactions, so now Eclair is basically going to retry the broadcast
+
+1:00:39.4 --> 1:00:46.2
+of the on-chain transaction if it cannot properly map the error message it receives from Bitcoin
+
+1:00:46.2 --> 1:00:55.4
+Core. That's the second fix included in this item, and the third one is when using child
+
+1:00:55.4 --> 1:01:03.1
+child pays for parent when fee bumping to basically confirm zero fee commitment transaction
+
+1:01:04.0 --> 1:01:12.1
+that was broadcast by a peer. It wasn't properly accounting for the full package weight. It
+
+1:01:12.1 --> 1:01:18.0
+was simply trying to, it was simply looking at the parent's weight and not at the child
+
+1:01:18.0 --> 1:01:23.5
+transaction, which when doing child pays for parent, you have to look at both the parent
+
+1:01:23.5 --> 1:01:30.5
+and the child, both other ways to calculate a proper fee. So that is now fixed. And finally,
+
+1:01:30.6 --> 1:01:44.1
+the last fix is that when RBFing, when fee bumping, a funding Tapu Channel transaction
+
+1:01:44.8 --> 1:01:53.3
+using MuSig2, Eclair would always assume that the latest RBF attempt was the one to confirm
+
+1:01:53.3 --> 1:02:03.2
+and would register the MuSig2 nonce that was used in that latest attempt even though a previous attempt might have confirmed.
+
+1:02:04.3 --> 1:02:13.4
+So now Eclair ensures that it will actually use the nonce associated with the attempt that actually confirmed when sending channel ready
+
+1:02:13.4 --> 1:02:20.0
+instead of always assuming that its latest RBF attempt was the one that got confirmed.
+
+1:02:21.9 --> 1:02:32.3
+Next item, still in the Eclair repo, 33.41. This is more of a preparation for potential
+
+1:02:33.1 --> 1:02:40.2
+features rather than Eclair making a bug fix, but it could have, if it wasn't properly addressed,
+
+1:02:40.5 --> 1:02:48.9
+it could have become an issue later. So there are, in both seven, there are message flags and
+
+1:02:48.9 --> 1:02:55.6
+channel flags which are specific positions in a gossip message are currently undefined.
+
+1:02:56.1 --> 1:03:05.5
+So if Eclair received a bit of those either message flags or channel flags that were set
+
+1:03:05.5 --> 1:03:12.9
+to 1, because these are undefined in Vault 7, it would simply discard that value and
+
+1:03:12.9 --> 1:03:17.9
+encode the bit as 0 when forwarding a channel update.
+
+1:03:17.9 --> 1:03:24.9
+However, this would modify the signed message and invalidate the signature.
+
+1:03:26.0 --> 1:03:32.3
+It's not a problem because these are undefined and unused, but if later they would become
+
+1:03:32.3 --> 1:03:41.7
+defined and used for other features, then Eclair was modifying the signed message and
+
+1:03:41.7 --> 1:03:42.8
+invalidating the signature.
+
+1:03:42.8 --> 1:03:48.9
+So now Eclair when forwarding a channel update gossip message will simply not
+
+1:03:48.9 --> 1:03:54.0
+touch these undefined bits even if they're set to values that it doesn't
+
+1:03:54.0 --> 1:03:59.6
+recognize so it will preserve the unknown flag values when when decoding
+
+1:03:59.6 --> 1:04:05.6
+and recoding the channel update message so this allows an Eclair node to relay
+
+1:04:05.6 --> 1:04:11.7
+these flags these updates containing these flags even if it doesn't yet
+
+1:04:11.7 --> 1:04:17.5
+understand it. So it probably doesn't have an immediate effect on the network but if
+
+1:04:17.5 --> 1:04:26.4
+someone was to start using these bit positions as defined features, now Eclair will properly
+
+1:04:26.4 --> 1:04:33.5
+relay the channel updates without touching these undefined bits that it doesn't recognize
+
+1:04:33.5 --> 1:04:37.0
+specifically what are called message flags and channel flags.
+
+1:04:37.8 --> 1:04:42.5
+I don't think that this item was motivated by it, but I think that the
+
+1:04:42.5 --> 1:04:47.4
+last declare item that includes those four bug fixes, I think Tbas did a shout
+
+1:04:47.4 --> 1:04:52.5
+out to Rob Hamilton and the red team that are doing a bunch of AI discovery
+
+1:04:52.5 --> 1:04:58.8
+on Bitcoin repositories and sending out responsible disclosures to those parties.
+
+1:04:59.1 --> 1:05:05.1
+So it looks like some Bitcoin related infrastructure is quickly making those
+
+1:05:05.1 --> 1:05:08.9
+fixes and rolling out the changes. So shout out to our red team there.
+
+1:05:10.5 --> 1:05:12.5
+Totally. That's exactly right. Thank you, Mike.
+
+1:05:13.9 --> 1:05:21.9
+So the next two items are from the L&D repo. The first one, 11,019,
+
+1:05:22.6 --> 1:05:28.5
+was part of the maintenance release that we discussed earlier in this
+
+1:05:28.5 --> 1:05:31.2
+episode and you can find in the release sections
+
+1:05:31.2 --> 1:05:39.3
+of this newsletter. So this is about a data race, a specific race condition, when
+
+1:05:39.3 --> 1:05:46.9
+following the legacy cooperative close flow where the link go routine which
+
+1:05:46.9 --> 1:05:53.0
+tracks the channel's HTC and commitment state and the peer go routine which
+
+1:05:53.0 --> 1:05:59.8
+processes close messages from a remote peer, they advance concurrently and they
+
+1:05:59.8 --> 1:06:10.4
+could potentially clash. This could have led theoretically to simply disconnecting from
+
+1:06:10.4 --> 1:06:17.0
+a peer because you process incorrectly their message or you send an incorrect message or
+
+1:06:17.0 --> 1:06:24.2
+even theoretically it could lead to closing a channel or even crashing the node.
+
+1:06:24.2 --> 1:06:33.0
+So, now, instead of the Go routine advancing the closer itself, it will now, excuse me,
+
+1:06:33.1 --> 1:06:38.8
+the link Go routine, which is what tracks the channel state and channels HLC and commitment
+
+1:06:39.0 --> 1:06:49.0
+state, instead of advancing to the flow itself, it will report to the other Go routine, to
+
+1:06:49.0 --> 1:06:54.2
+channel manager to inform it that a channel has been flushed, that all the
+
+1:06:54.2 --> 1:06:59.8
+pain-pending HCLCs have been drained, which is a stepped when making a
+
+1:06:59.8 --> 1:07:05.6
+comparative close in the comparative closed flow. So now this one reports to
+
+1:07:05.6 --> 1:07:09.9
+the other instead of having both advanced independently and and
+
+1:07:09.9 --> 1:07:16.9
+potentially ending in a race condition. There's also another fix in this pull
+
+1:07:16.9 --> 1:07:23.6
+requests which ensures that what's called the RBF comparative closed path, which
+
+1:07:23.6 --> 1:07:28.8
+is something that we've covered before, you can see newsletter 247 for when LND
+
+1:07:28.8 --> 1:07:39.5
+added it, it used to not check if a peer delivery script was valid when no upfront
+
+1:07:39.5 --> 1:07:44.8
+shutdown script was negotiated. So what does that mean? When negotiating a
+
+1:07:44.8 --> 1:07:55.4
+channel, Bolt2 defines that a peer can define an upfront shutdown script, basically specify
+
+1:07:55.4 --> 1:08:04.2
+what his withdrawal address will be when they will close the channel. So if a peer had specified
+
+1:08:04.2 --> 1:08:13.0
+this upfront shutdown script, LND was properly verifying that the deliver script where the
+
+1:08:13.0 --> 1:08:19.3
+going to go after the comparative flow after the comparative flows excuse me it matched the upfront
+
+1:08:19.3 --> 1:08:28.6
+shutdown script but if no of the upfront shutdown script was present LND was simply not verifying
+
+1:08:28.6 --> 1:08:36.4
+at all the peers delivery script and was not even verifying that it was using an accepted output
+
+1:08:36.4 --> 1:08:44.8
+type. So this was potentially causing failures in LND, so this is now fixed. LND will simply
+
+1:08:44.8 --> 1:08:52.8
+always now verify the peer delivery script even when no upfront shutdown script was negotiated
+
+1:08:52.8 --> 1:09:00.8
+and was present to ensure that it uses the accepted output type for this type of transaction.
+
+1:09:00.8 --> 1:09:12.0
+The next item in the L&D repo as well is about basically putting limits to how much
+
+1:09:12.0 --> 1:09:21.1
+can channel mailbox can grow or also the update fee message, how many update fee messages
+
+1:09:21.1 --> 1:09:21.9
+are stored.
+
+1:09:21.9 --> 1:09:31.3
+So, for example, when one lining peer, specifically the funder of the channel,
+
+1:09:32.0 --> 1:09:38.3
+communicates to his fellow peer to update the fee that will be used in the commitment
+
+1:09:39.4 --> 1:09:45.7
+channel updates in the commitment transactions because the on-chain fees in its on-chain node
+
+1:09:45.7 --> 1:09:53.5
+has changed. Well, before LND would keep all update fee messages in storage. So, for example,
+
+1:09:53.7 --> 1:10:00.5
+if I told my peer every second to update the fee, my peer would simply keep all of those
+
+1:10:00.5 --> 1:10:08.1
+messages in storage. However, bold12 defines that this has a replaceable state model. So,
+
+1:10:08.2 --> 1:10:15.3
+he only needs to keep the latest update fee message. He doesn't have to keep an LND node,
+
+1:10:15.3 --> 1:10:18.8
+It doesn't have to keep all the update fee messages stored.
+
+1:10:19.4 --> 1:10:29.2
+So now LND is updated to simply only keep the latest message to prevent redundant uncommitted
+
+1:10:29.2 --> 1:10:32.3
+fee updates from growing the update log.
+
+1:10:33.4 --> 1:10:42.0
+Of course, if a newer fee update arrives before the previous one had been included in the
+
+1:10:42.0 --> 1:10:45.6
+commitment transaction, LND now replaces the fee value.
+
+1:10:46.5 --> 1:10:48.8
+There's also a second part to this PR,
+
+1:10:49.5 --> 1:10:53.3
+which is limiting the size of channel mailboxes,
+
+1:10:53.3 --> 1:10:55.8
+which were previously uncapped.
+
+1:10:56.5 --> 1:11:01.7
+So now you have a thousand queued message as one limit
+
+1:11:01.7 --> 1:11:06.4
+and four megabytes of serialized data as another limit.
+
+1:11:06.7 --> 1:11:11.3
+And also very important, LND could previously simply
+
+1:11:12.1 --> 1:11:19.0
+drop a message and then process the next one but then but it's important to keep
+
+1:11:19.0 --> 1:11:26.9
+the order of the channel state messages that you receive so now if LND reaches a
+
+1:11:26.9 --> 1:11:31.6
+limit it will simply disconnect the peer instead of dropping the single message
+
+1:11:31.6 --> 1:11:39.1
+and then it will reconnect to the peer and re-establish the channel which will
+
+1:11:39.1 --> 1:11:46.2
+trigger all the all the messages in the proper order. The next item is from the
+
+1:11:48.4 --> 1:11:55.4
+libsecp256k1 repo. We have a PR 1904. So this is a follow-up to something we
+
+1:11:55.4 --> 1:12:00.3
+discussed in newsletter 396 and which was also discussed in last week's newsletter
+
+1:12:00.3 --> 1:12:04.2
+when mentioning the latest release of Lipset P.
+
+1:12:05.5 --> 1:12:11.2
+So in PR 1777, as covered in use of 296,
+
+1:12:12.4 --> 1:12:15.7
+Lipset P added a new API endpoint
+
+1:12:15.7 --> 1:12:19.0
+which allowed applications to supply
+
+1:12:19.0 --> 1:12:23.8
+a custom chat 256 compression function at runtime.
+
+1:12:24.7 --> 1:12:29.5
+However, the test suite around these compressed functions
+
+1:12:30.3 --> 1:12:33.5
+was not as extensive.
+
+1:12:33.9 --> 1:12:38.2
+It was simply about hashing a single 63-byte message.
+
+1:12:38.7 --> 1:12:43.5
+So now the test suite is expanded to cover multiple,
+
+1:12:44.4 --> 1:12:48.5
+like real situations that are where LIPsecP
+
+1:12:48.5 --> 1:12:51.7
+would use such function.
+
+1:12:52.1 --> 1:12:54.4
+For example, processing multiple blocks
+
+1:12:54.4 --> 1:13:01.8
+or using the shadow 56 state of one block into another block so now the new
+
+1:13:01.8 --> 1:13:07.7
+test suite uses different message lengths and input alignments and has of
+
+1:13:07.7 --> 1:13:14.9
+course expected values that the external function has to
+
+1:13:14.9 --> 1:13:23.1
+arrive at the same results so this is also very efficient I believe it's less
+
+1:13:23.1 --> 1:13:33.9
+of, I think in the PR description, when measured locally this takes 0.05 milliseconds, so there
+
+1:13:33.9 --> 1:13:42.3
+should be no difference. This is barely noticeable while ensuring that an external provided function
+
+1:13:42.8 --> 1:13:47.7
+actually works in all the different situations that libsecp would handle it.
+
+1:13:49.4 --> 1:14:00.8
+Finally, we have a fix in HWI, the hardware-walled interface repo item 839.
+
+1:14:02.1 --> 1:14:10.2
+Here several issues are fixed about PSBT parsing and transaction reconstruction issues.
+
+1:14:10.2 --> 1:14:19.0
+So, these were first some test vector suites that were present in BIP-174 in BIP-370 for
+
+1:14:19.0 --> 1:14:26.5
+a long time, but also some updates based on some test vector suites that were added in
+
+1:14:26.5 --> 1:14:30.7
+the last few months or at least in the last year, I believe so.
+
+1:14:30.7 --> 1:14:41.1
+So, very technical, detailed things such as when reconstructing a transaction from a PSB2 version 2,
+
+1:14:41.9 --> 1:14:48.7
+each hardware interface now applies the computed log time instead of leaving it at zero,
+
+1:14:49.4 --> 1:14:53.3
+when an input emits PSBT in sequence.
+
+1:14:53.3 --> 1:15:05.1
+fields. Also, for PSBT v0, HWI will now reject v2-only input and output fields, so it ensures
+
+1:15:05.1 --> 1:15:13.7
+that version 2 fields are not present in version 0. PSBT also strictly parses the global unsigned
+
+1:15:13.7 --> 1:15:17.1
+transactions using non-witness serialization.
+
+1:15:18.3 --> 1:15:23.8
+So, yeah, I don't know if someone wants to add here anything, maybe Murch, you have some
+
+1:15:23.8 --> 1:15:26.1
+comments because this relates to BIPs.
+
+1:15:27.3 --> 1:15:33.2
+No, so if anybody's curious, they can look at all the details, updates, there's a few
+
+1:15:33.2 --> 1:15:40.7
+other ones, but they're just fixes to match the HWI implementation to the test vector
+
+1:15:40.7 --> 1:15:49.5
+suites of both the BIP-174 and BIP-370 which define PSBT-V0 and PSBT-V2.
+
+1:15:50.4 --> 1:15:54.1
+And that's the last item from this list and that completes the newsletter.
+
+1:15:54.9 --> 1:15:55.1
+Thank you.
+
+1:15:56.1 --> 1:15:56.2
+Great.
+
+1:15:57.1 --> 1:15:57.9
+Thanks, Gustavo.
+
+1:15:58.6 --> 1:16:01.1
+And thanks for co-hosting with Murch and myself.
+
+1:16:01.3 --> 1:16:05.9
+And we want to thank Martin and Fanquake for joining us earlier and for you all for listening.
+
+1:16:06.4 --> 1:16:06.5
+Cheers.

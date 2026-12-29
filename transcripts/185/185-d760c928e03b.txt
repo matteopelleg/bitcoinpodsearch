@@ -1,0 +1,4121 @@
+0:00:00.0 --> 0:00:04.4
+Welcome, everyone. Bitcoin Optech newsletter number 435 recap.
+
+0:00:05.1 --> 0:00:10.7
+We're going to talk about an update on the design for a potential upgrade to
+
+0:00:10.7 --> 0:00:12.3
+Bitcoin's cryptography.
+
+0:00:13.0 --> 0:00:16.5
+We're going to talk about a draft BIP for canonical descriptors.
+
+0:00:16.9 --> 0:00:21.5
+We also have a draft BIP for signing device messages now, BIP 377.
+
+0:00:22.9 --> 0:00:27.8
+Discussion of Stratum Local, which is for home miners and mining against their own
+
+0:00:27.8 --> 0:00:35.5
+Node. And then we have two monthly segments this week because of the holiday scheduling
+
+0:00:35.5 --> 0:00:39.7
+and our year in review that is coming up this Friday. So we're going to talk about a few
+
+0:00:39.7 --> 0:00:43.0
+client and service software updates as well as our Stack Exchange segment today.
+
+0:00:44.3 --> 0:00:49.1
+And then we'll get into a few security releases in our notable code segment.
+
+0:00:50.0 --> 0:00:56.7
+This week, Murch, Gustavo and I are joined by some guests, one missing, three here.
+
+0:00:57.7 --> 0:00:59.6
+Craig, who are you and what are you working on?
+
+0:01:00.3 --> 0:01:04.0
+Hi, everyone. I'm Craig Raw. I build Sparrow Wallet.
+
+0:01:05.0 --> 0:01:05.5
+Mootatrum.
+
+0:01:06.3 --> 0:01:13.3
+Good evening. I'm Mootatrum. I'm working on Slatum Local ESP minor and all kinds of
+
+0:01:13.3 --> 0:01:14.2
+mining related stuff.
+
+0:01:14.8 --> 0:01:17.5
+Awesome. Thanks for joining us. And another first time guest,
+
+0:01:17.5 --> 0:01:20.6
+although I'm surprised that you're a first-time guest.
+
+0:01:20.9 --> 0:01:22.0
+Harold, what are you up to?
+
+0:01:22.5 --> 0:01:24.2
+Yeah, first-time. I'm Harold.
+
+0:01:24.4 --> 0:01:26.4
+I work on several things on Core,
+
+0:01:27.4 --> 0:01:29.4
+the famous QML GUI coming soon.
+
+0:01:30.2 --> 0:01:32.3
+I also work with the co-fund guys on their Bitcoin vault,
+
+0:01:32.8 --> 0:01:34.4
+and today I'll be talking about Roundtable.
+
+0:01:35.3 --> 0:01:36.9
+Awesome. Well, thank you all for your time.
+
+0:01:37.7 --> 0:01:39.9
+We're going to go a little bit out of order as we do.
+
+0:01:40.4 --> 0:01:43.6
+We're going to jump to DraftBip for Canonical Descriptors.
+
+0:01:44.7 --> 0:01:51.6
+Craig Raw is back, and we got him for two items. We're gonna talk about Sparrow in a moment. We
+
+0:01:51.6 --> 0:01:58.3
+previously talked in our 394 episode about descriptor annotations, and now we're going to
+
+0:01:58.3 --> 0:02:05.0
+talk about canonical descriptors. Craig, what is canonical, and why do we need canonical descriptors?
+
+0:02:05.9 --> 0:02:12.3
+Right, so I think you're up to first consider why we need descriptors at all, right? And we
+
+0:02:12.3 --> 0:02:16.7
+have these things called descriptors to describe our wallets. It's kind of this
+
+0:02:16.7 --> 0:02:20.9
+universal language which is actually quite an unusual thing in the world of
+
+0:02:20.9 --> 0:02:25.7
+Bitcoin because we have such incredible fragmentation on a wallet technology
+
+0:02:25.7 --> 0:02:32.5
+level that having this kind of universal language to say every kind of wallet, at
+
+0:02:32.5 --> 0:02:38.6
+least modern wallet, can be described by a certain string, a certain set of
+
+0:02:38.6 --> 0:02:46.0
+characters is a very powerful thing. So building on that, I think, is one of the key pieces of
+
+0:02:46.0 --> 0:02:52.1
+standards technology that wallet developers have to work on. And that's why every upgrade to Bitcoin,
+
+0:02:52.3 --> 0:02:57.6
+every new kind of wallet, whether it's a sign of payments wallet, whatever kind of wallet it is,
+
+0:02:58.6 --> 0:03:03.9
+it needs to be in this system. Otherwise, it's just sitting outside on its own and it doesn't
+
+0:03:03.9 --> 0:03:06.4
+really fit in, in any kind of meaningful way.
+
+0:03:07.0 --> 0:03:13.9
+So these descriptors are very important, but they're also important for users because as
+
+0:03:14.5 --> 0:03:19.8
+commonly known, or at least our hope is commonly known, in a multi-sig you don't just need
+
+0:03:20.6 --> 0:03:25.2
+two of your three seeds in order to be able to spend your funds.
+
+0:03:25.4 --> 0:03:31.4
+If you lose the one seed, you also need the descriptor and that gives you the public keys
+
+0:03:31.4 --> 0:03:36.5
+in order to be able to create the spending script, to create that unlock script that you need.
+
+0:03:38.1 --> 0:03:45.2
+These descriptors have become a key part, along with .39 seed words, of a multisig backup.
+
+0:03:45.8 --> 0:03:51.0
+As a result, they are seen by users, they are written down, transcribed,
+
+0:03:52.1 --> 0:03:58.5
+onto metal, perhaps, QR codes, all kinds of things, but they are very much a user-facing part
+
+0:03:58.5 --> 0:04:05.6
+of the wallet and as a result we have this kind of expectation that they are
+
+0:04:05.6 --> 0:04:08.9
+fairly user-friendly but it turns out that they're actually not right because
+
+0:04:08.9 --> 0:04:15.3
+the reality is particularly in multisig that you can write the same wallet in a
+
+0:04:15.3 --> 0:04:18.3
+multiple of different ways you can change the order of the keys you can
+
+0:04:18.3 --> 0:04:22.6
+write it in uppercase lowercase you can have different characters for the sort
+
+0:04:22.6 --> 0:04:27.9
+of hardened derivations to indicate those there's all kinds of ways in which
+
+0:04:27.9 --> 0:04:33.8
+you can write this this thing. So what the book I'm proposing is about is really trying to create
+
+0:04:33.8 --> 0:04:39.7
+a canonicalization of all of these different methods to say, well, if you are a wallet
+
+0:04:39.7 --> 0:04:46.3
+complying with this BIP, and you want to write out your descriptor, if you do it in this way,
+
+0:04:46.6 --> 0:04:49.9
+then all the other wallets that comply with this book will do it in the same way.
+
+0:04:50.3 --> 0:04:55.8
+And what that means for users is that they can then take that part of their multi-sig backup
+
+0:04:55.8 --> 0:05:00.2
+and it's comparable. So they, without needing a computer, which is something that you might
+
+0:05:00.2 --> 0:05:06.8
+not want to do, is to enter your descriptor into a computer at that time. You can look at it as a
+
+0:05:06.8 --> 0:05:12.5
+human being and say, this is the same thing as this other piece of software, or the same thing
+
+0:05:12.5 --> 0:05:20.0
+that someone else created. You can actually get a sense of that. And that's kind of the idea behind
+
+0:05:20.0 --> 0:05:26.9
+it is really to make these very important parts of our backups just a more user usable kind of
+
+0:05:27.5 --> 0:05:36.8
+piece of the whole setup. And what was feedback so far on the idea? Did positive, constructive,
+
+0:05:37.5 --> 0:05:45.1
+etc? Yeah, so I mean not a huge amount, but you know someone did ask why don't we just use the
+
+0:05:45.1 --> 0:05:49.5
+first address in the Warwick, which seems like quite an obvious thing to do. But if you consider
+
+0:05:49.5 --> 0:05:53.7
+that actually that really doesn't work for a whole bunch of reasons you know
+
+0:05:53.7 --> 0:05:59.0
+number one you have to first calculate using a computer what the first address
+
+0:05:59.0 --> 0:06:02.7
+is but in fact you get silent payments wallets where you can't even work out
+
+0:06:02.7 --> 0:06:06.0
+what the first address is because it depends on the inputs of the
+
+0:06:06.0 --> 0:06:10.1
+transaction that creates that address so there's a whole bunch of reasons why
+
+0:06:10.1 --> 0:06:14.5
+using the first address of the wallets doesn't work but that was the main
+
+0:06:14.5 --> 0:06:17.5
+feedback to date, thus, thus, thus far.
+
+0:06:18.3 --> 0:06:22.8
+Now with a standard like this, you obviously have an idea of like, who, who would implement
+
+0:06:22.8 --> 0:06:25.2
+it for it to, you know, really take hold.
+
+0:06:25.5 --> 0:06:30.5
+Are there any signing device vendors that have said that they're interested or other
+
+0:06:31.3 --> 0:06:31.8
+software?
+
+0:06:32.2 --> 0:06:32.3
+Yeah.
+
+0:06:32.9 --> 0:06:33.1
+Yeah.
+
+0:06:33.3 --> 0:06:35.4
+That's a, that's a great, great point.
+
+0:06:36.2 --> 0:06:38.8
+You know, a standard is only useful if it's actually implemented.
+
+0:06:39.8 --> 0:06:45.6
+And look, I don't have any great hopes that everyone's going to jump on top of this,
+
+0:06:45.7 --> 0:06:53.8
+but I do believe that it is a basic usability desire for people to have comparable things.
+
+0:06:53.9 --> 0:07:00.1
+If we continue to rely on output descriptors, then the users will eventually demand
+
+0:07:00.1 --> 0:07:03.4
+that they be more usable, because, you know, why not?
+
+0:07:03.6 --> 0:07:07.8
+If you can make them more usable, easy to use, then that should happen.
+
+0:07:08.9 --> 0:07:16.5
+I also think that quite a lot of the time we are kind of doing things as different wallets
+
+0:07:16.5 --> 0:07:21.7
+in the same way without really a standard. So everyone kind of derives down to the expert
+
+0:07:21.7 --> 0:07:27.6
+level and then you have the chain and then the index after that. That's a standard HD wallet.
+
+0:07:27.8 --> 0:07:31.7
+Everyone's kind of doing it, but there's no way that it says you must do it that way.
+
+0:07:32.2 --> 0:07:36.6
+And this is kind of a way of saying, if you're going to comply, here's how you should do it.
+
+0:07:36.6 --> 0:07:53.3
+So it's it's in many ways just putting into writing what a lot of what it's doing and then adding a little bit on top saying right in the lowercase you know use an h instead of an apostrophe those little little things which might otherwise be to a developer.
+
+0:07:54.1 --> 0:07:58.5
+You know should i go this way or should i go that way that kind of look the same this kind of gives them a bit of.
+
+0:07:58.5 --> 0:08:06.3
+Okay, I want to give a little feedback. I think that's a great idea and I'm very happy that you're
+
+0:08:06.3 --> 0:08:13.7
+working on this. The address thing strikes me or I think I have an idea where the address
+
+0:08:13.7 --> 0:08:20.7
+suggestion came from. So we had talked in our office a little bit about whether it's possible
+
+0:08:20.7 --> 0:08:30.1
+to recognize that several different descriptors expressed the same chain of addresses. That
+
+0:08:30.1 --> 0:08:35.6
+would happen, for example, if you define it once from the main secret and once from the
+
+0:08:35.6 --> 0:08:43.1
+derived lowest level secret from which the chain of addresses splits off.
+
+0:08:43.1 --> 0:08:50.8
+And so that's, I think, one of the points where deriving the first address and comparing
+
+0:08:50.8 --> 0:08:52.7
+them could be useful on top.
+
+0:08:53.4 --> 0:08:57.3
+But I also agree that it would not work for all descriptors.
+
+0:08:57.9 --> 0:09:02.4
+Your silent payments example, for example, makes sense there.
+
+0:09:03.3 --> 0:09:04.8
+Yeah, for sure.
+
+0:09:05.1 --> 0:09:10.7
+It's, I mean, the 129 actually uses the first address as well, I believe, which obviously
+
+0:09:10.7 --> 0:09:15.6
+in the limited case of multisig does work and provides that kind of verification.
+
+0:09:17.4 --> 0:09:21.0
+But of course, you need a computer to be able to figure that out for the most part.
+
+0:09:21.4 --> 0:09:30.2
+So you can't necessarily, well, you can't create that 129, kind of around one file by hand,
+
+0:09:30.2 --> 0:09:34.6
+really, because you have to be able to do that work as actually around two file.
+
+0:09:35.7 --> 0:09:44.6
+Yeah, maybe. So, I think all of your suggestions are maybe even compatible to that. So, if you
+
+0:09:44.6 --> 0:09:51.6
+– you should use the aged, you should use lowercase for hexadecimal, sorted multis should
+
+0:09:51.6 --> 0:09:58.5
+be sorted. None of those seem controversial to me. They're just probably a good set of
+
+0:09:58.5 --> 0:10:05.6
+best practices. And if you have a computer, also look at the first two addresses and compare them.
+
+0:10:07.4 --> 0:10:10.6
+Might be compatible, slightly orthogonal?
+
+0:10:11.5 --> 0:10:18.9
+Yeah, I think so. I mean, you're quite right that it's sort of, I've really tried to scope this
+
+0:10:18.9 --> 0:10:23.7
+so that it is not trying to do too much. So one of the things it's not trying to be is like a wallet
+
+0:10:23.7 --> 0:10:28.5
+ID, like this is the ID of my wallet because of various reasons that I put in the dock.
+
+0:10:29.2 --> 0:10:34.5
+So it's really about trying to say, you know, if we have these things which humans are going
+
+0:10:34.5 --> 0:10:38.7
+to be interacting with, let's do it in a way that they're easier for humans.
+
+0:10:38.9 --> 0:10:41.2
+So humans can take two of them and compare them, right?
+
+0:10:41.7 --> 0:10:47.1
+And that doesn't mean that it's the be-all and the end-all of making sure that that output
+
+0:10:47.1 --> 0:10:51.0
+descriptor is correct for whatever need that you have it in, there's a lot more that goes
+
+0:10:51.0 --> 0:10:54.9
+into that. A lot of people have done a lot of other work on that. But it is trying to
+
+0:10:54.9 --> 0:11:00.4
+make this particular area of saying, if there is a way of writing this thing where there's
+
+0:11:00.4 --> 0:11:05.8
+multiple different ways and they all kind of seem the same, here is the sort of standard
+
+0:11:05.8 --> 0:11:10.2
+way of doing it so that you can at least make a choice. And then if we all make the same
+
+0:11:10.2 --> 0:11:12.3
+choice, it just gets easier for users.
+
+0:11:13.6 --> 0:11:17.7
+Sure. If that's your scope, I totally agree. And I think that's a great approach.
+
+0:11:18.2 --> 0:11:19.8
+Anything else on this item, Craig?
+
+0:11:21.7 --> 0:11:28.9
+No, I think that's it. Just to encourage everyone to have a look. Most of the BIP is actually just
+
+0:11:28.9 --> 0:11:34.4
+trying to deal with the sort of little edge cases. So it's a bit longer than I would have liked,
+
+0:11:34.6 --> 0:11:40.2
+but that's unfortunately what you get when you try and bring so many different things together.
+
+0:11:41.0 --> 0:11:46.4
+But yeah, the basics of it are pretty much, as Murch said, it's just kind of like the defaults,
+
+0:11:46.4 --> 0:11:50.6
+the kind of standard defaults that for the most part we have been moving towards anyway.
+
+0:11:51.6 --> 0:11:55.6
+So just really trying to put those down and then hopefully we can get to a point where
+
+0:11:55.6 --> 0:11:57.7
+all wallets are doing the same thing.
+
+0:11:58.2 --> 0:12:02.2
+Craig, while we have you we want to talk about Sparrow that we covered later in the newsletter.
+
+0:12:02.9 --> 0:12:10.3
+Sparrow 2.5.7 and we highlighted the testnet 5 support but there's some other goodies in there
+
+0:12:10.3 --> 0:12:14.1
+and I didn't check to see if there was another release since but maybe you want to walk us through
+
+0:12:14.1 --> 0:12:17.0
+that release? And anything else notable in there?
+
+0:12:18.6 --> 0:12:25.8
+Sure. So, mostly a security and bug fix release. It is the most recent one.
+
+0:12:26.5 --> 0:12:31.2
+I'd say the other major two features are upgrading the bundled
+
+0:12:31.2 --> 0:12:36.0
+tour. So, as sometimes happens in the world of
+
+0:12:36.0 --> 0:12:42.4
+open source, the previous maintainer of that particular
+
+0:12:42.4 --> 0:12:48.4
+The library seems to have gone away, so I had to take that on and upgrade the bundled
+
+0:12:48.4 --> 0:12:54.7
+tour, which is now, I think, just I think a point release from the most recent or so.
+
+0:12:56.1 --> 0:13:03.7
+And then secondly, some of the previous work that I had done had actually slowed the, what
+
+0:13:03.7 --> 0:13:10.4
+it's loading down, and it was basically just doing additional verification work, and it
+
+0:13:10.4 --> 0:13:16.7
+was doing it in a way that particularly Electris didn't like, so the Electris server.
+
+0:13:17.5 --> 0:13:24.4
+So that I sort of worked on and found ways in which it could be improved, which seems
+
+0:13:24.4 --> 0:13:29.0
+to have been the main kind of user appreciation feature for this particular release.
+
+0:13:29.7 --> 0:13:34.3
+Do you want to touch on the considerations around SIGHash all and SegWit version 2 and
+
+0:13:34.3 --> 0:13:36.9
+higher in the context of PSBTs and silent payments?
+
+0:13:38.0 --> 0:13:42.5
+Yeah, there's quite a lot. I mean, that's a detailed topic.
+
+0:13:44.1 --> 0:13:46.0
+Can you give us a high level?
+
+0:13:49.2 --> 0:13:56.2
+So, I mean, it's basically the changes there are the sort of detail that comes out of doing
+
+0:13:56.2 --> 0:14:01.5
+security reviews on the code and saying, well, you know, we want to make sure that people don't
+
+0:14:01.5 --> 0:14:07.8
+the foot gun themselves, right? So we don't apply a sick hash flag that they didn't think,
+
+0:14:08.0 --> 0:14:12.0
+you know, that they maybe want wanted. We want to either make sure that they can't do it or that
+
+0:14:12.0 --> 0:14:17.1
+they do do it, that there are serious warnings in place, because those are the kind of things
+
+0:14:17.1 --> 0:14:24.2
+that really can screw, screw, screw you over. So, you know, it's, it's, there's a very long
+
+0:14:24.2 --> 0:14:31.1
+list of those kind of details. But for example, silent payments defines that you can't,
+
+0:14:31.1 --> 0:14:39.8
+include a SegWit version 2 input to a higher input, you know, and if you do it, then you're
+
+0:14:39.8 --> 0:14:40.9
+going to end up with a different address.
+
+0:14:41.4 --> 0:14:46.7
+So it's little details like that, which, you know, we don't have any of those really on
+
+0:14:46.7 --> 0:14:47.3
+chain yet.
+
+0:14:47.7 --> 0:14:52.4
+You know, no one's certainly able to create spending versions of them, but nevertheless,
+
+0:14:52.5 --> 0:14:54.0
+you need to prepare for that future.
+
+0:14:54.3 --> 0:14:56.3
+So it's kind of doing work along those lines.
+
+0:14:56.9 --> 0:15:00.1
+Well, I have some nits to offload here.
+
+0:15:01.7 --> 0:15:07.4
+So obviously, there are multiple projects right now proposing to start using native
+
+0:15:07.4 --> 0:15:13.1
+SegWit version 2, so I think that's what you're referring to with they're not on chain yet.
+
+0:15:13.6 --> 0:15:20.4
+But strictly speaking, sending to them is standard, and spending from them is non-standard
+
+0:15:20.4 --> 0:15:21.4
+anyone can spend.
+
+0:15:21.4 --> 0:15:29.3
+And so I think some schmuck had been using higher level native SegWit versions for data
+
+0:15:29.3 --> 0:15:37.9
+storage before the whole up-return stuff, and Mononaut had been posting about someone
+
+0:15:37.9 --> 0:15:44.3
+starting to clean up those tens of thousands of native SegWit outputs of higher versions
+
+0:15:44.3 --> 0:15:44.9
+recently.
+
+0:15:45.4 --> 0:15:47.2
+So there might actually be a few on-chain.
+
+0:15:48.0 --> 0:15:48.7
+Yeah, for sure.
+
+0:15:49.7 --> 0:15:54.8
+Unlikely, anyone's going to be spending from them to a silent payment address at this point,
+
+0:15:54.9 --> 0:15:56.2
+but you're absolutely right, Mitch.
+
+0:15:56.6 --> 0:15:58.7
+They do exist.
+
+0:15:59.1 --> 0:16:04.5
+They're out there, and we should not include them when we are working out our silent payment
+
+0:16:04.5 --> 0:16:05.6
+destination addresses.
+
+0:16:06.4 --> 0:16:08.9
+Anything else going on with Sparrow that you want to plug here?
+
+0:16:10.9 --> 0:16:16.8
+Look, lots going on, but in this, you want to dig through the code base.
+
+0:16:16.8 --> 0:16:25.4
+I think maybe, let me not hog the airwaves for too long, there's always more work to
+
+0:16:25.4 --> 0:16:30.6
+be done, but yeah, let's see what comes out in the next release.
+
+0:16:31.4 --> 0:16:34.7
+Craig, we appreciate your time, thanks for joining us and explaining these two items
+
+0:16:34.7 --> 0:16:35.2
+with us.
+
+0:16:35.9 --> 0:16:36.6
+We appreciate it.
+
+0:16:36.8 --> 0:16:36.9
+Awesome.
+
+0:16:37.7 --> 0:16:38.0
+Thank you.
+
+0:16:38.3 --> 0:16:45.6
+Actually, I have a question, and maybe I'm jumping ahead of the queue here, but given
+
+0:16:45.6 --> 0:16:49.3
+Given that we've been talking about a new output type a lot in the past few weeks in
+
+0:16:49.3 --> 0:16:54.6
+the Bitcoin sphere, have you thought about that?
+
+0:16:55.0 --> 0:17:00.2
+And if so, would you want to stay around for that one and then maybe we'll do that next?
+
+0:17:01.2 --> 0:17:02.0
+Sounds good.
+
+0:17:02.8 --> 0:17:03.1
+Yes.
+
+0:17:03.7 --> 0:17:04.0
+Okay.
+
+0:17:04.6 --> 0:17:04.9
+Let's talk.
+
+0:17:05.9 --> 0:17:06.0
+Cool.
+
+0:17:06.6 --> 0:17:11.2
+Because, well, we do need more input from wallet developers on that one still.
+
+0:17:11.2 --> 0:17:17.7
+I think there's there we we may have not that many of them in the working group so far.
+
+0:17:19.4 --> 0:17:22.0
+Okay, let's let's jump to it then.
+
+0:17:22.5 --> 0:17:24.2
+Do you want to add up? Okay, cool.
+
+0:17:24.3 --> 0:17:29.5
+Yeah, design for a Bitcoin cryptography upgrade Murch.
+
+0:17:29.7 --> 0:17:32.4
+You're going to be our special guest for this segment.
+
+0:17:34.7 --> 0:17:40.0
+Yeah, Antoine posted to delving Bitcoin, a high level design for a new output type.
+
+0:17:40.0 --> 0:17:44.6
+I think we touched on some of that just due to the timing of the podcast and whatnot.
+
+0:17:45.5 --> 0:17:52.4
+Previously, I think it was a group of nine, which is maybe now a group of 10 who wanted to
+
+0:17:52.4 --> 0:17:57.6
+produce this draft at the end of January. We already have the initial that has feedback.
+
+0:17:58.0 --> 0:18:01.0
+We have a second that's getting feedback at the moment,
+
+0:18:01.7 --> 0:18:09.9
+Murch. I don't know if you want to take us from the beginning and go through version one or you just want to talk about version two or anything else. I'll turn it over to you.
+
+0:18:10.9 --> 0:18:18.3
+Sure, let me maybe start at the scenario that we're trying to address and then we can talk
+
+0:18:18.3 --> 0:18:26.8
+a little bit about how we arrived at our solution. There have been some news items, the NSA put
+
+0:18:26.8 --> 0:18:33.3
+out a statement that elliptic curve cryptography may be impacted by some recent discoveries
+
+0:18:33.3 --> 0:18:42.6
+by anthropic and open AI. We have hardly any more information than that. There are
+
+0:18:42.8 --> 0:18:51.4
+some numbers and maybe speculation posted in the New York Times but really
+
+0:18:51.4 --> 0:18:56.0
+there's not much to go on. So we're in a super low information environment but
+
+0:18:56.0 --> 0:19:01.2
+there seem to be indications that there may be some issue with some elliptic
+
+0:19:01.2 --> 0:19:09.8
+curves, elliptic curves in general, or maybe a breakthrough in cryptanalysis for elliptic
+
+0:19:09.8 --> 0:19:17.3
+curves. And there's a lot of smoke, but it might also be just something with pairing
+
+0:19:17.3 --> 0:19:22.3
+curves or specific constructions or whatever that doesn't affect Bitcoin at all. But we
+
+0:19:22.3 --> 0:19:30.7
+just don't know right now. And if you are in a very low information environment, you
+
+0:19:30.7 --> 0:19:37.9
+should look at various different potential outcomes and prepare for any
+
+0:19:37.9 --> 0:19:43.9
+that are not completely negligible, that they don't have like reduced
+
+0:19:43.9 --> 0:19:50.3
+the worst, the the worstness of the worst case. So our thinking is if there
+
+0:19:50.3 --> 0:19:57.9
+is a some sort of security reduction of elliptic curves, and we don't find
+
+0:19:57.9 --> 0:20:05.2
+out more for several months and we don't do anything now, we might see the speed disclosed
+
+0:20:05.2 --> 0:20:11.4
+and we're swimming naked when the tide goes out.
+
+0:20:12.2 --> 0:20:19.9
+So our choice is let's propose something, put something in the pipeline, work on a software
+
+0:20:19.9 --> 0:20:26.6
+patch that allows us to relatively quickly move to stronger cryptographic assumptions.
+
+0:20:26.6 --> 0:20:33.6
+We haven't updated any cryptographic or we haven't introduced stronger cryptographic
+
+0:20:33.6 --> 0:20:35.7
+primitives in 17 years.
+
+0:20:37.5 --> 0:20:46.1
+The NIST actually removed the recommendation of P256 I think in 2016 and that sort of just
+
+0:20:46.1 --> 0:20:50.9
+went by the Bitcoin ecosystem without anybody really talking about it.
+
+0:20:50.9 --> 0:21:01.4
+But, yeah, we heavily rely on elliptic curves being strong enough that we can enforce that
+
+0:21:01.4 --> 0:21:04.3
+only owners of coins can spend coins.
+
+0:21:04.9 --> 0:21:11.5
+And if elliptic curves turn out to be weaker against some new form of attack than we thought,
+
+0:21:13.1 --> 0:21:16.5
+it might be possible for other parties to appropriate funds.
+
+0:21:16.5 --> 0:21:25.8
+So, designing for a scenario where 256 might not be reliable anymore, we are proposing
+
+0:21:26.2 --> 0:21:29.1
+to move to stronger cryptographic assumptions.
+
+0:21:30.1 --> 0:21:36.5
+Most specifically, we would like to introduce a higher order curve, a curve with a higher
+
+0:21:36.5 --> 0:21:40.1
+bit security with a SHRINCS fallback.
+
+0:21:40.1 --> 0:21:48.2
+And the idea there is, if we switch to a, well, nominally, the security of a 256-bit
+
+0:21:48.2 --> 0:21:55.1
+curve, like the one that Bitcoin uses currently now, psychP256K1 would be 128 bits.
+
+0:21:55.9 --> 0:22:06.2
+This is based on the best-known attack, Poladro, which is square root of the bits of a curve
+
+0:22:06.2 --> 0:22:18.2
+security. So a 256-bit curve would have 128-bit security. If we have 128-bit security, we're
+
+0:22:18.2 --> 0:22:28.4
+totally safe. It gets sort of achievable around maybe 85 bits or so. For nation-states with
+
+0:22:28.4 --> 0:22:32.4
+with ASICs that are just built for attacking curves.
+
+0:22:33.8 --> 0:22:37.0
+If it goes below 80 or even below 70,
+
+0:22:38.0 --> 0:22:39.8
+basically small companies
+
+0:22:40.4 --> 0:22:43.1
+or eventually even laptops can attack it.
+
+0:22:44.2 --> 0:22:46.6
+There's also the concern that there might be
+
+0:22:46.6 --> 0:22:49.8
+some cryptographic systems break in a way that
+
+0:22:49.8 --> 0:22:52.3
+first you have a huge pre-computation,
+
+0:22:52.4 --> 0:22:53.6
+but when you've done that,
+
+0:22:53.6 --> 0:22:58.4
+all the singular key derivations are very little work.
+
+0:22:58.7 --> 0:23:00.8
+So you basically break the system once
+
+0:23:00.8 --> 0:23:04.5
+and then calculating the keys is very cheap.
+
+0:23:04.6 --> 0:23:06.5
+If it were something like that,
+
+0:23:08.2 --> 0:23:12.4
+it might be very quick to calculate specific keys
+
+0:23:12.4 --> 0:23:14.1
+even for unconfirmed transactions.
+
+0:23:15.0 --> 0:23:17.9
+So thinking about all of these potential scenarios,
+
+0:23:18.3 --> 0:23:21.4
+seeing all the smoke and not being able to rule out a fire,
+
+0:23:21.4 --> 0:23:31.9
+we're thinking 521-bit curve with north of 256-bit security nominally per the current
+
+0:23:31.9 --> 0:23:39.0
+assumptions would be a nice thing to have. And that's what we are proposing. Okay, that
+
+0:23:39.0 --> 0:23:44.2
+was a lot. Any thoughts or questions back so far?
+
+0:23:44.2 --> 0:23:54.0
+Well, that sort of covers I think, well, you covered the justification for the P521, didn't
+
+0:23:54.0 --> 0:23:57.7
+get too much into SHRINCS, but we did talk a little bit about that already.
+
+0:23:57.9 --> 0:24:05.4
+But I think since we last spoke, there's 256, but it's bundled, right?
+
+0:24:05.5 --> 0:24:09.2
+You can't have your own, you can't have a 256 only, right?
+
+0:24:09.2 --> 0:24:16.3
+So, maybe it's worth commenting on that since it seems like you mentioned there's smoke.
+
+0:24:16.8 --> 0:24:22.4
+If there is a bad fire, it seems like you all are thinking in that regard, like cover
+
+0:24:22.4 --> 0:24:30.0
+the bases there, but I guess like the smoke, if it's not a fire or it's containing a garbage
+
+0:24:30.0 --> 0:24:33.6
+can or something, like why not just 256 only leaves?
+
+0:24:33.6 --> 0:24:40.7
+Right. So that's been a very popular feedback. Hey, why can't I just do a leaf? Sorry. We should
+
+0:24:40.7 --> 0:24:48.4
+maybe say we're thinking about a pay to Merkle root construction. So if you are familiar with
+
+0:24:48.4 --> 0:24:54.6
+pay to taproot, it has the same script tree tied to the output, but there's no key path. There's
+
+0:24:54.6 --> 0:25:02.5
+only script path. And one of the most common feedback we got is why not allow having leaves
+
+0:25:02.5 --> 0:25:11.5
+with 256K1. And well, our scenario is we would like to offer an output that has stronger
+
+0:25:11.5 --> 0:25:18.3
+cryptographic assumptions. So if you can make leaves that are only 256K1, that is a migration
+
+0:25:18.3 --> 0:25:27.1
+from 256K1 to 256K1. Yes, they're behind a hash and under certain circumstances when
+
+0:25:27.1 --> 0:25:29.6
+and you have kept your public keys private and so forth,
+
+0:25:29.9 --> 0:25:34.0
+that can help increase the security.
+
+0:25:34.8 --> 0:25:37.6
+Like if you have another leaf to fall back to,
+
+0:25:37.7 --> 0:25:39.2
+you would never have to reveal it
+
+0:25:39.2 --> 0:25:41.8
+if it had been secret to only you before.
+
+0:25:42.6 --> 0:25:45.6
+But we're generally relatively uncomfortable
+
+0:25:45.6 --> 0:25:49.4
+with the idea that security hinges
+
+0:25:49.4 --> 0:25:51.5
+on people keeping their public keys secret.
+
+0:25:52.2 --> 0:25:55.3
+That seems a little iffy as an approach to us.
+
+0:25:55.3 --> 0:26:06.1
+So, the minimum security that we would like to introduce is the new 5 to 1 R1 curve with
+
+0:26:06.1 --> 0:26:08.4
+256-bit security.
+
+0:26:09.7 --> 0:26:16.3
+And we do think that there is a point to be made that people who want to rely on the existing
+
+0:26:16.3 --> 0:26:19.3
+curve should be able to hybridize it.
+
+0:26:19.3 --> 0:26:31.6
+So, you could have the 256K1 signature required in addition to either SHRINCS or 5-1.
+
+0:26:32.5 --> 0:26:38.3
+And now because you need both signatures and both have to be valid independently, you get
+
+0:26:38.3 --> 0:26:41.3
+the additional security of both.
+
+0:26:42.0 --> 0:26:52.8
+It's at least as secure as 256K1 and at least as secure as 521R1.
+
+0:26:52.8 --> 0:27:05.2
+So yeah, that was our first update was to allow hybridization, allowing 256K1 on top
+
+0:27:05.2 --> 0:27:08.1
+of one of the other schemes, but not alone.
+
+0:27:08.1 --> 0:27:15.4
+And we, well, I shouldn't talk for the group, but I still think not having 256K1 would be
+
+0:27:15.4 --> 0:27:25.2
+my preference in the new output type simply because then we can say any output of this
+
+0:27:25.2 --> 0:27:31.2
+new type, even if we don't know the script tree or the spending conditions or anything
+
+0:27:31.2 --> 0:27:40.2
+about it, we know that any output of that type is at least as secure as five to one R1. That would
+
+0:27:40.2 --> 0:27:48.4
+make it easier to communicate about the output type to all Bitcoin users. Hey, if you're sending
+
+0:27:48.4 --> 0:27:58.1
+to version two native SegWit, it's safer than the existing. It makes it easier to see how much
+
+0:27:58.1 --> 0:28:00.1
+migration has happened without
+
+0:28:00.1 --> 0:28:02.0
+caveatting it, while most of
+
+0:28:02.0 --> 0:28:04.2
+these are actually 256k100,
+
+0:28:04.4 --> 0:28:07.7
+the hood. Yeah, but I think
+
+0:28:07.7 --> 0:28:10.5
+that's, yeah, I have a strong
+
+0:28:10.5 --> 0:28:14.0
+preference, but if that's the
+
+0:28:14.0 --> 0:28:16.0
+thing that we have to talk about
+
+0:28:16.0 --> 0:28:18.3
+for getting activated, I'm
+
+0:28:18.3 --> 0:28:20.1
+willing to negotiate on that
+
+0:28:20.1 --> 0:28:23.2
+point too. Maybe the other thing
+
+0:28:23.2 --> 0:28:25.3
+that's come up in the context
+
+0:28:25.3 --> 0:28:27.6
+or that we have proposed, we
+
+0:28:27.6 --> 0:28:37.8
+He proposed a way of retiring the new cryptographic assumption, relying on the new curve with
+
+0:28:37.8 --> 0:28:43.2
+something we first called tripwire, and tripwire kind of threw off people because it's not
+
+0:28:43.9 --> 0:28:49.7
+something an attacker stumbles on when he rushes into your home at night, but rather
+
+0:28:49.7 --> 0:28:54.3
+it is sort of a ECC curve availability check.
+
+0:28:55.2 --> 0:29:01.7
+When the curve is completely toasted, as in someone has publicly proven that they can
+
+0:29:01.7 --> 0:29:09.8
+derive a private key from a public key, then we would be able to turn off a leaf type that
+
+0:29:09.8 --> 0:29:12.5
+only depends on 5 to 1 and not SHRINCS.
+
+0:29:13.5 --> 0:29:19.0
+And that way Bitcoin as a system could maybe have an easier time upgrading in the future
+
+0:29:19.0 --> 0:29:26.9
+away from elliptic curve, well, away from five to one at least, if elliptic curves are
+
+0:29:26.9 --> 0:29:27.9
+broken completely.
+
+0:29:29.3 --> 0:29:35.0
+Also, I think that one is just a little harder to explain.
+
+0:29:35.4 --> 0:29:44.2
+It's not entirely easy to see whether the theoretical game theory there translates to
+
+0:29:44.2 --> 0:29:45.4
+practical game theory.
+
+0:29:46.8 --> 0:29:49.5
+So that one's also pretty negotiable.
+
+0:29:50.8 --> 0:29:54.8
+You said it was originally named Tripwire. What's the name?
+
+0:29:55.6 --> 0:29:57.2
+Is there a different name?
+
+0:29:57.2 --> 0:30:02.1
+It doesn't have a new name yet, but Tripwire was, we've been told by tons of people that
+
+0:30:02.1 --> 0:30:03.5
+Tripwire was a terrible name.
+
+0:30:04.0 --> 0:30:07.3
+As usual, we developers do great jobs at naming things.
+
+0:30:08.3 --> 0:30:12.2
+Speaking of naming, does the proposal itself have a name?
+
+0:30:12.6 --> 0:30:17.5
+Well, we felt that we weren't that far into the proposal and it's still changing.
+
+0:30:17.5 --> 0:30:26.2
+And we basically, in our perception, we put out a first sketch of what we're trying to
+
+0:30:26.2 --> 0:30:33.7
+design for and what our initial conclusions were, but we were still processing feedback
+
+0:30:33.7 --> 0:30:38.0
+and working on another iteration that we want to put forth.
+
+0:30:38.8 --> 0:30:45.1
+So we didn't want to put out a very first draft and had spent a lot of time on designing
+
+0:30:45.1 --> 0:30:46.1
+what it should be named.
+
+0:30:46.1 --> 0:30:50.3
+And also, other people are probably better at naming it.
+
+0:30:50.6 --> 0:30:54.2
+So if people have some brilliant ideas, we're all ears.
+
+0:30:55.0 --> 0:30:59.4
+So you mentioned some of the pieces of feedback that you've gotten on your proposal.
+
+0:30:59.9 --> 0:31:04.6
+Another way for the community or parts of the community to provide feedback are to propose
+
+0:31:04.6 --> 0:31:06.6
+alternate proposals.
+
+0:31:07.0 --> 0:31:14.9
+And I'm not sure how much you or the working group have looked at those and what your thoughts
+
+0:31:14.9 --> 0:31:17.1
+are on some of the more popular ones.
+
+0:31:18.4 --> 0:31:25.3
+Yeah, I think I've seen at least hash cover, which is proposed by a few other developers.
+
+0:31:26.5 --> 0:31:38.9
+Their goal seems to be to provide the smallest possible change and to keep 256K1 in.
+
+0:31:39.4 --> 0:31:44.6
+They originally didn't have a curve decided yet, but we're also talking about adding a
+
+0:31:44.6 --> 0:31:51.8
+stronger curve. There was some pushback on the curve design, so they were evaluating
+
+0:31:51.8 --> 0:32:01.0
+whether five-to-one was really the best choice. And I saw Pay to Script Tree by Maxi Morlowski.
+
+0:32:01.8 --> 0:32:12.6
+He very heavily favors ED 448 or DCAF 448, which is another curve that has slightly less
+
+0:32:12.6 --> 0:32:19.8
+bit security, but would be faster in validation, I think is the best argument for it. And it's
+
+0:32:19.8 --> 0:32:26.7
+not proposed by NIST. So for anyone that's, for whom the highest priority is to not use
+
+0:32:26.7 --> 0:32:33.5
+anything proposed by US government bodies, it's popular. So we've been looking a lot
+
+0:32:33.5 --> 0:32:40.4
+at curves. I think due to the low information environment, we would want to have the highest
+
+0:32:40.4 --> 0:32:50.7
+bit security, that would be one argument. I would further say that the five to one curve
+
+0:32:50.7 --> 0:33:10.2
+is based on a Mercene prime. So it's a prime number that is just one below of a 2 to the nth power, and this is 2 to the 13, I believe. two to
+
+0:33:10.2 --> 0:33:15.7
+can correct me on that later. So anyway, no, sorry, it's the 13th
+
+0:33:15.7 --> 0:33:23.9
+Mercene Prime. Anyway, it's a curve that has no special structure except being a Mercene Prime.
+
+0:33:24.5 --> 0:33:33.2
+And because we don't know what the elliptic curve attacks could be, we're thinking a curve with the
+
+0:33:33.2 --> 0:33:42.8
+least known structure would be preferable. So ed 448 has a cofactor and has this extra
+
+0:33:42.8 --> 0:33:49.8
+structure that makes it faster to validate. So we feel that that might make it more attackable
+
+0:33:49.8 --> 0:33:57.6
+to whatever was discovered. decaf 448 removes the cofactor, but that's a fairly obscure
+
+0:33:57.6 --> 0:34:08.2
+curve p5 to 1 has already eddy sorry p5 to 1 or sec p to 2 5 sorry I'm the name
+
+0:34:08.2 --> 0:34:16.6
+of the curve is sec p5 to 1 r1 or p5 to 1 and please forget that I said 2 5 1 I
+
+0:34:16.6 --> 0:34:22.8
+think every time I say sec p I want to say 2 5 6 and after 17 years of
+
+0:34:22.8 --> 0:34:26.8
+conditioning and I apologize for confusing people that are already
+
+0:34:26.8 --> 0:34:39.7
+confused about this. So, P5 to 1 has hardly any non-structure. Actually, CoBlit's curves
+
+0:34:39.7 --> 0:34:48.0
+like 256K1 have a special structure that allows to use the GLV endomorphism, which makes it
+
+0:34:48.0 --> 0:34:56.5
+faster to validate. So, we just came to the conclusion that 5 to 1 being extremely widely
+
+0:34:56.5 --> 0:35:03.3
+deployed already being standardized for I think almost 30 years would be the most conservative
+
+0:35:03.3 --> 0:35:10.9
+option. We're simply choosing the most conservative option that we can see. And regarding the
+
+0:35:11.4 --> 0:35:17.6
+curve parameters, there were some discoveries recently by I believe anthropic a couple months
+
+0:35:17.6 --> 0:35:26.2
+ago where they pointed out how the curve parameters were chosen and it was just a date in 1997
+
+0:35:26.2 --> 0:35:39.1
+plus a fairly standard, cheap PRNG, I think. So it doesn't seem like someone had put a
+
+0:35:39.1 --> 0:35:45.4
+ton of effort into grinding specific parameters. We believe it's very, very unlikely that the
+
+0:35:45.4 --> 0:35:53.8
+curve is backdoored in any way. So P5 to 1 just seems like the most conservative choice
+
+0:35:53.8 --> 0:36:00.8
+to us, there are also a bunch of implementations for elliptic curve digital signing algorithm
+
+0:36:00.8 --> 0:36:10.8
+ECDSA already on 4521, which may make it much easier for people to also implement the, like,
+
+0:36:11.3 --> 0:36:17.6
+there are examples to implement the curve correctly, even if they don't use any of those
+
+0:36:17.6 --> 0:36:23.5
+libraries, even if we do snore on top instead of ECDSA, which we're still investigating
+
+0:36:23.5 --> 0:36:31.1
+benchmarking and thinking about the trade-offs of. So anyway, there are a ton of little details
+
+0:36:31.1 --> 0:36:38.3
+that we're thinking about. We're also talking a lot about the feedback we're getting, and I hope
+
+0:36:38.3 --> 0:36:43.1
+that we'll be able to put forth a new version of our initial sketch soon.
+
+0:36:43.7 --> 0:36:51.6
+I know you were curious to ask Craig some feedback, and maybe Craig has some comments for you. Maybe
+
+0:36:51.6 --> 0:36:57.4
+Harold Tachram do Gustavo. So I'll stop asking questions and you all can.
+
+0:36:58.1 --> 0:37:03.2
+Yeah, maybe let me ask. So SHRINCS obviously hasn't been implemented by
+
+0:37:03.2 --> 0:37:07.5
+many wallets yet. We've seen a couple signet wallets already pump out
+
+0:37:07.5 --> 0:37:15.9
+SHRINCS support like very rudimentary only for test networks. I
+
+0:37:15.9 --> 0:37:26.4
+I perceive the enormous signatures, SHRINCS having just shy of six kilobytes signatures
+
+0:37:26.4 --> 0:37:33.0
+in the stateless version and 572-ish bytes.
+
+0:37:33.0 --> 0:37:36.4
+I think 572 on Stateful, something like that.
+
+0:37:36.9 --> 0:37:38.2
+Yeah, I think 578.
+
+0:37:38.5 --> 0:37:42.8
+But yeah, just under 600 bytes for Stateful.
+
+0:37:43.6 --> 0:37:47.0
+Stateful makes backups harder, but is a lot cheaper, of course.
+
+0:37:48.3 --> 0:37:53.3
+So I perceive SHRINCS maybe to be the heavier lift and a higher order curve.
+
+0:37:55.1 --> 0:38:00.2
+Tripwires doesn't seem that straightforward when you think about how it might be implemented.
+
+0:38:00.6 --> 0:38:05.9
+I was just wondering what sort of the first takes were from the wallet developers here.
+
+0:38:07.1 --> 0:38:09.4
+I'll try and give you my thoughts.
+
+0:38:09.7 --> 0:38:16.9
+Look, I think the first thing is none of us can know what the second and third and fourth
+
+0:38:16.9 --> 0:38:19.8
+order effects of any change to the ecosystem are.
+
+0:38:20.2 --> 0:38:26.6
+So, any of us, all of our views are, we have to be somewhat humble, which we just don't
+
+0:38:26.6 --> 0:38:27.0
+know, right?
+
+0:38:27.1 --> 0:38:33.4
+There's so many effects that any change has that is just very, very hard to predict.
+
+0:38:34.6 --> 0:38:41.0
+But, you know, from building Sparrow, point of view, a few thoughts come to mind.
+
+0:38:41.2 --> 0:38:46.5
+One is, you know, for the signing that Sparrow itself does, so a software wallet, I will
+
+0:38:46.5 --> 0:38:51.0
+of course not be using the stateful version of SHRINCS, I'll be using the stateless version.
+
+0:38:51.4 --> 0:38:54.9
+There's no way that a software wallet should be doing anything else in my view.
+
+0:38:55.4 --> 0:38:59.7
+So that kind of removes that concern to me, which is actually quite pleasant from a developing
+
+0:38:59.7 --> 0:39:00.5
+point of view.
+
+0:39:00.5 --> 0:39:04.4
+I don't have to worry about trying to back up that content, I'm just simply not going
+
+0:39:04.4 --> 0:39:04.8
+to do it.
+
+0:39:05.0 --> 0:39:07.8
+And I would advise all software while it's not to do it.
+
+0:39:09.4 --> 0:39:13.9
+So that kind of, you know, with the large size of the signatures means that I think
+
+0:39:13.9 --> 0:39:19.8
+the kind of backup higher order curve is important if you look at the amount of block space that
+
+0:39:19.8 --> 0:39:20.9
+we have to work with.
+
+0:39:21.2 --> 0:39:26.0
+And that's certainly seeing those charts in the last few days has definitely pushed that
+
+0:39:26.0 --> 0:39:27.1
+to the fore of my mind.
+
+0:39:27.1 --> 0:39:35.5
+Um, uh, in terms of which curve, um, I, um, I can only say probably at this point,
+
+0:39:35.6 --> 0:39:40.5
+I can't say for sure, but based on what I'm seeing, uh, it seems that Sparrow's
+
+0:39:40.5 --> 0:39:45.5
+default script type will change for the first time since it was released, um,
+
+0:39:45.9 --> 0:39:48.0
+to the new, the new type.
+
+0:39:48.2 --> 0:39:52.0
+Um, I think that that is probably what's going to happen.
+
+0:39:52.0 --> 0:39:59.2
+and I think somewhat controversially perhaps that new change, that new default
+
+0:39:59.2 --> 0:40:07.6
+will not be a type that depends on 256 alone. I think that, you know, I think that
+
+0:40:07.6 --> 0:40:14.3
+many people who are more advanced want 256 for various reasons but my primary
+
+0:40:14.3 --> 0:40:20.5
+concern is for the uneducated user who simply wants to move to the secure thing
+
+0:40:20.5 --> 0:40:25.8
+and doesn't really care about much more than that. So in terms of defaults, that's what I'm thinking
+
+0:40:26.5 --> 0:40:34.7
+at this time. Sorry, may I ask a clarifying question? Are you thinking p5 to one or hybrid
+
+0:40:34.7 --> 0:40:43.5
+256 k1 plus p5 to one? I just don't know yet is the honest truth. I don't think I need to make
+
+0:40:43.5 --> 0:40:48.6
+that call call yet. You know, I think it's just one of those things that
+
+0:40:48.6 --> 0:40:54.6
+hopefully, well, hopefully or not, we know no more and we can make a better call
+
+0:40:54.6 --> 0:41:01.0
+close to the time. But I think the other thing that maybe is important to
+
+0:41:01.0 --> 0:41:05.1
+think about is from an ecosystem point of view, if you can have definitive
+
+0:41:05.1 --> 0:41:11.4
+statements like saying, you know, 86% of Bitcoin outputs have moved to the new
+
+0:41:11.4 --> 0:41:17.2
+script type and the new script type does not depend on this, then you have confidence as
+
+0:41:17.2 --> 0:41:23.0
+an ecosystem. And the market looks at that and says, you know, here's a system that was
+
+0:41:23.0 --> 0:41:28.7
+able to successfully move from one cryptographic standard to another. But if you start mixing
+
+0:41:28.7 --> 0:41:33.1
+things up, then you can't make that statement anymore. And I think that that's quite a powerful
+
+0:41:33.1 --> 0:41:39.7
+thing that you're giving up, because ultimately, we do have to care about what the market thinks
+
+0:41:39.7 --> 0:41:47.7
+it is important. And so, yeah, that's just a thought on that. And then just one further thought,
+
+0:41:48.1 --> 0:41:52.8
+a lot of people seem to be saying, well, you know, I want all the options and then
+
+0:41:52.8 --> 0:41:58.0
+the wallet devs, you know, they're all competing for users and they can juke it out. And then,
+
+0:41:58.0 --> 0:42:04.8
+you know, let the winners kind of let them win and let the users lose and, you know,
+
+0:42:04.8 --> 0:42:09.8
+let it be in the hands of the wallet devs. And I think that that is not a great view.
+
+0:42:11.2 --> 0:42:15.6
+You know, the reality is we don't have that many wallets, certainly not on the desktop
+
+0:42:15.6 --> 0:42:23.3
+anyway. You know, I've put five coming on six years of my life into this. It's not,
+
+0:42:23.8 --> 0:42:28.2
+you can't, many people say, oh, well, you can just spin up a new wallet. But it's really
+
+0:42:28.2 --> 0:42:34.8
+not that simple to develop the trust of the ecosystem to kind of to really think deeply
+
+0:42:34.8 --> 0:42:39.7
+about the choices. It's not something that somebody just sits down in front of Claude
+
+0:42:39.7 --> 0:42:44.6
+and spins up and in a month, you're just not going to have that kind of reach. So, you
+
+0:42:44.6 --> 0:42:49.7
+know, if you if you're going to have situations where wallet devs are being heavily criticized
+
+0:42:49.7 --> 0:42:55.3
+because they made this choice or that that choice, and everyone's flocking from one to
+
+0:42:55.3 --> 0:43:01.0
+other, I think you're going to do quite a lot of damage to the ecosystem. That's not
+
+0:43:01.0 --> 0:43:07.4
+to say that I'm set on anti-all choice or trying to say, I don't want to make to have
+
+0:43:07.4 --> 0:43:12.4
+any options, but I'm just trying to say, don't make them. Don't just say, oh, well, we're
+
+0:43:12.4 --> 0:43:17.0
+just going to defer everything to the Wallet Devs and we'll make our own call and then
+
+0:43:17.0 --> 0:43:22.7
+we'll pick the wallets that we want. The reality is Wallet Devs have to make the calls on behalf
+
+0:43:22.7 --> 0:43:28.6
+of their users, not on behalf of themselves, and certainly not on behalf of the small number
+
+0:43:28.6 --> 0:43:32.6
+of advanced users who might want special things.
+
+0:43:33.5 --> 0:43:35.8
+So that's my other thought, and I'll stop there.
+
+0:43:37.0 --> 0:43:37.4
+Thank you.
+
+0:43:37.8 --> 0:43:38.8
+I'll jump in here.
+
+0:43:39.4 --> 0:43:44.6
+I don't have too many strong opinions on this, but I'll give some feedback on doing stateful
+
+0:43:44.6 --> 0:43:45.1
+SHRINCS.
+
+0:43:45.1 --> 0:43:52.2
+I made this, you know, Signet, toy, or Shrinksnet, we'll say, toy multi-sig wallet.
+
+0:43:53.5 --> 0:43:57.0
+And definitely managing the state is quite complex.
+
+0:43:57.4 --> 0:44:03.4
+The amount of code to make that airtight and fail closed in the case of a rollback or data
+
+0:44:03.4 --> 0:44:06.2
+loss or anything like that is definitely complex.
+
+0:44:06.4 --> 0:44:10.4
+I am optimistic that we can handle it as an ecosystem and build up libraries.
+
+0:44:11.3 --> 0:44:14.0
+But it's definitely like a shock at first, right?
+
+0:44:14.0 --> 0:44:22.7
+You now have to manage the state in the wallet, but, you know, it was doable, so I am optimistic
+
+0:44:22.7 --> 0:44:23.4
+on that end.
+
+0:44:24.0 --> 0:44:27.2
+Oh, actually, for both of you, I would like to ask back.
+
+0:44:28.4 --> 0:44:38.4
+So if software wallets will probably forgo using stateful SHRINCS at all, and only larger
+
+0:44:38.4 --> 0:44:47.0
+operations that have in-house HSMs that can track state would even consider it, is it
+
+0:44:47.7 --> 0:44:52.4
+better for the ecosystem to have stateful SHRINCS so that the largest players can make
+
+0:44:52.4 --> 0:44:58.4
+smaller transactions and take less block space, or is it unfair to software wallets to have
+
+0:44:58.4 --> 0:45:00.1
+the more expensive fallback while
+
+0:45:00.4 --> 0:45:04.3
+More professional operations can have the cheap one.
+
+0:45:05.5 --> 0:45:08.8
+No, I've got no issue with stateful tricks.
+
+0:45:09.9 --> 0:45:16.6
+I think it's good that the largest UTXOs and the most institutionalized UTXOs,
+
+0:45:16.8 --> 0:45:19.6
+and whether we like it or not, that is part of our ecosystem now,
+
+0:45:19.6 --> 0:45:25.5
+can use the best quantum-resistant tech that we have.
+
+0:45:26.2 --> 0:45:31.8
+You know, the fact that I should not be doing it doesn't mean that others can't do it.
+
+0:45:31.8 --> 0:45:36.6
+I don't see any reason why it shouldn't be in there, and I'm glad it's there because,
+
+0:45:37.2 --> 0:45:45.1
+you know, the reality is most of the Bitcoin, most of the kind of modern Bitcoin, as much
+
+0:45:45.1 --> 0:45:53.4
+as I would prefer it to be otherwise, is controlled by the custodians who would presumably be
+
+0:45:53.4 --> 0:45:54.2
+using it. So, yeah, no issues. You know,
+
+0:46:00.0 --> 0:46:05.7
+There's always a tug of war on, we want miners to make the most amount of fees, and stateless
+
+0:46:06.0 --> 0:46:07.1
+might be great for that.
+
+0:46:08.1 --> 0:46:13.5
+Using my wallet, I don't necessarily want to pay massive fees, so I want stateful.
+
+0:46:14.2 --> 0:46:15.4
+There's always a tug of war there.
+
+0:46:16.7 --> 0:46:18.7
+I don't think it's necessarily unfair.
+
+0:46:18.7 --> 0:46:24.8
+right? You know, your wallet will make whatever decision it makes, whether it chooses to do
+
+0:46:24.8 --> 0:46:31.8
+stateful and save you fees and, you know, there, or, or you stateless and, you know,
+
+0:46:31.8 --> 0:46:35.7
+you have to pay more fees and, you know, you choose what wallet, you know, you want to opt into.
+
+0:46:37.6 --> 0:46:43.8
+So, yeah, I mean, we'll see how it plays out. But I think, I think you'll have the
+
+0:46:43.8 --> 0:46:48.2
+choice to decide between, do you, quote unquote,
+
+0:46:48.2 --> 0:46:49.7
+want to use the safest option?
+
+0:46:50.1 --> 0:46:52.8
+And I put that in quotes because I imagine
+
+0:46:52.8 --> 0:46:57.1
+people will have a sense of stateless is more safe
+
+0:46:57.1 --> 0:47:00.4
+because none of the state tracking, nothing can go wrong.
+
+0:47:01.4 --> 0:47:04.2
+Or choosing a stateful and saving on fees.
+
+0:47:04.8 --> 0:47:05.4
+So it will be a choice.
+
+0:47:06.1 --> 0:47:06.4
+Yeah, go ahead.
+
+0:47:06.7 --> 0:47:10.1
+Also, the interesting thing is you can choose at spending time.
+
+0:47:10.1 --> 0:47:18.6
+But I also, thinking about the end users, I'm not sure it is a choice I would surface
+
+0:47:18.6 --> 0:47:20.2
+to them if I were designing a wallet.
+
+0:47:21.5 --> 0:47:22.4
+Yeah, that's true.
+
+0:47:23.9 --> 0:47:30.0
+Murch, maybe, well, I guess back to Craig's point, his initial comments earlier was like,
+
+0:47:30.1 --> 0:47:33.4
+it's hard to know the second and third order effects, and Murch, your question was like,
+
+0:47:33.4 --> 0:47:43.2
+hey, is it unfair for individuals if the big companies end up getting the discount of the
+
+0:47:43.2 --> 0:47:51.0
+stateful route? And it's quite possible, right, that maybe this blows over or isn't as bad or
+
+0:47:51.0 --> 0:47:57.6
+doesn't happen as soon, yada, yada. And it ends up that the big players, they don't buy into the
+
+0:47:57.6 --> 0:48:03.6
+risk that is involved with Stateful and but they do want to show to the world that they're
+
+0:48:03.6 --> 0:48:04.4
+super secure.
+
+0:48:05.0 --> 0:48:12.5
+So they're using the stateless paths all the time spending a ton of money on fees more
+
+0:48:12.5 --> 0:48:19.6
+than they needed to while plebs are able to sit in, you know, potentially their smaller
+
+0:48:19.6 --> 0:48:21.7
+elliptic curve in transaction.
+
+0:48:22.2 --> 0:48:26.1
+So to Craig's point earlier, it's like, it's kind of hard to know I could see either of
+
+0:48:26.1 --> 0:48:26.5
+those, right?
+
+0:48:26.5 --> 0:48:35.3
+Yeah, absolutely. It's so hard to predict how it will get used. For example, when we
+
+0:48:35.3 --> 0:48:42.2
+are talking about tripwire, the option that if someone shows that they have broken the
+
+0:48:42.2 --> 0:48:49.6
+discrete log problem for the new curve, the P5 to 1 curve, so they literally were able
+
+0:48:49.6 --> 0:48:57.6
+to derive the private key from a public key that nobody knew anything except the public
+
+0:48:57.6 --> 0:48:58.8
+key about.
+
+0:49:00.4 --> 0:49:07.5
+In my opinion, basically someone showing the death certificate of an elliptic curve, being
+
+0:49:07.5 --> 0:49:15.9
+able to then use that as a sign to migrate off of that curve and having that built into
+
+0:49:15.9 --> 0:49:23.0
+the design for making the next migration easier from the get-go would be super useful if elliptic
+
+0:49:23.0 --> 0:49:29.1
+curves in general are impacted. But if it's like some minor thing that everybody was just
+
+0:49:29.1 --> 0:49:36.4
+blowing out of proportion will sure look silly for all the extra complexity, right? But on the
+
+0:49:36.4 --> 0:49:44.1
+min-max model, what is the worst thing that can happen and how do we make that outcome less worse?
+
+0:49:44.1 --> 0:49:51.6
+I'd rather everybody thinks I was silly than us not having the fallback for disabling a
+
+0:49:51.6 --> 0:49:52.9
+dead curve, right?
+
+0:49:54.2 --> 0:50:01.4
+But yeah, there's implementation complexity also, will it get used if it's optional, or
+
+0:50:02.4 --> 0:50:14.0
+all these questions that we've been pondering for a week now in the ecosystem, but also
+
+0:50:14.0 --> 0:50:19.2
+in our working group. Yeah. Wouldn't it be nice to know how everything plays out in a year or two to inform our decision now?
+
+0:50:19.7 --> 0:50:21.4
+Anything else we should talk about here?
+
+0:50:21.7 --> 0:50:26.8
+I mean, there's a million things to talk about of course on this and we're doing so online, but
+
+0:50:27.4 --> 0:50:28.6
+Craig, did you have something?
+
+0:50:29.1 --> 0:50:31.1
+So I just wanted to bring up
+
+0:50:31.7 --> 0:50:38.2
+something that I saw I think it was rose beef the city of blaming labs that burn it up this idea of
+
+0:50:38.2 --> 0:50:43.2
+increasing the field size on sec p k one. So I don't know if Murch, if you have any,
+
+0:50:43.4 --> 0:50:47.7
+I know you said like p five to one is more standard and has more library support.
+
+0:50:47.7 --> 0:50:52.9
+And that's why you guys went for it. Uh, but is there any like realistic path towards
+
+0:50:52.9 --> 0:50:57.1
+just increasing the field size of the current, the limit of curve in Bitcoin and using
+
+0:50:57.1 --> 0:50:58.1
+something like that?
+
+0:50:58.4 --> 0:51:04.0
+Sorry. You, you mean make a new curve that also falls follows the cool blitz approach.
+
+0:51:04.3 --> 0:51:04.7
+Exactly.
+
+0:51:04.7 --> 0:51:12.0
+with 512. Yeah. So that was a very popular suggestion because people feel that, oh,
+
+0:51:12.1 --> 0:51:18.1
+we've always used the Koblitz curve and there's the meme that Satoshi picked to not pick something
+
+0:51:18.1 --> 0:51:26.5
+that NIST was recommending. So obviously I don't know whether Mike Hearn's email is actually
+
+0:51:26.5 --> 0:51:32.8
+an email that Satoshi sent, but assuming that Mike Hearn didn't have a few hours to spend on
+
+0:51:32.8 --> 0:51:39.3
+writing fake emails from Satoshi. Satoshi's point was actually, when asked why he picked that curve,
+
+0:51:39.7 --> 0:51:44.6
+was there wasn't a lot of information on how to pick a curve, so he just picked one.
+
+0:51:45.2 --> 0:51:51.6
+So the whole thing about picking it because it was not not recommended as a meme,
+
+0:51:52.4 --> 0:52:00.5
+and not based on anything we know he has ever written. So Koblet's curves specifically have
+
+0:52:00.5 --> 0:52:06.4
+more structure that allows the GLV endomorphism, which allows for some optimizations in validation
+
+0:52:06.4 --> 0:52:15.6
+speed. And one of the things that we're worried about is that the AI researchers that found
+
+0:52:15.6 --> 0:52:22.9
+an issue may have found an exploit based on more structure in the curves than previously
+
+0:52:22.9 --> 0:52:31.4
+thought was possible. So the assumption for elliptic curves is that there is no exploitable
+
+0:52:31.4 --> 0:52:41.4
+structure that is better than it being a group, which is a mathematical construct. And this,
+
+0:52:41.8 --> 0:52:48.4
+if that is the case, it leads to there not being a better black box attack than pull
+
+0:52:48.4 --> 0:52:57.1
+that row, there's a proof for that. So if there is an attack that is better than square
+
+0:52:57.1 --> 0:53:07.0
+root of N, so 256-bit curve having an attack that is better than 128-bit security, it means
+
+0:53:07.0 --> 0:53:12.7
+that the group model assumption doesn't hold. And that would likely mean that this is just
+
+0:53:12.7 --> 0:53:20.2
+the first crack and people that find out how it was attacked would be able to optimize it further
+
+0:53:20.2 --> 0:53:27.7
+and maybe elliptic curve security would deteriorate pretty quickly over the following years after it
+
+0:53:27.7 --> 0:53:38.8
+becomes known. So basically, so far it's impossible to attack the low n square root of n,
+
+0:53:38.8 --> 0:53:46.6
+But if it were a cube root of n, which is a popular theory among people that think what
+
+0:53:46.6 --> 0:53:54.3
+might have been found, it would basically deny one of the main assumptions regarding
+
+0:53:54.3 --> 0:53:56.4
+elliptic curve cryptography.
+
+0:53:57.6 --> 0:54:05.5
+So we're, yeah, we don't know if the coblet structure might be especially attackable.
+
+0:54:05.6 --> 0:54:07.5
+We don't know if co-factors are relevant.
+
+0:54:07.5 --> 0:54:09.9
+and we don't know if it's just pairing curves
+
+0:54:09.9 --> 0:54:11.0
+that have some issue.
+
+0:54:11.7 --> 0:54:14.6
+We just don't know any details
+
+0:54:14.6 --> 0:54:18.6
+and therefore doing a new Koblitz curve
+
+0:54:18.6 --> 0:54:22.0
+where A, we'd first have, it's easy to make a curve.
+
+0:54:22.1 --> 0:54:26.1
+It's difficult to be sure that we can be confident
+
+0:54:26.1 --> 0:54:27.4
+in the new curve.
+
+0:54:30.2 --> 0:54:32.5
+So using an off the shelf,
+
+0:54:32.5 --> 0:54:36.2
+popular widely used curve that has been around for 30 years,
+
+0:54:36.2 --> 0:54:44.2
+30 years ago, I think it would be a lot harder to brute force curved design for very, very
+
+0:54:44.2 --> 0:54:45.6
+well hidden backdoors.
+
+0:54:46.2 --> 0:54:51.5
+I mean, 30 years ago was, our modems made beeping sounds, you know?
+
+0:54:53.5 --> 0:55:00.5
+So I just, yeah, I think it would just add more time to this.
+
+0:55:00.5 --> 0:55:11.0
+And I don't share the NSA concern, and I'd rather use a standard curve than a home-cooked design.
+
+0:55:11.9 --> 0:55:16.9
+Craig, I saw you unmute briefly as if you wanted to say something earlier. I don't know if you do.
+
+0:55:17.9 --> 0:55:25.5
+No, I actually just wanted to agree with what Murch was saying earlier. I didn't actually have anything to add beyond what I've said.
+
+0:55:25.5 --> 0:55:32.4
+Well, I suspect we will have our eyes as Optech and Bitcoiners on this and we will have further
+
+0:55:32.4 --> 0:55:33.6
+discussions in March.
+
+0:55:34.0 --> 0:55:38.8
+You are a forced guest on every podcast now, which is wonderful.
+
+0:55:39.2 --> 0:55:43.8
+So we have you to enlighten us on the week's events.
+
+0:55:44.2 --> 0:55:45.4
+So we appreciate that.
+
+0:55:46.2 --> 0:55:46.7
+Thanks.
+
+0:55:48.4 --> 0:55:50.8
+I do have to drop in 25 minutes.
+
+0:55:53.4 --> 0:55:53.9
+Okay.
+
+0:55:53.9 --> 0:55:57.2
+We should probably get to some other items.
+
+0:55:57.4 --> 0:55:58.2
+We'll get moving.
+
+0:55:59.1 --> 0:56:04.0
+All right, let's jump to draft BIP for a local mining protocol.
+
+0:56:05.1 --> 0:56:09.1
+I'll let you sort of introduce the motivation here in Mutatram,
+
+0:56:09.4 --> 0:56:11.7
+but maybe walk through what you're getting at.
+
+0:56:11.8 --> 0:56:14.7
+What problem did you hit at mining at home,
+
+0:56:14.7 --> 0:56:18.4
+and what does what you've come out with here at this stratum local
+
+0:56:18.4 --> 0:56:21.9
+that you posted about on Delving Bitcoin do about it?
+
+0:56:22.7 --> 0:56:23.7
+Yeah, thanks.
+
+0:56:25.4 --> 0:56:32.8
+So I've been maintainer on ESPMiner, the BitX firmware, for quite a while already.
+
+0:56:34.2 --> 0:56:41.6
+And I always wanted to do basically two things, was connect the miner directly to the node
+
+0:56:41.6 --> 0:56:51.9
+without any middleware and have the freedom to add in multiple payouts or add some graffiti
+
+0:56:51.9 --> 0:57:00.8
+on the script check and basically all the existing protocols stratum v1 is
+
+0:57:00.8 --> 0:57:11.1
+locked down as v2 is a bit more open but it's quite complex and I started
+
+0:57:11.1 --> 0:57:19.0
+experimenting with basically adapting CK pool to allow multiple payouts in the
+
+0:57:19.0 --> 0:57:26.7
+in the handshake, but that's all very messy. And we actually started experimenting further and
+
+0:57:26.7 --> 0:57:35.5
+further, combining the two. Initially, the idea was to have a parallel to the mining IPC
+
+0:57:37.3 --> 0:57:45.2
+built into the Bitcoin node, but that's sort of like a very far-fetched idea.
+
+0:57:46.0 --> 0:57:52.9
+I think as we tried it, but that got shot down because it's too many dependencies, too
+
+0:57:52.9 --> 0:57:54.7
+many new moving parts.
+
+0:57:57.8 --> 0:58:02.4
+So I started looking at, okay, what is all the information needed to go from the nodes
+
+0:58:02.4 --> 0:58:10.6
+to the minor and back and started building up a new protocol as simple as possible and
+
+0:58:10.6 --> 0:58:18.1
+I landed on basically the Chatham Local Proposal, what I posted about two weeks ago on Delving.
+
+0:58:21.0 --> 0:58:28.6
+And the idea there is that the protocol is completely open. So for all the freedom you
+
+0:58:28.6 --> 0:58:34.1
+have within consensus on what you can put in a Coinbase transaction, everything is open.
+
+0:58:34.1 --> 0:58:39.6
+So, if you want to have 5,000 payouts, that's fine.
+
+0:58:39.8 --> 0:58:43.9
+If you want to put OP returns in there, that should be fine.
+
+0:58:44.7 --> 0:58:51.6
+What you vote on on soft forks, that should be open in theory or in practice, nothing
+
+0:58:51.6 --> 0:58:54.9
+should be locked down from the server by default.
+
+0:58:55.8 --> 0:59:00.1
+And the opposite side of that is that if you want to, you can lock it down.
+
+0:59:00.1 --> 0:59:13.3
+So that's one of the properties of the protocol and basically the other aspect is that nothing
+
+0:59:13.3 --> 0:59:29.8
+for the rest is decided except the shape of the protocol itself and that resulted in a very simple, the protocol is six messages. I've implemented in
+
+0:59:29.8 --> 0:59:33.5
+several different, both on server-side as well in miner-side
+
+0:59:35.9 --> 0:59:37.4
+clients and servers, and
+
+0:59:37.4 --> 0:59:44.9
+basically every implementation is sort of like 2,000 lines of code. Now, that's not a very good metric, but it's
+
+0:59:44.9 --> 0:59:47.4
+well, it's a very limited set of
+
+0:59:48.0 --> 0:59:51.2
+a small code change to add this to
+
+0:59:52.6 --> 0:59:54.6
+a node or to a mining firmware.
+
+0:59:57.8 --> 1:00:00.1
+Yeah, that's basically the
+
+1:00:00.5 --> 1:00:07.0
+Long story short, we don't have as much of an eagle eye on the mining ecosystem as we do
+
+1:00:07.0 --> 1:00:16.8
+more on the software side of things. So I'm curious, what has reception been in those circles to the idea?
+
+1:00:19.3 --> 1:00:26.0
+Well, it's very early days. Well, one notable reception was
+
+1:00:26.0 --> 1:00:34.3
+Eric with LibBitcoin. Basically I posted it on December 1st and December 2nd. He had it merged
+
+1:00:34.3 --> 1:00:43.8
+in and working in LibBitcoin. That was cool. For the rest there's PRs open on all kinds of different
+
+1:00:43.8 --> 1:00:53.5
+projects. The protocol is, I think the initial design was fairly close to home. I did have some
+
+1:00:53.5 --> 1:00:58.9
+after the lit bitcoin one i had a few back and forths and and had some protocol changes but after
+
+1:00:58.9 --> 1:01:08.4
+that um the protocol has been stable the spec is still in um i'd say that yeah it's still in
+
+1:01:08.9 --> 1:01:17.6
+there's some changes there um so and just see where it goes from here um try to get more um
+
+1:01:17.6 --> 1:01:20.4
+Yeah, more exposure in different
+
+1:01:20.4 --> 1:01:22.0
+firmwares, in different servers.
+
+1:01:25.2 --> 1:01:27.8
+What's probably good to add is what the
+
+1:01:27.8 --> 1:01:30.0
+LibBitcoin made possible.
+
+1:01:30.7 --> 1:01:32.6
+So one of the other aspects of the protocol
+
+1:01:32.6 --> 1:01:35.4
+is that if a job is sent to the miner,
+
+1:01:35.8 --> 1:01:37.8
+the job is completely self-contained.
+
+1:01:38.6 --> 1:01:40.8
+So there is no extra information needed
+
+1:01:40.8 --> 1:01:44.5
+for the miner to switch to that job.
+
+1:01:46.7 --> 1:01:52.4
+That's in contrast to at least to sv1 and sv2, I'm not 100% sure, but what this makes
+
+1:01:52.4 --> 1:01:58.4
+possible is that you have a seamless transition to multiple upstreams.
+
+1:01:58.5 --> 1:02:06.6
+So I made some, in the reference implementation, I added some example components and one of
+
+1:02:06.6 --> 1:02:14.0
+the components is a router and that you can connect to multiple upstreams and depending
+
+1:02:14.0 --> 1:02:17.5
+depending on the policy you want in that router sends the job to the miner.
+
+1:02:18.7 --> 1:02:26.2
+And as an example, I've connected one router to a Bitcoin core, let Bitcoin and also our
+
+1:02:26.2 --> 1:02:27.8
+Bitcoin, the REST implementation.
+
+1:02:28.8 --> 1:02:36.9
+And the miner is just interleaved mining from jobs coming from those three different nodes.
+
+1:02:37.8 --> 1:02:38.8
+It was sort of like a test.
+
+1:02:39.0 --> 1:02:42.0
+Okay, does everything, is everything interoperable?
+
+1:02:42.0 --> 1:02:49.8
+It's going from rest to C++ to C and that's all works.
+
+1:02:50.3 --> 1:02:54.0
+Well, basically seamless. The miner doesn't even know or care where it's coming from.
+
+1:02:56.0 --> 1:03:04.5
+So stuff like that, because the protocol is so simple and open and self-describing, it's probably the good term.
+
+1:03:04.8 --> 1:03:07.3
+That gives a lot of possibilities.
+
+1:03:09.0 --> 1:03:15.5
+For example, you can have a router that selects the job that has the highest payouts or the lowest
+
+1:03:15.5 --> 1:03:25.2
+latency or basically anything is possible if you want it. And that's sort of like a corner of the
+
+1:03:26.0 --> 1:03:34.3
+stratum ecosystem that doesn't exist really yet. So that's a niche where I wanted to sit in and this came out of it.
+
+1:03:35.6 --> 1:03:42.2
+There's probably a segment of our audience that is up for tinkering or does do tinkering
+
+1:03:42.2 --> 1:03:42.9
+like this.
+
+1:03:43.8 --> 1:03:49.1
+And I'm wondering where you would point them to, like, where can they get started?
+
+1:03:49.7 --> 1:03:52.5
+Obviously, we have the coverage in OpTech and the Delving Post.
+
+1:03:52.7 --> 1:03:55.5
+Is that the best place to sort of gateway drug this?
+
+1:03:56.0 --> 1:03:59.9
+Or do you have a website that you would point people to and provide feedback?
+
+1:04:01.3 --> 1:04:07.3
+Yeah, so the delving post that has links to the repository reference implementation.
+
+1:04:09.2 --> 1:04:15.1
+I think yesterday or today I created a tracking issue for all the external PRs and stuff.
+
+1:04:16.1 --> 1:04:21.6
+So that's basically your jumping board, if you want to start playing with it.
+
+1:04:22.9 --> 1:04:26.3
+I'm quite limited in hardware, so I only have bit access at home.
+
+1:04:26.9 --> 1:04:30.4
+So that makes testing on actual hardware quite tricky.
+
+1:04:30.8 --> 1:04:34.0
+I mean, I can adapt the code for open source firmware,
+
+1:04:34.1 --> 1:04:35.2
+but if I don't have hardware,
+
+1:04:35.3 --> 1:04:37.2
+then it's sort of like a stab in the door.
+
+1:04:38.6 --> 1:04:41.3
+So people with other hardware and open source firmwares
+
+1:04:41.8 --> 1:04:44.4
+would be happy to assist in getting them up and running
+
+1:04:44.4 --> 1:04:45.7
+and to get feedback.
+
+1:04:47.2 --> 1:04:48.2
+We appreciate your time.
+
+1:04:48.4 --> 1:04:50.4
+Thanks for jumping on with us, Mutatrum.
+
+1:04:51.2 --> 1:04:53.2
+And if you have other things to do, we understand.
+
+1:04:53.4 --> 1:04:54.5
+We appreciate you hanging on though.
+
+1:04:54.5 --> 1:04:57.0
+Okay, we're jumping all around the newsletter.
+
+1:04:57.6 --> 1:05:00.2
+Now we're going to go back down to the client services segment.
+
+1:05:00.4 --> 1:05:06.3
+We're going to talk about Roundtable, Multi-Sig Coordination Protocol Announced.
+
+1:05:07.0 --> 1:05:09.1
+Harold, talk about Roundtable.
+
+1:05:11.0 --> 1:05:15.9
+Folks, listeners are probably familiar with the idea of Multi-Sig and maybe even having
+
+1:05:15.9 --> 1:05:21.6
+a coordinator, but maybe you can pick up there and describe, like, what's the problem that
+
+1:05:21.6 --> 1:05:25.7
+you ran into where that you see the ecosystem running into and then how did you solve those?
+
+1:05:26.2 --> 1:05:31.5
+Yeah, you know working with CoFund on the Bitcoin vaults, we do a lot of research into vaults and
+
+1:05:31.5 --> 1:05:37.6
+the coordinator of the stacks, etc. These, if you have a multi-sig, you kind of have two routes
+
+1:05:38.7 --> 1:05:45.7
+around ending up at a spend. You either have the PSBTs and you email them around or like you use a
+
+1:05:45.7 --> 1:05:50.8
+USB stick and you know you like pass that around and you know do it on your computer or you have
+
+1:05:50.8 --> 1:05:55.6
+a coordinator that's essentially like a server. So like a company runs a server, you know,
+
+1:05:55.6 --> 1:06:00.5
+Liana has their Liana connect. They run a server, and then they act as a coordinator,
+
+1:06:00.5 --> 1:06:06.9
+and they'll transport the PSBTs in their walled garden, you know, for the wallets to coordinate.
+
+1:06:08.6 --> 1:06:16.1
+You know, we wanted to sort of move away from that, not need to have a central garden, you
+
+1:06:16.1 --> 1:06:22.6
+The real research question here was, how can any wallet have this native communication layer
+
+1:06:22.6 --> 1:06:26.7
+to pass around the PSBTs and encrypted, not need a central server,
+
+1:06:27.1 --> 1:06:32.1
+not need an email around the PSBTs? And Noster was a really good platform for it,
+
+1:06:32.1 --> 1:06:38.4
+for several reasons. One, it's like Bitcoin-style keys. So you can get an identity
+
+1:06:38.4 --> 1:06:44.0
+from a Bitcoin wallet quite easily through different methods. It persists data.
+
+1:06:44.0 --> 1:06:49.4
+There's a lot of nips to do, encrypt the data, and it's standardized.
+
+1:06:50.4 --> 1:06:56.8
+All the public relays already support these nips, so there's no special relays need to be deployed.
+
+1:06:57.0 --> 1:06:58.6
+There already exists that infrastructure.
+
+1:07:00.2 --> 1:07:02.9
+So, yeah, I set out to build out this protocol.
+
+1:07:05.0 --> 1:07:10.9
+It allows wallets to opt in right into this sort of coordination stack.
+
+1:07:10.9 --> 1:07:14.0
+You essentially enable the Roundtable SDK.
+
+1:07:14.9 --> 1:07:18.3
+Imagine it's like a narrow interface between your wallet.
+
+1:07:18.5 --> 1:07:20.0
+So your wallet stays independent,
+
+1:07:20.5 --> 1:07:22.5
+but you implement like a narrow interface
+
+1:07:23.2 --> 1:07:25.3
+to receive events from Roundtable
+
+1:07:25.3 --> 1:07:26.9
+and to be able to transport it.
+
+1:07:28.6 --> 1:07:30.7
+You post things on a table.
+
+1:07:31.1 --> 1:07:32.4
+I call it sort of a table,
+
+1:07:32.5 --> 1:07:35.1
+but it's sort of this persistent place on Oster
+
+1:07:35.1 --> 1:07:38.1
+where you can post and receive Bitcoin artifacts
+
+1:07:38.1 --> 1:07:39.3
+like signed PSBTs from.
+
+1:07:41.2 --> 1:07:47.2
+you get this table identity and the multi-sig through the formation protocol.
+
+1:07:47.8 --> 1:07:51.3
+So if you think about how you already sort of create a multi-sig,
+
+1:07:52.0 --> 1:07:53.6
+think about XYZ wallet,
+
+1:07:54.3 --> 1:07:55.4
+you have a template,
+
+1:07:55.5 --> 1:07:56.6
+you put in the public keys,
+
+1:07:57.1 --> 1:07:59.0
+you essentially still have that UX,
+
+1:07:59.2 --> 1:08:00.8
+but it's done encrypted over an Oster,
+
+1:08:01.4 --> 1:08:06.9
+and you do like an ECDH exchange to get a table key,
+
+1:08:06.9 --> 1:08:11.2
+and that gives it its NN encryption between wallets.
+
+1:08:12.5 --> 1:08:13.8
+Now, you have this table,
+
+1:08:13.9 --> 1:08:14.5
+you have the multisig.
+
+1:08:15.6 --> 1:08:17.0
+Your wallet only makes
+
+1:08:17.0 --> 1:08:19.3
+an outbound connection to the nostril relay
+
+1:08:19.3 --> 1:08:21.6
+and subscribes to events from this table.
+
+1:08:22.3 --> 1:08:27.9
+The wallets aren't connecting to each other or anything fancy like that.
+
+1:08:28.9 --> 1:08:33.9
+You're only subscribing to events you'll receive from the relays you agree to.
+
+1:08:33.9 --> 1:08:40.1
+And doing this, you basically get central coordinator style UX
+
+1:08:40.9 --> 1:08:42.6
+without any central coordinator.
+
+1:08:43.3 --> 1:08:45.5
+So all of the wallets are a local coordinator.
+
+1:08:46.3 --> 1:08:49.4
+They retrieve these events, rebuild everything locally,
+
+1:08:49.4 --> 1:08:53.8
+and then just transport it through Noster and encrypt it.
+
+1:08:54.9 --> 1:08:59.2
+We have a reference wallet at roundtable.getcofen.com.
+
+1:08:59.7 --> 1:09:02.6
+Today, we also testing out this SDK.
+
+1:09:02.6 --> 1:09:13.1
+I put it into Liana, I put it in a Sparrow, and also our vault at CoFund, and we formed
+
+1:09:13.1 --> 1:09:19.1
+the wallet with CoFund, Liana, Sparrow, and we did a spend on Mainnet, you know, coordinating
+
+1:09:19.1 --> 1:09:19.9
+this over Noster.
+
+1:09:20.7 --> 1:09:24.0
+So we're testing out this SDK and the wallet isolation layer.
+
+1:09:24.7 --> 1:09:27.6
+We would like it to sort of become a standard.
+
+1:09:29.0 --> 1:09:30.4
+That'll be a group project.
+
+1:09:31.0 --> 1:09:34.7
+It needs a lot of review, there's a Delvin post for it.
+
+1:09:35.4 --> 1:09:39.6
+So welcome any feedback on the GitHub and on Delvin for this.
+
+1:09:40.9 --> 1:09:45.4
+Really cool, what's the reception been outside of the group that's been
+
+1:09:45.4 --> 1:09:47.1
+sort of prototyping this and working on it?
+
+1:09:47.3 --> 1:09:50.1
+I know it's been a short period of time, maybe you haven't gotten it yet.
+
+1:09:50.2 --> 1:09:53.6
+Yeah, I've gotten some feedback from people who have made, let's say,
+
+1:09:53.9 --> 1:09:56.4
+other services where you get a signing room.
+
+1:09:56.9 --> 1:10:01.7
+And so, of course, you know, this is a much better UX than sort of creating a one-time
+
+1:10:01.7 --> 1:10:02.3
+signing room.
+
+1:10:03.1 --> 1:10:09.3
+So a lot of sort of good feedback there, a lot of sort of like welcome, you know, reception
+
+1:10:09.3 --> 1:10:09.8
+on this.
+
+1:10:10.4 --> 1:10:15.5
+Some feedback is sort of on, you know, making it more private, OHTP relay, you know, to
+
+1:10:15.5 --> 1:10:17.0
+connect to the relay, stuff like that.
+
+1:10:18.3 --> 1:10:20.3
+But still gathering feedback from people.
+
+1:10:21.0 --> 1:10:22.2
+It's cool to see this.
+
+1:10:22.2 --> 1:10:28.5
+I remember when Noster sort of first was bubbling up in the Bitcoin ecosystem and you know this
+
+1:10:28.5 --> 1:10:34.2
+The idea that you could have I forgot what they call it like message types or whatever that were of different types
+
+1:10:34.2 --> 1:10:36.1
+Made it made a lot of sense
+
+1:10:36.1 --> 1:10:41.5
+To me for like Bitcoin II stuff or the coin join coordination pay joint stuff
+
+1:10:41.5 --> 1:10:45.0
+What do you know whatever that that maybe that could be a home for that?
+
+1:10:45.0 --> 1:10:49.8
+So you guys have done this year with multi-sig coordination, which is great to see yeah
+
+1:10:49.8 --> 1:10:54.2
+And Marmid and White Noise, they've kind of shown you can do that end-to-end encryption
+
+1:10:54.2 --> 1:11:00.2
+sort of communication at scale on Noster over public relays, and Roundtable does that for
+
+1:11:00.2 --> 1:11:04.2
+your wallet and for coordination. Where would you point people to who are
+
+1:11:04.2 --> 1:11:10.7
+curious to play around with this? Yeah, check out the GitHub at kofund-org slash roundtable.
+
+1:11:11.1 --> 1:11:17.8
+You can get to there by going to the link roundtable.getkofund.com. And then, of course,
+
+1:11:17.8 --> 1:11:23.9
+you know, you go to Delvin, look at Brown table, and there'll be one post there that I got to do some follow-up comments on.
+
+1:11:25.4 --> 1:11:32.0
+Awesome. Harold, thanks for joining us. We appreciate you hanging on. Thank you for over an hour to get to talk about your item.
+
+1:11:32.8 --> 1:11:35.6
+Cool project. Thank you. Cheers.
+
+1:11:36.5 --> 1:11:38.5
+Okay, we're gonna hop around back
+
+1:11:39.7 --> 1:11:42.8
+to the news section for our last news item,
+
+1:11:42.8 --> 1:11:48.5
+which we sort of punted on because we were hoping Pythe could make it but he
+
+1:11:48.5 --> 1:11:55.2
+cannot. So I do have some notes here so I'll take a crack at it. Gustavo Murch,
+
+1:11:55.7 --> 1:11:59.8
+feel free to to jump in and correct me or augment what I'm saying. This item,
+
+1:12:00.3 --> 1:12:06.9
+draft BIP for signing device messages. This is from Pythe, as I mentioned, from
+
+1:12:06.9 --> 1:12:11.3
+Wizard Sardine. That's the group that works on the Liana Wallet. He posted to
+
+1:12:11.3 --> 1:12:20.7
+the Bitcoin Dev mailing list. This is a draft BIP with number BIP377 and the idea behind this BIP
+
+1:12:20.7 --> 1:12:27.5
+is to standardize on one binary format for the messages that go between your wallet software
+
+1:12:27.5 --> 1:12:37.2
+and a hardware signing device. And what problem is he trying to solve here? Well, the PSBT carries
+
+1:12:37.2 --> 1:12:43.2
+the transaction and that's the standard format for passing around an unsigned or partially signed
+
+1:12:44.1 --> 1:12:50.8
+transaction. But there's a little bit more back and forth that goes around with this. There's the
+
+1:12:51.8 --> 1:12:55.1
+getting XPUBs off of the device, registering a descriptor,
+
+1:12:55.5 --> 1:13:01.8
+checking address against the device's screen, getting signatures back. And according to
+
+1:13:01.8 --> 1:13:08.5
+Python, today's formats that are available don't cover things like Miniskrypt, BIP388
+
+1:13:08.5 --> 1:13:11.3
+wallet policies, MuSig2 or silent payments.
+
+1:13:12.3 --> 1:13:19.1
+And so this BIP essentially gives all of those messages some single encoding to be able to
+
+1:13:19.1 --> 1:13:21.9
+use those messages, pass those messages around.
+
+1:13:23.3 --> 1:13:24.2
+I'll pause there.
+
+1:13:24.4 --> 1:13:26.2
+Murch, did you get a chance to look at this one or Gustavo?
+
+1:13:26.7 --> 1:13:29.4
+Yeah, I think I had looked at it about a month ago.
+
+1:13:29.4 --> 1:13:37.7
+So, I think this basically echoes what Craig said about his proposal.
+
+1:13:38.4 --> 1:13:44.3
+We are looking at something that a lot of different wallet softwares are doing, that
+
+1:13:44.3 --> 1:13:50.2
+a lot of different hardware wallet or hardware signer manufacturers are thinking about.
+
+1:13:50.6 --> 1:13:54.9
+And everybody has a solution for this, they are basically designing the same thing.
+
+1:13:54.9 --> 1:14:02.9
+So, someone writing up some best practices and also like collecting the feedback from
+
+1:14:02.9 --> 1:14:11.1
+everyone to converge on one way of doing it shouldn't be that controversial.
+
+1:14:11.4 --> 1:14:16.3
+It would probably get adopted, maybe not immediately because people already have other solutions,
+
+1:14:16.5 --> 1:14:21.8
+but in the near term, a few years or so, eventually everybody would be like, oh, we're putting
+
+1:14:21.8 --> 1:14:27.3
+out a new firmware version and let's do it like the standard, then it's plug and play
+
+1:14:27.3 --> 1:14:34.6
+with every wallet, and it's plug and play with every hardware signer, and yeah, it strikes
+
+1:14:34.6 --> 1:14:40.0
+me as the sort of thing where if someone just writes up one good enough idea, everybody's
+
+1:14:40.0 --> 1:14:43.1
+going to start using it, and that's the best kind of standard.
+
+1:14:43.7 --> 1:14:47.3
+Well, I haven't thought about whether it's the best kind of standard.
+
+1:14:47.5 --> 1:14:48.4
+It's a good kind of standard.
+
+1:14:49.9 --> 1:14:55.6
+Yeah, yeah, it's too bad we couldn't have Python to talk about this at the time that
+
+1:14:55.6 --> 1:15:02.1
+Craig was around because Craig was actually a reviewer of this discussion and provided
+
+1:15:02.1 --> 1:15:02.9
+some feedback.
+
+1:15:04.7 --> 1:15:06.4
+Yeah, Craig reviewed it.
+
+1:15:07.0 --> 1:15:14.5
+He objected to the first motivation line, but he also said that he does agree that that
+
+1:15:14.5 --> 1:15:16.3
+BIP covers some real gaps.
+
+1:15:17.4 --> 1:15:24.7
+So I think PYTH reworked the motivation, but I guess I'm just paraphrasing both of them
+
+1:15:24.7 --> 1:15:25.1
+here.
+
+1:15:26.9 --> 1:15:30.2
+Gustavo or Murch, anything else you think we can shim in on this?
+
+1:15:30.2 --> 1:15:36.3
+I'm sure Pat would love more feedback from other people that have implemented some sort of
+
+1:15:36.3 --> 1:15:44.6
+communication protocol between hardware signers and their software and yeah so I'm looking at
+
+1:15:44.6 --> 1:15:52.4
+the people that maintain multisig setups or provide services that are based on it or wallet
+
+1:15:52.4 --> 1:15:59.6
+developers that integrate with multiple different hardware signers or people that write firmware
+
+1:15:59.6 --> 1:16:04.5
+for hardware signers. I think that's the audience. Here's something that you guys could look at.
+
+1:16:05.7 --> 1:16:12.3
+All right, good call to action to wrap it up. I'm going to jump back down. Changes to services
+
+1:16:12.3 --> 1:16:16.7
+and client software. Murch, are you hanging on for a minute or are you dropping? Four minutes,
+
+1:16:16.9 --> 1:16:20.9
+four minutes, everybody. All right, let's see if we can finish up this newsletter in four minutes.
+
+1:16:22.1 --> 1:16:27.6
+That seems ambitious. Yeah, just announce the titles of everything and then we're done.
+
+1:16:28.4 --> 1:16:34.6
+Ledger Bitcoin app 2.6.0 adding BIP 322 message signing.
+
+1:16:35.7 --> 1:16:36.6
+We did...
+
+1:16:37.9 --> 1:16:38.8
+Excuse me.
+
+1:16:39.1 --> 1:16:46.0
+If you want to do any Bitcoin stack exchange or Bitcoin Core or BIP stuff, that might make sense.
+
+1:16:46.7 --> 1:16:49.2
+I'll probably not have anything to say about anything else.
+
+1:16:49.3 --> 1:16:51.7
+Okay. Yeah. We can do these after you drop.
+
+1:16:52.4 --> 1:16:54.0
+There are, I think, our...
+
+1:16:54.0 --> 1:16:54.6
+What was it?
+
+1:16:54.8 --> 1:16:57.0
+Three stack exchange set that I found last week.
+
+1:16:57.0 --> 1:17:02.1
+Like, okay, should a mini script inheritance policy use a relative or absolute time lock
+
+1:17:02.1 --> 1:17:02.6
+Murch?
+
+1:17:03.0 --> 1:17:03.2
+Go.
+
+1:17:04.0 --> 1:17:09.2
+Obviously a relative, because if you have an absolute time lock, you'd have to make
+
+1:17:09.2 --> 1:17:15.4
+a new descriptor each time that time lock is approached, right?
+
+1:17:15.6 --> 1:17:21.9
+So the idea here is you want to request your Bitcoin in case something happens to you.
+
+1:17:21.9 --> 1:17:27.7
+So, you set up your wallet in a way that you can use the key path with Pay to Taproot,
+
+1:17:27.8 --> 1:17:33.6
+for example, or in the future Pay to Merkle root version, you have a high-level leaf,
+
+1:17:34.2 --> 1:17:36.9
+like low-depth leaf that you can easily spend from.
+
+1:17:37.4 --> 1:17:43.0
+And then there's a fallback path that your heirs share in some way, and it becomes active,
+
+1:17:43.3 --> 1:17:45.9
+say a year after your UTXO was created.
+
+1:17:45.9 --> 1:17:52.1
+So, making that relative means if the year approaches for any utixos, you spent those
+
+1:17:52.1 --> 1:17:54.0
+utixos and they're locked for another year.
+
+1:17:54.5 --> 1:18:02.3
+If it's an absolute time lock, you have to create a new descriptor each time at the timeout.
+
+1:18:03.0 --> 1:18:05.3
+Next question, Shamir, seed backup.
+
+1:18:05.8 --> 1:18:13.7
+Slip 39, which is from the Trezor folks, versus splitting a BIP39 seed into encrypted shares.
+
+1:18:13.7 --> 1:18:17.0
+You got that one off the top of your head too, Murch, or?
+
+1:18:17.7 --> 1:18:20.1
+I don't have an opinion on that, sorry.
+
+1:18:20.5 --> 1:18:20.7
+Okay.
+
+1:18:21.0 --> 1:18:27.3
+Well, the person answering this pointed out that Slip39 is a standard.
+
+1:18:27.5 --> 1:18:29.0
+It has different implementations.
+
+1:18:30.0 --> 1:18:34.3
+And obviously, any custom scheme would depend on, like, whatever tool created it.
+
+1:18:34.3 --> 1:18:46.5
+But then the plain Shamir secret sharing of a BIP39 would return a different seed without
+
+1:18:46.5 --> 1:18:51.3
+error if you had like a wrong share, I think was like the main thing to point out there.
+
+1:18:51.5 --> 1:18:58.1
+Whereas the SLIP39 has identifier, threshold, index, and importantly a checksum so that
+
+1:18:58.1 --> 1:19:01.8
+you can detect the errors before those shares are combined.
+
+1:19:01.8 --> 1:19:07.2
+I agree. If there's a standard and instructions how to do it properly, that's been written up.
+
+1:19:07.7 --> 1:19:12.6
+That's probably at least something you should look at before you roll your own scheme,
+
+1:19:13.2 --> 1:19:21.0
+especially for wallet backups, I would always try to. That's my alarm. Yes.
+
+1:19:22.5 --> 1:19:27.7
+Okay, you want to do the last one real quick? Is it possible to only accept incoming connections
+
+1:19:27.7 --> 1:19:34.6
+from full nodes. This is like in the Bitcoin Core context. So can I only accept incoming
+
+1:19:34.6 --> 1:19:43.6
+connections? Not via configuration options that are implemented. I think it would probably be
+
+1:19:43.6 --> 1:19:50.9
+not that difficult to have a few lines that look at your peers and disconnects the ones you don't
+
+1:19:50.9 --> 1:19:58.2
+want. So, if you're comfortable with editing Bitcoin Core and adding a couple lines to add
+
+1:19:58.2 --> 1:20:03.4
+special behavior, compiling it yourself, that's probably how you would need to go about it.
+
+1:20:06.2 --> 1:20:10.8
+Okay. Murch, we appreciate you hanging on. We understand you have other things to do.
+
+1:20:11.0 --> 1:20:12.5
+You're free to drop this time.
+
+1:20:13.2 --> 1:20:13.8
+Bye-bye.
+
+1:20:16.2 --> 1:20:24.8
+Okay, I got a scroll in my notes back to where we were. Okay. Ledger Bitcoin app 2.6.0 adding
+
+1:20:24.8 --> 1:20:35.9
+BIV 322 message signing for real this time. Yeah, so BIV 322 as a reminder is that standardized
+
+1:20:35.9 --> 1:20:42.6
+way to sign messages with any sort of Bitcoin address so that you can prove that you can
+
+1:20:42.6 --> 1:20:50.1
+control it or sign for it in some way. And that can just be interesting proof offline.
+
+1:20:50.4 --> 1:20:56.1
+It could be proof of reserves, things like that. People use this historically for. So,
+
+1:20:56.5 --> 1:21:04.7
+the Ledger app now supports that, including for proof of reserves. As part of this release,
+
+1:21:04.8 --> 1:21:09.9
+it also changes this MuSig2 signing so that nonces can be generated before the transaction
+
+1:21:09.9 --> 1:21:19.4
+is known. Heads up, not in the newsletter. 2.6.0 is also the version that closes Ledger's
+
+1:21:19.4 --> 1:21:26.0
+Taproot signing bug. I do believe that that happened after we published on Friday, so
+
+1:21:26.0 --> 1:21:34.0
+that was not included. Yeah, so Ledger disclosed a Taproot signing bug last week. Perhaps this
+
+1:21:34.0 --> 1:21:42.6
+This will be a news item in our regular newsletter come January, but if you are using ledger
+
+1:21:42.6 --> 1:21:50.8
+and signing many times, I think it's in the ballpark of 49 or 50 times, that there is
+
+1:21:50.8 --> 1:21:57.0
+some leakage of information that can lead to loss of funds and has happened, last I
+
+1:21:57.0 --> 1:21:59.7
+saw, to the tune of 11 or 12 Bitcoin.
+
+1:21:59.7 --> 1:22:08.5
+And I think that this is common in the, I don't know exactly which of the NFT schemes
+
+1:22:08.5 --> 1:22:12.0
+on Bitcoin that there's this common signing.
+
+1:22:12.2 --> 1:22:16.2
+And so disproportionately those users have been affected.
+
+1:22:16.7 --> 1:22:24.5
+But I think if you are using ledger and you've transacted a decent volume, you should look
+
+1:22:24.5 --> 1:22:28.1
+into this just to see if you are affected.
+
+1:22:28.1 --> 1:22:33.9
+there is a ledger technical report which was put out today and then there's also a support
+
+1:22:33.9 --> 1:22:39.0
+advisory that they have on their website. Gustavo, I don't know if you've been following this at all.
+
+1:22:40.1 --> 1:22:47.2
+Yeah, totally. So it requires people to reuse addresses, right? This is why it's so important
+
+1:22:47.2 --> 1:22:53.6
+to never reuse an address because it requires you to produce multiple signatures for the same
+
+1:22:53.6 --> 1:22:57.9
+address and leave coins behind and those coins are the ones that are vulnerable.
+
+1:22:58.6 --> 1:23:03.6
+And it's a failure in the implementation of the nonce generation when producing a signature
+
+1:23:04.4 --> 1:23:07.2
+using this type, this snore type of signatures.
+
+1:23:08.1 --> 1:23:11.7
+The implementation is different from traditional ECDSA signing.
+
+1:23:12.3 --> 1:23:16.6
+So the ledger team made a mistake when producing the nonces.
+
+1:23:16.6 --> 1:23:23.1
+so sort of the every signature sort of leaks some private material that over a
+
+1:23:23.1 --> 1:23:28.9
+period of let's say 50 signatures it accumulates enough to produce a valid
+
+1:23:28.9 --> 1:23:33.9
+signature that would then allow an attacker to steal the coins so anybody
+
+1:23:33.9 --> 1:23:39.4
+that has reused a tapered address should move their coins into into a new
+
+1:23:39.4 --> 1:23:44.4
+address and everybody that uses Ledger's Bitcoin app should update to the
+
+1:23:44.4 --> 1:23:54.9
+version to avoid this vulnerability. Yeah, exactly. There was just a, I think it was
+
+1:23:54.9 --> 1:24:02.2
+the lowest six bits were always the same, something like this. So every signature leaked
+
+1:24:02.2 --> 1:24:06.7
+a little bit about the private key. And so once you accumulated enough signatures from
+
+1:24:06.7 --> 1:24:13.4
+that same address as Gustavo mentioned, then an attacker could recover the key. Yeah, and
+
+1:24:13.4 --> 1:24:19.7
+And this is just all like data available on the blockchain, this isn't some other attack.
+
+1:24:20.2 --> 1:24:25.2
+So yes, upgrade and then move funds is the recommendation, great.
+
+1:24:26.2 --> 1:24:31.6
+Next piece of software, Passport Core firmware 2.4.0 adding mini script support.
+
+1:24:33.2 --> 1:24:38.1
+This is a signing device, I don't recall if we've covered Passport Core specifically on
+
+1:24:38.1 --> 1:24:40.4
+the show before, but yeah, they're a hardware signing device.
+
+1:24:40.4 --> 1:24:46.5
+With the version 2.4.0, you can now actually register a SegWit miniskript wallet policy,
+
+1:24:46.9 --> 1:24:53.2
+including the one similar or I guess the same one that Liana uses, we mentioned earlier
+
+1:24:53.2 --> 1:24:54.6
+from the Wizard Sardine folks.
+
+1:24:55.4 --> 1:25:00.1
+And it'll actually show you the spending path in sort of plain language so you can actually
+
+1:25:00.1 --> 1:25:06.1
+review on the device what you're agreeing to in terms of that policy.
+
+1:25:08.1 --> 1:25:13.3
+and additional change in this version is that it adds the BIP-322 message
+
+1:25:13.3 --> 1:25:19.6
+signing specifically for taproot addresses. And was there anything else?
+
+1:25:19.8 --> 1:25:25.8
+Let's see. Oh, from the release notes it says it covers Liana-style single key
+
+1:25:25.8 --> 1:25:31.0
+multi-sig and inheritance wallets. Wallet policies are included in the device
+
+1:25:31.0 --> 1:25:36.1
+encrypted backups. So a couple little bits of details there. Anything to add?
+
+1:25:38.4 --> 1:25:41.7
+Flouresta 0.10.0, adding Swift Sync.
+
+1:25:43.0 --> 1:25:48.0
+I think we've talked about Flouresta before, but it's a node built on UTxO, so this will
+
+1:25:48.0 --> 1:25:52.9
+let you let your node validate without storing the entire UTxO set.
+
+1:25:53.2 --> 1:25:58.8
+It keeps this cool small cryptographic summary instead, I believe it's called an accumulator.
+
+1:25:59.7 --> 1:26:01.7
+And in this release, they add Swift Sync.
+
+1:26:01.7 --> 1:26:07.0
+This was an idea from Reuben Somsen maybe last year at some point, which you have sort
+
+1:26:07.0 --> 1:26:12.2
+of this hints file and it speeds up IBD like in a traditional sense and I think they're
+
+1:26:12.2 --> 1:26:17.7
+using it here for UTRIXO as well, which will speed up UTRIXO slash fluoresce does initial
+
+1:26:17.7 --> 1:26:19.1
+sync as well.
+
+1:26:19.8 --> 1:26:25.2
+Essentially, the hints file sort of gives a like for each output created during the
+
+1:26:25.2 --> 1:26:29.7
+sync whether that output is still unspent at the end or not.
+
+1:26:29.7 --> 1:26:34.7
+And so, like, it can help with, I guess, read-writes then, you know, what to keep and what to not.
+
+1:26:37.1 --> 1:26:44.5
+Let's see. We talked a little bit more about that hints file, floresta and utrixo,
+
+1:26:44.8 --> 1:26:53.0
+in newsletter and podcast 423. And a couple other things besides the Swift sync in this release
+
+1:26:53.0 --> 1:26:59.7
+for florista is it adds support for connecting to onion addresses enables
+
+1:26:59.7 --> 1:27:05.1
+JSON RPC authentication by default and adds validation checks including
+
+1:27:05.1 --> 1:27:10.8
+enforcement of bib68 relative time-locks you don't need the hints file
+
+1:27:10.8 --> 1:27:17.9
+the node will fall back to normal sync if you don't have that and yeah I think
+
+1:27:17.9 --> 1:27:26.0
+that's it. X-node announced. This is the last one for our client and services section. This
+
+1:27:26.0 --> 1:27:37.4
+is Bruno Garcia's X-node, which is note experimental full node. He gets into why he wrote this
+
+1:27:37.4 --> 1:27:43.0
+with Elixir, which I won't get into. It may be more interesting for this audience is that
+
+1:27:43.0 --> 1:27:49.2
+that it's built against the Bitcoin kernel from Bitcoin Core out of the three 32.1 release.
+
+1:27:50.0 --> 1:27:57.6
+And so you have this sort of walled off kernel logic and Bruno's building this X node with
+
+1:27:57.6 --> 1:28:04.2
+Elixir sort of on top of that. So the the validation code is packaged up. And this is
+
+1:28:04.2 --> 1:28:12.7
+I guess one of the use cases for the Bitcoin kernel. Bruno freely describes it as mostly
+
+1:28:12.7 --> 1:28:19.2
+AI generated and not production ready. He just wants to experiment, invalidate different
+
+1:28:19.2 --> 1:28:25.9
+architectural decisions, which is the motivation for this. He says it's about 40,000 lines
+
+1:28:25.9 --> 1:28:34.4
+of Elixir and 1,500 lines of C. Yeah, pretty cool to see people doing this. I know Antoine
+
+1:28:34.4 --> 1:28:40.8
+Riard has Backbone, which is doing something similar, not any Elixir, but building a full
+
+1:28:40.8 --> 1:28:45.8
+node using the Bitcoin kernel, which is pretty cool that the people are playing with this.
+
+1:28:45.9 --> 1:28:52.4
+We'll see what sort of catches on in the community and gets more of a production-ready status,
+
+1:28:52.8 --> 1:28:55.1
+but I think it's cool to see people experimenting.
+
+1:28:55.9 --> 1:29:03.8
+And that wraps up the news and the Q&A from the Stack Exchange and the client and services
+
+1:29:03.8 --> 1:29:04.4
+segment.
+
+1:29:04.8 --> 1:29:08.3
+I think, although I've jumped so out of order, I may have lost myself.
+
+1:29:08.3 --> 1:29:12.8
+but Gustavo, if I'm right, I think we can move to the releases and release candidates section.
+
+1:29:14.4 --> 1:29:17.3
+Perfect. Yeah, I think so. I'm pretty sure we covered everything.
+
+1:29:18.3 --> 1:29:22.3
+So this week, we actually have a very packed release and release candidates section.
+
+1:29:22.9 --> 1:29:33.5
+We have two releases from LDK version 0.2.9 and version 0.3 for the fifth release candidate
+
+1:29:33.5 --> 1:29:39.8
+that series. So first let's start with the LDK version 0.2.1. This is a
+
+1:29:39.8 --> 1:29:46.6
+security release that was shipped last week for LDK. So once again it has found
+
+1:29:46.6 --> 1:29:53.2
+about two different scenarios where there could be a fund theft from an
+
+1:29:53.2 --> 1:29:59.9
+attacker and there's also other denial of service attacks and ways a peer
+
+1:29:59.9 --> 1:30:05.4
+could bypass HLC limits. So it's definitely users are recommended to to
+
+1:30:05.4 --> 1:30:09.2
+upgrade as soon as possible to avoid all these vulnerabilities. So
+
+1:30:09.5 --> 1:30:16.4
+The two that have a potential for FUD theft, one is related to
+
+1:30:16.4 --> 1:30:21.6
+notes that accept splices initiated by peers and we're gonna cover that one in
+
+1:30:21.6 --> 1:30:28.9
+the release section. But first let's talk about the one that isn't yet an item in
+
+1:30:28.9 --> 1:30:33.7
+the, hasn't been merged as an individual pull request but it is present in the
+
+1:30:33.7 --> 1:30:40.5
+release in this release. So this is a situation where a peer that broadcasts a
+
+1:30:40.5 --> 1:30:45.9
+revoke amendment transaction could then confirm one of its HCLC timeout
+
+1:30:45.9 --> 1:30:50.8
+transactions by spending the HCLC with the payment preimage instead of through
+
+1:30:50.8 --> 1:31:03.6
+the timeout path. So what does this mean? It generally a peer would wait for the timeout for the HCLC CLTV to expire
+
+1:31:03.6 --> 1:31:12.2
+claim the HCLC. This basically proves that the other peer cannot claim the HCLC. However,
+
+1:31:14.0 --> 1:31:22.2
+if you have the pre-image because you could always try to claim it through the pre-image
+
+1:31:22.2 --> 1:31:29.2
+path, right? So both the receiver and the sender could claim it via the pre-image path.
+
+1:31:29.2 --> 1:31:34.8
+of course the receiver always has the preimage and the sender would only claim it if the receiver
+
+1:31:34.8 --> 1:31:42.0
+had sent him the preimage as in the regular lightning protocol. The problem here wasn't
+
+1:31:42.0 --> 1:31:49.0
+that the receiver used the preimage path. The problem was that LDK simply was not expecting
+
+1:31:49.6 --> 1:31:57.7
+for the peer in the revoke scenario to claim it like that. So it meant that LDK never replied
+
+1:31:57.7 --> 1:32:02.6
+with the penalty transaction because it simply wasn't expecting the peer to
+
+1:32:02.6 --> 1:32:09.4
+react this way. So that means the peer keeps the value of the HCLCs it had
+
+1:32:09.4 --> 1:32:13.9
+offered. And I want to be precise here that when the peer broadcast the
+
+1:32:13.9 --> 1:32:20.2
+transaction with the payment pre-image path, that money
+
+1:32:20.2 --> 1:32:26.2
+remains time locked. So the LDK could have reacted with the penalty
+
+1:32:26.2 --> 1:32:32.7
+transaction. It just didn't because it wasn't expecting the user to use that specific spanning
+
+1:32:32.7 --> 1:32:43.8
+path. I'm going to walk through the other scenario in more detail, but that's But yeah, that's, that's, let's say the main one.
+
+1:32:44.8 --> 1:32:51.5
+The release also stops a peer from burning channel value to fees, unknowns using LDK's
+
+1:32:51.5 --> 1:32:58.6
+Alpha, a sync signing feature, and also fixes several other D.O.S. bugs that I set up we're
+
+1:32:58.6 --> 1:33:04.4
+going to cover in a bit. So the next item, yeah, quite tragic.
+
+1:33:05.1 --> 1:33:10.6
+It's rough out there. Kudos to everybody burning the midnight oil, fixing these things.
+
+1:33:12.1 --> 1:33:20.5
+Yeah. Well, the next one also has a vulnerability, Eclair version 0.14.9. This is a secure release
+
+1:33:20.5 --> 1:33:27.7
+once again, users and operators are recommended to upgrade as soon as possible. So this is
+
+1:33:27.7 --> 1:33:33.2
+a vulnerability that allows a malicious channel peer to steal the value of pending HCLCs.
+
+1:33:34.8 --> 1:33:43.8
+So this happens when the peer sends a shutdown message. So he's trying to initiate a cooperative
+
+1:33:43.8 --> 1:33:50.0
+close, and Eclair has unsigned outgoing HCLCs. The peer sends that message,
+
+1:33:50.5 --> 1:33:56.8
+disconnects, and reconnects right away. Eclair will fail the HCLCs back to the
+
+1:33:56.8 --> 1:34:05.4
+upstream peer, so not to the same peer, and will trigger forced close, but
+
+1:34:05.4 --> 1:34:09.5
+it will fail to save the peer's revocation key for the previous
+
+1:34:09.5 --> 1:34:18.4
+commitment. So now the initial peer which sent the shutdown message and forced Eclair to trigger
+
+1:34:18.4 --> 1:34:24.7
+force close because of the HCLCs that were unsigned there, well Eclair will fail back
+
+1:34:24.7 --> 1:34:32.0
+those HCLCs to this upstream peer thinking that it has saved the revocation key so the peer could
+
+1:34:32.0 --> 1:34:39.2
+not cheat and claim back those HCLCs because the state has moved and Eclair is supposed to have
+
+1:34:39.2 --> 1:34:44.9
+that revocation key. However, this sequence of events makes Eclair not save the revocation
+
+1:34:44.9 --> 1:34:55.7
+key, which means the downstream peer can simply broadcast a revoked commitment state, and
+
+1:34:55.7 --> 1:35:01.7
+Eclair simply doesn't reply, so Eclair cannot penalize the peer for recovering the funds,
+
+1:35:01.7 --> 1:35:09.4
+and it loses both the HTLCs on one side and the other and now the yeah the this
+
+1:35:09.4 --> 1:35:15.4
+release also includes a bold 12 fix we're gonna describe below and multiple
+
+1:35:15.4 --> 1:35:21.1
+other bugs that can let a peer stop the node first close the channel or prevent
+
+1:35:21.1 --> 1:35:26.0
+the node from restarting. I like how each one of those ones that you slip in at
+
+1:35:26.0 --> 1:35:31.2
+the end would have been its own you know big thing that we talked about you know
+
+1:35:31.2 --> 1:35:36.0
+earlier in the year or last year. And now they're just like, well, and also there's
+
+1:35:36.6 --> 1:35:45.7
+all these other things. A few weeks ago only. Yeah, the size of these vulnerabilities seems
+
+1:35:45.7 --> 1:35:52.4
+to actually be growing and it becomes harder to decide which ones are the most important ones.
+
+1:35:52.4 --> 1:35:59.8
+So, the next item is from the B2C based server repo version 2.5.0.
+
+1:36:00.1 --> 1:36:01.5
+This is a new release.
+
+1:36:02.1 --> 1:36:08.7
+The main change here is that it removes page-owned support, so B2C based server had implemented
+
+1:36:08.7 --> 1:36:12.7
+page-owned version 1, and now support is removed.
+
+1:36:12.9 --> 1:36:16.7
+We have an item on that specifically later.
+
+1:36:17.5 --> 1:36:24.9
+Also, it also now requires at least one conf before selling an invoice paid on-chain, even
+
+1:36:24.9 --> 1:36:32.0
+if a user had decided on a setting that he was accepting unconfirmed payments, B2C Space
+
+1:36:32.0 --> 1:36:36.5
+Server has now fully removed that optionality for the users.
+
+1:36:37.5 --> 1:36:45.0
+Also, it removes multiple cloud storage file backends, so operators using them must move
+
+1:36:45.0 --> 1:36:54.7
+to local storage. This is for, let's say, images or different content related to
+
+1:36:54.7 --> 1:37:01.6
+your store. You were previously giving the option to upload it to a
+
+1:37:01.6 --> 1:37:09.3
+cloud instance and now if you're forced to do it locally, it's a simpler
+
+1:37:09.3 --> 1:37:13.8
+out-of-the-box setup but it also reduces the security surface and maintenance.
+
+1:37:13.8 --> 1:37:18.8
+That's probably one of the motivations of that change. There's also multiple new
+
+1:37:18.8 --> 1:37:24.7
+settings to API keys in this new release. So for example, you now have
+
+1:37:24.7 --> 1:37:31.5
+optional expiration dates, even path restrictions for API keys, and API endpoints
+
+1:37:31.5 --> 1:37:35.2
+for installing and managing plugins. So that is probably like the most
+
+1:37:35.2 --> 1:37:40.6
+substantial new addition in this release because the other ones are more like
+
+1:37:40.6 --> 1:37:46.1
+security limitations or features being removed like page on version one.
+
+1:37:46.8 --> 1:37:53.2
+An interesting thing about this release is that it reports that 181 security advisory
+
+1:37:53.2 --> 1:38:02.8
+reports were close since the previous release and also the Bitspace server thanks the Entropic
+
+1:38:02.8 --> 1:38:10.0
+open source software scanner program because they basically run the BTC-based server in
+
+1:38:10.5 --> 1:38:21.9
+a designated and isolated cloud instance where they test multiple security tests and vulnerability
+
+1:38:22.8 --> 1:38:26.3
+and try to find vulnerabilities in BTC-based server in an isolated environment.
+
+1:38:27.2 --> 1:38:29.4
+That's how many of these bugs were found.
+
+1:38:30.2 --> 1:38:35.7
+Yeah, so I'll plug that for folks who also want in on that scanning action.
+
+1:38:37.1 --> 1:38:38.4
+It's on GitHub.
+
+1:38:38.6 --> 1:38:47.5
+You go to Anthropics, GitHub, which is actually Anthropics with an S, and there's an OSS-scanner.
+
+1:38:48.1 --> 1:38:52.0
+You can open up a pull request for your project, and I don't know exactly what the criteria
+
+1:38:52.0 --> 1:38:52.5
+are.
+
+1:38:52.8 --> 1:38:56.6
+I think you have to be a maintainer, and you have to agree to some things or whatnot.
+
+1:38:57.3 --> 1:39:06.0
+But I think they'll accept you into the program, including projects like BTC paid server and
+
+1:39:06.0 --> 1:39:11.0
+then they will run some of their scanning infrastructure against your project and then
+
+1:39:11.0 --> 1:39:13.4
+disclose according to your security file.
+
+1:39:13.9 --> 1:39:17.9
+So if you're listening and you want in on the action, go check that out and see if you
+
+1:39:17.9 --> 1:39:18.4
+can get in.
+
+1:39:18.8 --> 1:39:19.8
+Great stuff.
+
+1:39:20.3 --> 1:39:21.9
+Now we have two release candidates.
+
+1:39:21.9 --> 1:39:27.8
+it's the first one, LDK version 0.3, release candidate number five. So we've been covering
+
+1:39:27.8 --> 1:39:34.9
+all of these release candidates in all the newsletters. So if anybody is interested in
+
+1:39:34.9 --> 1:39:43.2
+testing this one, it still requires attention. So it fixes two problems that stopped some
+
+1:39:43.2 --> 1:39:49.9
+nodes upgraded from the version 0.2. From starting, it was affecting nodes that had
+
+1:39:49.9 --> 1:39:54.4
+splice waiting for signatures so if you were in that specific state you would
+
+1:39:54.4 --> 1:39:59.7
+have had a hard time upgrading but now you won't and the other affected nodes
+
+1:39:59.7 --> 1:40:07.3
+whose channel monitors have acute HCLC failure written by either version 0.27
+
+1:40:07.3 --> 1:40:13.8
+or 0.28 so very specific scenarios that block the user from upgrading are now
+
+1:40:13.8 --> 1:40:19.7
+fixed and the final release candidate item comes from corelining26.12
+
+1:40:19.7 --> 1:40:24.4
+release candidate number four which by the way I just noticed that this morning
+
+1:40:24.4 --> 1:40:31.9
+finally we got the official release so the release candidate item is a bit
+
+1:40:31.9 --> 1:40:36.3
+outdated because the release that the full release is now out then we will
+
+1:40:36.3 --> 1:40:41.4
+probably cover that next week however I'm still gonna mention what what it
+
+1:40:41.4 --> 1:40:50.4
+included, it fixed a regression included in correlating 26.06.10, which occurred when
+
+1:40:50.4 --> 1:40:55.7
+after dropping an oversized gossip message from a peer, the notes stop reading further
+
+1:40:55.7 --> 1:41:01.9
+message from that peer altogether. So that was clearly an issue and the connection then
+
+1:41:01.9 --> 1:41:08.2
+time out and was established in a loop. A user even reporting happening that 13 times
+
+1:41:08.2 --> 1:41:16.7
+per hour. So it's not simply with drop connections and re-establish them many
+
+1:41:16.7 --> 1:41:23.6
+times an hour. That has now been fixed. The candidate also fixes FETCH BIP 353
+
+1:41:23.6 --> 1:41:30.8
+lookups of BIP 353 payment instructions for domains whose DMS site configuration
+
+1:41:30.8 --> 1:41:36.2
+is in the middle of changing signing algorithms. That's particularly important
+
+1:41:36.2 --> 1:41:42.6
+and right now when there's so many internet upgrades being made because of different risk
+
+1:41:42.6 --> 1:41:48.8
+considerations around signing algorithms that is also that is relevant to that discussion.
+
+1:41:49.7 --> 1:41:54.6
+So we start with the notable code and documentation changes. We have two items from the Bitcoin
+
+1:41:54.6 --> 1:42:03.4
+Core and repo. The first one combines tuple requests 36,500 six and 36,328. Both of these
+
+1:42:03.4 --> 1:42:08.9
+fixed several cases where a one parent one child relay could stop propagating
+
+1:42:08.9 --> 1:42:14.3
+a child pays for parent fee bump. So there's multiple different edge cases
+
+1:42:14.3 --> 1:42:18.4
+here. I don't want to go into too much detail. It was really hard to grasp
+
+1:42:18.4 --> 1:42:25.8
+at first but they followed this disorder. So the first one is one
+
+1:42:25.8 --> 1:42:31.6
+where the node assign an orphan child's retry to one specific node that
+
+1:42:31.6 --> 1:42:38.6
+announced it. For example, I have two notes that announced me the same child. I will assign
+
+1:42:39.0 --> 1:42:49.3
+to a specific peer the retry of that orphaned child. However, if that peer disconnects,
+
+1:42:49.3 --> 1:42:55.0
+I would have never retried that child, even though another peer had already broadcasted
+
+1:42:55.0 --> 1:43:04.1
+that same child to me. So now the fix is to not like link the retry of that child to one
+
+1:43:04.1 --> 1:43:09.4
+specific peer. Because for example, if he disconnects, I would have stopped trying it.
+
+1:43:09.7 --> 1:43:16.0
+Instead I would, the fix is to now retry it with the second peer that also broadcasted
+
+1:43:16.4 --> 1:43:24.9
+that same transaction. There's another, there's two edge cases that look alike. There's the
+
+1:43:24.9 --> 1:43:32.6
+happen when I already have a parent in the mempool and an attacker or another peer sends
+
+1:43:32.6 --> 1:43:40.4
+me the same copy of the parent transaction but with its witness tripped. Then I would
+
+1:43:40.4 --> 1:43:47.0
+mark the transaction ID as rejected. However, both transactions share the same transaction
+
+1:43:47.0 --> 1:43:52.5
+ID. They have a different witness transaction ID. But Bitcoin Core was tracking them via
+
+1:43:52.5 --> 1:43:56.6
+other transaction ID so it means that if the parent that already have in my
+
+1:43:56.6 --> 1:44:01.1
+mempool leaves the mempool because for example it just gets evicted via a rule
+
+1:44:01.1 --> 1:44:06.7
+of the mempool then I cannot redownload it back because it will be it will
+
+1:44:06.7 --> 1:44:11.6
+appear in my list of transactions that were like rejected from my mempool or
+
+1:44:11.6 --> 1:44:17.3
+not accepted the first time so that's that's a confusion that can happen if we
+
+1:44:17.3 --> 1:44:21.8
+only mark them via the transaction ID the fix is to look up the witness
+
+1:44:21.8 --> 1:44:27.4
+transaction ID. And the same thing happened in reverse, so if the parent
+
+1:44:27.4 --> 1:44:33.4
+wasn't in the mempool yet, receiving a witness trip copy could cancel the
+
+1:44:33.4 --> 1:44:39.2
+notes pending request to fetch the real parent. The fourth scenario requires a
+
+1:44:39.2 --> 1:44:46.6
+failed fee rate check that discards a child. So for example, there's a one
+
+1:44:46.6 --> 1:44:51.2
+parent, one child package that fills the fee rate check, the notes
+
+1:44:51.2 --> 1:44:55.3
+to await the child, even though another parent would have
+
+1:44:55.3 --> 1:45:00.4
+sufficed to pass the check.
+
+1:45:00.8 --> 1:45:07.7
+So the right behavior shouldn't be to throw away the child,
+
+1:45:07.8 --> 1:45:10.4
+but allow a peer to send a
+
+1:45:10.4 --> 1:45:15.8
+a parent that, together with the child, doesn't fail the fee rate check.
+
+1:45:17.0 --> 1:45:20.2
+And the final item, which is part of the second pull request,
+
+1:45:20.9 --> 1:45:24.7
+is an immediate mempool eviction. So if a package was accepted
+
+1:45:25.4 --> 1:45:28.6
+and then immediately evicted because the mempool was full,
+
+1:45:28.8 --> 1:45:31.0
+not because something was wrong with the package,
+
+1:45:32.1 --> 1:45:38.1
+the node wouldn't reconsider it, even if the child had a higher fee rate
+
+1:45:38.1 --> 1:45:40.1
+until the next block.
+
+1:45:41.0 --> 1:45:44.2
+So the fix is to allow reconsidering before the next block
+
+1:45:44.2 --> 1:45:47.6
+because the child now has a higher fee rate.
+
+1:45:50.0 --> 1:45:52.9
+Yeah, one thing to, if I'm understanding correctly,
+
+1:45:53.2 --> 1:45:58.1
+on the first PR, the fix, those scenarios that you mentioned,
+
+1:45:58.6 --> 1:46:01.5
+it sounds like it could be caused deliberately
+
+1:46:01.5 --> 1:46:02.8
+by a peer as well.
+
+1:46:02.9 --> 1:46:06.2
+So it's not just necessarily like edge cases
+
+1:46:06.2 --> 1:46:11.9
+in normal operation, but potentially a peer could contrive something in this scenario.
+
+1:46:12.4 --> 1:46:14.3
+So obviously that can lead to issues.
+
+1:46:14.9 --> 1:46:21.4
+A hundred percent. I, as a malicious peer, can just grab a transaction, remove its witness,
+
+1:46:21.6 --> 1:46:28.4
+broadcast it to you, and you would get confused between the correct version with the witness
+
+1:46:28.4 --> 1:46:34.6
+and the wrong version with the witness tripped. So yeah, some of these scenarios
+
+1:46:34.6 --> 1:46:41.8
+can happen by accident others can happen via a specific malicious peer the next
+
+1:46:41.8 --> 1:46:47.8
+yeah so now we jump into the next item 36,948 so this is a bug that was
+
+1:46:47.8 --> 1:46:57.2
+affecting Bitcoin Core version 32.1 when you are using assume UTXO you have you're
+
+1:46:57.2 --> 1:47:03.5
+running a prune node and you also have either the block filter index or the
+
+1:47:03.5 --> 1:47:10.1
+Coincide Index Option Enable, so it requires all of these conditions.
+
+1:47:11.3 --> 1:47:19.7
+So we covered in newsletter 414 that there was a new check to ensure that the indexes
+
+1:47:19.7 --> 1:47:31.0
+never persist stayed ahead of the UTXO set. And that rule that was added is that an index
+
+1:47:31.0 --> 1:47:37.4
+saves its progress only up to the chain state's last flush. So an index can never
+
+1:47:37.4 --> 1:47:44.1
+be ahead of what the chain state has saved to disk. But however, the problem
+
+1:47:44.1 --> 1:47:51.9
+was when introducing that rule, there was another rule beforehand that in
+
+1:47:51.9 --> 1:47:58.7
+the index, skip saving whenever the reported block was not yet on the index
+
+1:47:58.7 --> 1:48:03.1
+chain so you can kind of see how those two rules contradict because the first
+
+1:48:03.1 --> 1:48:08.5
+rule is saying never get ahead of the other one while this the other check the
+
+1:48:08.5 --> 1:48:16.4
+other rule is saying don't save if you don't have the block that the if the
+
+1:48:16.4 --> 1:48:19.4
+chain say that is ahead of you right so when it's saying the opposite of the
+
+1:48:19.4 --> 1:48:26.4
+other so this meant that if the change set flushes with let's say block nine
+
+1:48:26.4 --> 1:48:33.6
+900,000, but the index is only at two blocks beforehand, the index is not going to save
+
+1:48:33.6 --> 1:48:39.1
+state, not going to save its state to the disk, which means that it never saves its
+
+1:48:39.1 --> 1:48:48.8
+state to the disk. But because the node is pruned, it deletes all blocks. So now when
+
+1:48:48.8 --> 1:48:55.3
+let's say restarting and when let's say background validation finished
+
+1:48:55.3 --> 1:48:59.8
+specifically when assume you take so back with validation finished the index
+
+1:48:59.8 --> 1:49:05.0
+restarted from its safe progress but it had never saved it had never advanced
+
+1:49:05.0 --> 1:49:12.2
+it's saved stayed in disk so the note stopped with a fatal error the fixes to
+
+1:49:12.2 --> 1:49:18.3
+remove the older check it doesn't make sense to require the index to have the
+
+1:49:18.3 --> 1:49:23.4
+the latest block of the change state to save to this,
+
+1:49:23.6 --> 1:49:25.1
+then this should freely save to this
+
+1:49:25.1 --> 1:49:27.8
+even if it's behind the change state.
+
+1:49:29.0 --> 1:49:31.4
+The next item from the Bitcoin Core repo again,
+
+1:49:31.6 --> 1:49:36.0
+35,433, this is a cleanup PR
+
+1:49:36.0 --> 1:49:38.6
+that deprecates the replaceable argument
+
+1:49:39.4 --> 1:49:42.6
+of 10 wallet and raw transaction RPCs,
+
+1:49:42.6 --> 1:49:45.5
+such as create raw transaction, create PSBT, send.
+
+1:49:45.5 --> 1:49:52.5
+So everything that you use to send a transaction, of course, we know why that is the case because
+
+1:49:52.5 --> 1:50:00.3
+since version 28.0, full RBF has become the default in Bitcoin Core.
+
+1:50:00.6 --> 1:50:06.8
+So this argument simply has no more effect in the era of full RBF.
+
+1:50:07.3 --> 1:50:13.3
+It was only useful before that when the RBF signal was opt-in.
+
+1:50:14.1 --> 1:50:19.6
+And we've covered in other, in the previous newsletter for Android 7, how we had already
+
+1:50:19.6 --> 1:50:25.0
+that other fields that had the similar, the same effect had become deprecated.
+
+1:50:26.0 --> 1:50:29.0
+The next item, Eclair 3542.
+
+1:50:30.0 --> 1:50:34.6
+So this is the one that I was mentioning about ball 12 in the release section when covering
+
+1:50:34.6 --> 1:50:36.2
+the release item of Eclair.
+
+1:50:36.2 --> 1:50:45.4
+there. The problem here is that an offer can let the buyer buy several units of an item,
+
+1:50:45.9 --> 1:50:50.8
+can let the payer buy several units of an item. Excuse me. And the payer's invoice
+
+1:50:50.8 --> 1:50:57.6
+request states how many? There were two problems here. First, the case zero. I could request
+
+1:50:57.6 --> 1:51:03.9
+zero items and that was obviously that obviously didn't make sense right so
+
+1:51:03.9 --> 1:51:11.7
+now and the ball 12 rules explicitly prohibit like explicitly require
+
+1:51:11.7 --> 1:51:17.0
+rejected in quantity of zero so that was just an implementation mistake from the
+
+1:51:17.0 --> 1:51:23.3
+Eclairs part. The other and the bigger issue here was that the
+
+1:51:23.3 --> 1:51:32.5
+payer could request an extremely high amount of units. And when Eclair computed the invoice amount
+
+1:51:33.1 --> 1:51:38.6
+by multiplying the price per unit by that quantity, it wouldn't check for overflow.
+
+1:51:39.5 --> 1:51:43.6
+So if I was requesting, I don't know, trillions of quantities of your product,
+
+1:51:44.2 --> 1:51:52.3
+it could overflow the invoice amount value. So Eclair could ask me to pay an invoice
+
+1:51:52.3 --> 1:52:00.0
+for very little amounts and the merchant software attached to Eclair could see
+
+1:52:00.0 --> 1:52:06.6
+that the invoice was paid and maybe would try to deliver me a quantity that
+
+1:52:06.6 --> 1:52:11.2
+was so high it didn't make sense right so so it means that Eclair could
+
+1:52:11.2 --> 1:52:18.1
+potentially lose nearly all of its value of the delivered products let's say in a
+
+1:52:18.1 --> 1:52:24.2
+in a digital product scenario, the digital product could just be automatically delivered
+
+1:52:25.5 --> 1:52:34.2
+without realizing that the value had overflowed. And yeah, so the fix here is for Eclair to
+
+1:52:34.2 --> 1:52:43.7
+reject such invoice requests and also reject the quantity of zero. And also I want to clarify
+
+1:52:43.7 --> 1:52:50.2
+that eclairs create offer RPC cannot create offers that allow a quantity so
+
+1:52:50.2 --> 1:52:55.8
+this was an exclusively an issue with the offers created by eclair plugins
+
+1:52:55.8 --> 1:53:05.4
+the next item 53 5803 so this is the other fun tough loss scenario of the
+
+1:53:05.4 --> 1:53:11.2
+vulnerability of LDK so this is a vulnerability that allows a malicious
+
+1:53:11.2 --> 1:53:18.8
+splicing peer to still the value of pending HTLCs. Give me just one second. I'm going
+
+1:53:18.8 --> 1:53:28.0
+to pull up notes specific to this one because it's a bit complex. Okay, so during a splice
+
+1:53:28.0 --> 1:53:34.8
+negotiation, LDK sends its signature for the new commitment transaction before its channel
+
+1:53:34.8 --> 1:53:39.8
+monitor, which is the component that watches the chain and penalizes revoke commitments,
+
+1:53:39.8 --> 1:53:47.3
+has actually recorded that commitment. Previously, if the peer aborted the splice right after,
+
+1:53:48.1 --> 1:53:58.7
+LDK forgot the negotiation, but the peer still held onto that signature. So then the issue was
+
+1:53:58.7 --> 1:54:06.2
+that the peer could renegotiate the exact same splice transaction, get it confirmed on shame,
+
+1:54:06.2 --> 1:54:16.4
+and it would broadcast the Revoke commitment from the first pricing attempt. But LDK didn't
+
+1:54:16.4 --> 1:54:24.7
+ever record that commitment because, like I mentioned earlier, the signature was sent
+
+1:54:24.7 --> 1:54:33.6
+before the channel monitor recorded the transaction, which means that later, even if the commitment
+
+1:54:33.6 --> 1:54:41.6
+commitment was revoked, the peer had renegotiated the same splice transaction and would broadcast
+
+1:54:41.6 --> 1:54:48.1
+that old revoke commitment and LDK, because it didn't save it, would be unable to react
+
+1:54:49.1 --> 1:54:53.4
+because it didn't have the HCLC data saved for that commitment.
+
+1:54:55.2 --> 1:55:00.6
+So now the fix is for LDK to refuse renegotiating the splice transaction that it has already
+
+1:55:00.6 --> 1:55:12.2
+signed for. And this attack might seem familiar because in the last newsletter, 434, we covered
+
+1:55:12.2 --> 1:55:19.2
+exactly the same type of attack in a different type of transaction, but the same type of
+
+1:55:19.2 --> 1:55:25.3
+attack for the Eclair repo. So now we are seeing it as well. We see how it could also
+
+1:55:25.3 --> 1:55:34.0
+be exploited in the LDK repo. So the fix, like I said, is for LDK to refuse renegotiating
+
+1:55:34.0 --> 1:55:41.2
+a splice transaction that it had already signed for in an abandoned negotiation. And this
+
+1:55:41.2 --> 1:55:55.3
+only affects nodes that accept splices initiated by peers, which is disabled by default. So most LDK nodes shouldn't be vulnerable to this attack. The next item
+
+1:55:55.3 --> 1:56:04.0
+combines two different pull requests 58, 158, 01. So these are two ways. Once again,
+
+1:56:04.0 --> 1:56:08.0
+this is something I mentioned earlier in the release section. These are two ways the channel
+
+1:56:08.0 --> 1:56:16.0
+could bypass limits on the HCLCs it sends to LDK. So the first one involves bypassing the limits
+
+1:56:16.0 --> 1:56:24.5
+on the number and total value of incoming HCLCs. Why? Because it did not count HCLCs
+
+1:56:24.5 --> 1:56:33.4
+that LDK had removed, but the peer had never acknowledged the removal. By withholding that
+
+1:56:33.4 --> 1:56:41.6
+acknowledgement, the peer could then add HCLCs beyond both limits. So for the HCLC to be
+
+1:56:41.6 --> 1:56:47.4
+fully removed, both peers have to acknowledge it. And in this case, only LDK did and assumed
+
+1:56:47.4 --> 1:56:52.9
+it had been removed. So it stopped counting for it in its limit, but the peer withhold
+
+1:56:52.9 --> 1:57:02.2
+it that acknowledgement. The second PR fixes the check that the channel opener can afford
+
+1:57:02.2 --> 1:57:09.8
+each new HCLC. So if the opener raises the fee rate and signs a commitment at the new
+
+1:57:09.8 --> 1:57:17.0
+rate. The problem here, I don't know why, LDK kept checking new HCLCs at the old rate
+
+1:57:18.3 --> 1:57:25.5
+until the opener acknowledged an earlier commitment with revoke and ACK. So by delaying that acknowledgement,
+
+1:57:27.2 --> 1:57:34.4
+the opener could add HCLCs that left too little of its balance to pay the higher fees, right?
+
+1:57:34.4 --> 1:57:42.9
+So because LDK is still thinking we're using the alt fees, it is not applying the new fee
+
+1:57:42.9 --> 1:57:48.2
+requirements for the channel reserve requirements, right?
+
+1:57:49.0 --> 1:57:54.0
+So it's simply that is also another limit that gets bypassed.
+
+1:57:54.0 --> 1:57:56.2
+But now that has all been fixed.
+
+1:57:56.2 --> 1:58:08.4
+The next item combines five different pull requests, 57.88, 57.87, 57.86, 57.84, and 57.82.
+
+1:58:09.1 --> 1:58:15.0
+These are multiple ways a channel peer could leave an LDK node unable to restart.
+
+1:58:15.2 --> 1:58:25.3
+So this is when we were discussing earlier on about denial of service fixes included in this release.
+
+1:58:25.3 --> 1:58:32.3
+excuse me, these are the different attacks we were talking about. So I'm not going to go into
+
+1:58:32.3 --> 1:58:38.0
+detail, but the five cases kind of break down like this. The first one is a channel ID collision,
+
+1:58:38.2 --> 1:58:51.1
+which is an attack that we've seen before in another repo, exactly actually in LDK. So this
+
+1:58:51.1 --> 1:58:57.3
+not the first time channel collisions are exploited in LDK. So if a peer opens a new
+
+1:58:57.3 --> 1:59:03.5
+channel using the same channel ID, as an old channel LDK had already closed and archived,
+
+1:59:04.3 --> 1:59:14.5
+even without funding it, on restart LDK mistakes the new channel with the archived one and
+
+1:59:14.5 --> 1:59:20.6
+fails to load. It simply gets confused because both channels have the same channel ID and
+
+1:59:20.6 --> 1:59:29.2
+it just fails to load forever. The second case appears with hell's commitment
+
+1:59:29.2 --> 1:59:37.8
+sign message. It owes during the splice until the node restarts. After the restart, LDK
+
+1:59:37.8 --> 1:59:44.7
+goes ahead with the splice and saves an HCLC without recording where that HCLC came from,
+
+1:59:44.7 --> 1:59:50.0
+leaving corrupted state that breaks future restarts and then there's two
+
+1:59:50.0 --> 1:59:55.3
+different the other ones I didn't cover them in detail because they require like
+
+1:59:55.3 --> 2:00:00.9
+very specific cases such as two asynchronous persistent bugs
+
+2:00:01.6 --> 2:00:08.4
+using LDK's asynchronous persistence which is still in beta so it would only
+
+2:00:08.4 --> 2:00:15.3
+affect those users and also it requires the the fourth scenario
+
+2:00:15.3 --> 2:00:21.5
+requires a minor to confirm a non-standard transaction so once again
+
+2:00:21.5 --> 2:00:29.1
+an unlikely scenario. The next item now we jump in into the L&D repo so
+
+2:00:29.1 --> 2:00:39.0
+So, 11,713 combined with five different other pull requests that I'm not going to mention
+
+2:00:39.0 --> 2:00:42.7
+by number here because we're starting to just get lost on the numbers.
+
+2:00:43.0 --> 2:00:48.8
+The point is that LND release bills now can receive Ball 12 offer payments.
+
+2:00:49.1 --> 2:00:55.7
+So we've been covering for a while the advancement towards completely full support of Ball 12
+
+2:00:55.7 --> 2:00:56.2
+in LND.
+
+2:00:56.2 --> 2:01:02.6
+LND, and this is a big achievement. So, earlier work could create offers and answer invoice
+
+2:01:02.6 --> 2:01:09.5
+requests only in development bills and LDK could not settle the resulting payments. But
+
+2:01:09.5 --> 2:01:16.0
+now LND now answers an invoice request without storing anything. The data needed to settle
+
+2:01:16.0 --> 2:01:22.6
+the payment travels inside the blinding path, of course, and the invoice is written to the
+
+2:01:22.6 --> 2:01:29.4
+database when the payment completes. This is disabled by default, of course, because
+
+2:01:29.4 --> 2:01:35.2
+it's still experimental and also because LND lacks a per-peer limit on invoice requests
+
+2:01:35.7 --> 2:01:44.4
+and it also requires LND's new SQL database backend. However, release builds can still
+
+2:01:44.4 --> 2:01:50.0
+cannot pay offers. So you can now receive offers in this specific type of bill and with
+
+2:01:50.0 --> 2:01:54.5
+with the specific settings, but you can still cannot pay offers.
+
+2:01:55.4 --> 2:02:01.7
+The next three items first is from the BitSpace Server repo and the last two from the BIPs
+
+2:02:01.7 --> 2:02:08.6
+repository. So BitSpace Server 7899. This is the one that I was mentioning earlier in
+
+2:02:08.6 --> 2:02:15.4
+the release section. So support for sending and receiving page join payments version one
+
+2:02:15.4 --> 2:02:24.5
+using BIP78 has been removed. BeatSpaceover added this in 2020, so it's been six years.
+
+2:02:25.3 --> 2:02:32.7
+The problem here was that there was an issue that could lead to duplicate payments. A customer
+
+2:02:32.7 --> 2:02:38.0
+who believes the payment had failed could pay again, and the original transaction would
+
+2:02:38.0 --> 2:02:45.8
+still get broadcasted later. So the author judge that a safe fix was too complex to maintain
+
+2:02:46.7 --> 2:02:53.8
+and also noted that many wallets have moved to page one version two. So it was decided
+
+2:02:53.8 --> 2:03:02.4
+to remove support for it instead of trying to maintain a complex fix. And also because
+
+2:03:02.4 --> 2:03:08.5
+Because the industry has moved to the version two, which is safer and simpler to...
+
+2:03:08.5 --> 2:03:13.4
+Not simply to implement, but requires less...
+
+2:03:13.4 --> 2:03:16.1
+There's no requirement for like a third party server.
+
+2:03:17.7 --> 2:03:25.2
+Is there indication that they're going to support the async in 57, I think?
+
+2:03:25.6 --> 2:03:27.3
+It doesn't seem like...
+
+2:03:27.3 --> 2:03:28.4
+There's no indication.
+
+2:03:28.4 --> 2:03:32.3
+It could it could be that that they decide to eventually
+
+2:03:33.2 --> 2:03:37.6
+He says we may revisit this decision one day. So it's
+
+2:03:38.1 --> 2:03:44.1
+Nicola the either I think the the founder of it's based over himself who who took this decision
+
+2:03:44.7 --> 2:03:46.9
+But no, he doesn't explicitly
+
+2:03:48.0 --> 2:03:50.4
+Say that they're gonna add version to support
+
+2:03:50.4 --> 2:03:57.5
+They just say that they remove version one because they now consider it unsafe or too too hard too complex to maintain
+
+2:03:58.0 --> 2:04:02.2
+the fix. Well, I know they had announced, yeah, many months ago that they were just
+
+2:04:02.2 --> 2:04:09.2
+going to be heads down on cleanup and removing old stuff. I guess this isn't necessarily
+
+2:04:09.2 --> 2:04:14.0
+old stuff, but maybe just a little bit baggage and just focused on cleanup. Maybe they implement
+
+2:04:14.0 --> 2:04:20.1
+down the road, it sounds like. Precisely, let's hope so. But yeah, for now, this is the safe
+
+2:04:20.1 --> 2:04:28.7
+action to take. The next two items are from the BIPs repo, the first one. I also want
+
+2:04:28.7 --> 2:04:40.0
+to add that the bitspacer item also includes the pull request BIPs 2383, so that was merged
+
+2:04:40.0 --> 2:04:46.8
+to remove bitspacer from the implementations that support page 1 version 1. So the next
+
+2:04:46.8 --> 2:04:50.0
+These two items are from the BIP triple 2070.
+
+2:04:50.3 --> 2:04:52.4
+This is an interesting one.
+
+2:04:53.0 --> 2:05:01.3
+BIP 4445 has now been merged and this specifies the FROS protocol for creating threshold signatures
+
+2:05:01.3 --> 2:05:04.6
+with BIP 340 snore signatures.
+
+2:05:05.3 --> 2:05:11.9
+So I believe we've probably covered FROS before in newsletter 315.
+
+2:05:13.3 --> 2:05:20.8
+So a while back, almost more than two years ago, the first version of this idea was covered,
+
+2:05:21.2 --> 2:05:24.9
+but it has now been specified in a full BIP.
+
+2:05:26.6 --> 2:05:34.4
+So the way this works is that after a setup in which end participants each receive a share
+
+2:05:34.9 --> 2:05:38.1
+of a key, any key of them can jointly sign.
+
+2:05:39.0 --> 2:05:46.4
+So, contrary to, let's say, this is a sort of multi-sig for Schnoor signatures, right?
+
+2:05:46.5 --> 2:05:47.1
+This is a new.
+
+2:05:48.2 --> 2:05:55.5
+And from my understanding, this is a very limited version of the protocol for simply
+
+2:05:55.5 --> 2:06:03.7
+creating these types of wallets and signatures and signing with them, but it doesn't include
+
+2:06:03.7 --> 2:06:10.9
+any like advanced, excuse me, it actually only covers the signing only. Participants
+
+2:06:10.9 --> 2:06:18.5
+must first create the shared key with a separate protocol such as child DQG which was covered
+
+2:06:18.5 --> 2:06:27.5
+in newsletter 312 and from my recollection hasn't yet been standardized. So this, once
+
+2:06:27.5 --> 2:06:36.6
+again, I correct myself, this bib only covers signing on. Frost could also permit for some
+
+2:06:36.6 --> 2:06:43.2
+eventual rotation of keys that is also exempted from this bib.
+
+2:06:43.6 --> 2:06:52.0
+Yeah, it's really cool to see this get merged. And obviously, it's quite a powerful construct
+
+2:06:52.0 --> 2:06:57.0
+to be able to do threshold signing in a single signature. And yeah, this is the way signing
+
+2:06:57.0 --> 2:07:03.5
+part. You mentioned Shell, DKG. Obviously, the timing is unfortunate if, you know,
+
+2:07:04.8 --> 2:07:11.4
+if AI is on the verge of breaking these things or whatnot. But obviously, great to see.
+
+2:07:12.6 --> 2:07:19.4
+Right. We'll see how that goes. But yeah, great to see the ideas have now been standardized
+
+2:07:19.4 --> 2:07:26.8
+into a full BIP. So the last item 2388, so this is actually interesting because
+
+2:07:26.8 --> 2:07:33.4
+it reversed a change to BIP 360, the paid-to-marker-root proposal, that made an
+
+2:07:33.4 --> 2:07:38.6
+output with a single leaf script tree spendable by anyone who relieves that
+
+2:07:38.6 --> 2:07:44.2
+leaf. That rule was meant to discourage wallets from omitting a post-quantum or
+
+2:07:44.2 --> 2:07:54.2
+other fallback leaf, right? And this we covered in newsletter 211, so not so long ago, actually
+
+2:07:54.2 --> 2:08:03.7
+at the beginning, at the middle of this year, we covered how an update to BIP360 included
+
+2:08:03.7 --> 2:08:12.8
+that rule, and the intention here was to sort of discourage wallet implementers from omitting
+
+2:08:12.8 --> 2:08:20.2
+the the fallback leaf. However, the PR author notes that wallet code reusing
+
+2:08:20.2 --> 2:08:25.2
+Taproot's tree construction could then accidentally create a single leaf output
+
+2:08:25.2 --> 2:08:31.2
+that miners could take. So it was just unsafe to have a specific path
+
+2:08:31.2 --> 2:08:36.8
+that was anyone can spend. So now they've updated the proposal and
+
+2:08:36.8 --> 2:08:42.7
+they have now removed it to finish. The leaf script is now executed as in
+
+2:08:42.7 --> 2:08:49.0
+tap script, and the BIP notes that wallets and relay policy can still discourage single
+
+2:08:49.0 --> 2:08:54.0
+leaf trees without a consensus rule. There's two other pull requests that are also bundled
+
+2:08:54.0 --> 2:09:02.4
+in in this item, 2232 and 2376, which add the first test vectors for spending pay to
+
+2:09:02.4 --> 2:09:07.9
+miracle outputs, and the second one fixes a test vector whose script could be spent
+
+2:09:07.9 --> 2:09:13.4
+without the signature. And that completes the newsletter, the section and the newsletter.
+
+2:09:13.7 --> 2:09:14.6
+Thank you, Mike.
+
+2:09:15.0 --> 2:09:23.5
+The 2388 piece of this last poll request, it's a, you know, similar question
+
+2:09:24.4 --> 2:09:30.0
+around should consensus push wallets to include a fallback path, right? It's very similar to this
+
+2:09:30.0 --> 2:09:36.0
+tripwire type discussion, right? Obviously, different mechanism, but it's like same idea
+
+2:09:36.0 --> 2:09:41.5
+that should consensus be the thing that does that or is that up to the to the wallets to do so
+
+2:09:43.3 --> 2:09:50.2
+um yeah all right big one today we want to thank our guests who have dropped and our co-host who
+
+2:09:50.2 --> 2:09:57.3
+has dropped thank you Craig Mutatram Harrell for joining this week sorry Python couldn't make it
+
+2:09:58.3 --> 2:10:04.6
+godspeed to Murch on on his work and thank you Gustavo for co-hosting and going through the
+
+2:10:04.6 --> 2:10:06.4
+at least as a notable code segment.
+
+2:10:07.2 --> 2:10:09.4
+And we'll hear you all next week
+
+2:10:09.4 --> 2:10:13.6
+for our big Year in Review podcast.
+
+2:10:14.8 --> 2:10:15.0
+Cheers.
+
+2:10:15.6 --> 2:10:16.1
+Thank you.

@@ -1,0 +1,2621 @@
+0:00:00.0 --> 0:00:04.7
+Welcome everyone to Bitcoin Optech newsletter number 433 recap.
+
+0:00:05.3 --> 0:00:09.1
+Today we're going to talk about a medium severity Bitcoin core vulnerability.
+
+0:00:09.9 --> 0:00:12.9
+There is a core lightning denial service disclosure.
+
+0:00:13.7 --> 0:00:19.6
+We have our very own Murch news item call to action to refresh the BIP
+
+0:00:19.6 --> 0:00:20.3
+editor team.
+
+0:00:20.9 --> 0:00:24.1
+And then we have our monthly stack exchange segment followed by our weekly
+
+0:00:24.1 --> 0:00:26.8
+notable code and release segments.
+
+0:00:27.3 --> 0:00:32.4
+This week, Murch, Gustavo and I are joined by one guest, Nishant, you want to introduce yourself?
+
+0:00:33.3 --> 0:00:41.7
+Yeah, sure. Hey, I am Nishant and I work on fuzzing lightning implementations. Thanks for having me.
+
+0:00:42.5 --> 0:00:45.9
+Awesome. Thanks for joining us again. And we're going to jump right into your news
+
+0:00:45.9 --> 0:00:52.6
+item disclosure of a DOS vulnerability in CLN. So we're a little bit out of order for listeners.
+
+0:00:52.6 --> 0:00:57.4
+But Nishant, you posted this one to Delving Bitcoin.
+
+0:00:57.6 --> 0:01:04.1
+This is a denial of service bug in Core Lightning, and it lets an attacker crash a victim's
+
+0:01:04.1 --> 0:01:05.5
+node over and over.
+
+0:01:06.7 --> 0:01:14.0
+And it actually affects, if I'm understanding correctly, years of versions from 0.12 all
+
+0:01:14.0 --> 0:01:20.1
+the way through this August, which is 26.06.7.
+
+0:01:22.6 --> 0:01:26.8
+And you get into a couple of ways to trigger this, and I know Eugene was involved as well,
+
+0:01:27.0 --> 0:01:31.2
+but maybe I'll let you walk through, you know, how you found it, what are these two
+
+0:01:31.2 --> 0:01:34.0
+ways to trigger it, and what is the end effect.
+
+0:01:34.7 --> 0:01:42.2
+Yeah, so enlightening when we open a channel, specifically the legacy Divano channel open,
+
+0:01:42.8 --> 0:01:47.8
+they both the channel peer, do the channel negotiation, and then the opener creates the
+
+0:01:47.8 --> 0:01:53.0
+commitment and the funding transaction and then it sends the commitment
+
+0:01:53.0 --> 0:01:58.9
+transaction signature to the acceptor via funding created and also the funding
+
+0:01:58.9 --> 0:02:03.5
+out point with it and the acceptor signs the commitment transaction for the
+
+0:02:03.5 --> 0:02:10.2
+opener side and sends the commitment signature to the opener via funding
+
+0:02:10.2 --> 0:02:15.7
+sign message. So after this the channel is identified by a channel ID which is
+
+0:02:15.7 --> 0:02:22.5
+actually the XOR of the funding TXID and the output index which the opener has sent.
+
+0:02:23.4 --> 0:02:29.0
+So till this point it's up to the opener whether it broadcast the transaction or whether the
+
+0:02:29.0 --> 0:02:34.8
+funding transaction it actually sent through the funding creator is actually real or it's
+
+0:02:34.8 --> 0:02:35.3
+just fake.
+
+0:02:36.3 --> 0:02:41.9
+So in the CLN what happens is CLN assumes this channel ID is going to be unique for
+
+0:02:41.9 --> 0:02:43.3
+all these channel negotiation.
+
+0:02:43.3 --> 0:02:51.2
+So CLN has a multi daemon architecture and one of that daemon is connect daemon which
+
+0:02:51.8 --> 0:02:56.9
+it used to actually connect to all those peers and then this connect daemon routes all those
+
+0:02:56.9 --> 0:03:04.6
+peer messages to the other sub daemon and the channel D sub daemon is the one which
+
+0:03:04.6 --> 0:03:07.1
+handle all these channel related stuff.
+
+0:03:07.1 --> 0:03:13.9
+So, whatever a message peers send, the connective will route that message to channel D via channel
+
+0:03:13.9 --> 0:03:14.3
+ID.
+
+0:03:15.3 --> 0:03:24.7
+So, now the first variant of attacker just has to fund the channel, maybe not actually
+
+0:03:24.7 --> 0:03:29.3
+the fund, it can just send a fake funding out point for the two-channel negotiation.
+
+0:03:30.3 --> 0:03:36.0
+And what happens is, CNN will accept that, accept both negotiations, it will send the
+
+0:03:36.0 --> 0:03:41.9
+created funding sign and stuff and after that what happens is since this
+
+0:03:41.9 --> 0:03:47.6
+channel ID now since CNN accepted this CNN has created two
+
+0:03:47.6 --> 0:03:53.7
+subdemons two channel D subdemons which are keyed by the same channel ID so now
+
+0:03:53.7 --> 0:03:57.6
+connect D is not able to distinguish between them so when the second channel
+
+0:03:57.6 --> 0:04:02.9
+D is started CNN is not able to distinguish so it just start the first
+
+0:04:02.9 --> 0:04:06.9
+channel the amount itself and it just, uh, discard the second one.
+
+0:04:07.0 --> 0:04:07.6
+Yeah.
+
+0:04:07.7 --> 0:04:09.2
+Let me try to recap.
+
+0:04:09.2 --> 0:04:14.8
+So when you create a new channel as the opener, oh, I'm getting a nicko from you.
+
+0:04:15.0 --> 0:04:21.4
+Um, when you create a channel as the opener, you use the same, you take so twice.
+
+0:04:21.7 --> 0:04:28.1
+And that is sufficient for CLN to create conflicting channel ideas because
+
+0:04:28.1 --> 0:04:30.3
+they're derived directly from the out point.
+
+0:04:30.3 --> 0:04:38.6
+And then in the subsequent processing of the new channel requests, it comes to a conflict.
+
+0:04:38.9 --> 0:04:39.5
+Is that right?
+
+0:04:40.4 --> 0:04:40.9
+Yeah, exactly.
+
+0:04:41.6 --> 0:04:45.7
+So both the channels are opened on the same funding UTXO.
+
+0:04:45.9 --> 0:04:51.6
+And in fact, this, as I said, this doesn't have to be actual funding output itself.
+
+0:04:51.8 --> 0:04:58.1
+It could be fake as well, because till the funding transaction is broadcast, it's just
+
+0:04:58.1 --> 0:05:03.3
+the best effort basis for the ASEPTA. Since ASEPTA is getting the inborn liquidity it will
+
+0:05:03.3 --> 0:05:09.8
+just accept and the ASEPTA is not losing nothing so it will accept that and after that if the
+
+0:05:09.8 --> 0:05:15.4
+commitment funding transaction is broadcasted then at that point only the channel becomes
+
+0:05:15.4 --> 0:05:24.5
+hectic. So the issue is since these both channels are routed by same channel ID when the attacker
+
+0:05:24.5 --> 0:05:31.1
+tries to reconnect with the CLN but connected daemon has logic is when it
+
+0:05:31.1 --> 0:05:36.3
+tries to start the first daemon it will check that I started that but until
+
+0:05:36.3 --> 0:05:41.5
+there I before I connect to the this channel D and connect D I need to ensure
+
+0:05:41.5 --> 0:05:46.6
+that these are not already connected so they had an assert statement for that so
+
+0:05:46.6 --> 0:05:51.3
+for the first channel it's fine because it created that and then it connects but
+
+0:05:51.3 --> 0:05:55.9
+And for the second channel, when it tries to do that again, since this connect D daemon
+
+0:05:55.9 --> 0:06:02.3
+is looking up the channel D page on the channel ID instead of getting the second channel,
+
+0:06:02.4 --> 0:06:03.7
+it gets the first channel again.
+
+0:06:04.3 --> 0:06:08.9
+And because of which it trips this assertion where this first channel is already connected
+
+0:06:08.9 --> 0:06:10.4
+with the connect daemon.
+
+0:06:10.9 --> 0:06:13.5
+So this is the reconnect variant of this issue.
+
+0:06:13.5 --> 0:06:23.8
+And this was actually fixed in version 26.6.6 and this vulnerability is like normally actually
+
+0:06:23.8 --> 0:06:27.7
+free for the attacker because it doesn't have to fund a real out point.
+
+0:06:28.8 --> 0:06:36.6
+And the fix was to actually reject any channel which is reusing a funding out point of any
+
+0:06:36.6 --> 0:06:37.2
+known channel.
+
+0:06:38.1 --> 0:06:45.6
+Sorry, you said that if what is connected are just the nodes talking to each other or
+
+0:06:45.6 --> 0:06:50.4
+is the channel open at this point because if it were a fake output you couldn't open
+
+0:06:50.4 --> 0:06:51.4
+a channel of course.
+
+0:06:52.3 --> 0:06:58.8
+So yeah, you definitely can't open a channel so it will be stuck till like the CLN has
+
+0:06:58.8 --> 0:07:04.3
+sent the funding sign and after two weeks since the CLN has not seen that funding transaction
+
+0:07:04.3 --> 0:07:10.5
+being broadcasted or confirmed it will effectively forget that channel. But before that also if you
+
+0:07:10.5 --> 0:07:16.3
+reconnect since that logic is in the channel demo and CNN doesn't have to forget the channel because
+
+0:07:16.3 --> 0:07:21.4
+it has already sent the commitment signature for it. So it will tries to remember that channel
+
+0:07:21.4 --> 0:07:26.0
+again so it will start the channel demo again and that same assertion will fire.
+
+0:07:29.7 --> 0:07:40.1
+So this vulnerability is effectively free but the thing is the fix which CNN added was for only the
+
+0:07:40.1 --> 0:07:47.4
+live channel so CNN stores both the live channel and close channel also so this issue was only with
+
+0:07:47.4 --> 0:07:54.0
+the case when the attacker is restarting with the live channel so reusing the out point of a live
+
+0:07:54.0 --> 0:08:00.5
+channel but in case the attacker you reuse the outpoint of some closed channel then the
+
+0:08:00.5 --> 0:08:06.9
+fix with cln added could be bypassed so the second variant was that the attacker do the
+
+0:08:06.9 --> 0:08:13.6
+same channel negotiation again but this time in second negotiation instead of using some
+
+0:08:13.6 --> 0:08:21.6
+fake funding outpoint it will reuse the outpoint of some already closed channel which cln knows
+
+0:08:21.6 --> 0:08:28.9
+about and in cln what cln does it tries to store all the channels which are closed in a closed
+
+0:08:28.9 --> 0:08:38.1
+channel map which is a no duplicate hash table and when the attacker tries to close the second
+
+0:08:38.1 --> 0:08:45.8
+channel too cln will put that same channel id in that closed channel map and it will again crash
+
+0:08:45.8 --> 0:08:52.2
+the CNN node. So this was the second variant. So the second variant has also two cases by which
+
+0:08:52.2 --> 0:08:59.2
+it could be exploited. The first case is for the second channel. Once attacker gets the funding
+
+0:08:59.2 --> 0:09:06.8
+sign from the CNN, it can simply send the error message to the CNN and CNN will think that there
+
+0:09:06.8 --> 0:09:12.3
+is something bad with this channel. So it will just put that channel, mark this channel as close
+
+0:09:12.3 --> 0:09:18.4
+and it will put that channel in the map and it will crash but this is the
+
+0:09:18.4 --> 0:09:23.1
+normal variant where once the if CNN restart attacker again has to reconnect
+
+0:09:23.1 --> 0:09:28.6
+and again has to trigger the same attack but these more severe variant is where
+
+0:09:28.6 --> 0:09:34.5
+instead of sending the error for the second negotiation attack what attacker
+
+0:09:34.5 --> 0:09:39.0
+could do is it it can just simply broadcast the commitment transaction of
+
+0:09:39.0 --> 0:09:46.0
+the first channel actually. So when CLN sees that this funding transaction is already spent
+
+0:09:46.0 --> 0:09:53.0
+because of that commitment transaction is broadcasted, it will mark that channel as
+
+0:09:53.0 --> 0:09:59.2
+on-chain D in their database and again this on-chain daemon of CLN will resolve that channel
+
+0:09:59.2 --> 0:10:04.7
+and put that into close map and again it files the assertion. But now in this case since the
+
+0:10:04.7 --> 0:10:10.7
+state of the channel in the database is stored as on chain so now attacker doesn't have to reconnect
+
+0:10:10.7 --> 0:10:16.4
+so it will when the cln will restart again the on chain will see that the database state of this
+
+0:10:16.4 --> 0:10:21.8
+channel is on chain so it will tries to resolve that and when it tries to move that into close
+
+0:10:21.8 --> 0:10:27.7
+it will fire the other assertion again so it will crash loop it without having the attacker to
+
+0:10:27.7 --> 0:10:36.6
+restart. So this was fixing 26.6.8 and this does require an attacker to have a real funding
+
+0:10:36.6 --> 0:10:42.7
+output because the first channel has to be a real UTX which has to be spent later on.
+
+0:10:43.5 --> 0:10:48.4
+So the only attack cost for the attacker in this case would be the on-chain fees.
+
+0:10:49.3 --> 0:10:57.1
+Okay, so basically the CLN had a couple of issues that were due to the channel ID being
+
+0:10:57.1 --> 0:11:05.8
+only derived from a UTXO and it basically being free for an attacker to claim to use an existing
+
+0:11:05.8 --> 0:11:13.6
+or already spent UTXO twice or even make one up. And this could even lead to a crash loop
+
+0:11:14.3 --> 0:11:21.2
+where CLN would automatically crash each time when it restarted due to this conflict.
+
+0:11:21.8 --> 0:11:23.0
+Do you know how this was fixed?
+
+0:11:23.0 --> 0:11:30.3
+Yeah so the first variant I already told like the first variant was fixed by rejecting any
+
+0:11:30.3 --> 0:11:39.8
+funding out point which CNN is aware is already being reused but this first fix was only done
+
+0:11:39.8 --> 0:11:45.5
+for live channel and that time I wasn't aware that CNN has a separate thing they are storing
+
+0:11:45.5 --> 0:11:51.5
+the closed channel in the separate map so I wasn't aware about the complete fix but later on
+
+0:11:51.5 --> 0:11:59.0
+When I was writing the actual report of this, so I know there was one case which was missed,
+
+0:11:59.4 --> 0:12:06.6
+so I asked LLM agent to give me the commit where actual fix was included so that I can
+
+0:12:06.6 --> 0:12:09.7
+put a complete report for the user to be aware of.
+
+0:12:10.4 --> 0:12:18.0
+But in that commit, CLN has put a message that this could crash look.
+
+0:12:18.0 --> 0:12:22.6
+So I asked LLM agent to tell me like how this could crash the planet gave me.
+
+0:12:23.0 --> 0:12:24.9
+So, so that time I got aware.
+
+0:12:25.1 --> 0:12:25.2
+Okay.
+
+0:12:25.4 --> 0:12:29.0
+So there is a closed channel map, a closed channel map.
+
+0:12:29.3 --> 0:12:33.4
+And if the attacker can reuse that, it will crash.
+
+0:12:33.7 --> 0:12:39.7
+So the fix was like carry forward of the fix, which was done for the reconnect
+
+0:12:39.7 --> 0:12:45.1
+variant that instead of only checking the live channel, check the closed channel as
+
+0:12:45.1 --> 0:12:52.2
+well. So that is just a normal fix of rejecting any output which CLN is already aware of.
+
+0:12:53.7 --> 0:12:58.6
+And am I right to understand in the order of operations here that when you discovered the
+
+0:12:58.6 --> 0:13:04.2
+first one and the fix went in, I think it was Eugene said that something looked funny about
+
+0:13:04.2 --> 0:13:08.6
+the fix or something like that. And so he dug into it on the closed channel. Do I have that right?
+
+0:13:09.4 --> 0:13:17.8
+Yeah, so the first fix was the thing is when I tried the reconnect issue. So the thing
+
+0:13:17.8 --> 0:13:26.8
+is since the channel ID is made of the XOR of funding TXID and Outpoint, but the fix
+
+0:13:26.8 --> 0:13:33.4
+which CLN added in their reconnect variant was to only reject the funding reuse of the
+
+0:13:33.4 --> 0:13:40.2
+funding out point. But the XOR can be done in such a way that even if the out point is
+
+0:13:40.2 --> 0:13:45.4
+different, the XOR could be same. So Eugene pointed out that this isn't the complete fix.
+
+0:13:45.6 --> 0:13:51.5
+So instead of checking only the out point, we should check the complete channel ID. So
+
+0:13:52.1 --> 0:13:57.2
+he pointed out that maybe he dig into that and he found that there is a bug by which
+
+0:13:57.9 --> 0:14:02.0
+even if we reuse the funding out point of the closed channel, we can crash the CLM.
+
+0:14:02.0 --> 0:14:05.9
+going over some of the timeline here as well.
+
+0:14:06.8 --> 0:14:08.4
+Is it right that there was actually
+
+0:14:08.4 --> 0:14:11.8
+a public disclosure related to this
+
+0:14:12.9 --> 0:14:15.4
+around it being just a spec violation
+
+0:14:15.4 --> 0:14:17.8
+and that there was actually no security impact?
+
+0:14:19.3 --> 0:14:21.8
+Yeah, exactly. So when I found this issue,
+
+0:14:22.2 --> 0:14:25.5
+I searched all these database state and stuff
+
+0:14:25.5 --> 0:14:28.3
+because since this channel ID could also be
+
+0:14:28.3 --> 0:14:34.2
+keep it by the database. So I thought maybe a malicious peer could try to corrupt the database.
+
+0:14:34.9 --> 0:14:40.8
+I did all this stuff. I did some experiments, but that time I wasn't able to find any case.
+
+0:14:41.1 --> 0:14:48.3
+And since the second channel, even if the output is not real because the attacker is reusing that,
+
+0:14:48.7 --> 0:14:52.7
+the second channel would effectively be forethought after two weeks because
+
+0:14:52.7 --> 0:14:55.6
+because its funding transaction hasn't been confirmed.
+
+0:14:56.3 --> 0:14:58.7
+So I opened a public issue, but later on I
+
+0:14:59.1 --> 0:15:07.4
+I was running the attack program and I messed something up because of which my attacking
+
+0:15:07.4 --> 0:15:13.6
+program restarted but when it restarted I saw the CLN crashed so that time I was able
+
+0:15:13.6 --> 0:15:17.5
+to found that there is some issue in the recollect variant.
+
+0:15:17.8 --> 0:15:22.8
+So I reported that and that is how I kind of reached to this vulnerability.
+
+0:15:23.7 --> 0:15:28.0
+Okay, when you mentioned attacking program, is that SMITE or is that something different?
+
+0:15:29.4 --> 0:15:35.5
+So yeah, it was with SMITE. So with SMITE, I wrote the normal basic flow with SMITE,
+
+0:15:36.6 --> 0:15:41.7
+by which SMITE actually triggered that issue. But during that time, SMITE didn't have any
+
+0:15:43.0 --> 0:15:49.8
+ways to actually reconnect. But since I just messed up the noise connection that time,
+
+0:15:49.8 --> 0:15:55.3
+So, my noise connection failed and when I restarted the CNN, it just crashed because
+
+0:15:55.3 --> 0:15:59.3
+the two channel D daemon already existed that time.
+
+0:15:59.8 --> 0:16:01.2
+So, restarting CNN just failed.
+
+0:16:01.4 --> 0:16:03.2
+So, when I tried that, I found it.
+
+0:16:03.6 --> 0:16:07.9
+What else do you think we or our audience should know about this?
+
+0:16:08.9 --> 0:16:09.0
+Yeah.
+
+0:16:09.2 --> 0:16:18.6
+So, this issue, both issues were fixed in .8 release, but CNN has some more severe fixes
+
+0:16:18.6 --> 0:16:20.8
+is done in .9 and .10.
+
+0:16:21.3 --> 0:16:25.0
+So I would say upgrade to the latest CLN release
+
+0:16:25.0 --> 0:16:27.4
+or maybe any other lighting implementation release
+
+0:16:28.0 --> 0:16:28.7
+you are using.
+
+0:16:29.4 --> 0:16:31.4
+Murch Gustavo, any follow-up questions?
+
+0:16:32.3 --> 0:16:35.1
+All right, Nishant, we appreciate your time.
+
+0:16:35.7 --> 0:16:37.6
+This is your third disclosure with us.
+
+0:16:38.2 --> 0:16:40.9
+We did the LND gossip one in 4.11
+
+0:16:41.7 --> 0:16:45.4
+and CLN's channel announcement bug in 4.29.
+
+0:16:45.4 --> 0:16:51.6
+So, appreciate your time. Keep hunting. Hopefully, you don't find anything else,
+
+0:16:51.6 --> 0:16:55.4
+but I have a feeling you might. Thanks for your time and work on this, Nishant.
+
+0:16:56.4 --> 0:16:57.3
+Thanks, everyone.
+
+0:16:58.9 --> 0:17:03.4
+Next news item, disclosure of a medium severity vulnerability in Bitcoin Core.
+
+0:17:04.0 --> 0:17:07.4
+This is back up to the first news item for those following along.
+
+0:17:07.8 --> 0:17:13.4
+This is Greg Sanders posting a Bitcoin Core security advisory to the mailing list.
+
+0:17:13.4 --> 0:17:21.1
+Maybe in a nutshell, a peer could temporarily stop your node from processing blocks and transactions.
+
+0:17:22.8 --> 0:17:33.4
+The affected versions here are each of the 29 releases, 30 releases before 30.5 and 31 before 31.3.
+
+0:17:34.0 --> 0:17:41.6
+32.1 already had the fix and maybe we can jump into what exactly happened here.
+
+0:17:41.6 --> 0:17:46.7
+Oh, maybe another note. This is also one of these sort of easy to find fast-laying
+
+0:17:47.4 --> 0:17:54.0
+fixes we talked about with Antoine a few weeks ago. And this is around orphan transactions. So
+
+0:17:54.0 --> 0:17:58.7
+your node will sometimes receive a transaction before it's seen that transaction's parents.
+
+0:17:59.2 --> 0:18:04.9
+That's what we call an orphan. And then the node holds on to that orphan transaction and then asks
+
+0:18:04.9 --> 0:18:07.4
+peers, hey, do you have the parents?
+
+0:18:08.6 --> 0:18:15.2
+And since 29.0, each time a peer announced an orphan that the node already had, the node
+
+0:18:15.2 --> 0:18:20.4
+would actually walk through each one of that orphan's parents and check it against its
+
+0:18:20.4 --> 0:18:23.7
+mempool and its filters of recently seen transactions.
+
+0:18:24.4 --> 0:18:31.7
+But the issue here is that one inv message, and that's the announcement message, you can
+
+0:18:31.7 --> 0:18:39.2
+actually have 50,000 entries in it and Bitcoin Core didn't skip any duplicates.
+
+0:18:39.5 --> 0:18:46.8
+So an attacker could have sent, could send one orphan with thousands of missing parents
+
+0:18:46.8 --> 0:18:52.5
+and then that in-message repeat, it can keep repeating that 50,000, you know, over and
+
+0:18:52.5 --> 0:18:58.2
+over and the estimates from the disclosure say that that, you know, depending on the
+
+0:18:58.2 --> 0:19:03.1
+the node setup configuration and operating system
+
+0:19:03.1 --> 0:19:06.0
+and capabilities and hardware could stall that node
+
+0:19:06.0 --> 0:19:07.6
+for over a dozen seconds.
+
+0:19:08.2 --> 0:19:09.9
+So obviously when it's stalled,
+
+0:19:10.0 --> 0:19:13.3
+they can't do other things like process other blocks,
+
+0:19:13.5 --> 0:19:14.6
+et cetera, et cetera.
+
+0:19:15.4 --> 0:19:17.1
+And then the fix is a small one,
+
+0:19:17.6 --> 0:19:21.5
+just handle each announced transaction once per end message
+
+0:19:21.5 --> 0:19:26.0
+and don't allow that climbing of that 50,000 max again.
+
+0:19:26.0 --> 0:19:27.6
+And so Murch, I'll pause there.
+
+0:19:28.5 --> 0:19:33.4
+Well, now you've already said most of the things, but, uh, yeah, just maybe a
+
+0:19:33.4 --> 0:19:41.4
+small clarification when a node offers an inventory message and, um, well,
+
+0:19:41.6 --> 0:19:44.9
+when, when a node announces a transaction to us, that is an orphan.
+
+0:19:45.2 --> 0:19:49.3
+We assume that they must have the parents because otherwise they wouldn't
+
+0:19:49.3 --> 0:19:51.2
+announce the orphan transaction to us.
+
+0:19:51.2 --> 0:19:57.5
+So, we'll just ask that node for the, in this case, thousands of parents.
+
+0:19:58.2 --> 0:20:05.4
+And if they just repeat the same witness TXID in the inventory message 50,000 times, we
+
+0:20:05.4 --> 0:20:09.2
+would do that 50,000 times for each of the thousands of parents.
+
+0:20:10.6 --> 0:20:15.0
+So, yeah, that's where this long delay comes back.
+
+0:20:15.3 --> 0:20:21.0
+And basically, it's just, they send us a pretty big inventory message with all these
+
+0:20:21.0 --> 0:20:25.5
+duplicates and we keep asking them back about the same parents so often.
+
+0:20:26.4 --> 0:20:33.7
+So, um, that slows us down, but it also kind of just, um, yeah, it's pointless.
+
+0:20:34.4 --> 0:20:41.0
+Uh, I wanted to also point out, uh, this problem is present in 29.x in the major
+
+0:20:41.0 --> 0:20:45.2
+release, uh, and 29.x is end of life.
+
+0:20:45.2 --> 0:20:47.4
+So it will not receive a fix.
+
+0:20:48.0 --> 0:20:57.6
+It's fixed in the 30 major version, series 30, 31, and 32 in the latest versions of those,
+
+0:20:58.2 --> 0:21:00.3
+but it will not be fixed in 29.
+
+0:21:00.9 --> 0:21:08.0
+So we mentioned that the effect that an attacker can get here is that the attacker can stall
+
+0:21:08.0 --> 0:21:12.4
+the node, and the advisory describes it as a temporary stall.
+
+0:21:13.2 --> 0:21:16.3
+So this isn't a crash, this isn't a loss of funds vulnerability.
+
+0:21:16.3 --> 0:21:18.3
+it's a stall of the node.
+
+0:21:19.0 --> 0:21:20.0
+Also, it will not propagate.
+
+0:21:20.2 --> 0:21:23.0
+So this will only affect a single peer that you do it to,
+
+0:21:23.6 --> 0:21:26.6
+because peers will not propagate any orphan transactions
+
+0:21:26.6 --> 0:21:27.8
+unless they know all the,
+
+0:21:28.2 --> 0:21:30.4
+then later learn about all the parents
+
+0:21:30.4 --> 0:21:31.6
+and put it in their mempool.
+
+0:21:31.8 --> 0:21:33.6
+We will only propagate transactions
+
+0:21:34.0 --> 0:21:35.6
+that we have in our own mempool
+
+0:21:35.6 --> 0:21:38.0
+that we know are topologically consistent.
+
+0:21:38.8 --> 0:21:40.8
+This was found by Project Loop.
+
+0:21:41.4 --> 0:21:44.7
+That's the spiral initiative that does LLM scannings
+
+0:21:44.7 --> 0:21:47.9
+across a bunch of different Bitcoin related projects.
+
+0:21:49.1 --> 0:21:51.2
+Greg Sanders was the one that validated it
+
+0:21:51.2 --> 0:21:53.2
+and brought it to the Bitcoin core security team
+
+0:21:53.8 --> 0:21:55.2
+and got that fix in.
+
+0:21:55.8 --> 0:21:59.8
+Also notable Stu TxO independently reported
+
+0:21:59.8 --> 0:22:02.4
+the same bug a little while later
+
+0:22:03.0 --> 0:22:05.2
+around the time that the fix got put in.
+
+0:22:06.1 --> 0:22:09.8
+So some acknowledgments to responsible disclosure folks
+
+0:22:09.8 --> 0:22:12.1
+that chain of responsible disclosure there.
+
+0:22:12.2 --> 0:22:13.4
+And we wanna thank them for that.
+
+0:22:14.9 --> 0:22:20.0
+And again, I think we, you know, I mentioned this briefly, but this is one of these easily
+
+0:22:20.0 --> 0:22:21.0
+discoverable ones.
+
+0:22:21.3 --> 0:22:28.2
+So something, something you can have a fairly generic prompt against an LLM and it can find
+
+0:22:28.2 --> 0:22:28.4
+it.
+
+0:22:28.8 --> 0:22:34.5
+So it follows that quicker disclosure policy that we talked about with Antoine back in
+
+0:22:34.5 --> 0:22:34.9
+429.
+
+0:22:36.9 --> 0:22:39.5
+Maybe one comment on the timeline here.
+
+0:22:39.5 --> 0:22:42.0
+So this was reported in July 1st.
+
+0:22:42.2 --> 0:22:45.2
+It was fixed in the master branch in August.
+
+0:22:45.8 --> 0:22:52.8
+So about almost four months ago now, but, um, while it was fixed in 32.1
+
+0:22:52.8 --> 0:23:02.4
+with the release, uh, it was not fixed in, in the, um, previous main, sorry,
+
+0:23:02.7 --> 0:23:04.1
+in the previous major branches.
+
+0:23:04.1 --> 0:23:13.9
+And so I think the timing here was such that once it was fixed in all of the current, not end of
+
+0:23:13.9 --> 0:23:19.9
+life, the currently maintained major branches, it was disclosed as an easily discoverable issue.
+
+0:23:22.4 --> 0:23:27.8
+So I don't know exactly what the, I'm not on the security list, I don't know exactly what the
+
+0:23:27.8 --> 0:23:34.2
+conversation here was, but presumably it was because we disclose easily
+
+0:23:34.2 --> 0:23:37.8
+discoverable issues once they're fixed in all maintained versions.
+
+0:23:38.2 --> 0:23:43.2
+Not once they are fixed in a single maintained version, otherwise it
+
+0:23:43.2 --> 0:23:50.8
+should have been disclosed after 32.1 came out in October, but I mean,
+
+0:23:50.8 --> 0:23:52.0
+that makes sense to me.
+
+0:23:52.0 --> 0:24:00.7
+I don't know exactly why these smaller maintenance releases followed three weeks later.
+
+0:24:01.9 --> 0:24:08.2
+I guess this is when we got to it or either way, I just wanted to point out.
+
+0:24:08.2 --> 0:24:15.4
+Maybe the classification from not easily discoverable to easily discoverable somehow changed in
+
+0:24:15.4 --> 0:24:17.3
+that time with new tooling or whatnot.
+
+0:24:17.3 --> 0:24:23.6
+easily discoverable policy only came out with the recent release just around the
+
+0:24:23.6 --> 0:24:28.9
+release right so that would have been what five weeks ago so presumably does
+
+0:24:28.9 --> 0:24:36.4
+this does a follow-up to the policy change. I haven't seen any chatter from
+
+0:24:36.4 --> 0:24:43.0
+the BNOC folks B10C and some of the monitoring folks who would probably see
+
+0:24:43.0 --> 0:24:48.8
+this sort of weird behavior if some attacker was trying to do this, at least
+
+0:24:48.8 --> 0:24:56.0
+against their particular monitoring nodes. So, unclear if this has been
+
+0:24:56.0 --> 0:25:03.1
+attempted in in the wild. Yeah, again, it can only be done against peers that
+
+0:25:03.1 --> 0:25:07.4
+you're connected to and you have to target it specifically. You have to
+
+0:25:07.4 --> 0:25:13.0
+create that orphan transaction and then inventory it specifically to one
+
+0:25:13.0 --> 0:25:19.6
+peer, your node wouldn't inventory a orphan that you don't actually have the
+
+0:25:19.6 --> 0:25:26.5
+parents for. So this is custom software, but it is pretty easy to pull off. You
+
+0:25:26.5 --> 0:25:33.8
+can just make up UTXOs, create orphans that spend UTXOs that never existed. And
+
+0:25:33.8 --> 0:25:38.4
+And you can even reuse almost all of them.
+
+0:25:38.6 --> 0:25:43.2
+You just change a single input, it'll have a new TXID, and then you can just do it again.
+
+0:25:44.0 --> 0:25:51.0
+So this is very easy to do to slow down your node if you're still running a vulnerable
+
+0:25:51.0 --> 0:25:55.7
+version, but it has to be targeted specifically to your node.
+
+0:25:56.2 --> 0:26:01.1
+Our last news item this week, discussion on refreshing BIP editors.
+
+0:26:02.6 --> 0:26:07.2
+No outside guests on this one because we have the author here, Mirch.
+
+0:26:08.1 --> 0:26:14.8
+Mirch, you posted to the mailing list, sort of revisited your proposal from April to refresh the BIP Editor team.
+
+0:26:15.5 --> 0:26:23.1
+I'm not sure that we covered that April post, so maybe you can provide some quick background for folks and maybe even earlier than that.
+
+0:26:23.3 --> 0:26:25.2
+Like, where are you coming from here?
+
+0:26:25.2 --> 0:26:32.0
+yeah okay so in April 2024 we added a few new bib editors because the bib
+
+0:26:32.0 --> 0:26:39.0
+process had basically stalled out and these new bib editors have now been
+
+0:26:39.0 --> 0:26:46.6
+working on the repository for two and a half years as the well new is maybe the
+
+0:26:46.6 --> 0:26:54.6
+wrong word after two and a half years so throughout that I have seen that well
+
+0:26:54.6 --> 0:27:03.5
+I guess that's not been super publicly known, but we sort of had an agreement that some
+
+0:27:03.5 --> 0:27:07.6
+of us are going to do the day-to-day work and some are going to be more in an advisory
+
+0:27:07.6 --> 0:27:08.2
+role.
+
+0:27:08.8 --> 0:27:17.2
+But we basically had two BIP editors that were doing most of the work and like the day-to-day,
+
+0:27:17.3 --> 0:27:22.9
+the reading of the BIPs, the writing comments, the updating BIPs to new statuses when that
+
+0:27:22.9 --> 0:27:29.7
+is warranted and reviewing all of the LLM fixes that are coming in lately and so forth.
+
+0:27:30.7 --> 0:27:37.4
+So what I've been observing is that when one of those two BIP editors has other priorities or
+
+0:27:37.4 --> 0:27:44.2
+cannot allocate as much time for some period, it's all on a single set of shoulders and that
+
+0:27:44.2 --> 0:27:51.2
+can feel like a lot of work. So I've been thinking quite a bit about what the right count of BIP
+
+0:27:51.2 --> 0:27:58.5
+editors would be, and my preference would be to have three or maybe even four active
+
+0:27:58.5 --> 0:28:06.8
+editors that look at the repository regularly and contribute to the daily work on the repository.
+
+0:28:07.2 --> 0:28:15.9
+Because then, even if one falls off for some period because they're taking a break or have
+
+0:28:15.9 --> 0:28:23.0
+other priorities for some time or just are too busy, whatever, there are two left that
+
+0:28:23.0 --> 0:28:28.4
+can share the work and it's not just all hanging on a single person.
+
+0:28:28.9 --> 0:28:35.1
+I had seen that occasionally there were periods when either one or both of us were very busy
+
+0:28:35.1 --> 0:28:41.4
+that things just were sitting for quite some time and more editors would help.
+
+0:28:41.4 --> 0:28:46.4
+On the other side, I have the concern that if there are too many editors, you sort of
+
+0:28:46.4 --> 0:28:47.7
+get a bystander effect.
+
+0:28:48.4 --> 0:28:58.5
+If there are some people that just do a lot less than others, then people can get the
+
+0:28:58.5 --> 0:29:01.4
+feeling, why should I do more if others aren't?
+
+0:29:01.4 --> 0:29:11.2
+and you sort of get maybe, again, a very different distribution of activity among the active
+
+0:29:11.2 --> 0:29:17.3
+BIP editors. So I came to the conclusion that probably three would be a good count and that's
+
+0:29:17.3 --> 0:29:24.1
+why I proposed that we add one more BIP editor. Now, we actually got several people that stepped
+
+0:29:24.1 --> 0:29:31.3
+up and were interested in taking on the role for some time. There's been quite a few people
+
+0:29:31.3 --> 0:29:37.3
+responding and supporting some of the candidates. I was on vacation last week for Thanksgiving.
+
+0:29:38.0 --> 0:29:44.8
+I hope you had a happy Thanksgiving if you celebrate. And I'll be getting back in that
+
+0:29:44.8 --> 0:29:51.2
+discussion, but I'm pretty excited that more people are interested in contributing. And
+
+0:29:51.6 --> 0:29:56.3
+to be honest, after two and a half years, we had a pretty good run. But I don't need
+
+0:29:56.3 --> 0:30:02.0
+to do this for eight years, like some other people, as maybe
+
+0:30:02.0 --> 0:30:08.0
+Maybe if these new BIP editors ramp up and want to take a stronger role, at some point
+
+0:30:08.0 --> 0:30:13.6
+I can focus on other things too, because as I've been writing, it's been about 30% of
+
+0:30:13.6 --> 0:30:18.3
+my work time, and that's a huge chunk of my focus.
+
+0:30:19.1 --> 0:30:22.8
+Maybe to address potential common misconceptions.
+
+0:30:24.7 --> 0:30:28.3
+BIP editors, they are the gatekeepers of the Bitcoin protocol.
+
+0:30:28.3 --> 0:30:33.7
+they control what goes into all the Bitcoin software and what the future of protocol changes, right?
+
+0:30:34.7 --> 0:30:36.8
+Or wait, what do the bettors actually do?
+
+0:30:36.8 --> 0:30:38.7
+I hope you had some sarcasm tags here, but okay.
+
+0:30:38.9 --> 0:30:41.1
+The transcript won't go well for me on that one.
+
+0:30:41.8 --> 0:30:49.8
+Yeah. I think it's probably a good point to reiterate what the BIPs repository is.
+
+0:30:49.8 --> 0:30:58.5
+So, the BIPs repository is a central place where you can publish some proposals, documents,
+
+0:30:59.1 --> 0:31:01.6
+things of interest to the broader Bitcoin ecosystem.
+
+0:31:02.8 --> 0:31:11.5
+And the point of having BIP editors is A, to yes, gatekeep in a sense, to filter a little
+
+0:31:11.5 --> 0:31:21.9
+bit so that only things that actually add value and should generate some interest get
+
+0:31:21.9 --> 0:31:22.9
+published.
+
+0:31:23.6 --> 0:31:33.4
+We don't want it to be overrun by slop or irrelevant things or things about topics that
+
+0:31:33.4 --> 0:31:34.9
+are not pertinent to Bitcoin.
+
+0:31:35.9 --> 0:31:42.6
+we have the idea that we want to make sure that the things that get published there are
+
+0:31:42.6 --> 0:31:49.4
+relevant to the Bitcoin ecosystem. On the other hand, BIP editors are not trying to decide for
+
+0:31:49.4 --> 0:31:59.2
+the community what gets published or adopted. What gets adopted is an ecosystem-wide emergent
+
+0:31:59.2 --> 0:32:06.5
+process as proposals mature and get comprehensive enough to be
+
+0:32:06.5 --> 0:32:12.2
+implemented. Once any Bitcoin implementations adopted and start
+
+0:32:12.2 --> 0:32:17.1
+using it on mainnet, it moves to deployed. And if it gets broadly
+
+0:32:17.1 --> 0:32:23.1
+adopted by several projects, that is what the ecosystem has
+
+0:32:23.1 --> 0:32:26.7
+adopted. Now, of course, with with software or hard work
+
+0:32:26.7 --> 0:32:33.2
+proposals, it is more clearly distinguishable whether something has been adopted because
+
+0:32:33.2 --> 0:32:35.7
+either it is part of Bitcoin or it's not.
+
+0:32:36.3 --> 0:32:42.5
+But for most of the other BIPs that are more application-based, it's just emergent and
+
+0:32:42.5 --> 0:32:48.0
+depends on what implementations, like Bitcoin implementations, adopt.
+
+0:32:49.1 --> 0:32:55.6
+Anyway, we're doing a best effort of sort of walking that middle path between being
+
+0:32:55.6 --> 0:33:02.7
+somewhat selective and not publishing everything that gets submitted as pull requests because
+
+0:33:02.7 --> 0:33:10.3
+we feel that once things get published in the repository, they tend to get some attention
+
+0:33:10.3 --> 0:33:16.2
+and we don't want to waste attention with things that are just not useful. But on the
+
+0:33:16.2 --> 0:33:22.6
+other hand, we want to try to make everything available that we see has gotten a bunch of
+
+0:33:22.6 --> 0:33:28.2
+effort and is a reasonable idea, technically sound and comprehensively written up.
+
+0:33:29.2 --> 0:33:36.9
+So the BIPPS repository is basically a service to the ecosystem to have one place to look for
+
+0:33:36.9 --> 0:33:44.0
+proposals that is trying to be as inclusive as possible, but also selective enough that
+
+0:33:44.0 --> 0:33:45.6
+we're not wasting everyone's time.
+
+0:33:46.2 --> 0:33:51.7
+Some numbers that go into this from your April post, which I think was two years in on the
+
+0:33:51.7 --> 0:34:03.2
+revamped editors, 4,100 comments, almost 600 pull requests with about 400 merged and 42
+
+0:34:03.2 --> 0:34:04.4
+BIPs published.
+
+0:34:05.0 --> 0:34:12.9
+I assume all of those are six months-ish, you know, bigger numbers now.
+
+0:34:14.1 --> 0:34:19.8
+And you also estimated, I think, at some point in one of the threads, five to ten hours a
+
+0:34:19.8 --> 0:34:25.9
+week for a bit better. Are those numbers all roughly correct? Any notable trends the last six months?
+
+0:34:26.8 --> 0:34:33.0
+I think, well, I don't have the actual numbers right now how many BIPs there were, but in April,
+
+0:34:33.1 --> 0:34:38.6
+there were 180 BIPs in total, and 40 of those had been published in the last two years, right?
+
+0:34:39.1 --> 0:34:46.6
+So, you can see that at least the number of published BIPs was much higher in those two
+
+0:34:46.6 --> 0:34:52.1
+years compared to the BIPs repository existing for, I think, 15 years now.
+
+0:34:52.8 --> 0:34:55.6
+And they're being 180 published in total.
+
+0:34:56.3 --> 0:34:59.3
+I think the pace has been pretty high in the last half year too.
+
+0:35:00.3 --> 0:35:01.6
+Um, yeah.
+
+0:35:01.8 --> 0:35:06.7
+And then also it's gotten easier for people to write higher quality text.
+
+0:35:07.5 --> 0:35:09.1
+Uh, LLMs have gotten much better.
+
+0:35:09.3 --> 0:35:15.8
+So actually stuff that has been written up by LLMs is not completely obvious
+
+0:35:15.8 --> 0:35:21.5
+crap at first glance anymore necessarily. You actually have to read them and realize,
+
+0:35:22.2 --> 0:35:29.5
+oh, yeah, I guess that actually can't work or that can sometimes eat an hour or two to
+
+0:35:29.5 --> 0:35:37.7
+find just to pinpoint where exactly the proposals and ideas don't make sense. Yeah.
+
+0:35:38.3 --> 0:35:43.4
+But they can also, I mean, people can also have a good idea in use LLM to write a bit
+
+0:35:43.4 --> 0:35:43.6
+as well.
+
+0:35:43.6 --> 0:35:49.6
+I mean, we don't forbid use of LLMs, please, don't interpret me that way.
+
+0:35:51.3 --> 0:35:58.2
+We take a similar approach as Bitcoin Core, where the people that submit proposals are
+
+0:35:58.2 --> 0:36:05.0
+responsible for the entire content of the proposal. What tools they use to produce them
+
+0:36:05.0 --> 0:36:10.9
+is up to them, but they should make sure that it's high quality, makes sense,
+
+0:36:10.9 --> 0:36:16.7
+is an actual improvement, addresses an issue that needs improvement, and so forth.
+
+0:36:17.7 --> 0:36:24.3
+Now, there are five bitbed editors today. Roseby said in the thread, I think, he's stepping down.
+
+0:36:25.0 --> 0:36:30.9
+So what happened, and you want three active editors, so what happens with the seats that aren't active?
+
+0:36:31.8 --> 0:36:39.9
+Well, while we sometimes also have to put a little pressure to vacate seats,
+
+0:36:39.9 --> 0:36:47.5
+I think generally the idea is if people don't misuse their power, it's not that much of
+
+0:36:47.5 --> 0:36:48.0
+a problem.
+
+0:36:48.5 --> 0:36:53.0
+But I would generally like to apply the principle of least authority.
+
+0:36:53.6 --> 0:36:57.9
+When people don't use their authority, there's not...
+
+0:36:57.9 --> 0:37:04.9
+People get elevated authority or privileges in order to perform a service.
+
+0:37:04.9 --> 0:37:12.6
+So when people don't actually exercise those privileges at all, I think the general idea
+
+0:37:12.6 --> 0:37:20.1
+is that they should return those privileges and return to normal user status.
+
+0:37:21.0 --> 0:37:27.9
+So my preference would be that we only have the BIP editors that are actually contributing
+
+0:37:27.9 --> 0:37:36.2
+day-to-day. We can still have a chat with more people in it that advise the BIP editors for if
+
+0:37:36.2 --> 0:37:43.2
+that were interesting to people and that group could even be bigger than the current BIP editors.
+
+0:37:44.8 --> 0:37:52.8
+But ultimately, I would prefer that we lower or refresh the group to the people that actually do
+
+0:37:52.8 --> 0:38:02.6
+to work every week because then the expectations are clearer and we might have less of a bystander
+
+0:38:02.6 --> 0:38:02.9
+effect.
+
+0:38:03.7 --> 0:38:11.8
+And maybe just to note, the things that a BIP editor does, 99%, I'll just throw out
+
+0:38:11.8 --> 0:38:13.9
+that number, can be done by anybody.
+
+0:38:14.5 --> 0:38:20.0
+So if you're listening and you think, oh, that'd be cool, but that's some ivory tower
+
+0:38:20.0 --> 0:38:24.9
+type position. You can do it for one bib, you can do it for many bibs, you can essentially
+
+0:38:24.9 --> 0:38:31.8
+have all of the sort of responsibilities without the title or the obligation to have the pressure
+
+0:38:31.8 --> 0:38:37.8
+to do this. So folks can contribute. I think it's maybe something that people think, oh,
+
+0:38:37.8 --> 0:38:40.4
+those people do that and no one else can do that.
+
+0:38:41.2 --> 0:38:49.2
+Right. Yeah. So when someone writes a new email to the mailing list proposing their
+
+0:38:49.2 --> 0:38:55.9
+idea for a BIP. You are free to respond to that. Please make it constructive and useful.
+
+0:38:58.1 --> 0:39:05.8
+But that is not only something BIP editors can do. Anyone can respond to new ideas for
+
+0:39:05.8 --> 0:39:13.5
+BIPs. Similarly, for pull requests, if you have expertise for a BIP that is being proposed,
+
+0:39:13.5 --> 0:39:24.0
+We would love you to review it and leave comments, improve it, and even say that it's ready to
+
+0:39:24.0 --> 0:39:25.0
+go or whatever.
+
+0:39:25.7 --> 0:39:32.0
+The only thing that only BIP editors can do is assign numbers and merge pull requests,
+
+0:39:32.1 --> 0:39:32.5
+obviously.
+
+0:39:33.5 --> 0:39:40.1
+But review, especially, is something that anyone can contribute to, and we would appreciate
+
+0:39:40.1 --> 0:39:42.3
+more contributions to review.
+
+0:39:43.8 --> 0:39:50.0
+Is there an idea of what the next steps are or is there a deadline or I see some people
+
+0:39:50.4 --> 0:39:56.4
+putting their hat in the ring and getting some endorsements, is there like a timeline
+
+0:39:56.4 --> 0:40:02.7
+or is it just maybe a couple people get onboarded and then maybe later others do or how should
+
+0:40:02.7 --> 0:40:04.8
+people think about what the next steps might be?
+
+0:40:04.8 --> 0:40:10.7
+Obviously, we'll cover them in OpTech, but it may be interesting for people to think looking forward.
+
+0:40:11.7 --> 0:40:17.5
+Yeah, so interestingly, nobody has ever specified a process how BIP editors get selected.
+
+0:40:18.7 --> 0:40:25.5
+And so far, what we've been doing is just having open conversations in public on the mailing list
+
+0:40:25.5 --> 0:40:32.2
+where anyone that has an email account can contribute to the conversation. I assume that
+
+0:40:32.2 --> 0:40:41.9
+this will go similarly as people put their hat in the ring. Other people can say that
+
+0:40:41.9 --> 0:40:51.6
+they support or maybe have doubts about candidates and just contribute to this conversation.
+
+0:40:52.7 --> 0:41:01.1
+I expect that at some point someone will propose a next step and people will either agree or
+
+0:41:01.1 --> 0:41:10.4
+disagree with that too. But if there seems to be some sort of strong consensus or doubts
+
+0:41:10.4 --> 0:41:16.0
+have been raised and addressed, and we seem to come to an agreement in this conversation,
+
+0:41:16.4 --> 0:41:24.4
+we'll probably add some new BIP editors. That would be at least my tentative, hopeful outcome.
+
+0:41:25.2 --> 0:41:27.0
+All right. Anything else you want folks to know, Marj?
+
+0:41:27.0 --> 0:41:34.3
+Well, please let us know what you think about the candidates so far, and if you agree with
+
+0:41:34.3 --> 0:41:42.4
+the idea or not, just participate in the process if you're interested in participating.
+
+0:41:43.3 --> 0:41:48.8
+Murch, we appreciate your time. I know you have important things to do, but you have to stay.
+
+0:41:52.1 --> 0:41:59.0
+We're going to the monthly stack exchange segment. First question, why does a policy
+
+0:41:59.0 --> 0:42:05.8
+that is valid with Rust MiniScript throw compile error on the SIPA site? The SIPA site being Peter
+
+0:42:05.8 --> 0:42:13.1
+Willa's interactive website where you can put in mini scripty stuff. And it was one of the early
+
+0:42:13.1 --> 0:42:18.3
+ways that people messed around with it. And so where the person asking this question is coming
+
+0:42:18.3 --> 0:42:23.4
+from is that they wrote a spending policy and it has three ways to spend. There's a main key they
+
+0:42:23.4 --> 0:42:31.1
+can spend or a two of three set of backup keys they can spend or a third way anyone who reveals
+
+0:42:31.1 --> 0:42:40.8
+this secret hash pre-image can spend after 144 blocks about a day. And their Rust code was using
+
+0:42:40.8 --> 0:42:46.2
+Rust mini script which took that policy with no issue and then they put the same policy into
+
+0:42:46.2 --> 0:42:51.0
+And Peter's SIPA mini-script site and got a compile error.
+
+0:42:51.3 --> 0:42:56.2
+And then Peter himself actually responded with a couple different issues.
+
+0:42:57.1 --> 0:43:02.9
+One is that that third branch could be satisfied by just revealing that pre-image after the
+
+0:43:02.9 --> 0:43:07.3
+144 blocks, which was the intent, I believe, of the person prototyping this.
+
+0:43:07.7 --> 0:43:11.7
+And there would be no signature involved and Peter calls that inherently malleable.
+
+0:43:12.2 --> 0:43:15.1
+And he doesn't, I guess, accept that on the site.
+
+0:43:15.1 --> 0:43:18.6
+Not just inherently malleable, but also up for grabs.
+
+0:43:18.9 --> 0:43:22.4
+As soon as you publish that pre-image, anyone can take those funds.
+
+0:43:23.0 --> 0:43:26.6
+Which means, essentially, if the miners are paying attention,
+
+0:43:26.8 --> 0:43:28.2
+you're turning this into a donation.
+
+0:43:29.1 --> 0:43:29.8
+Yes, exactly.
+
+0:43:30.2 --> 0:43:36.8
+So, technically valid, but probably not what people want to be doing.
+
+0:43:37.1 --> 0:43:37.6
+Probably not.
+
+0:43:37.7 --> 0:43:39.8
+Yeah, sorry for derailing a little bit.
+
+0:43:40.5 --> 0:43:44.7
+But so, I would heavily advise against a script like this,
+
+0:43:44.7 --> 0:43:48.7
+because 144 blocks is not that long.
+
+0:43:49.3 --> 0:43:52.0
+And if you get, if it is sufficient money,
+
+0:43:52.5 --> 0:43:56.1
+you could incentivize a cabal of miners
+
+0:43:56.1 --> 0:44:02.9
+to just censor this transaction until it expires.
+
+0:44:03.7 --> 0:44:06.7
+And then they can take it after 144 blocks,
+
+0:44:07.2 --> 0:44:10.9
+if they're aware of this setup.
+
+0:44:10.9 --> 0:44:18.9
+So that was one reason, but there was a separate issue in that Sippa's site only accepts symbolic
+
+0:44:18.9 --> 0:44:26.2
+names for keys, not for hash pre-images. And so that was the second, I guess, violation or
+
+0:44:27.0 --> 0:44:34.4
+thing that he would reject, his site would reject these things for. Anything else we should note
+
+0:44:34.4 --> 0:44:35.3
+on this one, Rich.
+
+0:44:36.6 --> 0:44:42.8
+Next question, how can I repair corrupted undo data without a full re-index?
+
+0:44:43.5 --> 0:44:49.0
+And the person asking this question has their node synced invalidating new blocks.
+
+0:44:49.8 --> 0:44:51.0
+Everything was going just fine.
+
+0:44:51.4 --> 0:44:55.0
+But there's six old blocks in a row that can't be read.
+
+0:44:55.9 --> 0:44:59.8
+And get block stats fails with can't read undo data from disk.
+
+0:45:00.4 --> 0:45:04.5
+I think they have a block explorer back end that just keeps trying forever.
+
+0:45:05.6 --> 0:45:11.1
+And so the usual advice is full re-index, which might take days, depending on your setup.
+
+0:45:12.3 --> 0:45:16.0
+Merck says no, maybe day, depending on your setup, I saved it.
+
+0:45:16.4 --> 0:45:21.5
+That was one of the parts of that question that made me, that confused me a little bit.
+
+0:45:22.3 --> 0:45:24.6
+Re-index should be pretty fast.
+
+0:45:24.6 --> 0:45:30.2
+Most often for computers, the bottleneck is now downloading the block, the blockchain.
+
+0:45:30.4 --> 0:45:33.8
+But in this case, you have already a full copy of the blockchain.
+
+0:45:34.4 --> 0:45:36.2
+You even have a TX index already.
+
+0:45:37.2 --> 0:45:44.5
+So a re-index is only blocked by your CPU speed and your disk read-write speed.
+
+0:45:45.6 --> 0:45:52.7
+So either this is an extremely slow CPU or this is maybe an external hard drive.
+
+0:45:53.3 --> 0:45:58.7
+I'd say maybe if you had a Raspberry Pi with an external hard drive, I could see how it
+
+0:45:58.7 --> 0:45:59.4
+takes days.
+
+0:46:00.1 --> 0:46:09.6
+But if it were a more powerful computer with an internal hard drive, preferably an SSD,
+
+0:46:10.5 --> 0:46:12.4
+then this should take a few hours at most.
+
+0:46:13.0 --> 0:46:15.8
+So the days here, that threw me a little bit.
+
+0:46:15.8 --> 0:46:22.8
+The solution, which is the person answering this was the same person asking this, P22,
+
+0:46:24.0 --> 0:46:26.6
+actually wrote a script that rebuilt those records.
+
+0:46:27.3 --> 0:46:32.8
+Since with TX index, each one of the spent outputs can be looked up again.
+
+0:46:33.1 --> 0:46:38.9
+So if you're trying to rebuild groups of spent, you can look, you know, which is what the
+
+0:46:38.9 --> 0:46:42.9
+undo files are, then you can actually reconstitute that.
+
+0:46:42.9 --> 0:46:49.0
+But maybe asterisk this is obviously this person's script and this is not, you know, a recommended way to do it
+
+0:46:49.0 --> 0:46:50.4
+But good. Yeah, I'm rich
+
+0:46:51.0 --> 0:46:53.6
+Yeah, maybe just to clarify what the issue here is
+
+0:46:53.6 --> 0:47:00.4
+so you need to undo data in order to restore you take shows that were spent by a block when you roll back the
+
+0:47:00.4 --> 0:47:05.7
+Block and you don't readily have that available because in an input
+
+0:47:05.7 --> 0:47:07.8
+We only reference the previous
+
+0:47:07.8 --> 0:47:14.2
+transaction outputs out point, so the TXID plus Vout number, but we don't
+
+0:47:14.2 --> 0:47:18.5
+actually have the script and the amount. They only live in the previous
+
+0:47:18.5 --> 0:47:25.2
+transaction and that might be in the last block or thousands of blocks ago and
+
+0:47:25.2 --> 0:47:30.1
+you don't necessarily know the height either, so you wouldn't just be able to
+
+0:47:30.1 --> 0:47:35.6
+get that block either. You literally have to scan the whole blockchain to find
+
+0:47:35.6 --> 0:47:44.4
+And where that transaction created the UTXO, unless you have a TX index, with a TX index
+
+0:47:44.4 --> 0:47:49.4
+you know exactly where each transaction appears and that makes it so much faster.
+
+0:47:50.0 --> 0:47:57.7
+So what this script does is it looks up all of the previous outpoints that were spent
+
+0:47:57.7 --> 0:48:03.4
+in a block by looking at the block data and just the transaction inputs of that block.
+
+0:48:03.4 --> 0:48:08.4
+and then it can look up all the transactions from the TX index, get the
+
+0:48:08.4 --> 0:48:15.0
+amounts and output scripts that were of the spent UTIXOs and thereby
+
+0:48:15.0 --> 0:48:22.1
+reconstitute the undo data for that block. So the the user said that they
+
+0:48:22.1 --> 0:48:31.4
+found that some of their undo data had been nulled out and that it happened due
+
+0:48:31.4 --> 0:48:36.6
+to a block, sorry, their node crashing or something,
+
+0:48:36.9 --> 0:48:40.1
+and thereby something getting overwritten with zeros
+
+0:48:40.1 --> 0:48:41.9
+and their script fixed it.
+
+0:48:42.2 --> 0:48:44.7
+So that's a cool way of doing this more quickly
+
+0:48:45.1 --> 0:48:47.2
+if you have a similar situation.
+
+0:48:47.9 --> 0:48:51.6
+But for the most part, I think if you're not
+
+0:48:51.6 --> 0:48:56.7
+in a situation where you have a HDD or external hard drive
+
+0:48:56.7 --> 0:49:03.2
+or rather small CPU, just doing a re-index should work fine for you.
+
+0:49:03.8 --> 0:49:05.1
+Last question from Stack Exchange.
+
+0:49:06.4 --> 0:49:11.0
+Why does no Bitcoin opcode push data about the spending transaction onto the stack?
+
+0:49:12.2 --> 0:49:18.4
+The person asking this was reading the Bitcoin core code and noticed that each opcode that
+
+0:49:18.4 --> 0:49:22.5
+looks at the spending transaction only ever gets back a yes or a no.
+
+0:49:22.5 --> 0:49:29.1
+so this is things like signature checks, CLTV, CSV. The node checks it against the spending
+
+0:49:29.1 --> 0:49:33.8
+transaction and answers, but nothing about the transaction itself actually gets on the stack.
+
+0:49:35.3 --> 0:49:41.0
+So they asked, you know, was this a design principle or is that just how the code grew up?
+
+0:49:42.0 --> 0:49:49.2
+And they noticed the covenant proposals sort of split along that line. I think it's CTV only checks,
+
+0:49:49.2 --> 0:49:52.6
+Tx hash, template hash, push of value.
+
+0:49:54.4 --> 0:50:02.5
+And so that was the question and then the answer from Learn Bitcoin has to do with how
+
+0:50:02.5 --> 0:50:06.5
+script could be upgraded, the different upgrade paths, which I think we've talked about a
+
+0:50:06.5 --> 0:50:07.2
+bit here.
+
+0:50:08.0 --> 0:50:13.3
+But a soft fork that uses an op-knop opcode can only make scripts fail.
+
+0:50:14.1 --> 0:50:21.3
+And so that's why the proposed OpCTV, for example, only verifies. Yeah, Murch, I see you itching.
+
+0:50:21.9 --> 0:50:31.4
+Yeah, I see that this answer was just added last week, but I actually feel that the crux
+
+0:50:31.4 --> 0:50:43.2
+is a little different. So an up and up code means no operation. No operation means just remove the
+
+0:50:43.2 --> 0:50:45.7
+up code from the stack and don't do anything else.
+
+0:50:46.6 --> 0:50:55.2
+So when you give this up knob a new consensus, meaning, um, the, uh,
+
+0:50:55.3 --> 0:50:57.8
+stack manipulation cannot change.
+
+0:50:58.2 --> 0:51:04.4
+If you start adding things to the stack, a node that is not upgraded and
+
+0:51:04.4 --> 0:51:09.2
+gets to the up knob will just remove that up knob and then continue with
+
+0:51:09.2 --> 0:51:15.1
+the rest of the script and an upgraded node that gets a value back at this point will
+
+0:51:15.1 --> 0:51:22.6
+have a different stack and use the remaining script on a different stack.
+
+0:51:23.1 --> 0:51:29.3
+So they'll get a different consensus outcome where they can get a different result in the
+
+0:51:29.3 --> 0:51:33.3
+evaluation of that transaction and we can get a consensus split.
+
+0:51:33.3 --> 0:51:47.1
+So, um, this is basically what was fixed with the upgrade hooks in tab script, where we get the, um, what are they called?
+
+0:51:48.2 --> 0:51:57.4
+Uh, the up success, and once an up success gets hit by an old node, it always succeeds.
+
+0:51:57.4 --> 0:52:06.0
+So now a restriction on that behavior can do anything because any restriction is to
+
+0:52:06.0 --> 0:52:13.8
+everything succeeds whenever this opcode is present at all, is all behavior. On an up note,
+
+0:52:14.1 --> 0:52:19.7
+not to have a restriction of the behavior, the easiest way to get there is, okay,
+
+0:52:20.4 --> 0:52:26.8
+sometimes this will fail now instead of just ignoring it. That's a clean restriction on
+
+0:52:26.8 --> 0:52:29.4
+on the evaluation of the script.
+
+0:52:30.1 --> 0:52:32.6
+So the easiest way of using op-nops
+
+0:52:32.6 --> 0:52:38.4
+is to just have a semantic in it
+
+0:52:38.4 --> 0:52:41.1
+that can sometimes now make the script fail
+
+0:52:41.1 --> 0:52:43.6
+where it previously just ignored the opcode.
+
+0:52:45.0 --> 0:52:46.7
+I think that's the main crux.
+
+0:52:46.9 --> 0:52:49.8
+Op-nops are just much more restricted
+
+0:52:49.8 --> 0:52:52.1
+and less powerful than op-success
+
+0:52:52.1 --> 0:52:55.4
+because they cannot put new items on.
+
+0:52:55.4 --> 0:53:02.5
+And they cannot change what is on the stack after evaluating between the updated node
+
+0:53:02.5 --> 0:53:03.9
+and the non-updated node.
+
+0:53:04.4 --> 0:53:05.3
+Thank you, Murch.
+
+0:53:06.1 --> 0:53:11.6
+That wraps up the Stack Exchange segment for this week, slash, month.
+
+0:53:12.7 --> 0:53:14.6
+And we can move to releases and release candidates.
+
+0:53:15.7 --> 0:53:20.3
+And Gustavo, I guess you got kind of an easy one with the releases this week.
+
+0:53:21.5 --> 0:53:23.4
+Yes, a very short one this week.
+
+0:53:23.4 --> 0:53:28.0
+Thank you guys for starting the newsletter.
+
+0:53:28.4 --> 0:53:33.5
+So this week we got Bitcoin Core version 31.3 and 30.5.
+
+0:53:34.2 --> 0:53:40.7
+As discussed earlier in the news section, both of these releases fixed the denial of
+
+0:53:40.7 --> 0:53:46.1
+service vulnerability, so users are recommended to upgrade to these new maintenance releases.
+
+0:53:46.8 --> 0:53:50.1
+We jump in into the notable code and documentation changes section.
+
+0:53:50.1 --> 0:53:56.1
+First, we have one item from the Bitcoin Core repo, 36,387.
+
+0:53:57.1 --> 0:54:04.2
+So this is about an RPC called Encrypt Wallet, which allows you to encrypt an existing unencrypted
+
+0:54:04.2 --> 0:54:04.6
+wallet.
+
+0:54:04.8 --> 0:54:11.9
+This one gets deprecated with this pull request, and this can still be used if someone starts
+
+0:54:11.9 --> 0:54:17.2
+Bitcoin Core with the flag deprecated RPC equals Encrypt Wallet.
+
+0:54:17.2 --> 0:54:23.6
+And the reasons or the rationale described in the pull request discussion are that first,
+
+0:54:24.5 --> 0:54:30.8
+encrypting an existing wallet never guarantees that the removal of unencrypted private key
+
+0:54:30.8 --> 0:54:37.3
+material from disk specifically, it's described as no efforts are made to ensure that remnants
+
+0:54:37.3 --> 0:54:40.9
+of unencrypted key material are not left on the user's disk.
+
+0:54:41.6 --> 0:54:46.8
+And the second reason is that fact that when you generate a new, when you encrypt a wallet,
+
+0:54:46.8 --> 0:54:53.6
+it generates a new seed. So, earlier backups may not be able to recover from sent to new
+
+0:54:53.6 --> 0:54:54.7
+addresses. Yes, Murch?
+
+0:54:55.6 --> 0:55:01.5
+Earlier backups will generally not be able to recreate the updated wallet. So, every
+
+0:55:01.5 --> 0:55:06.8
+time you encrypt a wallet, you generate a complete new seed for the encrypted wallet
+
+0:55:06.8 --> 0:55:15.8
+because anything that would be based on the unencrypted wallet would probably be considered
+
+0:55:15.8 --> 0:55:21.3
+public information if you have access to the disk, because someone might have made a backup
+
+0:55:21.3 --> 0:55:29.7
+of the wallet on the same disk. Or there could be multiple copies in other ways. Either way,
+
+0:55:30.3 --> 0:55:35.7
+the unencrypted wallet, if you're assuming that someone would ever get access to this
+
+0:55:35.7 --> 0:55:42.7
+disk, must be considered compromised. So a completely new seed is generated for the encrypted
+
+0:55:42.7 --> 0:55:51.1
+portion of the wallet. So you still have to keep the old unencrypted wallet. You store that in the
+
+0:55:51.1 --> 0:55:57.0
+encrypted wallet as seed materials. So if someone sends to old addresses, you still receive those
+
+0:55:57.0 --> 0:56:05.1
+funds. You can still spend from UTXOs from the old wallet. But really, the encrypted new seed
+
+0:56:05.1 --> 0:56:11.1
+that you use for new receive addresses is completely fresh. And if you did an encrypted
+
+0:56:11.1 --> 0:56:17.4
+wallet call again, you would get a separate new seed, a second one that is completely independent.
+
+0:56:18.2 --> 0:56:23.8
+So you actually have to make a new backup when you do encrypt wallet. And I don't think that
+
+0:56:23.8 --> 0:56:31.4
+was as clear as we wanted it to be. So we're deprecating it and instead recommending that
+
+0:56:32.1 --> 0:56:38.2
+you create a new wallet, a complete new wallet, you keep the unencrypted wallet around,
+
+0:56:38.2 --> 0:56:42.4
+and you should always keep backups of prior wallets.
+
+0:56:44.1 --> 0:56:47.5
+But we recommend that you instead actually
+
+0:56:47.5 --> 0:56:49.9
+make a new wallet so that it's very clear to you
+
+0:56:49.9 --> 0:56:52.4
+that you need to make a new backup of the new wallet.
+
+0:56:53.0 --> 0:56:55.4
+But functionally, you're doing exactly the same thing.
+
+0:56:55.5 --> 0:56:58.4
+You're creating a new seed that is the basis
+
+0:56:58.4 --> 0:57:00.1
+for all the new descriptors
+
+0:57:00.1 --> 0:57:05.2
+and where you will be receiving your future funds too.
+
+0:57:05.2 --> 0:57:08.2
+But it's maybe a little clearer now.
+
+0:57:09.4 --> 0:57:14.3
+And also, typically, existing encrypted wallets are still supported, right?
+
+0:57:14.6 --> 0:57:16.1
+So this is just that transition.
+
+0:57:16.6 --> 0:57:24.4
+Yeah. So unencrypted wallets were only created, I think, by default from Bitcoin Core versions before 2013, I want to say.
+
+0:57:24.9 --> 0:57:31.2
+So hopefully, there are not too many unencrypted wallets that still need to be encrypted.
+
+0:57:31.2 --> 0:57:37.4
+encrypted, and really, if you have an unencrypted wallet floating around from 2013, probably
+
+0:57:37.4 --> 0:57:44.0
+you want to make a new wallet, make some backups of that, and update your process and send
+
+0:57:44.0 --> 0:57:51.2
+all your funds to a wallet that was born encrypted rather than a wallet that was born unencrypted
+
+0:57:51.2 --> 0:57:59.5
+on your disk, especially with all the, well, every day is zero day now, so having stuff
+
+0:57:59.5 --> 0:58:04.0
+of Encryptor on your disk just seems very reasonable at this point.
+
+0:58:05.2 --> 0:58:05.9
+Thank you.
+
+0:58:05.9 --> 0:58:07.4
+Thank you, Murch, for that extra context.
+
+0:58:07.8 --> 0:58:12.9
+The next item comes from the BIP repository for request number 2301.
+
+0:58:13.1 --> 0:58:21.8
+This one merges the draft of BIP 333, which is a protocol that allows peers using the
+
+0:58:21.8 --> 0:58:27.8
+Version 2 peer-to-peer transport protocol to choose their own one-byte message-type IDs
+
+0:58:27.8 --> 0:58:35.6
+for outgoing messages. So instead of consuming 12 bytes for a full name of a
+
+0:58:35.6 --> 0:58:41.9
+message, you could assign one byte ID to that specific message so you don't have
+
+0:58:41.9 --> 0:58:47.8
+to always send the 12 bytes. So you can always save space when
+
+0:58:47.8 --> 0:58:52.5
+communicating with this new message. Also important to clarify to specify that
+
+0:58:52.5 --> 0:58:59.2
+BIP-324 currently assigns 1-byte IDs through a fixed table for specific messages.
+
+0:58:59.5 --> 0:59:05.6
+But if you were to propose a new message, then that one is not necessarily covered from
+
+0:59:05.6 --> 0:59:10.3
+that fixed table, which is the use case of this new protocol.
+
+0:59:11.2 --> 0:59:17.8
+Basically, this allows nodes to communicate an alias on a single peer-to-peer connection.
+
+0:59:17.8 --> 0:59:24.4
+And if they continuously use a message over and over again, they can now save 11 bytes
+
+0:59:24.4 --> 0:59:31.2
+every time they use that peer-to-peer message, only ad hoc on that peer-to-peer connection.
+
+0:59:32.0 --> 0:59:38.2
+And that way it doesn't need a relay network protocol update in order to have everybody
+
+0:59:38.2 --> 0:59:45.8
+agree on a new fixed table of lies, but peers can just create them ad hoc on their connection.
+
+0:59:45.8 --> 0:59:52.3
+So, if there were any features that are only used by a subset of nodes, those nodes could
+
+0:59:52.3 --> 0:59:57.2
+just talk to each other and say, hey, by the way, let's use this one-byte alias for this
+
+0:59:57.2 --> 0:59:59.2
+message that we keep using all the time.
+
+0:59:59.2 --> 1:00:00.2
+and
+
+1:00:02.8 --> 1:00:08.6
+Just for the lifetime of that connection, they save 11 bytes for these messages every time.
+
+1:00:10.3 --> 1:00:11.0
+Next item.
+
+1:00:11.3 --> 1:00:13.2
+Now we jump into the Lightning repo.
+
+1:00:14.1 --> 1:00:15.8
+So Core Lightning 9718.
+
+1:00:16.6 --> 1:00:22.8
+This is a specific bug where when Core Lightning was calling Bitcoin Core, the RPC call get
+
+1:00:22.8 --> 1:00:29.1
+transaction out, which basically what it does is that it checks whether a specific transaction
+
+1:00:29.1 --> 1:00:37.6
+output is currently unspent. So here the issue was that if the call, let's say the Bitcoin
+
+1:00:37.6 --> 1:00:43.0
+core was unreachable or still starting up, if the call would fail, Core Laning could
+
+1:00:43.6 --> 1:00:50.5
+misinterpret this as an output being spent or absent. So if there was no response, Core
+
+1:00:50.5 --> 1:00:57.3
+Laning could interpret it as if the response had been an empty, valid response. And this
+
+1:00:57.3 --> 1:01:03.8
+This specifically happens when a user of core lining is opening a channel using the externally
+
+1:01:03.8 --> 1:01:09.4
+funded channeling opening flow and that user wants to cancel that process.
+
+1:01:10.3 --> 1:01:18.3
+So the user initiates the fund channel cancel RPC call, but that call will first check if
+
+1:01:18.3 --> 1:01:25.1
+the output exists because if the funding transaction has already been broadcast, you shouldn't
+
+1:01:25.1 --> 1:01:33.3
+be canceling the fund channel initiation. But however, in this specific case, if Bitcoin
+
+1:01:33.3 --> 1:01:40.7
+Core isn't reachable, then Core Lightning interprets the failed RPC call response as
+
+1:01:40.7 --> 1:01:48.0
+if the output didn't exist and it would stop tracking this channel. However, the funding
+
+1:01:48.0 --> 1:01:53.0
+channel could have been broadcasted and you could have been in a situation where you're
+
+1:01:53.0 --> 1:01:57.7
+no longer tracking a channel that actually has opened.
+
+1:01:58.7 --> 1:02:05.2
+So now the plugin retries when there's a temporary connection
+
+1:02:05.2 --> 1:02:09.8
+or on startup failures and only reports unsuccessful calls
+
+1:02:10.0 --> 1:02:12.3
+and reports unsuccessful calls as errors,
+
+1:02:12.7 --> 1:02:16.6
+not exactly as if they were valid empty responses.
+
+1:02:18.0 --> 1:02:20.5
+The next item comes from the LDK repo.
+
+1:02:20.5 --> 1:02:29.1
+we have two items from that. The first one is 5663. So this is a specific case where there's a race
+
+1:02:29.1 --> 1:02:37.7
+condition between different multiple steps. And what's the risk here? The risk is for you to
+
+1:02:38.7 --> 1:02:46.0
+pay an outgoing HCLC and lose the income payment. This is a case we've covered so many times over
+
+1:02:46.0 --> 1:02:51.6
+the past few weeks and it's like sort of the main case of how a lightning node can lose
+
+1:02:51.6 --> 1:02:59.4
+funds in this new wave of exploits. So this requires first for an incoming channel peer
+
+1:02:59.4 --> 1:03:10.7
+to force close a channel and also for an update that is supposed to record an HTLC to when
+
+1:03:10.7 --> 1:03:18.9
+When you're trying to save or record an HTLC in memory, you do record it in memory, but
+
+1:03:18.9 --> 1:03:25.0
+when you're trying to save it in disk, that's when an error happens because you're trying
+
+1:03:25.0 --> 1:03:29.1
+to save the HTLC of a channel that is being forced closed.
+
+1:03:29.6 --> 1:03:32.0
+So there's two specific calls that happen.
+
+1:03:32.3 --> 1:03:40.2
+The first one is for the tracking the channel that is getting closed and persisting to disk
+
+1:03:40.2 --> 1:03:46.2
+the pre-image. However, because there's an error, because the channel is already getting
+
+1:03:46.2 --> 1:03:54.7
+first closed, you stop tracking the persistence to disk of the pre-image. So if the channel
+
+1:03:54.7 --> 1:04:05.2
+first closes first and your node crashes, the second write is not tracked so the pre-image
+
+1:04:05.2 --> 1:04:12.5
+on restart doesn't get saved. And the specific issue here is that LDK had actually already
+
+1:04:12.5 --> 1:04:19.0
+broadcasted a claim transaction for the incoming HTLC. However, if let's say it underpaid in
+
+1:04:19.0 --> 1:04:25.6
+fees, that transaction wouldn't get confirmed. Usually, LDK would simply fee bump that transaction
+
+1:04:25.6 --> 1:04:33.2
+before the expiry so that the other peer cannot claim the HTLC. However, in this case, because
+
+1:04:33.2 --> 1:04:39.0
+Because it was never able to save the pre-image to this, it cannot fee-bump the transaction,
+
+1:04:39.8 --> 1:04:46.3
+which means that the claim transaction could fail to confirm before its expiry, which allows
+
+1:04:46.3 --> 1:04:48.5
+the peer to claim the HTLC.
+
+1:04:49.2 --> 1:04:50.0
+Yes, Mark?
+
+1:04:50.1 --> 1:04:50.3
+Sorry.
+
+1:04:50.4 --> 1:04:53.0
+Let me try to talk that one back to you.
+
+1:04:53.1 --> 1:04:53.2
+Yes.
+
+1:04:53.6 --> 1:05:00.5
+It sounds to me like there was a race condition between storing an HTLC pre-image and closing
+
+1:05:00.5 --> 1:05:09.2
+the channel, and if the channel closure happened at exactly the right time and a HTLC pre-image
+
+1:05:09.2 --> 1:05:15.2
+write failed to write to disk, you could lose funds because the channel closure would allow
+
+1:05:15.2 --> 1:05:20.2
+you to forget about the channel, but you hadn't actually saved the pre-image yet, and thereby
+
+1:05:20.5 --> 1:05:24.7
+you would forget about the HTLC and not claim the funds.
+
+1:05:24.7 --> 1:05:29.7
+Well, actually, in this, you almost got it exactly right. But in this case,
+
+1:05:30.0 --> 1:05:33.8
+LDK had already brought tested a claim transaction for the incoming HTLC.
+
+1:05:35.1 --> 1:05:41.1
+But the transaction failed to confirm before expiry, probably because it underpaid in fees,
+
+1:05:41.8 --> 1:05:46.5
+but LDK could not intervene and fee-bump because they had not saved the PMH.
+
+1:05:46.8 --> 1:05:52.9
+Okay, so it tries to take the HTLC. The HTLC transaction must time out,
+
+1:05:52.9 --> 1:06:01.6
+And then at the wrong time, it failed to write and the channel would get closed, it tries
+
+1:06:01.6 --> 1:06:06.7
+to claim the funds, but it didn't write the PMH out so it can't reclaim the funds a second
+
+1:06:06.7 --> 1:06:09.0
+time because they had...
+
+1:06:09.0 --> 1:06:15.6
+And then I guess the counterparty can take the funds because the HTLC claim timed out.
+
+1:06:15.8 --> 1:06:16.2
+Exactly.
+
+1:06:16.6 --> 1:06:17.2
+That's exactly right.
+
+1:06:18.6 --> 1:06:18.7
+Yeah.
+
+1:06:18.7 --> 1:06:19.3
+Yeah.
+
+1:06:19.6 --> 1:06:21.5
+Many steps required for it to happen.
+
+1:06:21.5 --> 1:06:26.9
+Does anyone else notice that we are talking a lot about lightning bugs lately?
+
+1:06:28.0 --> 1:06:28.4
+Yeah, of course.
+
+1:06:29.1 --> 1:06:36.2
+I can't wait to get back to when all the bugs are fixed and we can write about features again.
+
+1:06:37.6 --> 1:06:39.4
+Yeah, tell me about it.
+
+1:06:41.3 --> 1:06:45.3
+Next item also from the LDK repo 5678.
+
+1:06:45.3 --> 1:06:53.9
+So, this is an issue that was pre-existing in LDK, where LDK would only select an urgent
+
+1:06:53.9 --> 1:07:02.0
+target fee rate if the commitment transaction contained pending HTLCs, which meant that
+
+1:07:02.4 --> 1:07:08.6
+for a penalty transaction, it would not target an urgent fee rate, right?
+
+1:07:08.8 --> 1:07:15.3
+So, under sustained fee pressure, the penalty transaction could remain unconfirmed, despite
+
+1:07:15.3 --> 1:07:20.9
+fee bumps until the peers time lock expire which would enable the peer to
+
+1:07:20.9 --> 1:07:27.1
+spend the revolt funds right so LDK here is trying to penalize to reply to a
+
+1:07:27.1 --> 1:07:31.4
+revolt transaction that a peer broadcasts but it doesn't use an urgent
+
+1:07:31.4 --> 1:07:40.2
+fee rate so it allows the peers time lock to expire. So concretely this could
+
+1:07:40.2 --> 1:07:44.4
+happen for example if there were two channel states that both did not have any
+
+1:07:44.4 --> 1:07:52.2
+HTLCs. So an HTLC had been sent, so a payment was made, and then the channel, it went through
+
+1:07:52.2 --> 1:07:59.0
+completely, and the channel was updated. So the counterparty is trying to close with an old state
+
+1:07:59.0 --> 1:08:05.2
+that was completely settled. And you're trying to actually broadcast the newest state that was also
+
+1:08:05.2 --> 1:08:10.2
+completely settled. And there were no HTLCs attached, and it would just use a low fee rate.
+
+1:08:10.8 --> 1:08:11.9
+That's kind of mean.
+
+1:08:12.6 --> 1:08:12.8
+Exactly.
+
+1:08:13.1 --> 1:08:13.9
+That's exactly right.
+
+1:08:14.1 --> 1:08:23.2
+The fix is now for LDK to use the urgent fee target whenever it broadcasts a penalty transaction.
+
+1:08:24.8 --> 1:08:29.8
+It's kind of funny how often we talk about penalty transactions and how they are the
+
+1:08:29.8 --> 1:08:36.0
+mechanism that incentivizes proper behavior on the Lightning Network, this incentivizes
+
+1:08:36.0 --> 1:08:43.4
+stealing and cheating and so forth, yet we only see, like, penalty transactions whenever
+
+1:08:43.4 --> 1:08:50.6
+people are testing something. I don't think... Has anyone ever identified situations in which
+
+1:08:50.6 --> 1:08:53.8
+people actually were trying to cheat at Lightning? Ever?
+
+1:08:54.3 --> 1:08:55.1
+That's a great question.
+
+1:08:55.4 --> 1:08:58.1
+And I think the next item is also another penalty.
+
+1:08:58.1 --> 1:09:06.8
+Yeah. The next item comes from another repo LND. It's pull request number 11,607. So here
+
+1:09:06.8 --> 1:09:13.4
+the issue was about weight estimation of a penalty transaction that spent HTLC output.
+
+1:09:13.8 --> 1:09:18.7
+So contrary to the previous one, in this case, there are HTLC outputs being spent in that
+
+1:09:18.7 --> 1:09:24.4
+penalty transaction. The issue was that it was underestimating the weight of the transaction
+
+1:09:25.2 --> 1:09:30.8
+because it was correctly building the penalty witness, but it was estimating its size as
+
+1:09:30.8 --> 1:09:36.8
+if it was spending an HCLC from its own commitment transaction. However, it was actually spending
+
+1:09:36.8 --> 1:09:44.4
+an output from the peer's commitment transaction, which made the HCLC script larger. So the
+
+1:09:44.4 --> 1:09:49.4
+weight could be underestimated, right? And if you were specifically targeting minimum
+
+1:09:49.4 --> 1:09:56.8
+relay fee rates this could produce insufficient fees and mempool rejection now the the fix is
+
+1:09:56.8 --> 1:10:02.9
+simple LND simply matches the weight estimation to the actual script being spent.
+
+1:10:04.5 --> 1:10:12.1
+The next item LND 11247 so this is another bug in lightning specifically about historical
+
+1:10:12.1 --> 1:10:18.2
+chain scans that could miss confirmations or spends so for example if a transaction that
+
+1:10:18.2 --> 1:10:27.9
+closes a channel gets confirmed in block 890,000, for example. The first scan, for example,
+
+1:10:28.0 --> 1:10:34.1
+starts at 900,000. So it obviously misses the transaction in the blockchain, right?
+
+1:10:34.2 --> 1:10:40.4
+But however, a second scan starts at an earlier height that the transaction gets confirmed
+
+1:10:40.4 --> 1:10:49.6
+that. So it's supposed to find the transaction. However, the bug here is that LND uses a cache
+
+1:10:49.6 --> 1:10:59.5
+system for its chain scans. So the second scan actually doesn't include the blocks that we're
+
+1:10:59.5 --> 1:11:08.6
+missing simply because of the cache system, right? So now, in this case, it would simply skip and
+
+1:11:08.6 --> 1:11:16.5
+miss the transaction that it's looking for. It would sort of leave the channel in an unmonitored
+
+1:11:16.5 --> 1:11:25.7
+state because it never spotted that the channel closed. The fix is for this cache to not apply
+
+1:11:25.7 --> 1:11:31.8
+to the starting height so that you can actually start from an earlier height in a second run.
+
+1:11:31.8 --> 1:11:42.2
+If a user upgrades to a new version of LND that includes this fix, they would still need
+
+1:11:42.2 --> 1:11:50.3
+to start LND once with a specific option flag called Hide Hand Cache Query Disable, which
+
+1:11:50.3 --> 1:11:56.1
+disables the caches so that it can find the transactions that a previous scan missed.
+
+1:11:56.1 --> 1:12:02.2
+So, if you are missing any transactions, you should definitely restart your LND with the
+
+1:12:02.8 --> 1:12:09.1
+new flag here, but maybe you should do it once just in case it doesn't seem to hurt
+
+1:12:09.1 --> 1:12:11.9
+except for maybe some bandwidth and CPU.
+
+1:12:14.9 --> 1:12:21.4
+The next item, okay, so this is from the LND repo again, 11268.
+
+1:12:22.2 --> 1:12:28.7
+So, this is a situation where an unnecessary force close happens if your node disconnects
+
+1:12:28.7 --> 1:12:29.7
+at the wrong time. Okay.
+
+1:12:30.5 --> 1:12:34.0
+So, this happens on a fresh, it has to be a fresh channel.
+
+1:12:34.8 --> 1:12:43.0
+And your node, which is the initiator node, sends a fee update to the peer.
+
+1:12:43.2 --> 1:12:51.2
+The peer acknowledges the fee update and sends the revoke an ACK message, which revokes the
+
+1:12:51.2 --> 1:12:58.6
+previous state, but before the peer can actually send the new commitment transaction with the
+
+1:12:58.6 --> 1:13:04.1
+new fee rate, well, his signature for the new commitment transaction with the new fee
+
+1:13:04.1 --> 1:13:14.3
+rate, your LND node disconnects and reconnects. The problem there is that if a specific, your
+
+1:13:14.3 --> 1:13:20.7
+your node never wrote that the fee got updated. It simply sent the message and acknowledged
+
+1:13:20.7 --> 1:13:27.0
+and received the acknowledgement, but it never persisted the fact that the fee update happened,
+
+1:13:27.4 --> 1:13:35.4
+which meant that on restart, your peer would send you his commitment signature that applies the
+
+1:13:35.4 --> 1:13:41.6
+fee update, but your node would simply not remember that fee update and would first close the channel.
+
+1:13:42.3 --> 1:13:52.1
+So now the fix is to remove an early return in the database update that's kept saving the acknowledged local updates.
+
+1:13:53.0 --> 1:13:58.3
+I don't know if this is fair, but it just came to mind for a couple of these items already.
+
+1:13:59.1 --> 1:14:07.2
+But it seems that a few of these are optimizations that introduced bugs.
+
+1:14:08.7 --> 1:14:18.1
+So the old adage holds premature optimization is the root of all evil.
+
+1:14:19.4 --> 1:14:25.4
+Most of the time doing the dumb, simple thing only costs you a little more bandwidth or CPU
+
+1:14:25.4 --> 1:14:33.5
+and is much easier to correctly do and then once you do that and add tests and so forth,
+
+1:14:33.5 --> 1:14:37.8
+I'm not saying that this is a, well, I haven't worked on Lightning.
+
+1:14:38.0 --> 1:14:45.8
+I can't really speak to these in detail, this is just general software development process.
+
+1:14:48.4 --> 1:14:56.2
+Most of the time, simple first, always make sure that something is working correctly before
+
+1:14:56.2 --> 1:15:00.9
+you try to optimize it and make sure that you build
+
+1:15:00.9 --> 1:15:06.5
+build a strong test core set for the thing that is working correctly before you try to optimize it.
+
+1:15:07.0 --> 1:15:12.0
+And then when you optimize it, it should pass all those tests, right? So, yeah,
+
+1:15:13.3 --> 1:15:15.7
+optimizing to early can very easily introduce bugs.
+
+1:15:16.8 --> 1:15:21.7
+Well, you're totally right. Particularly, the cache bug is a great example of that, right?
+
+1:15:21.7 --> 1:15:30.5
+The next item is Rust Bitcoin 7160. This adds Testnet 5 support to Rust Bitcoin.
+
+1:15:31.3 --> 1:15:38.2
+It does include the right values in Genesis blocks and parameters that were covered in
+
+1:15:38.2 --> 1:15:46.7
+Newsetter 432 that were added, that replaced the placeholder parameters in BIP 95. So Rust
+
+1:15:46.7 --> 1:15:52.6
+now does the correct implementation of Testnet 5. The next two items, yes, Murch?
+
+1:15:53.8 --> 1:15:59.5
+Yeah, it's kind of fun. Testnet 5 has been popping up in news quite a bit in the last couple weeks.
+
+1:16:00.1 --> 1:16:10.7
+So we've seen P2Pool v2 test a lot on Testnet 5. There was some mention that our Bitcoin
+
+1:16:10.7 --> 1:16:17.4
+Britain, Brandon Black's project has already support for Testnet 5 and a bunch of people
+
+1:16:17.4 --> 1:16:23.8
+were mining on Testnet 5 using our Bitcoin. So it sounds like the Testnet 5 launch that
+
+1:16:23.8 --> 1:16:28.9
+seemed to come out of nowhere actually has put down a foot quite well already.
+
+1:16:29.5 --> 1:16:37.0
+Right. Great. So the next two items come from the BTC-based server repo, the first one 7846.
+
+1:16:37.0 --> 1:16:47.6
+So, this adds support for connecting to Core Lining version 24.11 and later to a new connection
+
+1:16:47.6 --> 1:16:54.7
+system called CLN REST that uses rooms which are specific credentials that restrict permitted
+
+1:16:54.7 --> 1:16:55.2
+commands.
+
+1:16:55.8 --> 1:17:01.0
+So, previously when you're connecting a Core Lining node with a BTC-based server instance,
+
+1:17:01.6 --> 1:17:05.3
+it would give all full permissions to BTC-based server.
+
+1:17:05.3 --> 1:17:11.2
+However, this new credential system allows it to simply restrict the permissions to,
+
+1:17:11.3 --> 1:17:15.9
+for example, create and monitor invoices without permission to send payments.
+
+1:17:17.9 --> 1:17:22.2
+However, existing direct connections to the RPC interface remain supported.
+
+1:17:22.6 --> 1:17:30.8
+There's also another breaking change in this pull request, which is that some options that
+
+1:17:30.8 --> 1:17:35.8
+were used for self-signed certificates are now ignored.
+
+1:17:36.4 --> 1:17:38.5
+So if you are using a Lightning node,
+
+1:17:39.4 --> 1:17:42.0
+usually it will have some self-signed certificates.
+
+1:17:42.7 --> 1:17:44.2
+And now if you want to integrate it
+
+1:17:44.2 --> 1:17:45.7
+or connect it to B2C by server,
+
+1:17:46.0 --> 1:17:48.0
+you have to configure the trust
+
+1:17:48.0 --> 1:17:49.6
+in those self-signed certificates
+
+1:17:49.6 --> 1:17:53.0
+directly in the environment running B2C by server.
+
+1:17:53.3 --> 1:17:55.2
+This is no longer configurable
+
+1:17:55.2 --> 1:17:57.7
+via the B2C by server user interface.
+
+1:17:57.7 --> 1:18:09.1
+I have a meta comment here. So what are runes in the context of credentials? So I know macaroons
+
+1:18:09.1 --> 1:18:18.0
+were sort of fancy cookies that I first heard about in the context of LND. So cookies are just
+
+1:18:19.2 --> 1:18:28.1
+client-side identifiers for server-client interactions, I guess, and macaroons are fancy cookies.
+
+1:18:29.0 --> 1:18:34.8
+So I know that's where macaroons come from. Is runes now sort of taking the latter part
+
+1:18:34.8 --> 1:18:40.0
+of macaroons and using that for a new type of credential system that I've never heard
+
+1:18:40.0 --> 1:18:40.5
+of before?
+
+1:18:40.5 --> 1:18:44.7
+Right, it's the equivalent of micro runes, but for core lightning basically.
+
+1:18:46.1 --> 1:18:47.0
+I see, okay.
+
+1:18:48.5 --> 1:18:54.8
+And the next and final item combines two pull requests, 78.50 and 78.51.
+
+1:18:55.4 --> 1:18:57.9
+This is about fixing incorrect lightning payout states.
+
+1:18:58.1 --> 1:19:03.3
+So the first one applies specifically to a system called LNDHub adapter.
+
+1:19:04.1 --> 1:19:06.8
+So I believe LNDbits, for example, uses this.
+
+1:19:06.8 --> 1:19:18.8
+And the issue here was that previously, if you had a correct HTTP 200 response, but with
+
+1:19:18.8 --> 1:19:25.0
+some payment errors, BTSAPAY server would actually consider it as if the payment had
+
+1:19:25.0 --> 1:19:29.3
+succeeded and the payment errors were simply discarded.
+
+1:19:30.0 --> 1:19:35.0
+This was obviously a mistake because there was no guarantee that the payment had succeeded.
+
+1:19:35.0 --> 1:19:42.0
+it. So if now what the pull request fixes is that if an error is known, it will simply
+
+1:19:42.0 --> 1:19:50.2
+map it to let's say if the error was known, such as for example when the call said nothing,
+
+1:19:50.5 --> 1:19:55.2
+well it's simply reported as a failure. But if there's an ambiguous outcome, it remains
+
+1:19:55.2 --> 1:20:02.0
+unknown. However, BitSpace Server will rescan and try to obtain the final state of the payment.
+
+1:20:02.5 --> 1:20:07.8
+So, even if at first it's unknown, it could later get updated to success or fail.
+
+1:20:08.2 --> 1:20:13.6
+The main difference here is that if there's a payment error, they don't just get discarded
+
+1:20:13.6 --> 1:20:14.6
+as they would previously.
+
+1:20:15.3 --> 1:20:21.4
+And in the second case, it marks a payout complete when a payment lookup confirms success
+
+1:20:21.4 --> 1:20:26.0
+after the send operation return an error and it preserves the payment proof.
+
+1:20:26.2 --> 1:20:26.9
+What does this mean?
+
+1:20:26.9 --> 1:20:35.5
+It means that previously, if the first operation returned an error, BitsPay server might have
+
+1:20:35.5 --> 1:20:38.5
+not made further payment lookups.
+
+1:20:39.9 --> 1:20:47.7
+So now it makes further payment lookups and it can update the status to complete even
+
+1:20:47.7 --> 1:20:50.8
+if previously it had been set as failed.
+
+1:20:51.6 --> 1:20:54.0
+And that's the final item and completes the newsletter.
+
+1:20:54.6 --> 1:20:54.9
+Thank you.
+
+1:20:55.4 --> 1:20:56.3
+Thanks, Gustavo.
+
+1:20:56.3 --> 1:21:00.4
+Thanks Murch for co-hosting as well, and we want to thank Nishan for joining us and for
+
+1:21:00.4 --> 1:21:03.7
+you all for listening, and we will hear you next week.
+
+1:21:04.5 --> 1:21:04.8
+Cheers.
+
+1:21:05.4 --> 1:21:05.8
+Cheers.
