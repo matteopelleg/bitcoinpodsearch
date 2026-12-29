@@ -1,0 +1,3728 @@
+0:00:00.0 --> 0:00:05.5
+Welcome, everybody, to Bitcoin Op Tech newsletter number 274 recap on Twitter Spaces.
+
+0:00:06.0 --> 0:00:10.4
+Today we're going to be discussing the replacement cycling vulnerability and lightning, which
+
+0:00:10.4 --> 0:00:15.1
+we alluded to last week, including future and current mitigations.
+
+0:00:15.6 --> 0:00:21.2
+We're going to talk about a bug related to Sumut XO and some covenants research by Rusty
+
+0:00:21.2 --> 0:00:28.0
+Russell, a proposed bit for the op cat op code and some interesting stack exchange Q&A.
+
+0:00:28.0 --> 0:00:33.1
+And finally, Bitcoin Core 26.0, release candidate one.
+
+0:00:33.8 --> 0:00:34.5
+I'm Mike Schmidt.
+
+0:00:34.7 --> 0:00:36.8
+I'm a contributor at Optech and executive director
+
+0:00:36.8 --> 0:00:39.7
+at Brink, funding open source Bitcoin developers,
+
+0:00:40.3 --> 0:00:41.8
+joined by my co-host, Murch.
+
+0:00:42.5 --> 0:00:43.5
+Hi, I'm Murch.
+
+0:00:43.9 --> 0:00:46.0
+I work on Bitcoin stuff at Chain Code Labs.
+
+0:00:46.9 --> 0:00:47.7
+And Tibast.
+
+0:00:48.3 --> 0:00:49.3
+Hi, I'm Tibast.
+
+0:00:49.5 --> 0:00:52.4
+Welcome Eclare and relating specification at Asak.
+
+0:00:52.9 --> 0:00:53.0
+Fabian.
+
+0:00:54.0 --> 0:00:54.9
+Hey, I'm Fabian.
+
+0:00:55.3 --> 0:00:56.5
+I'm sponsor by Brink
+
+0:00:56.5 --> 0:00:58.2
+and I primarily work on Bitcoin Core.
+
+0:00:59.2 --> 0:01:01.4
+And Ethan, although Ethan plus one.
+
+0:01:02.6 --> 0:01:05.2
+I'm a co-founder of Bastion Zero.
+
+0:01:06.0 --> 0:01:10.0
+I've done a bunch of work on the peer-to-peer network
+
+0:01:10.0 --> 0:01:12.6
+and atomic swaps.
+
+0:01:13.3 --> 0:01:16.2
+And does your co-contributor want to introduce themselves
+
+0:01:16.2 --> 0:01:16.7
+as well?
+
+0:01:18.5 --> 0:01:19.1
+Hey, guys.
+
+0:01:19.4 --> 0:01:19.8
+Armin here.
+
+0:01:20.3 --> 0:01:21.8
+I'm joining as a listener, but I'll probably
+
+0:01:21.8 --> 0:01:23.1
+speak on Ethan's mic.
+
+0:01:24.0 --> 0:01:26.6
+I'm working on side chains at Botanix Labs,
+
+0:01:26.8 --> 0:01:30.7
+I'm working on multi-sigs for better part of a decade now.
+
+0:01:31.6 --> 0:01:33.0
+Yeah, thanks for having me today.
+
+0:01:34.4 --> 0:01:36.5
+Well, thanks all our special guests for joining.
+
+0:01:37.2 --> 0:01:39.7
+We're gonna go through the newsletter sequentially here,
+
+0:01:40.3 --> 0:01:43.1
+starting off with three news items
+
+0:01:43.1 --> 0:01:45.0
+that are somewhat related.
+
+0:01:45.2 --> 0:01:48.2
+It is the replacement cycling vulnerability
+
+0:01:48.8 --> 0:01:51.9
+that came out last week against HTLCs.
+
+0:01:51.9 --> 0:02:02.2
+We had a brief write up on this in the last newsletter but didn't have a chance to get into it too deep because it was announced late in the publication cycle last week.
+
+0:02:02.9 --> 0:02:13.5
+But Dave, the primary author of the newsletter and these news sections really dug into the details in this week's write up, breaking the news into three separate sections.
+
+0:02:14.0 --> 0:02:17.6
+First one is an overview of what is this vulnerability.
+
+0:02:17.6 --> 0:02:20.6
+The second section is what updates have been made
+
+0:02:20.6 --> 0:02:22.5
+to Lightning implementation so far.
+
+0:02:23.1 --> 0:02:25.5
+And the third section is what ideas are there
+
+0:02:25.5 --> 0:02:27.2
+for additional mitigations.
+
+0:02:28.3 --> 0:02:31.1
+Luckily, we have T-Bast, who is able to join us this week
+
+0:02:31.1 --> 0:02:33.1
+to help unpack the topic.
+
+0:02:33.7 --> 0:02:37.4
+T-Bast, maybe let's start with what is the vulnerability itself?
+
+0:02:37.8 --> 0:02:40.8
+Maybe under what conditions does this vulnerability apply
+
+0:02:40.8 --> 0:02:43.5
+and how is the attack executed?
+
+0:02:43.5 --> 0:02:50.0
+Sure. So, first of all, for anyone who haven't read it yet, the summary by Dave and the Optech
+
+0:02:50.0 --> 0:02:55.2
+newsletter is really, really great. It really explains all the details and subtleties with
+
+0:02:55.2 --> 0:03:01.3
+some examples. So, it's really good to read at your own pace if you want to fully understand this.
+
+0:03:02.1 --> 0:03:09.4
+So, the way it works, and it is highlighted a lot in the summary, is that this is an attack
+
+0:03:09.4 --> 0:03:14.4
+on routing nodes. If you are just a wallet and then node that only sends payments or receive them,
+
+0:03:14.4 --> 0:03:21.7
+you are not affected at all. When routing nodes forward an HCLC and the HCLC expires,
+
+0:03:22.4 --> 0:03:27.9
+they have to close the channel and publish an HCLC timeout transaction to be able to get the HCLC
+
+0:03:27.9 --> 0:03:36.1
+back. And that happens when you, let's say you are receiving an HCLC on what we will call the
+
+0:03:36.1 --> 0:03:38.7
+upstream channel, and then you are forwarding it
+
+0:03:38.7 --> 0:03:40.3
+on what we call the downstream channel.
+
+0:03:41.1 --> 0:03:44.3
+So the HDLC expires first on the downstream channel
+
+0:03:44.3 --> 0:03:47.8
+so that you have time to be able to get your fans back
+
+0:03:47.8 --> 0:03:50.1
+on chain for the downstream channel
+
+0:03:50.7 --> 0:03:54.0
+and then fail back the HDLC on the upstream channel
+
+0:03:54.0 --> 0:03:56.4
+without having to close that channel.
+
+0:03:57.2 --> 0:03:59.7
+And the attack, the goal of this attack
+
+0:03:59.7 --> 0:04:03.6
+is to make sure that you are not able to get your HDLC
+
+0:04:03.6 --> 0:04:06.2
+timeout transaction for the downstream channel confirmed
+
+0:04:06.2 --> 0:04:10.1
+in time, so you have to make a decision for the upstream
+
+0:04:10.1 --> 0:04:12.6
+channel before you're able to get the funds back.
+
+0:04:12.9 --> 0:04:17.1
+So you will end up failing VHLC upstream,
+
+0:04:17.5 --> 0:04:19.1
+which means you have not received the money.
+
+0:04:19.6 --> 0:04:22.1
+But then the attacker on the downstream channel
+
+0:04:22.1 --> 0:04:24.5
+is going to reveal the pre-image, but later,
+
+0:04:24.6 --> 0:04:26.7
+so that you send money downstream,
+
+0:04:26.9 --> 0:04:29.3
+but you have not received matching money upstream.
+
+0:04:29.8 --> 0:04:31.2
+So that's how they make you lose money.
+
+0:04:31.2 --> 0:04:36.1
+And this is supposed to be impossible because the only two ways to spend the
+
+0:04:36.1 --> 0:04:41.1
+HTLC output on the downstream channels are either by revealing the preimage for
+
+0:04:41.1 --> 0:04:44.7
+that payment, which would let you claim the funds that come on the upstream
+
+0:04:44.7 --> 0:04:49.3
+channel, or you getting the funds back through the HTLC timeout transaction.
+
+0:04:49.6 --> 0:04:54.4
+And there are no other ways to spend the script for that HTLC output. But the
+
+0:04:54.4 --> 0:05:00.5
+thing that Antoine found and is a nice and memorable trick is that you as the
+
+0:05:00.5 --> 0:05:02.5
+honest node, publish your HCLC timeout.
+
+0:05:03.0 --> 0:05:06.0
+So you expect it to confirm, but then the attacker
+
+0:05:06.0 --> 0:05:09.7
+is going to publish their HCLC success transaction, the one
+
+0:05:09.7 --> 0:05:10.9
+that reveals the preimage.
+
+0:05:11.3 --> 0:05:14.1
+This will replace your HCLC timeout in the mempool.
+
+0:05:14.7 --> 0:05:17.6
+But if that transaction gets to your own mempool
+
+0:05:17.6 --> 0:05:20.7
+or gets confirmed, then you learn the preimage
+
+0:05:20.7 --> 0:05:22.5
+so you are able to get paid upstream.
+
+0:05:22.9 --> 0:05:24.8
+So what the attacker does to prevent that
+
+0:05:24.8 --> 0:05:29.6
+is that they can replace that HCLC success transaction
+
+0:05:29.6 --> 0:05:32.2
+by invalidating one of its parent.
+
+0:05:32.8 --> 0:05:35.4
+So what they do is replace one of the parent transaction
+
+0:05:35.7 --> 0:05:39.1
+so that the HCLC success doesn't have the output
+
+0:05:39.1 --> 0:05:40.1
+it was spending anymore.
+
+0:05:40.5 --> 0:05:42.1
+And if they do that very quickly
+
+0:05:42.1 --> 0:05:45.6
+after publishing the HCLC success transaction,
+
+0:05:46.2 --> 0:05:49.1
+then it is likely that no miners
+
+0:05:49.1 --> 0:05:52.0
+will get the HCLC success transaction mined,
+
+0:05:52.3 --> 0:05:55.0
+and you may not receive it in your mempool either.
+
+0:05:55.2 --> 0:05:57.7
+So you don't have an opportunity to get the preimage.
+
+0:05:57.7 --> 0:06:00.1
+But that depends on a lot.
+
+0:06:00.7 --> 0:06:03.5
+To be able to successfully create that attack,
+
+0:06:03.8 --> 0:06:06.9
+you have to have very good overall knowledge
+
+0:06:06.9 --> 0:06:08.1
+of a peer-to-peer network.
+
+0:06:08.7 --> 0:06:10.6
+You have to be able to inject transactions
+
+0:06:10.6 --> 0:06:12.9
+at the right time in the right places.
+
+0:06:13.4 --> 0:06:17.1
+You also have to be able to eclipse the node of a victim
+
+0:06:17.1 --> 0:06:19.0
+so that they don't see your transaction
+
+0:06:19.0 --> 0:06:20.4
+that contains the pre-image.
+
+0:06:21.6 --> 0:06:23.7
+And this is also an active attack,
+
+0:06:23.7 --> 0:06:27.1
+where the attacker has to actually replace transactions
+
+0:06:27.7 --> 0:06:29.4
+with a higher and higher fee rate.
+
+0:06:29.5 --> 0:06:31.4
+So some of those transactions will get confirmed
+
+0:06:31.4 --> 0:06:33.6
+which makes the attacker pay some unchanged fees.
+
+0:06:34.2 --> 0:06:36.6
+So every block that the attacker is trying
+
+0:06:36.6 --> 0:06:38.7
+to sustain the attack, he has to pay for it.
+
+0:06:39.3 --> 0:06:41.7
+So all of those reasons, for all of those reasons,
+
+0:06:42.2 --> 0:06:44.0
+this is, we should not dismiss this attack
+
+0:06:44.0 --> 0:06:47.3
+because someone who has really a very well-motivated
+
+0:06:47.3 --> 0:06:50.2
+and well-funded attacker who could have potentially
+
+0:06:50.7 --> 0:06:53.3
+the very precise control of a peer-to-peer network
+
+0:06:53.3 --> 0:06:56.6
+would maybe be able to carry out that attack.
+
+0:06:57.2 --> 0:07:00.8
+But in practice, it is really, really hard to carry out.
+
+0:07:00.9 --> 0:07:02.4
+And there are a lot of mitigations in place
+
+0:07:02.4 --> 0:07:04.6
+to make sure that even if you're able to carry it out,
+
+0:07:04.9 --> 0:07:06.2
+you will not gain a lot of money.
+
+0:07:06.6 --> 0:07:08.7
+So I don't know how much we want to go into the details
+
+0:07:08.7 --> 0:07:09.9
+of those mitigations,
+
+0:07:10.2 --> 0:07:12.9
+but at least that's the high level view of the attack.
+
+0:07:13.0 --> 0:07:14.9
+But it's really easier to understand
+
+0:07:14.9 --> 0:07:18.1
+if you read slowly the mailing list
+
+0:07:18.1 --> 0:07:21.2
+with details of the transaction setup.
+
+0:07:22.0 --> 0:07:23.1
+So don't hesitate to do that.
+
+0:07:23.4 --> 0:07:24.8
+Thanks for that overview, T-Bast.
+
+0:07:25.3 --> 0:07:29.2
+I think it would maybe help clarify the issue
+
+0:07:29.2 --> 0:07:33.4
+to also get into some of the deployed mitigations
+
+0:07:33.4 --> 0:07:35.0
+that we got into in the newsletter
+
+0:07:35.0 --> 0:07:38.0
+that certain implementations have put into place.
+
+0:07:39.4 --> 0:07:42.1
+Maybe you want to talk through those a bit?
+
+0:07:43.0 --> 0:07:43.4
+Yeah, sure.
+
+0:07:43.7 --> 0:07:45.1
+So first of all, there are three,
+
+0:07:45.4 --> 0:07:46.8
+I think three main mitigations.
+
+0:07:46.8 --> 0:07:53.7
+The first one is playing on the timeout, the number of blocks you have to get that transaction
+
+0:07:53.7 --> 0:07:54.2
+confirmed.
+
+0:07:54.5 --> 0:07:59.6
+Because the more blocks you have to get this transaction confirmed, the more the attacker
+
+0:07:59.6 --> 0:08:04.8
+has to pay fees to evict your transaction and get another transaction confirmed instead.
+
+0:08:05.2 --> 0:08:11.0
+And also the more blocks, the more time you have basically to get your HCLC timeout transaction
+
+0:08:11.0 --> 0:08:15.6
+confirmed, the more likely it is that you will find one miner that the attacker didn't
+
+0:08:15.6 --> 0:08:17.7
+and correctly reach that will eventually
+
+0:08:17.7 --> 0:08:20.9
+mine either your transaction or the HCLC success transaction.
+
+0:08:21.4 --> 0:08:23.0
+So the first mitigation is to make sure
+
+0:08:23.0 --> 0:08:24.3
+that you have a large enough timeout.
+
+0:08:25.1 --> 0:08:27.2
+Then another mitigation is to make sure
+
+0:08:27.2 --> 0:08:31.3
+that you republish your HCLC timeout transaction regularly
+
+0:08:31.3 --> 0:08:34.1
+so that the attacker has to continually do
+
+0:08:34.1 --> 0:08:37.6
+this cycling of evicting your HCLC timeout transaction
+
+0:08:37.6 --> 0:08:39.4
+with their HCLC success transaction,
+
+0:08:39.8 --> 0:08:42.5
+then evicting, again, their HCLC success transaction
+
+0:08:42.5 --> 0:08:44.7
+by making one of the parents invalid.
+
+0:08:44.7 --> 0:08:48.7
+So the more frequently you do that,
+
+0:08:49.0 --> 0:08:52.2
+the harder it is for the attacker to carry out this attack.
+
+0:08:52.7 --> 0:08:55.1
+Then another mitigation is to watch your mempool.
+
+0:08:55.8 --> 0:08:58.2
+Because the attacker, to be able to replace your transaction,
+
+0:08:58.8 --> 0:09:01.6
+first has to insert the HTLC success transaction that
+
+0:09:01.6 --> 0:09:03.9
+has the pre-image, and then replace it.
+
+0:09:04.0 --> 0:09:05.6
+But if you're able to see that transaction,
+
+0:09:06.1 --> 0:09:07.6
+you are able to extract the pre-image,
+
+0:09:07.7 --> 0:09:09.5
+and then the attack doesn't work anymore.
+
+0:09:10.0 --> 0:09:11.6
+So if you're watching your own mempool,
+
+0:09:11.9 --> 0:09:13.6
+and you are able to see that transaction,
+
+0:09:13.6 --> 0:09:15.3
+then you are completely protected
+
+0:09:15.3 --> 0:09:18.2
+from that kind of attack as soon as the transaction at least
+
+0:09:18.2 --> 0:09:19.2
+reaches your mempool.
+
+0:09:19.3 --> 0:09:21.6
+You're not being fully eclipsed by the attacker.
+
+0:09:22.7 --> 0:09:24.4
+Then another mitigation.
+
+0:09:25.7 --> 0:09:27.4
+What else did we do?
+
+0:09:28.6 --> 0:09:29.5
+Longer expiry delta.
+
+0:09:29.8 --> 0:09:31.1
+We broadcast frequently.
+
+0:09:32.0 --> 0:09:33.8
+And then more aggressively raising
+
+0:09:33.8 --> 0:09:36.0
+the fees of your HTLC timeout transaction
+
+0:09:36.0 --> 0:09:37.6
+to make sure that the attacker also
+
+0:09:37.6 --> 0:09:39.6
+has to more aggressively pay fees
+
+0:09:39.6 --> 0:09:42.7
+to be able to carry out the attacks so that in the end,
+
+0:09:42.7 --> 0:09:48.2
+And it ends up like a scorched earth strategy where you are ready to pay up to VHDLC amount
+
+0:09:48.2 --> 0:09:48.7
+in fees.
+
+0:09:49.1 --> 0:09:53.6
+So the attacker will end up paying even more than that without being able to steal any
+
+0:09:53.6 --> 0:09:53.9
+money.
+
+0:09:54.5 --> 0:10:00.4
+But those are mitigations, but they don't fully fix the attack.
+
+0:10:00.7 --> 0:10:07.0
+Potentially in theory, an attacker with perfect control over the peer-to-peer network and
+
+0:10:07.0 --> 0:10:11.7
+what transactions are injected and at what rate would still be able to exploit that and
+
+0:10:11.7 --> 0:10:13.6
+and attack you.
+
+0:10:14.4 --> 0:10:19.2
+But that's why the real ideal fix would
+
+0:10:19.2 --> 0:10:22.6
+be a change at the Bitcoin D level
+
+0:10:22.6 --> 0:10:25.5
+when the miners create their block template.
+
+0:10:26.1 --> 0:10:28.9
+The thing is, there's a big inefficiency here for them
+
+0:10:28.9 --> 0:10:32.0
+because they first receive an HCLC timeout transaction that
+
+0:10:32.0 --> 0:10:34.6
+potentially pays a large fee because you are getting really
+
+0:10:34.6 --> 0:10:36.5
+close to the timeout and you really have to get
+
+0:10:36.5 --> 0:10:37.5
+that transaction confirmed.
+
+0:10:37.5 --> 0:10:41.5
+then this one is evicted by an HCLC success transaction,
+
+0:10:42.1 --> 0:10:44.8
+then the HCLC success transaction is evicted again
+
+0:10:44.8 --> 0:10:46.5
+because it loses one of its parent,
+
+0:10:46.8 --> 0:10:49.6
+but when that happens, the HCLC timeout transaction
+
+0:10:49.6 --> 0:10:51.5
+can be reintroduced into the mempool.
+
+0:10:52.1 --> 0:10:55.7
+So the miners would potentially be able to figure out
+
+0:10:55.7 --> 0:10:57.9
+that, oh, I previously evicted a transaction,
+
+0:10:58.3 --> 0:11:00.2
+but now I can actually put it back in my mempool
+
+0:11:00.2 --> 0:11:01.7
+and it's a high fee paying transaction.
+
+0:11:02.1 --> 0:11:03.8
+So I should put it in my block template
+
+0:11:03.8 --> 0:11:05.9
+and then the attack would disappear entirely.
+
+0:11:05.9 --> 0:11:12.2
+way. But this potentially has over subtleties when you start getting into modifying the
+
+0:11:12.2 --> 0:11:17.4
+block template code or storing more transactions that have been evicted from the mempool. You
+
+0:11:17.4 --> 0:11:21.3
+want to make sure that you are not opening yourself to dust attacks. So this is not as
+
+0:11:21.3 --> 0:11:27.1
+simple as that. But at least, conceptually, there's a big opportunity loss for the miners.
+
+0:11:27.8 --> 0:11:33.3
+And that's why, ideally, I would love to see it being fixed at that level. But that's probably
+
+0:11:33.3 --> 0:11:34.0
+really hard.
+
+0:11:36.7 --> 0:11:44.2
+I'm curious, someone that I discussed this attack with in the last week suggested why
+
+0:11:44.2 --> 0:11:52.9
+doesn't the, I think you called it an HTLC success transaction on-chain signal finality.
+
+0:11:53.1 --> 0:11:59.7
+Why does it signal RBF when the transaction is pre-signed and cannot be changed by the
+
+0:11:59.7 --> 0:12:00.0
+author?
+
+0:12:00.0 --> 0:12:06.8
+there. Would that, assuming that mempoolful RBF is not fully adopted by the network, mitigate
+
+0:12:06.8 --> 0:12:08.3
+the replacement cycle?
+
+0:12:11.7 --> 0:12:17.0
+First of all, yeah, I'd say we want to assume that full RBF is on. Otherwise it could still
+
+0:12:17.0 --> 0:12:23.0
+be game. Yeah, it would be harder to pull out. I think there's a, if I remember correctly,
+
+0:12:23.0 --> 0:12:29.7
+there is a reason why we have to put that in sequence, but I don't remember. Yeah,
+
+0:12:29.8 --> 0:12:34.9
+I don't remember why. I think there's a reason why VHLC success transaction has to signal RBF,
+
+0:12:34.9 --> 0:12:37.5
+but I can't remember why I would have to look at the spec again.
+
+0:12:37.8 --> 0:12:45.8
+So just to clarify for listeners, we see notices of vulnerabilities in software. And I think
+
+0:12:45.8 --> 0:12:51.9
+the common resolution to a lot of that is, oh, you know, just put in a quick code fix
+
+0:12:51.9 --> 0:12:54.2
+and upgrade and all is good.
+
+0:12:55.6 --> 0:12:59.4
+And in this case, there isn't some such fix
+
+0:12:59.4 --> 0:13:01.6
+that just magically puts us away.
+
+0:13:02.0 --> 0:13:03.1
+You're trying to raise the,
+
+0:13:03.3 --> 0:13:05.7
+the mitigations here are raising the cost
+
+0:13:05.7 --> 0:13:07.5
+for the attacker to do this
+
+0:13:08.3 --> 0:13:10.4
+and not necessarily fixing it straight away.
+
+0:13:11.0 --> 0:13:11.6
+Go ahead, Tibas.
+
+0:13:12.2 --> 0:13:16.9
+Yeah, one first good reason to make VHLC success RBFable
+
+0:13:16.9 --> 0:13:20.2
+is that otherwise you are creating another attack vector
+
+0:13:20.2 --> 0:13:21.5
+more in the opposite direction.
+
+0:13:22.0 --> 0:13:25.4
+When, for example, if you receive an HTLC,
+
+0:13:25.8 --> 0:13:28.0
+you want to fulfill it because you have a pre-image,
+
+0:13:28.3 --> 0:13:30.3
+but then the other node closes the channel,
+
+0:13:30.7 --> 0:13:31.8
+you need to make sure that you are
+
+0:13:31.8 --> 0:13:33.9
+able to get the HTLC success transaction
+
+0:13:33.9 --> 0:13:37.2
+mined before the timeout of the HTLC is reached.
+
+0:13:37.3 --> 0:13:39.1
+Because otherwise, the other node
+
+0:13:39.1 --> 0:13:42.4
+would be able to publish their HTLC timeout transaction,
+
+0:13:42.7 --> 0:13:44.2
+and they would get back the funds.
+
+0:13:44.5 --> 0:13:48.4
+And this would be exactly the opposite as this attack,
+
+0:13:48.4 --> 0:13:50.5
+where you would have paid the money upstream
+
+0:13:50.9 --> 0:13:52.7
+and you are fighting to claim it back,
+
+0:13:53.4 --> 0:13:55.3
+you would have paid the money downstream, sorry,
+
+0:13:55.8 --> 0:13:57.0
+and you have learned the pre-image
+
+0:13:57.0 --> 0:13:59.2
+and you are fighting to get the money back
+
+0:13:59.2 --> 0:14:00.4
+on the upstream channel.
+
+0:14:01.0 --> 0:14:04.5
+So if you are not able to RBF your HCLC success transaction,
+
+0:14:05.1 --> 0:14:07.1
+potentially it's just not gonna confirm
+
+0:14:07.1 --> 0:14:09.4
+before the HCLC timeout can be published
+
+0:14:09.4 --> 0:14:11.1
+and then you would be completely screwed.
+
+0:14:11.3 --> 0:14:13.1
+So we really have to make sure
+
+0:14:13.1 --> 0:14:16.1
+that the HCLC success transaction can be RBF'd.
+
+0:14:16.1 --> 0:14:25.9
+But I thought that it wasn't part of why the replacement cycling works, that the defender
+
+0:14:25.9 --> 0:14:32.5
+cannot actually change anything about the HTLC success transaction and it is completely
+
+0:14:32.5 --> 0:14:33.3
+predetermined.
+
+0:14:34.7 --> 0:14:41.4
+No, because since we introduced anchor outputs, the HTLC transactions are using, they have
+
+0:14:41.4 --> 0:14:47.4
+We have one output that comes from the commitment transaction, and we're using SIGASH single,
+
+0:14:47.7 --> 0:14:51.2
+SIGASH anyone can pay on that one, and you have to bring your own funds in additional
+
+0:14:51.2 --> 0:14:56.7
+inputs to set the fees of VHLC success transaction, because by default it pays zero fees.
+
+0:14:57.4 --> 0:14:59.0
+So you really have to bring fees,
+
+0:14:59.3 --> 0:15:06.2
+And then we also let you change those fees by updating that transaction because otherwise
+
+0:15:06.2 --> 0:15:11.4
+you would have to guess right from the very beginning what the fee rate is for the whole
+
+0:15:11.4 --> 0:15:14.8
+duration of the CLTV expiry delta, which would be dangerous.
+
+0:15:15.1 --> 0:15:15.4
+I see.
+
+0:15:16.5 --> 0:15:16.6
+T.V.
+
+0:15:16.6 --> 0:15:20.2
+I think we got into some of the proposed additional mitigations here.
+
+0:15:20.4 --> 0:15:23.5
+You talked about miners retrying past transactions.
+
+0:15:24.1 --> 0:15:27.8
+You also mentioned the scorched earth, and it sounded like you mentioned it in the case
+
+0:15:27.8 --> 0:15:29.3
+of that already being implemented?
+
+0:15:29.5 --> 0:15:32.0
+Are any of the Lightning implementations
+
+0:15:32.0 --> 0:15:35.5
+doing that sort of increased fee mitigation
+
+0:15:35.5 --> 0:15:36.2
+that you talked about?
+
+0:15:36.8 --> 0:15:38.3
+Yeah, I think we've all been doing that,
+
+0:15:38.4 --> 0:15:40.4
+at least on the vehicle side,
+
+0:15:40.5 --> 0:15:42.8
+since we introduced anchor outputs,
+
+0:15:42.9 --> 0:15:44.2
+I think almost two years ago,
+
+0:15:44.6 --> 0:15:49.5
+that was the strategy we had in our HCLC transaction logic
+
+0:15:49.5 --> 0:15:51.7
+that we would keep raising the fee
+
+0:15:51.7 --> 0:15:54.8
+until we get closer and closer to the end of the timeout.
+
+0:15:54.8 --> 0:15:58.1
+out. So that would eventually reach the sculpture scenario
+
+0:15:58.1 --> 0:16:02.9
+where you spend the whole HCLC amount in fees. So this was
+
+0:16:02.9 --> 0:16:05.8
+already here and had been already here for a while. And I
+
+0:16:05.8 --> 0:16:11.5
+think the other implementations do the same. And in the other,
+
+0:16:12.1 --> 0:16:16.4
+yeah, and we also change the fee regularly. And I'm looking at
+
+0:16:16.4 --> 0:16:20.3
+the newsletter right now to see the other the list of the other
+
+0:16:20.3 --> 0:16:24.2
+proposed improvements. So the next one was to have pre signed
+
+0:16:24.2 --> 0:16:28.9
+fee bumps by Peter Todd. And it's interesting because this is actually a proposal I made
+
+0:16:28.9 --> 0:16:35.2
+on the spec, I think a year ago or something like that, where we would presign transactions
+
+0:16:35.2 --> 0:16:40.1
+at various fee rates to make sure that even if the, my goal was not exactly to protect
+
+0:16:40.1 --> 0:16:44.5
+against that attack, but rather that if the other node goes offline, you have potentially
+
+0:16:44.5 --> 0:16:49.9
+a transaction at a fee rate that matches the current fee rate to be able to be more fee
+
+0:16:49.9 --> 0:16:54.0
+efficient. But the issue with that is that either it takes a
+
+0:16:54.0 --> 0:16:57.3
+lot of bandwidth, or you're losing a lot of granularity in
+
+0:16:57.3 --> 0:17:00.9
+the fee rate you are paying, especially once you get into
+
+0:17:00.9 --> 0:17:05.4
+higher fee rates, because what you cannot do, you cannot sign
+
+0:17:05.4 --> 0:17:08.9
+for every increment of one set per byte, because that wouldn't
+
+0:17:08.9 --> 0:17:12.5
+scale, we wouldn't want to sign 250 different versions of each
+
+0:17:12.5 --> 0:17:15.9
+transaction, for example, especially since you have to
+
+0:17:15.9 --> 0:17:19.0
+we sign every HCLC transaction while they are pending.
+
+0:17:19.8 --> 0:17:22.7
+So I think that what Peter proposed
+
+0:17:23.1 --> 0:17:24.9
+is that we do powers of twos.
+
+0:17:25.4 --> 0:17:27.3
+But if we do powers of twos, for example,
+
+0:17:27.5 --> 0:17:30.7
+we have one transaction at 128 sat-per-byte
+
+0:17:31.1 --> 0:17:33.9
+and another one at 256 sat-per-byte.
+
+0:17:34.6 --> 0:17:38.2
+If really the current fee rate is 140 sat-per-byte,
+
+0:17:38.5 --> 0:17:41.5
+you would have to use the one at 256 sat-per-byte,
+
+0:17:41.6 --> 0:17:45.7
+which is already quite a lot more than what you could do.
+
+0:17:45.7 --> 0:17:49.5
+So you are wasting a lot of fees and being really fee
+
+0:17:49.5 --> 0:17:49.8
+inefficient.
+
+0:17:50.2 --> 0:17:54.2
+So while it would work ish, it would be really inefficient,
+
+0:17:54.6 --> 0:17:57.7
+fee inefficient, in my opinion, to do it that way.
+
+0:17:58.8 --> 0:18:02.0
+I think you could certainly find a different curve where
+
+0:18:02.0 --> 0:18:06.6
+you maybe scale double or even four times in the earlier
+
+0:18:06.6 --> 0:18:10.8
+steps, but then later level off and use a smaller factor,
+
+0:18:11.9 --> 0:18:17.8
+especially in the granularity of, I mean, going from 500 to 1000, for example, makes
+
+0:18:17.8 --> 0:18:26.4
+absolutely no sense. 128 to 256 definitely hurts already. But yeah, I understand that
+
+0:18:26.4 --> 0:18:32.2
+also a big problem would be that you just have to keep track of a lot more state and
+
+0:18:32.2 --> 0:18:40.7
+have more decisions to make when you broadcast what and so forth. Isn't that the main issue
+
+0:18:40.7 --> 0:18:41.7
+with this approach?
+
+0:18:43.3 --> 0:18:43.8
+Yeah, definitely.
+
+0:18:44.2 --> 0:18:45.5
+That's definitely another issue.
+
+0:18:45.7 --> 0:18:47.8
+And since we've already implemented something
+
+0:18:47.8 --> 0:18:50.5
+that looks partially like that in Eclair for Phoenix,
+
+0:18:51.0 --> 0:18:55.2
+we do have to track more state and store more signatures.
+
+0:18:55.9 --> 0:18:58.7
+So it is not a very satisfactory solution.
+
+0:18:59.4 --> 0:19:04.1
+So yeah, I agree that I'm not really satisfied with that idea
+
+0:19:04.1 --> 0:19:05.6
+to fix this issue.
+
+0:19:05.7 --> 0:19:06.6
+I think we can do better.
+
+0:19:06.6 --> 0:19:15.0
+One final discussed potential mitigation here was this op expire op code, which would make
+
+0:19:15.0 --> 0:19:21.0
+a transaction invalid for inclusion after a certain block height, assuming that that
+
+0:19:21.0 --> 0:19:28.1
+transaction script had an op expire in it. Seems fairly invasive, but Tibas do you have
+
+0:19:28.6 --> 0:19:34.9
+thought on that? Yeah, I find this one really interesting because it would at least really
+
+0:19:34.9 --> 0:19:39.1
+let us express exactly what we want from our scripts.
+
+0:19:39.4 --> 0:19:44.4
+We want the HCLC success to be a load before a certain time.
+
+0:19:44.5 --> 0:19:46.0
+And then we want the HCLC timeout
+
+0:19:46.0 --> 0:19:47.6
+to be the only way to spend that.
+
+0:19:47.7 --> 0:19:49.4
+And what would be really nice with that
+
+0:19:49.4 --> 0:19:52.4
+is that we wouldn't have to overpay the HCLC timeout.
+
+0:19:52.6 --> 0:19:54.0
+We wouldn't have to be in a rush
+
+0:19:54.0 --> 0:19:56.2
+to be able to get those plans back.
+
+0:19:56.5 --> 0:19:59.2
+So conceptually, it really looks like
+
+0:19:59.2 --> 0:20:00.2
+the kind of thing we want.
+
+0:20:00.2 --> 0:20:06.5
+but I have no idea what all the second order effects would be of having such
+
+0:20:06.5 --> 0:20:11.6
+such an opcode in Bitcoin. So that's the part where I just don't know. I know that
+
+0:20:11.6 --> 0:20:15.9
+it would, I would like it for this specific use case, but I don't know if
+
+0:20:15.9 --> 0:20:20.2
+there are other reasons of negative things it could do and other reasons to
+
+0:20:20.2 --> 0:20:25.6
+and reasons to dismiss it because yeah maybe re-orcs maybe yeah expiring
+
+0:20:25.6 --> 0:20:32.3
+transaction is something that we haven't done. So yeah, I'm
+
+0:20:32.3 --> 0:20:32.5
+not sure.
+
+0:20:33.2 --> 0:20:37.8
+Yeah, I think the proposal to have something that allows
+
+0:20:37.8 --> 0:20:40.9
+transactions to expire at a certain block height has come up
+
+0:20:40.9 --> 0:20:45.7
+quite a few times. And there is a huge issue with that around
+
+0:20:46.4 --> 0:20:50.3
+reorgs. If you for example, let's say Alice creates a
+
+0:20:50.3 --> 0:20:54.2
+transaction that can only be included in the next block, but
+
+0:20:54.2 --> 0:20:59.1
+it has an enormous value and pays an enormous fee.
+
+0:21:00.9 --> 0:21:05.9
+It creates, first, an incentive for other miners
+
+0:21:05.9 --> 0:21:08.6
+to attack the previous block in order to collect that fee.
+
+0:21:09.9 --> 0:21:15.0
+Second, it creates the problem that if people
+
+0:21:15.6 --> 0:21:17.9
+start building other transactions
+
+0:21:17.9 --> 0:21:21.1
+on top of that unconfirmed transaction trees,
+
+0:21:21.1 --> 0:21:24.6
+you only have to block that one parent transaction
+
+0:21:24.6 --> 0:21:30.8
+to obsolete the entire downstream of descendant transactions.
+
+0:21:31.7 --> 0:21:35.2
+So one thing is that people could have additional incentive
+
+0:21:35.2 --> 0:21:39.1
+to censor a transaction that is expiring
+
+0:21:39.6 --> 0:21:40.8
+after the next block.
+
+0:21:41.3 --> 0:21:44.8
+But the other one is that people could be encouraged
+
+0:21:44.8 --> 0:21:47.9
+to attack the previous block in order to mine
+
+0:21:47.9 --> 0:21:55.1
+a competing block that does not include a transaction in order to invalidate a whole
+
+0:21:55.1 --> 0:22:00.3
+tree of descendant transactions. This could basically make a Finney attack way more profitable
+
+0:22:00.3 --> 0:22:09.4
+because you'd only have to re-arg one block in order to potentially gain a multiple of the
+
+0:22:09.4 --> 0:22:17.6
+paid transaction back because like multiple downstream payments could be invalidated that
+
+0:22:17.6 --> 0:22:23.8
+way. So I think philosophically, we have had a few discussions
+
+0:22:23.8 --> 0:22:29.2
+about this in the past. And I think we will, it would be very
+
+0:22:29.2 --> 0:22:32.7
+hard to get support for for this proposal.
+
+0:22:33.7 --> 0:22:37.8
+You've asked other than encouraging folks who run a
+
+0:22:37.8 --> 0:22:41.1
+lightning node to update to the latest versions to make sure
+
+0:22:41.1 --> 0:22:45.5
+these mitigations are included. Any parting words for the
+
+0:22:45.5 --> 0:22:51.3
+about your outlook on lightning and this particular attack moving forward?
+
+0:22:52.3 --> 0:22:58.3
+Yeah, sure. So I think professional nodes should not be really worried about this attack
+
+0:22:58.3 --> 0:23:02.8
+because professional nodes have a good enough setup, stable nodes,
+
+0:23:03.0 --> 0:23:08.8
+and mostly are making sure that it's not easy to eclipse attack their Bitcoin node,
+
+0:23:08.9 --> 0:23:14.4
+that it's not easy to figure out which node is their Bitcoin node associated to their lightning node.
+
+0:23:14.4 --> 0:23:20.0
+But that could be more of an issue for non-professional users who run, for example, on a Raspberry
+
+0:23:20.0 --> 0:23:27.3
+Pi, where by default, Bitcoin D and the Lightning node run exactly on the same hardware and
+
+0:23:27.3 --> 0:23:32.5
+have the same IP address, which makes it really easy to see which Bitcoin node you have.
+
+0:23:33.2 --> 0:23:39.0
+But even then, Bitcoin D still has already quite a few mitigations against Eclipse attacks.
+
+0:23:39.6 --> 0:23:44.3
+So you're probably fine even in that case, but it would still be a good idea to make
+
+0:23:44.3 --> 0:23:46.5
+that your Bitcoin D node doesn't share the same IP
+
+0:23:46.5 --> 0:23:47.6
+address as your Lightning node.
+
+0:23:47.8 --> 0:23:51.5
+I think that's the main thing that you can easily change
+
+0:23:51.9 --> 0:23:54.3
+and would already provide good enough protection.
+
+0:23:54.8 --> 0:23:56.9
+Because if the attacker is not able to access
+
+0:23:56.9 --> 0:23:58.9
+the attacker node, and you are, for example,
+
+0:23:59.0 --> 0:24:01.9
+watching your local mempool, it is very likely
+
+0:24:01.9 --> 0:24:04.5
+that you will receive VHLC success transaction
+
+0:24:04.5 --> 0:24:07.5
+and will be able to extract the pre-image so that the attack
+
+0:24:07.5 --> 0:24:08.1
+doesn't work.
+
+0:24:08.4 --> 0:24:09.0
+Great point.
+
+0:24:09.7 --> 0:24:12.0
+Tibas, thanks for joining us and walking us
+
+0:24:12.0 --> 0:24:13.4
+through these news items.
+
+0:24:13.4 --> 0:24:17.6
+You're welcome to stay on or if you have other things to do, you can drop as well.
+
+0:24:17.9 --> 0:24:18.7
+I'll stay, of course.
+
+0:24:20.2 --> 0:24:20.3
+Excellent.
+
+0:24:21.4 --> 0:24:30.2
+Next item from the newsletter in the news section is titled Bitcoin UTXO set summary hash replacement.
+
+0:24:30.7 --> 0:24:35.1
+And this was an item posted to the Bitcoin Dev mailing list by Fabian.
+
+0:24:35.6 --> 0:24:41.0
+So I will let him sort of take the reins here, maybe Fabian to start.
+
+0:24:41.0 --> 0:24:46.6
+What is the hash of the current UTXO set and why does anyone need it?
+
+0:24:47.1 --> 0:25:00.8
+Yeah, sure. So the hash is basically, yeah, you know, the UTXO set is the coins that are possible to spend at any point in time.
+
+0:25:01.0 --> 0:25:10.0
+And so that means there is a UTXO set for every block height and there is a possibility to hash it, of course.
+
+0:25:10.0 --> 0:25:17.1
+So you have to first decide how you will actually take the information from these coins and
+
+0:25:17.1 --> 0:25:18.2
+serialize it.
+
+0:25:18.3 --> 0:25:21.0
+So that's why also the name of the hash is serialized hash.
+
+0:25:21.6 --> 0:25:24.4
+And so after you have serialized it, then you hash it.
+
+0:25:24.9 --> 0:25:30.3
+And we actually have two different algorithms right now to hash them.
+
+0:25:30.7 --> 0:25:36.5
+And the first one that is pretty old uses simply SHA-256.
+
+0:25:36.5 --> 0:25:47.8
+56. And then we also have the new hash algorithm to do that. And so the reason why it actually
+
+0:25:47.8 --> 0:25:53.2
+this only got interested now and got very interesting now with assumed XO, because before,
+
+0:25:53.7 --> 0:25:59.2
+I think there wasn't really a good use case for it. Like there were ideas being thrown
+
+0:25:59.2 --> 0:26:06.2
+around for using this hash. But to my knowledge, there wasn't really a protocol that we're
+
+0:26:06.2 --> 0:26:13.4
+using it on top of Bitcoin, at least nothing that really caught on or got serious interest.
+
+0:26:15.2 --> 0:26:23.7
+I think it's first interesting to kind of repeat what like how assume it takes all really Semitex O really works
+
+0:26:23.7 --> 0:26:30.3
+under the hood when you start using it and to understand how it's relevant in that context.
+
+0:26:30.3 --> 0:26:37.4
+So, when you start your node, like the first time you run a node ever, and you want to
+
+0:26:37.4 --> 0:26:46.4
+use the cool new feature, assume UTXO, so you have to assume the UTXO set from somewhere,
+
+0:26:47.4 --> 0:26:51.1
+like that's not really relevant where you're getting from, there are ideas for that in
+
+0:26:51.1 --> 0:26:55.9
+the future as well, so you have it, and so you start your node, and then you run the
+
+0:26:55.9 --> 0:27:03.6
+first RPC that is called load Tx outset, I think, or could be also load utx onset, I
+
+0:27:03.6 --> 0:27:09.6
+think, Tx outset. And to provide the file that you have that has the utx onset. And
+
+0:27:09.6 --> 0:27:13.9
+so what is happening then in the background, and this is going to take some time, is that
+
+0:27:13.9 --> 0:27:20.1
+this file is being read by the Bitcoin core node. And it just takes piece by piece the
+
+0:27:20.1 --> 0:27:28.8
+coins out of this file and reads them and puts them in its local UTXO set and then at
+
+0:27:28.8 --> 0:27:36.8
+the end it hashes it runs this hashing algorithm on the UTXO set and then when everything is
+
+0:27:36.8 --> 0:27:50.1
+done and it receives this hash then it checks this hash against the chain parameters. So if you are on testnet or signet, this is already possible right now. So
+
+0:27:50.1 --> 0:27:58.6
+there will be a hash that is part of the list where it's permitted to use to load the UTxO set
+
+0:27:58.6 --> 0:28:05.7
+that results in this hash. And so that is the big security mechanism that we have for
+
+0:28:05.7 --> 0:28:14.8
+assume UTxO is that in the code, there are these hashes hard coded, and they like being checking
+
+0:28:14.8 --> 0:28:22.2
+checking against these hashes in the chain params then lets you realize if you have a UTXO set that
+
+0:28:22.2 --> 0:28:29.0
+is possibly malicious that is either not the right height that you are expecting or potentially
+
+0:28:29.0 --> 0:28:34.9
+somebody has been giving this to you but to trick you to accept coins that you shouldn't be accepting
+
+0:28:34.9 --> 0:28:45.3
+that are actually not there, for example. Yeah, so I would go into my discoveries first,
+
+0:28:45.5 --> 0:28:47.7
+unless there are any questions about this for now.
+
+0:28:47.9 --> 0:29:17.9
+Yeah, go ahead. Okay, so last week, I was doing some follow ups to some text order that was that was just merged. And as part of that, I also wrote some tests. And the test that I was writing, particularly in this case, is that I was basically malleating the this, this UTXO set file. So my expectation was that I was going to be able to
+
+0:29:17.9 --> 0:29:23.2
+that I know what is being written in the file and I know what is being read from the file.
+
+0:29:23.5 --> 0:29:32.3
+So before I provide the file to the node, I can change some content of it, then it's
+
+0:29:32.3 --> 0:29:37.0
+going to throw some errors. And when I change something else, it's possibly going to throw
+
+0:29:37.0 --> 0:29:44.1
+the same error or it could also be throwing a different error. And so when this content
+
+0:29:44.1 --> 0:29:49.2
+is written and there are some basic checks in the beginning and then that gives a certain error
+
+0:29:49.2 --> 0:29:55.0
+when the basically the reading of the content is doesn't make any sense but then also when you
+
+0:29:55.0 --> 0:30:08.5
+do some specific changes that are let's say more correct or not as stupid then the process is
+
+0:30:08.5 --> 0:30:12.6
+going to fail much later and it's going to fail at the end when we're actually doing the hashing
+
+0:30:12.6 --> 0:30:19.2
+of all the UTXOs that were loaded and then it's going to check against the chain params
+
+0:30:19.2 --> 0:30:25.1
+and at that point it should fail. And so that was my goal with the particular test to make
+
+0:30:25.1 --> 0:30:32.1
+a change in the file and then see it only fail at the end when the hash didn't match the chain
+
+0:30:32.1 --> 0:30:38.9
+params. And so then when I implemented this, I actually didn't see the test fail.
+
+0:30:38.9 --> 0:30:42.3
+Um, and so that was very surprising to me.
+
+0:30:42.5 --> 0:30:47.0
+And I actually first thought that I was doing something wrong, like very, very
+
+0:30:47.0 --> 0:30:51.6
+classic thing to do, because I, I actually know the session code quite well
+
+0:30:51.6 --> 0:30:53.3
+because I refactored it at some point.
+
+0:30:53.8 --> 0:30:58.0
+Um, and so I thought like the, the, the hashing code cannot be wrong because
+
+0:30:58.0 --> 0:30:59.8
+I know we have tests that covers it.
+
+0:31:00.1 --> 0:31:04.8
+Um, and so I actually thought I had some misunderstanding of the
+
+0:31:04.8 --> 0:31:14.8
+serialization of that code. There was some possibility to change the file there and it
+
+0:31:14.8 --> 0:31:19.4
+was actually still resulting in the same UTxO set. Then it in itself would also have been
+
+0:31:19.4 --> 0:31:25.9
+a problem, but not as big as a problem as we then had. I posted this observation because
+
+0:31:25.9 --> 0:31:34.3
+I was going to bed basically. Then the next morning, Sebastian had already found the issue
+
+0:31:34.3 --> 0:31:37.2
+and the issue was actually in the hashing code.
+
+0:31:37.9 --> 0:31:41.3
+So actually we were loading a different UTX OSAT
+
+0:31:42.2 --> 0:31:44.7
+that like the Malia to use UTX OSAT
+
+0:31:44.7 --> 0:31:47.0
+it actually resulted in different UTX OSAT
+
+0:31:47.0 --> 0:31:49.8
+but the different UTX OSAT yielded the same hash
+
+0:31:49.8 --> 0:31:53.7
+because there was a bug in this hashing code
+
+0:31:53.7 --> 0:31:56.7
+and this particular bug was that basically
+
+0:31:56.7 --> 0:32:01.5
+just some parentheses were removed from a specific line.
+
+0:32:02.1 --> 0:32:03.8
+And what that specific line does,
+
+0:32:03.8 --> 0:32:13.8
+it basically compactly saves the height at which this coin was created and then also whether this
+
+0:32:13.8 --> 0:32:21.4
+coin is a coin base. So it has a logic where it basically saves these two kinds of information in
+
+0:32:21.4 --> 0:32:28.3
+one single number. And so since there's several things going on in the same line,
+
+0:32:28.3 --> 0:32:35.3
+There, you need to have some parentheses in order to do the operations in the right order.
+
+0:32:36.4 --> 0:32:43.0
+And then these parentheses were removed at some point, and that resulted actually in
+
+0:32:43.0 --> 0:32:43.8
+different hashes.
+
+0:32:44.5 --> 0:32:52.0
+But then this never was discovered because this change apparently was before we actually
+
+0:32:52.0 --> 0:32:53.1
+had coverage of this.
+
+0:32:53.1 --> 0:33:00.9
+So, the test that I wrote for this hashing, I added in, I think, 2020, and this change
+
+0:33:00.9 --> 0:33:02.6
+was being made in 2018.
+
+0:33:03.4 --> 0:33:08.7
+So actually, this was always wrong, and I just hadn't covered this particular case in
+
+0:33:08.7 --> 0:33:09.1
+my tests.
+
+0:33:10.4 --> 0:33:14.4
+And so, yeah, the hash has been wrong for a very long time.
+
+0:33:14.8 --> 0:33:19.8
+But this also underlines a bit that this has never been really used for anything critical
+
+0:33:19.8 --> 0:33:25.2
+a previous tool, Semitix O probably, because then it might have been discovered.
+
+0:33:27.2 --> 0:33:33.3
+Thanks for walking through the journey that you got to find this particular bug,
+
+0:33:33.3 --> 0:33:37.0
+because that was actually one of my questions. And so I think outlining how you got there
+
+0:33:37.8 --> 0:33:43.5
+is informative to the audience. And thanks for discovering this and hopefully we can get a fix
+
+0:33:43.5 --> 0:33:49.2
+in there. You called out to the mailing list, seeking feedback from users of that potential
+
+0:33:49.2 --> 0:33:55.0
+field that can be malleated? Did anybody reach out? And what, you know, were there any types
+
+0:33:55.0 --> 0:34:02.0
+classes of users that could be affected by this other than obviously, you know, the assume UTXO
+
+0:34:02.0 --> 0:34:10.5
+use case? No, nobody reached out. Thankfully, actually, like, otherwise, it could have been
+
+0:34:10.5 --> 0:34:17.9
+a mess. But in this case, yeah, we actually already have to fix in. It was merged two days ago.
+
+0:34:19.4 --> 0:34:40.0
+So, yeah, maybe I can, I can speak about that. But they're like, so nobody has reached out. And as I said, like, I think nobody is really using this. That was also my, my feeling before. But if somebody reaches out, then we can still take action and include the old hash again.
+
+0:34:41.9 --> 0:34:47.3
+But yeah, since what I described, this is actually like the hash is not correct. And
+
+0:34:47.3 --> 0:34:54.3
+so we rather would not like, because yeah, in certain scenarios, like in sumitix, oh,
+
+0:34:54.3 --> 0:35:02.4
+it's actually not like safe to use it anymore. And so yeah, maybe I should talk about like
+
+0:35:02.4 --> 0:35:08.0
+what we've done. So like, there was actually a way to fix it very minimally, but just adding
+
+0:35:08.0 --> 0:35:16.2
+the parentheses back, basically. But there was also some other issues with it discovered Nicholas
+
+0:35:16.2 --> 0:35:23.6
+wrote a fuzzer very quickly and discovered some further potential issues with it. And so what in
+
+0:35:23.6 --> 0:35:29.3
+the end, what we did is we actually changed the whole serialization format. But it was not
+
+0:35:29.9 --> 0:35:35.3
+anything new that we introduced and said, instead, we use the same serialization now that is also
+
+0:35:35.3 --> 0:35:43.3
+used for mu hash and so we also incremented the version of this hash
+
+0:35:43.3 --> 0:35:49.2
+serialized so that the so we basically now use the same serialization for both
+
+0:35:49.2 --> 0:35:54.8
+the shard room 56 hash which is now called hash serialized 3 as well as for
+
+0:35:54.8 --> 0:36:01.1
+the for the mu hash yeah and so it's recommended if you have any product if
+
+0:36:01.1 --> 0:36:04.4
+If you are looking at this hash for any kind of use case,
+
+0:36:04.6 --> 0:36:08.2
+then you will have to switch to this new version 3.
+
+0:36:08.8 --> 0:36:10.4
+It's very simple, like in the place
+
+0:36:10.4 --> 0:36:12.5
+where before a hash serialized 2 was
+
+0:36:13.3 --> 0:36:15.2
+returned by a getTX onset info.
+
+0:36:15.8 --> 0:36:18.0
+Now it's going to be hash serialized 3.
+
+0:36:19.1 --> 0:36:24.2
+I have actually a commit that is ready to go,
+
+0:36:24.4 --> 0:36:28.4
+where we could do some compatibility, where
+
+0:36:28.4 --> 0:36:33.4
+we could have the normal workflow with the deprecated RPC
+
+0:36:35.7 --> 0:36:39.3
+and that would then show the hash serialized tool,
+
+0:36:39.4 --> 0:36:40.4
+the old one as well.
+
+0:36:41.3 --> 0:36:44.5
+But as long as nobody reaches out and says they need this
+
+0:36:44.5 --> 0:36:46.7
+for some reason because they cannot upgrade
+
+0:36:46.7 --> 0:36:49.1
+to the new hash quickly.
+
+0:36:50.1 --> 0:36:54.1
+Yeah, we didn't really see a reason to include that.
+
+0:36:55.5 --> 0:37:00.4
+Fabian, thanks for walking us through that. You're welcome to stay on for the rest of
+
+0:37:00.4 --> 0:37:04.3
+the podcast, or if you have other things to do, you can drop. Oh, Murch has a question.
+
+0:37:05.4 --> 0:37:12.7
+Yeah, I wanted to ask, so we were going to talk about Bitcoin Core 26.0 RC1, and one
+
+0:37:12.7 --> 0:37:20.8
+of the big headliner items there, of course, is also assume UTXO. I might have missed it
+
+0:37:20.8 --> 0:37:23.0
+in the beginning of your introduction.
+
+0:37:23.7 --> 0:37:26.6
+But if you have to drop, I would like
+
+0:37:26.6 --> 0:37:31.0
+to ask you what the exact feature coverage of what shipping
+
+0:37:31.0 --> 0:37:33.1
+in 26 is going to be.
+
+0:37:33.4 --> 0:37:36.2
+But if you're going to stay on, we can talk about it later.
+
+0:37:37.6 --> 0:37:38.6
+I will stay on.
+
+0:37:39.2 --> 0:37:41.4
+I'm not sure what you mean by feature coverage.
+
+0:37:42.0 --> 0:37:45.0
+So I know that the snapshot loading is in,
+
+0:37:45.4 --> 0:37:48.5
+but are we actually shipping a snapshot in 26 now?
+
+0:37:48.5 --> 0:37:53.5
+And I think that there is no mechanism yet with how the data
+
+0:37:53.5 --> 0:37:58.2
+for the snapshot hash is being distributed. So that that was
+
+0:37:58.2 --> 0:37:59.7
+going to be my line of question.
+
+0:38:01.3 --> 0:38:07.1
+So yeah, the distribution stuff is unsolved. So it's out of
+
+0:38:07.1 --> 0:38:11.2
+band that you would need to get ahold of the file that includes
+
+0:38:11.2 --> 0:38:16.6
+the UTX offset. Yeah, like examples where this can work for
+
+0:38:16.6 --> 0:38:20.6
+is that I always say it's like if you, if you get a, um, if you
+
+0:38:20.6 --> 0:38:23.7
+get like a note like a raspy blitz or an umbrella or so, like
+
+0:38:23.7 --> 0:38:27.2
+it could be preloaded. Um, but, but this unsolved and there were
+
+0:38:27.2 --> 0:38:31.3
+just some ideas throwing around, um, about it lately. Um, and
+
+0:38:31.3 --> 0:38:35.6
+then in terms of being able to use it. Um, so this is actually
+
+0:38:35.6 --> 0:38:38.9
+something that I think we also need to communicate, uh, well
+
+0:38:38.9 --> 0:38:44.0
+in the, um, in the release notes is that the chain parameters
+
+0:38:44.0 --> 0:38:51.9
+us are not there yet for mainnet. We actually just left them out because I guess there was
+
+0:38:51.9 --> 0:38:57.8
+a feeling that maybe, for example, test coverage is not as good as it could be. And so, there
+
+0:38:57.8 --> 0:39:05.4
+is going to be only chain params for sicknet and for testnet included in the release. So,
+
+0:39:05.4 --> 0:39:12.7
+when you run the actual 26 release and you don't want to malleate the chain params yourself,
+
+0:39:12.7 --> 0:39:16.5
+then you will only be able to use it in testnet and sicknet.
+
+0:39:17.9 --> 0:39:24.6
+Yeah, I just wanted to add one more thing that I think was really cool to see for me,
+
+0:39:24.8 --> 0:39:27.2
+like this effort, like I'm here speaking about it now.
+
+0:39:27.6 --> 0:39:31.6
+But yeah, as I said, like this was actually discovered
+
+0:39:31.6 --> 0:39:35.0
+and the fix was merged within less than a week.
+
+0:39:35.4 --> 0:39:39.7
+And that was particularly because I was trying to do the changes quickly.
+
+0:39:39.7 --> 0:39:45.0
+but then also there were several people that are responding quickly and doing review and giving
+
+0:39:45.0 --> 0:39:51.2
+feedback. And so yeah, this was really great that there were three, four or five people that were
+
+0:39:51.2 --> 0:39:55.7
+really taking action quickly also and help getting this in as soon as possible.
+
+0:39:56.6 --> 0:39:57.8
+Excellent. Nice work Fabian.
+
+0:39:58.1 --> 0:39:58.7
+Thanks.
+
+0:39:59.2 --> 0:40:05.4
+Next item from the news section is titled research into generic covenants with minimal script
+
+0:40:05.4 --> 0:40:10.9
+language changes and unfortunately the author of this research and the post of
+
+0:40:10.9 --> 0:40:14.5
+the Bitcoin Dev mailing list Rusty Russell wasn't able to join us so we
+
+0:40:14.5 --> 0:40:19.2
+will summarize as best we can the work that he's been doing. Rusty posted to the
+
+0:40:19.2 --> 0:40:23.4
+mailing list with a link to his blog where he explores ways of achieving
+
+0:40:23.4 --> 0:40:28.9
+covenant functionality using some simple new opcodes. He calls his preferred
+
+0:40:28.9 --> 0:40:34.1
+approach to covenants fully complete covenants which involves pushing some
+
+0:40:34.1 --> 0:40:40.6
+specified field or more than one field of a transaction onto the stack for evaluation,
+
+0:40:41.1 --> 0:40:47.3
+which is in contrast to what he calls equality covenants, where a hash of the requested transactions
+
+0:40:47.3 --> 0:40:50.2
+fields are put onto the stack for evaluation.
+
+0:40:51.4 --> 0:40:56.2
+So if you're curious about Rusty's high level thoughts on types of covenants, check out
+
+0:40:56.2 --> 0:41:01.5
+his posts separate from the one we highlighted in the newsletter titled covenants in Bitcoin,
+
+0:41:01.5 --> 0:41:07.5
+point, a useful review taxonomy. I think that's a good way to categorize, at least at some
+
+0:41:07.5 --> 0:41:14.5
+level, the different types of covenant proposals. His post that we highlighted in the newsletter
+
+0:41:14.5 --> 0:41:21.0
+this week walks through an initial example of introspecting a single taproot script path.
+
+0:41:22.0 --> 0:41:28.9
+And he goes through a few different steps. In step one, he uses either a new opcode opcat,
+
+0:41:28.9 --> 0:41:31.9
+which we'll get to potentially in a minute,
+
+0:41:32.2 --> 0:41:38.7
+or op-multishaw256 to get a tapleaf hash of the script.
+
+0:41:39.8 --> 0:41:41.2
+And in step two of his example,
+
+0:41:41.4 --> 0:41:44.6
+he then uses a new op code op-key-add-tweek
+
+0:41:44.6 --> 0:41:47.9
+to tweak the pubkey by that tapleaf hash
+
+0:41:47.9 --> 0:41:49.9
+that was calculated in step one.
+
+0:41:50.7 --> 0:41:56.5
+In step three, he prepends the segwit-v1-bytes
+
+0:41:56.5 --> 0:42:04.4
+for Taproot which are op1.32 and then compares all of that with the script pubkey of the transaction
+
+0:42:04.4 --> 0:42:12.4
+in question using, again, either opcat or opmultishot.256. And that was just a simple
+
+0:42:12.4 --> 0:42:20.0
+example of a single Taproot script path. He has different examples of script in his blog post that
+
+0:42:20.0 --> 0:42:26.1
+walks through that. And in order to do more than one Tapleaf condition, he notes that another opcode
+
+0:42:26.1 --> 0:42:33.4
+either op less or op conditional swap are needed. And in order to enable even more useful features,
+
+0:42:33.8 --> 0:42:40.0
+there would be need changes needed to the semantics of the op success type of codes.
+
+0:42:41.1 --> 0:42:46.7
+And Murch, I know you have some things prepared as well. That was my takeaway from reading through
+
+0:42:46.7 --> 0:42:52.8
+the blog posts. You want to jump in? Sorry, I think that got mixed up. I have some stuff prepared
+
+0:42:52.8 --> 0:42:58.8
+for the release candidate later. But honestly, I have not been closely following the entire
+
+0:42:58.8 --> 0:43:05.5
+transaction introspection debate. I'm waiting for people that are really excited about this
+
+0:43:06.0 --> 0:43:12.2
+potential new use cases to make up their mind what sort of proposal they are trying to champion.
+
+0:43:12.4 --> 0:43:19.6
+Because right now, the way it looks to me, there is still a lot of disagreement or
+
+0:43:21.0 --> 0:43:25.0
+differing preferences on what people want to do what people
+
+0:43:25.0 --> 0:43:31.1
+need to do that. And so I have not spent enough time on it yet
+
+0:43:31.1 --> 0:43:32.9
+to have some firm opinions on it.
+
+0:43:33.7 --> 0:43:39.1
+Well, it looks like we've lost Ethan, who I was going to
+
+0:43:39.5 --> 0:43:45.6
+Ping on this to see if he had an opinion given his work on op cat
+
+0:43:46.5 --> 0:43:53.9
+But yeah, I think take a look at those two blog posts from rusty's blog one that we linked to in
+
+0:43:54.7 --> 0:44:00.8
+The write-up and then the other one that I've noted as the useful review of taxonomy
+
+0:44:01.4 --> 0:44:08.7
+And hopefully at some point we can get rusty on to talk about this and some of his other thoughts on on Bitcoin script and covenants
+
+0:44:09.5 --> 0:44:11.0
+Oh, I see Ethan's back.
+
+0:44:12.2 --> 0:44:18.7
+Yeah, maybe I can elaborate a little bit more on my position.
+
+0:44:19.0 --> 0:44:23.0
+So I think we've had a lot of discussion in the last year.
+
+0:44:23.7 --> 0:44:28.9
+And I have the impression that the topic has
+
+0:44:28.9 --> 0:44:30.9
+been making a lot of progress, especially
+
+0:44:30.9 --> 0:44:38.6
+since OPC-TV was pushed into the main discussion for a bit.
+
+0:44:38.6 --> 0:44:46.2
+And like other people became aware that there is engineering and research questions that
+
+0:44:46.2 --> 0:44:54.0
+need to be addressed. I think, for example, that James picking it up and saying that OPC-TV would
+
+0:44:55.4 --> 0:45:02.9
+perfectly fit the up-unvault needs of his vaulting proposal. And we are then code
+
+0:45:02.9 --> 0:45:10.9
+be writing a big summary on what exactly the differences of any
+
+0:45:10.9 --> 0:45:17.4
+prevel and CTV and his own preferred style of combining
+
+0:45:17.4 --> 0:45:22.4
+them would be. So I see that people are making progress on
+
+0:45:22.4 --> 0:45:26.8
+all of this. But personally, I'm just not involved in involved
+
+0:45:26.8 --> 0:45:31.8
+enough to, to have a personal need for for any of these. So
+
+0:45:31.8 --> 0:45:34.4
+I've just not been reading much on it.
+
+0:45:34.8 --> 0:45:36.0
+I see Ethan's here now.
+
+0:45:36.2 --> 0:45:38.0
+I'll shut up and let him talk.
+
+0:45:39.1 --> 0:45:39.5
+Hi, thanks.
+
+0:45:40.4 --> 0:45:42.1
+I'm joining from the train.
+
+0:45:43.9 --> 0:45:46.6
+I guess the reason I'm very excited about Opcat
+
+0:45:46.6 --> 0:45:50.2
+is that Bitcoin doesn't really have a general purpose way
+
+0:45:50.2 --> 0:45:51.5
+to combine things on the stack.
+
+0:45:52.9 --> 0:45:56.4
+And so when I've attempted to build interesting scripts,
+
+0:45:56.5 --> 0:45:58.2
+this was always the roadblock.
+
+0:45:59.1 --> 0:46:07.6
+and so Opcat is kind of following from the idea of the like Unix philosophy of a very simple basic
+
+0:46:09.5 --> 0:46:15.1
+modular opcode that lets you combine things on the stack and that you can use with other
+
+0:46:15.1 --> 0:46:22.5
+opcodes to build a complex behavior where we don't dictate how you will use it. We just
+
+0:46:22.5 --> 0:46:26.1
+provide this nice simple way to combine things on the stack.
+
+0:46:27.8 --> 0:46:29.8
+Ethan, you've muted yourself, I think.
+
+0:46:30.3 --> 0:46:33.9
+Oh, yeah. So I guess like, just like thinking through some of
+
+0:46:33.9 --> 0:46:36.7
+the things you can build with opcat, but like not, but not an
+
+0:46:36.7 --> 0:46:44.4
+exclusive list is you can say build Merkle trees in Bitcoin
+
+0:46:44.4 --> 0:46:48.9
+script now. So for instance, if you have opcat, you can take two
+
+0:46:48.9 --> 0:46:54.2
+objects concatenate them together and then hash them and then take two other objects concatenate
+
+0:46:54.2 --> 0:46:58.4
+them together and then hash them and then concatenate the two hashes together and then hash them.
+
+0:46:59.0 --> 0:47:06.2
+So this allows you to for instance do tree signatures or tree pub keys in which you
+
+0:47:06.2 --> 0:47:15.2
+commit to a large number of pub keys in a single hash and then show the Merkle path to that Merkle
+
+0:47:15.2 --> 0:47:20.3
+route. But there's just like, there's so many things that can
+
+0:47:20.3 --> 0:47:24.6
+be built with op cat and it's a very simple, very simple change.
+
+0:47:25.4 --> 0:47:28.3
+Yeah, this is Armin. The other thing people are really excited
+
+0:47:28.3 --> 0:47:34.5
+to use with op cat is CTV style covenants. Interpulsor has a
+
+0:47:34.5 --> 0:47:38.1
+three part blog on how to do this. I don't know if Rusty goes
+
+0:47:38.1 --> 0:47:41.9
+into this at all. But there is an opportunity for users to
+
+0:47:41.9 --> 0:47:45.6
+essentially put all the components of the transaction
+
+0:47:45.9 --> 0:47:48.6
+that would spend on the stack, concatenate them,
+
+0:47:48.8 --> 0:47:51.4
+and then use another hypothetical op code called
+
+0:47:51.4 --> 0:47:56.6
+op check, check sig from stack to check if the,
+
+0:47:56.8 --> 0:47:59.1
+well check sig from stack just checks a message
+
+0:47:59.1 --> 0:48:00.5
+against an arbitrary signature.
+
+0:48:00.8 --> 0:48:02.8
+So you would essentially check if the transaction
+
+0:48:02.8 --> 0:48:04.8
+that's spending is the one that's being provided
+
+0:48:04.8 --> 0:48:05.4
+on the stack.
+
+0:48:05.6 --> 0:48:07.8
+So you use that same signature with the normal
+
+0:48:07.8 --> 0:48:10.2
+op check sig to verify that,
+
+0:48:10.2 --> 0:48:11.9
+and then you could just do whatever introspection
+
+0:48:11.9 --> 0:48:13.6
+you want on the transaction components.
+
+0:48:14.9 --> 0:48:17.2
+Yeah, so definitely look into Andrew's blog group
+
+0:48:17.2 --> 0:48:20.4
+or come across an understanding of how that works.
+
+0:48:21.6 --> 0:48:22.9
+Oh, go ahead, Ethan.
+
+0:48:23.5 --> 0:48:23.6
+Go ahead.
+
+0:48:23.6 --> 0:48:26.3
+And this is a very simple change to add.
+
+0:48:27.3 --> 0:48:30.2
+Our reference implementation is using the,
+
+0:48:31.5 --> 0:48:34.9
+is based on the elements version of opcat.
+
+0:48:35.8 --> 0:48:38.8
+So basically you can just take a op success X
+
+0:48:38.8 --> 0:48:43.1
+and redefine it to OpCAT and soft fork it in.
+
+0:48:43.8 --> 0:48:46.6
+And just to clarify my understanding,
+
+0:48:47.3 --> 0:48:48.6
+and maybe for some of the listeners,
+
+0:48:51.0 --> 0:48:53.4
+over 10 years ago, what was it, back in 2010,
+
+0:48:53.9 --> 0:48:55.7
+there was a few bugs found in some of the opcodes
+
+0:48:55.7 --> 0:48:59.6
+and Satoshi made a change that disabled 15 of them,
+
+0:48:59.7 --> 0:49:01.4
+which actually we get to in the stack exchange,
+
+0:49:01.4 --> 0:49:02.2
+I think as well.
+
+0:49:03.0 --> 0:49:05.1
+And I think one of those opcodes was OpCAT
+
+0:49:05.1 --> 0:49:06.2
+in Bitcoin script.
+
+0:49:06.2 --> 0:49:10.5
+but the proposal that you guys have written up
+
+0:49:10.5 --> 0:49:14.0
+doesn't add opcat back to the coin script,
+
+0:49:14.1 --> 0:49:18.2
+but instead introduces opcat as a new tap script opcode.
+
+0:49:18.6 --> 0:49:19.3
+Do I have that right?
+
+0:49:20.0 --> 0:49:21.6
+Yes, that's correct.
+
+0:49:22.6 --> 0:49:25.1
+We're adding it back as a,
+
+0:49:26.3 --> 0:49:29.6
+and also to clarify, we had a similar situation
+
+0:49:30.7 --> 0:49:35.3
+a few weeks ago in newsletter 272,
+
+0:49:35.3 --> 0:49:42.6
+we had on Steven Roos, who was outlining his BIP to specify the OpTX hash code, and he
+
+0:49:42.6 --> 0:49:47.0
+made it clear that that was just specifying how the Opcode could work, and that he wasn't
+
+0:49:47.0 --> 0:49:51.9
+proposing any sort of soft work activation, just specifying his ideas on how OpTX hash
+
+0:49:51.9 --> 0:49:56.1
+might work. I think that similar to what you're proposing here, you're just the BIP is saying
+
+0:49:56.1 --> 0:50:01.4
+how this could work, and you're not actually proposing something as part of a soft work
+
+0:50:01.4 --> 0:50:07.7
+activation is that right? Not quite. I think Stephen also is proposing a soft
+
+0:50:07.7 --> 0:50:12.8
+work even if the BIP is not specifying that I think the BIP is still a draft. So I
+
+0:50:12.8 --> 0:50:18.8
+think actually if I understand Stephen's proposal, it's a soft work. Yeah, that's correct.
+
+0:50:21.0 --> 0:50:25.8
+Murch, do you have any clarifying questions or comments? No, I think I've
+
+0:50:25.8 --> 0:50:30.8
+said everything. I afford myself not to have an opinion on introspection at
+
+0:50:30.8 --> 0:50:31.2
+at this time.
+
+0:50:32.6 --> 0:50:36.8
+All right, Ethan, I heard you mention the elements code base.
+
+0:50:37.4 --> 0:50:42.3
+There's an implementation of opcat on elements and liquid
+
+0:50:42.3 --> 0:50:43.6
+currently that's running.
+
+0:50:44.0 --> 0:50:44.5
+Is that correct?
+
+0:50:45.5 --> 0:50:46.9
+Yes, that's correct.
+
+0:50:47.7 --> 0:50:49.3
+Elements added opcat a while ago.
+
+0:50:50.2 --> 0:50:54.6
+And it's actually fairly similar with just a few small changes
+
+0:50:54.6 --> 0:50:56.8
+to what Satoshi originally had for opcat.
+
+0:50:56.8 --> 0:51:02.6
+And so since that's been fairly like well-tested,
+
+0:51:04.0 --> 0:51:07.3
+we're using, we're basing our implementation
+
+0:51:07.3 --> 0:51:10.9
+on the elements implementation of op-cat.
+
+0:51:12.2 --> 0:51:16.1
+Yeah, actually the plan to implement this
+
+0:51:16.1 --> 0:51:18.4
+is just to take the elements pull requests
+
+0:51:18.4 --> 0:51:21.8
+that re-enableds op-cat, change it
+
+0:51:21.8 --> 0:51:24.5
+so that it uses one of the op-success op-codes,
+
+0:51:24.5 --> 0:51:29.5
+stuff. It's restricted to top script and the plan is to implement it into
+
+0:51:30.6 --> 0:51:34.8
+AJ's Bitcoin Inquisition signal. I do have the impression that those two are
+
+0:51:34.8 --> 0:51:38.1
+training too hard. I'm not getting their sound at this
+
+0:51:38.1 --> 0:51:41.4
+time. Yeah, I think we made we made it through
+
+0:51:41.4 --> 0:51:45.6
+most of the explanation without them being in a
+
+0:51:45.6 --> 0:51:50.5
+tunnel somewhere. I think we could probably wrap up
+
+0:51:50.5 --> 0:51:54.2
+Ethan and Armin. Thanks for joining. You're welcome to stay on
+
+0:51:54.2 --> 0:51:56.0
+if you need some trained entertainment.
+
+0:51:56.6 --> 0:51:59.3
+Otherwise, I think we'll move on with the newsletter.
+
+0:52:00.6 --> 0:52:01.8
+Thanks for having us.
+
+0:52:02.9 --> 0:52:06.3
+Thanks for jumping on in such a distressed situation.
+
+0:52:06.9 --> 0:52:07.8
+It's great to get your feedback.
+
+0:52:08.8 --> 0:52:11.4
+Next section from the newsletter was selected Q&A
+
+0:52:11.4 --> 0:52:13.0
+from the Bitcoin Stack Exchange.
+
+0:52:13.4 --> 0:52:16.8
+We have six that we highlighted this month.
+
+0:52:17.4 --> 0:52:19.9
+The first one, I'll tee up to Murch.
+
+0:52:19.9 --> 0:52:24.1
+Murph, how does the branch and bound coin selection algorithm work?
+
+0:52:24.9 --> 0:52:31.6
+Well glad that you asked. So I recently realized that this question had never been asked on
+
+0:52:31.6 --> 0:52:37.5
+Stack Exchange and some people that are familiar with the topic will realize that I'm talking
+
+0:52:37.5 --> 0:52:44.9
+about my own work from 2016. So this is the subject or one of the results from my master
+
+0:52:44.9 --> 0:52:47.4
+thesis that I wrote seven years ago.
+
+0:52:47.4 --> 0:52:52.4
+So anyway, I just asked and answered that question
+
+0:52:52.4 --> 0:52:55.2
+and described how branch and bound actually works.
+
+0:52:55.6 --> 0:52:59.0
+And really what it does is it is essentially
+
+0:52:59.0 --> 0:53:04.3
+an exhaustive search to find the least wasteful input set
+
+0:53:04.7 --> 0:53:07.2
+that produces a changeless transaction.
+
+0:53:07.6 --> 0:53:12.5
+So we're trying essentially the whole combination space
+
+0:53:12.9 --> 0:53:16.2
+of all UTXOs in your wallet and see
+
+0:53:16.2 --> 0:53:19.4
+which one would be the least costly
+
+0:53:19.4 --> 0:53:23.5
+compared to a hypothetical spend in the future.
+
+0:53:24.1 --> 0:53:26.9
+And we use that to create a changeless transaction.
+
+0:53:27.6 --> 0:53:30.2
+So clearly that doesn't always have a solution.
+
+0:53:30.8 --> 0:53:33.0
+So in the case that it doesn't have a solution,
+
+0:53:33.0 --> 0:53:37.7
+we fall back to other coin selection mechanisms.
+
+0:53:38.0 --> 0:53:39.5
+But when it does have a solution,
+
+0:53:40.0 --> 0:53:44.3
+creating a changeless transaction is a smaller transaction.
+
+0:53:44.3 --> 0:53:48.1
+It is a therefore cheaper transaction.
+
+0:53:48.3 --> 0:53:50.0
+It also has some privacy benefits
+
+0:53:50.0 --> 0:53:51.9
+not to send change back to yourself.
+
+0:53:52.3 --> 0:53:55.5
+It breaks some of the core assumptions about transactions
+
+0:53:55.5 --> 0:53:57.7
+that they always have two outputs.
+
+0:53:58.0 --> 0:54:00.1
+One is change, one is a receive.
+
+0:54:00.5 --> 0:54:03.7
+So to some analytics software,
+
+0:54:03.7 --> 0:54:06.6
+it might look like you're doing a consolidation
+
+0:54:07.2 --> 0:54:09.6
+rather than a payment.
+
+0:54:09.6 --> 0:54:15.2
+And yeah, so anyway, if you're interested in coin selection,
+
+0:54:15.7 --> 0:54:18.6
+there's a few topics on stack exchange to that effect.
+
+0:54:19.1 --> 0:54:21.4
+And I think in a lot of wallet software,
+
+0:54:21.5 --> 0:54:24.2
+this is still an unsolved problem.
+
+0:54:24.6 --> 0:54:27.8
+So if you're interested in that, come talk to me.
+
+0:54:28.8 --> 0:54:30.5
+Next question from the Stack Exchange
+
+0:54:30.5 --> 0:54:34.6
+is, why is each transaction broadcast twice in the network?
+
+0:54:35.1 --> 0:54:39.0
+And the person asking this is referencing an early mailing
+
+0:54:39.0 --> 0:54:42.6
+endless posts from Satoshi in which he noted,
+
+0:54:43.0 --> 0:54:45.8
+each transaction has to be broadcast twice.
+
+0:54:46.7 --> 0:54:48.8
+And the assumption of the person asking this
+
+0:54:48.8 --> 0:54:51.3
+as well as Antoine who answered it
+
+0:54:51.3 --> 0:54:54.6
+was that at the time that Satoshi wrote that,
+
+0:54:54.6 --> 0:54:56.6
+the transaction was broadcast twice
+
+0:54:57.3 --> 0:55:01.0
+because there was once during the transaction being relayed
+
+0:55:01.0 --> 0:55:03.0
+before it was confirmed in a block.
+
+0:55:03.2 --> 0:55:06.2
+And then the transaction data was also then included
+
+0:55:06.2 --> 0:55:12.3
+during block relay when that transaction was confirmed in a block the confusion
+
+0:55:12.3 --> 0:55:16.0
+maybe from this person or maybe the reason this person is asking is that
+
+0:55:16.0 --> 0:55:21.7
+that's not the case anymore with the addition of BIP 152 which is compact
+
+0:55:21.7 --> 0:55:27.1
+block relay means that the transaction data needs to only be broadcast once to
+
+0:55:27.1 --> 0:55:31.2
+appear either when you're relaying transactions to that peer or when that
+
+0:55:31.2 --> 0:55:38.3
+gets in because of the compact block. It doesn't include redundant transaction information. So,
+
+0:55:38.4 --> 0:55:43.1
+you really only need to pass that once to appear. Rich, any thoughts? Oh, hand up.
+
+0:55:43.6 --> 0:55:49.2
+Yeah, I wanted to share an anecdote by a seasoned Bitcoin protocol developer.
+
+0:55:49.9 --> 0:55:57.0
+Back in the early days, when a new block came in, you would just get a small spike of data
+
+0:55:58.4 --> 0:56:01.6
+because people would just offer you that block,
+
+0:56:01.8 --> 0:56:02.7
+you download that block,
+
+0:56:02.8 --> 0:56:05.2
+and then you'd push it out to all your peers again.
+
+0:56:06.2 --> 0:56:10.1
+And he noted that in some video calls that he was on,
+
+0:56:10.5 --> 0:56:12.6
+he could see who was running Bitcoin core nodes
+
+0:56:12.6 --> 0:56:15.4
+because they would all start stuttering at the same moment.
+
+0:56:16.0 --> 0:56:18.0
+So now that we have compact blocks,
+
+0:56:18.0 --> 0:56:20.1
+that doesn't really happen that much anymore,
+
+0:56:20.5 --> 0:56:23.3
+because we spread out all of the transaction
+
+0:56:23.3 --> 0:56:30.5
+related to before the block and usually hopefully you have seen something like 99% or more of
+
+0:56:30.5 --> 0:56:34.8
+the block content before you see the block announcement and with the compact block
+
+0:56:34.8 --> 0:56:41.1
+announcement you basically get a recipe how to rebuild the block from your mempool and
+
+0:56:41.7 --> 0:56:48.0
+in the optimal case you have all the transactions but if not you might be asking only for a handful
+
+0:56:48.0 --> 0:56:56.2
+of transactions. And usually they are not that big unless they include a bunch of memes.
+
+0:56:57.7 --> 0:57:04.2
+Next question from the Stack Exchange. Why are OpMul and OpDiz disabled in Bitcoin? And so these
+
+0:57:04.2 --> 0:57:11.4
+are two opcodes for multiplying and dividing. And we alluded to this earlier in the change that
+
+0:57:11.4 --> 0:57:17.6
+Satoshi made, which disabled a bunch of opcodes within weeks of two vulnerabilities.
+
+0:57:18.4 --> 0:57:25.2
+One being the one return bug, which allowed basically anybody to spend anybody's coins.
+
+0:57:25.9 --> 0:57:32.8
+And there's also a link to the op L shift crash bug that both of those bugs were discovered
+
+0:57:32.8 --> 0:57:38.5
+in the weeks prior to Satoshi disabling those 15 op codes that I mentioned earlier, which
+
+0:57:38.5 --> 0:57:43.6
+included opcat, but also included included these opcodes,
+
+0:57:43.6 --> 0:57:47.6
+which, to my knowledge, there weren't necessarily any
+
+0:57:47.6 --> 0:57:51.7
+concerns about multiplying and dividing. But are you aware of
+
+0:57:51.7 --> 0:57:55.3
+any potential vulnerabilities there? Or was just just Satoshi
+
+0:57:55.3 --> 0:58:01.3
+being cautious and disabling a wide swath of things in the wake
+
+0:58:01.3 --> 0:58:02.7
+of two vulnerabilities?
+
+0:58:03.8 --> 0:58:08.4
+I'm not aware of any other vulnerabilities. But we also had
+
+0:58:08.4 --> 0:58:11.2
+a related question on Stack Exchange recently,
+
+0:58:11.8 --> 0:58:16.3
+which asked why Upmo was never reintroduced since then.
+
+0:58:16.9 --> 0:58:20.5
+And Peter replied that there just
+
+0:58:21.1 --> 0:58:24.5
+doesn't seem to be a known use case of anything interesting
+
+0:58:24.5 --> 0:58:25.7
+that you could do with it.
+
+0:58:26.0 --> 0:58:29.1
+So maybe it was also just Satoshi
+
+0:58:29.1 --> 0:58:32.6
+taking a good look at the upcodes that were there
+
+0:58:32.6 --> 0:58:38.2
+and being overly cautious, but also taking out
+
+0:58:38.2 --> 0:58:41.1
+up codes that weren't that interesting in hindsight.
+
+0:58:41.6 --> 0:58:45.7
+I mean, as always, we don't know what Satoshi thought.
+
+0:58:46.2 --> 0:58:49.2
+And he's been a little reticent in the last 12 years.
+
+0:58:49.2 --> 0:58:52.5
+So I don't think there's going to be more insights coming.
+
+0:58:53.0 --> 0:58:55.1
+He hasn't responded to any of my emails.
+
+0:58:56.5 --> 0:58:58.1
+Next question from the Stack Exchange.
+
+0:58:58.6 --> 0:59:02.7
+Why are hash sequence and hash provouts computed separately?
+
+0:59:03.4 --> 0:59:05.7
+And Peter Willa answered this question.
+
+0:59:06.3 --> 0:59:09.4
+And he indicated that if you split up
+
+0:59:09.4 --> 0:59:14.9
+the to be to be designed Trent to be signed transaction hash
+
+0:59:14.9 --> 0:59:19.4
+data into prev outs and sequences, those hash values can
+
+0:59:19.4 --> 0:59:22.5
+be pre computed hash values can be used once for the whole
+
+0:59:22.5 --> 0:59:26.2
+transaction and can also involve a bunch of different SIG hashes,
+
+0:59:26.3 --> 0:59:31.7
+as opposed to not pre computing those. I think the person who
+
+0:59:31.7 --> 0:59:36.0
+was asking this was thinking about a particular the SIG hash
+
+0:59:36.0 --> 0:59:40.9
+all signatures, whereas there's other sighash types, sighash anyone can pay, sighash none,
+
+0:59:41.1 --> 0:59:45.9
+sighash single, in which you're signing for different pieces of the data. So by pre-computing
+
+0:59:45.9 --> 0:59:51.7
+those two pieces of data, you have everything you need for the rest of the transaction.
+
+0:59:52.8 --> 0:59:57.8
+Next question from the Stack Exchange. Why does Miniscript add an extra size check
+
+0:59:57.8 --> 1:00:03.5
+for hash pre-image comparisons? And Antoine answered this one as well,
+
+1:00:03.5 --> 1:00:10.7
+Noting that hash pre-images are limited size in mini script to avoid non-standard Bitcoin transactions.
+
+1:00:11.2 --> 1:00:16.5
+So transactions that wouldn't be by default relayed on the peer-to-peer network.
+
+1:00:16.8 --> 1:00:21.7
+And also to avoid consensus invalid cross-chain atomic swaps.
+
+1:00:22.2 --> 1:00:26.3
+So in the case that you're swapping your Bitcoin for lightning or some such thing,
+
+1:00:26.3 --> 1:00:30.4
+you could end up where one side of the swap is valid
+
+1:00:30.4 --> 1:00:34.3
+and one side is not if those pre-images are too large
+
+1:00:34.3 --> 1:00:38.2
+compared to that chain's consensus requirements.
+
+1:00:39.4 --> 1:00:43.5
+And he also notes that by limiting this
+
+1:00:43.9 --> 1:00:45.2
+in the way that Miniscript does,
+
+1:00:45.5 --> 1:00:48.3
+the witness cost can be accurately calculated,
+
+1:00:48.3 --> 1:00:50.3
+which has its own value.
+
+1:00:51.2 --> 1:00:53.5
+Last question from the Stack Exchange is,
+
+1:00:53.5 --> 1:00:58.5
+how can the next block fee be less than the mempool purging fee rate?
+
+1:00:58.8 --> 1:01:04.0
+And the person asking this included a couple mempool.space dashboards.
+
+1:01:04.5 --> 1:01:12.5
+One showed the default mempool purging 1.51 satoshis per v-byte transactions.
+
+1:01:13.0 --> 1:01:18.7
+And then the second screenshot indicated that the estimated next block template was
+
+1:01:18.7 --> 1:01:26.4
+going to be containing transactions that were 1.49 satoshis per v-byte. And Gloria answered
+
+1:01:26.4 --> 1:01:34.1
+this question. She gave two cases in which this could be true, and also indicated the
+
+1:01:34.1 --> 1:01:39.2
+one that she thinks is likely. And the one, the explanation that she thinks is likely
+
+1:01:39.2 --> 1:01:47.9
+was that when the mempools fall, and transactions need to be evicted from the mempool in order
+
+1:01:47.9 --> 1:01:58.0
+to not exceed the max mempool size, that at the time that the eviction occurs, the mempool
+
+1:01:58.0 --> 1:02:05.7
+mem fee rate is incremented by this incremental relay fee. And that doesn't evict all of the
+
+1:02:05.7 --> 1:02:10.8
+transactions that are lower than that fee rate. So there are some transactions that
+
+1:02:10.8 --> 1:02:16.3
+would still be in the mempool that did not need to be evicted in order to stay within
+
+1:02:16.3 --> 1:02:20.1
+the maximum mempool size. And in this case, there was a bunch of
+
+1:02:20.1 --> 1:02:22.6
+potential I think it was consolidation transactions that
+
+1:02:22.6 --> 1:02:27.4
+were right around that fee rate. And so that would explain why
+
+1:02:27.4 --> 1:02:31.7
+it's purging quote unquote 1.51 satoshis per v byte, but the
+
+1:02:31.7 --> 1:02:35.9
+next blocks actually going to include 1.49 satoshis per v byte
+
+1:02:37.3 --> 1:02:39.5
+Murch. Any clarification there?
+
+1:02:39.9 --> 1:02:44.4
+Yeah, I just wanted to point out that when you when your mempool
+
+1:02:44.4 --> 1:02:49.6
+starts purging stuff because it's running full it will actually bump its
+
+1:02:49.6 --> 1:02:58.4
+minimum dynamic mempool fee rate to a value one set per V byte higher so if
+
+1:02:58.4 --> 1:03:02.4
+you purge something at one set per V byte it'll immediately jump to two sets
+
+1:03:02.4 --> 1:03:07.5
+per V byte and will not accept any new submissions below two sets per V byte
+
+1:03:07.5 --> 1:03:13.7
+so even though you only kicked out the lowest everything under two sets per V
+
+1:03:13.7 --> 1:03:15.5
+but it still remains beyond that.
+
+1:03:15.8 --> 1:03:18.7
+You would continue to evict if you get more submissions
+
+1:03:18.7 --> 1:03:21.0
+at higher fee rates and your mempool
+
+1:03:21.0 --> 1:03:22.5
+bumps into the limit again.
+
+1:03:23.3 --> 1:03:27.5
+But this is not a special case or a weird case.
+
+1:03:27.6 --> 1:03:29.8
+This is more or less always the case
+
+1:03:29.8 --> 1:03:32.4
+when you bump that everything else
+
+1:03:32.4 --> 1:03:34.4
+that was also below that fee rate remains.
+
+1:03:34.6 --> 1:03:37.9
+We don't kick unnecessarily more than we need.
+
+1:03:38.1 --> 1:03:40.7
+We just kick until we're down below the limit again.
+
+1:03:40.7 --> 1:03:44.3
+Now, how would you even get a fee rate of 1.5?
+
+1:03:45.1 --> 1:03:50.1
+Well, the minimum fee rate, the dynamic minimum, sorry,
+
+1:03:50.6 --> 1:03:53.8
+the dynamic minimum mempool fee rate, that's a mouthful,
+
+1:03:54.4 --> 1:03:56.4
+and decays over time again.
+
+1:03:56.8 --> 1:04:00.3
+So it would just be simply stupid
+
+1:04:00.3 --> 1:04:02.5
+if you could resubmit the same thing
+
+1:04:02.5 --> 1:04:04.1
+right after you kicked it out.
+
+1:04:04.6 --> 1:04:08.2
+So once the limit has been popped up a bit,
+
+1:04:08.2 --> 1:04:16.2
+And over time, it'll slowly decay down to no limit at all, but only as it is not full
+
+1:04:16.2 --> 1:04:18.0
+and needs to evict new stuff again.
+
+1:04:18.8 --> 1:04:26.6
+So you would only ever get to the 1.5 by decaying back down.
+
+1:04:26.8 --> 1:04:29.7
+But this is, of course, not the case, but on the mempool side.
+
+1:04:30.0 --> 1:04:35.2
+Mempool actually has a way bigger mempool and keeps a lot more transactions around,
+
+1:04:35.2 --> 1:04:38.8
+and doesn't expire them after two weeks either.
+
+1:04:39.2 --> 1:04:44.7
+So they just calculate the dynamic minimum mempool fee
+
+1:04:44.7 --> 1:04:48.7
+rate that you might see on your own node if you're running it.
+
+1:04:49.2 --> 1:04:51.3
+Or maybe they have a second one with the default
+
+1:04:51.3 --> 1:04:52.9
+and read it off of there.
+
+1:04:53.1 --> 1:04:55.3
+But I think the first is more likely.
+
+1:04:56.3 --> 1:05:01.9
+Marich, during that bumping of the minimum mempool fee rate
+
+1:05:01.9 --> 1:05:09.0
+by one whole satoshi per v-byte, doesn't that mean that if I'm a miner, I'm potentially
+
+1:05:09.0 --> 1:05:15.7
+now keeping transactions that are less profitable from a fee rate perspectives than I could
+
+1:05:15.7 --> 1:05:22.6
+be because I'm now excluding, I guess, in the example of going from one satoshi per
+
+1:05:22.6 --> 1:05:30.4
+v-byte to two, I'm now not including 1.9, but I am including what was there before.
+
+1:05:30.4 --> 1:05:33.2
+or in this example, the 1.49 or whatever.
+
+1:05:33.9 --> 1:05:36.6
+Is there a mismatch in incentives there?
+
+1:05:37.7 --> 1:05:38.9
+That is correct.
+
+1:05:39.3 --> 1:05:42.0
+Basically, what we're doing is we're saving bandwidth.
+
+1:05:42.4 --> 1:05:45.8
+We're limiting what we're accepting at this moment
+
+1:05:46.3 --> 1:05:51.1
+because it is very unlikely to be interesting to include it
+
+1:05:51.1 --> 1:05:52.4
+in blocks for a long time.
+
+1:05:52.9 --> 1:05:56.5
+When your mempool data structure hits 300 megabytes,
+
+1:05:56.9 --> 1:05:59.5
+and this is not serialization size,
+
+1:05:59.5 --> 1:06:02.4
+This is just memory on your computer.
+
+1:06:03.5 --> 1:06:08.5
+And you have something like 90 to 120 blocks or so
+
+1:06:08.5 --> 1:06:12.2
+worth of transactions bidding on being in the next block.
+
+1:06:13.0 --> 1:06:17.0
+So if you're bumping up by one set per v-byte,
+
+1:06:17.5 --> 1:06:21.0
+you're probably just not allowing a few things
+
+1:06:21.0 --> 1:06:25.4
+in the low-range territory to be submitted to your mempool.
+
+1:06:25.4 --> 1:06:30.3
+but you have ample other transactions waiting to be included.
+
+1:06:31.3 --> 1:06:35.7
+Probably some 60 or so blocks worth of transactions
+
+1:06:35.7 --> 1:06:38.1
+that are bidding a higher fee rate.
+
+1:06:38.5 --> 1:06:40.3
+Well, in this case specifically,
+
+1:06:40.7 --> 1:06:44.3
+we had a ton of transactions waiting between one and two,
+
+1:06:44.5 --> 1:06:48.3
+but still you're gonna get the highest fee rate transactions
+
+1:06:48.3 --> 1:06:50.9
+and gonna continue to accept them.
+
+1:06:51.5 --> 1:06:54.2
+But there would potentially be a mismatch like that
+
+1:06:54.2 --> 1:06:56.6
+where you keep some lower fee rate transactions,
+
+1:06:56.7 --> 1:06:58.4
+but do not accept slightly higher.
+
+1:07:00.2 --> 1:07:03.7
+So I, as a just noble node runner,
+
+1:07:03.7 --> 1:07:07.1
+am protected from a bandwidth perspective with this.
+
+1:07:07.4 --> 1:07:09.6
+But if I am a miner,
+
+1:07:09.9 --> 1:07:12.4
+I might not care about the bandwidth protection
+
+1:07:12.9 --> 1:07:15.8
+and might care more about the fees.
+
+1:07:16.2 --> 1:07:17.9
+And maybe I'm incentivized then
+
+1:07:17.9 --> 1:07:21.0
+to run a modified version of Bitcoin Core
+
+1:07:21.0 --> 1:07:22.1
+in order to get those fees.
+
+1:07:22.1 --> 1:07:31.9
+I think you would maybe modify the configuration, yes. As a miner, I would probably have multiple
+
+1:07:31.9 --> 1:07:38.8
+nodes that are connected to the network in order to learn about new transactions, especially juicy
+
+1:07:38.8 --> 1:07:44.5
+transactions as quickly as possible. So even if something is broadcast right before I find
+
+1:07:44.5 --> 1:07:51.2
+my next block, I hopefully have already included it in my block template. Also, if my connection
+
+1:07:51.2 --> 1:07:54.2
+to the network has an issue, like the node goes down
+
+1:07:54.2 --> 1:07:57.1
+or someone is dossing it or whatever or not.
+
+1:07:57.4 --> 1:08:00.7
+I do not stop learning about new transactions
+
+1:08:00.7 --> 1:08:02.4
+for my block templates.
+
+1:08:03.3 --> 1:08:05.0
+So clearly as a miner,
+
+1:08:05.2 --> 1:08:08.0
+I would like to have multiple border nodes
+
+1:08:08.0 --> 1:08:12.3
+that then connect to my template creating node.
+
+1:08:13.1 --> 1:08:16.0
+And maybe my template creating node would run
+
+1:08:16.0 --> 1:08:18.9
+with a bigger mempool and without an expiry
+
+1:08:18.9 --> 1:08:22.7
+in the first place and probably also mempool full RBF.
+
+1:08:23.2 --> 1:08:26.6
+So I ensured that I always learn about the highest fee rate
+
+1:08:26.6 --> 1:08:31.7
+transactions and keep other queuing items around as long
+
+1:08:31.7 --> 1:08:34.7
+as possible in order to build the best block templates.
+
+1:08:35.2 --> 1:08:38.3
+But then I might also be running multiple border nodes
+
+1:08:38.3 --> 1:08:40.2
+with different configurations.
+
+1:08:40.6 --> 1:08:43.6
+So maybe most of them are default configuration,
+
+1:08:43.8 --> 1:08:48.7
+but maybe there is a couple that have a bigger mempool in order
+
+1:08:48.7 --> 1:08:53.5
+to relay everything to my template creating node.
+
+1:08:54.3 --> 1:08:57.2
+Or maybe I'll have some that are mempoolful RBF
+
+1:08:57.2 --> 1:09:00.5
+and some that are not so that I keep
+
+1:09:00.5 --> 1:09:03.4
+both the original transactions and the replacements
+
+1:09:03.4 --> 1:09:05.8
+and make sure that I see everything.
+
+1:09:06.4 --> 1:09:12.1
+But yeah, I sometimes wonder how much of this miners do
+
+1:09:12.1 --> 1:09:14.9
+because a lot of them seem to be mostly focused
+
+1:09:14.9 --> 1:09:18.0
+on the logistics game, like saving money
+
+1:09:18.0 --> 1:09:22.4
+beyond the energy price, the cooling, the setup,
+
+1:09:23.3 --> 1:09:25.9
+the maintenance, staff, and so forth.
+
+1:09:27.5 --> 1:09:33.2
+Yeah, maybe I don't know how much they also
+
+1:09:33.2 --> 1:09:36.0
+work on optimizing their interactions with the network.
+
+1:09:37.5 --> 1:09:42.0
+In our earlier discussion of the replacement cycling attack,
+
+1:09:42.4 --> 1:09:43.9
+there was also one of the mitigations,
+
+1:09:43.9 --> 1:09:47.3
+which involved miners doing something a bit different
+
+1:09:47.3 --> 1:09:54.1
+with transaction that they've seen as well, so maybe even more incentive for them to start
+
+1:09:54.1 --> 1:09:57.4
+fiddling with that, which could have bad outcomes as well.
+
+1:09:58.1 --> 1:10:04.0
+We covered the explanation that Gloria gave that she thinks is the explanation for this
+
+1:10:04.0 --> 1:10:08.9
+mismatch in the charts and pull that space for this example.
+
+1:10:09.3 --> 1:10:14.5
+But she also mentioned another explanation that could result in something like this,
+
+1:10:14.5 --> 1:10:19.0
+which is the asymmetry between ancestor scoring,
+
+1:10:19.2 --> 1:10:23.9
+which is used for including transactions in a block
+
+1:10:24.6 --> 1:10:26.4
+and descendant scoring,
+
+1:10:26.9 --> 1:10:30.4
+which is used for eviction from the mempool
+
+1:10:30.4 --> 1:10:32.3
+as another possible explanation
+
+1:10:32.8 --> 1:10:36.2
+to why this mismatch could occur.
+
+1:10:36.8 --> 1:10:40.5
+And then she also links to our OpTech topic
+
+1:10:40.5 --> 1:10:41.9
+on cluster mempool
+
+1:10:41.9 --> 1:10:48.8
+and the an issue on the repository explaining cluster mempool as well as
+
+1:10:48.8 --> 1:10:54.0
+this asymmetry between ancestor and descendant scoring. I don't know if you
+
+1:10:54.0 --> 1:10:57.7
+have any comments on that Murch I know we talked about that a bit with the
+
+1:10:57.7 --> 1:11:03.7
+mempool and policy series special that we did on the newsletter. Yeah cluster
+
+1:11:03.7 --> 1:11:09.9
+Clusterman pool, to sum it up, would fix this asymmetry
+
+1:11:09.9 --> 1:11:14.1
+in that once we track transactions
+
+1:11:14.1 --> 1:11:16.8
+in the form of clusters instead of ancestor sets,
+
+1:11:17.5 --> 1:11:22.2
+we would have asymmetric eviction and block building.
+
+1:11:22.7 --> 1:11:25.6
+So the things that we mine last would also
+
+1:11:25.6 --> 1:11:27.4
+be the first things to be evicted.
+
+1:11:28.0 --> 1:11:31.5
+And that is actually one of the really exciting things
+
+1:11:31.5 --> 1:11:33.1
+about the classroom input proposal.
+
+1:11:34.7 --> 1:11:37.2
+That wraps up the Stack Exchange section.
+
+1:11:38.1 --> 1:11:39.3
+We don't have any notable code
+
+1:11:39.3 --> 1:11:41.4
+and documentation changes this week,
+
+1:11:41.4 --> 1:11:43.0
+but we do have three releases
+
+1:11:43.0 --> 1:11:44.5
+that we highlighted in the newsletter.
+
+1:11:45.8 --> 1:11:48.6
+Murch as our resident Bitcoin Core developer,
+
+1:11:49.1 --> 1:11:50.9
+although we also have Fabian on today.
+
+1:11:51.6 --> 1:11:53.2
+I thought maybe it would make sense for you
+
+1:11:53.2 --> 1:11:54.8
+to highlight what you think is important
+
+1:11:54.8 --> 1:11:57.0
+about these maintenance releases
+
+1:11:57.0 --> 1:11:59.3
+as well as the 26.0 release candidate.
+
+1:11:59.3 --> 1:12:09.6
+Yeah. While it is release season, we've seen 24.2 and 25.1 drop this week and 26.0 is in
+
+1:12:09.6 --> 1:12:15.7
+the making. The point releases, as we've stated here a few times already, are mostly about
+
+1:12:15.7 --> 1:12:25.2
+bug fixes. I think the most notable changes in 24.2 are that we have a fix for avoiding
+
+1:12:25.2 --> 1:12:31.6
+to serve stale fee estimates. So this was an issue, if I remember correctly, that comes
+
+1:12:31.6 --> 1:12:37.4
+up when you bring back online a note that was offline just for a couple of hours, less
+
+1:12:37.4 --> 1:12:46.3
+than the time window to lose all data on fee estimates. The window is, I think, somewhere
+
+1:12:46.3 --> 1:12:54.2
+around three hours for the estimate to be complete. And then it would come back online
+
+1:12:54.2 --> 1:12:57.1
+after a couple of hours of being offline and happily serve you
+
+1:12:57.1 --> 1:13:01.5
+the estimate that it is based on to our old mempool data.
+
+1:13:02.3 --> 1:13:03.5
+So there is a fix for that.
+
+1:13:03.9 --> 1:13:06.7
+This has also been backported to 25.1.
+
+1:13:07.3 --> 1:13:13.4
+And in 25.1, there is also a fix for parallel compact block
+
+1:13:13.4 --> 1:13:13.9
+downloads.
+
+1:13:14.8 --> 1:13:18.6
+So this addresses an issue where if you
+
+1:13:18.6 --> 1:13:20.9
+got an announcement of a new block
+
+1:13:20.9 --> 1:13:27.6
+and you were missing a couple of transactions and usually you first try to get that from
+
+1:13:27.6 --> 1:13:35.6
+the node that has announced a block to you first. But if this node then is really slow
+
+1:13:35.6 --> 1:13:38.5
+to offer
+
+1:13:38.5 --> 1:13:41.5
+to offer you up the actual transaction data of the missing transactions,
+
+1:13:41.9 --> 1:13:44.6
+you might be stuck on trying to validate that block.
+
+1:13:45.4 --> 1:13:49.2
+And I had a cursory look on that.
+
+1:13:49.6 --> 1:13:54.6
+From what I understand, the solution is to ask for the missing transactions
+
+1:13:54.6 --> 1:13:57.3
+for block templates from more than one node,
+
+1:13:57.3 --> 1:14:00.8
+and potentially ask some high bandwidth nodes
+
+1:14:00.8 --> 1:14:04.2
+to also provide copies of those transactions,
+
+1:14:04.2 --> 1:14:07.4
+especially if that is just slow to come in
+
+1:14:07.4 --> 1:14:08.5
+from the first announcer.
+
+1:14:10.1 --> 1:14:13.6
+So I think that is mostly what I would wrap up
+
+1:14:13.6 --> 1:14:15.6
+on the two point releases.
+
+1:14:16.3 --> 1:14:19.5
+Fabian, if you have more, please feel free to jump in.
+
+1:14:19.8 --> 1:14:22.8
+Otherwise I'll be looking a little bit
+
+1:14:22.8 --> 1:14:26.1
+at what is coming in the 26.0 release.
+
+1:14:26.8 --> 1:14:29.3
+And as usual, this is a release candidate.
+
+1:14:29.4 --> 1:14:31.7
+So it's not final yet.
+
+1:14:31.7 --> 1:14:39.3
+we might find a bug or two yet. The release notes are not completed yet. If people are relying on
+
+1:14:39.3 --> 1:14:47.5
+the Bitcoin Core software and are interested in running that in production soon in their backend
+
+1:14:47.5 --> 1:14:56.2
+or whatever, we always encourage to read the entire release notes and to maybe start putting
+
+1:14:56.2 --> 1:15:04.9
+it in their test setup to see if there's any issues. There is a bunch of new RPCs, RPC changes,
+
+1:15:05.8 --> 1:15:12.1
+new features, a bunch of changes in the wallet, and let's take it from the top. So we've talked
+
+1:15:12.1 --> 1:15:23.3
+a ton already earlier about Assume UJXO. As Fabian earlier said, the code for loading the snapshot
+
+1:15:23.3 --> 1:15:28.4
+is in, and there will not be a snapshot shipped in the release
+
+1:15:28.9 --> 1:15:34.9
+because we, well, there is maybe a little more test coverage
+
+1:15:34.9 --> 1:15:37.8
+to be built out there and a little more maturity
+
+1:15:38.6 --> 1:15:41.2
+to arrive with the assumed UTXO code.
+
+1:15:41.7 --> 1:15:44.5
+So it's only being shipped for Testnet at this time.
+
+1:15:45.4 --> 1:15:48.5
+There is also BIP-324 support being shipped.
+
+1:15:49.2 --> 1:15:52.5
+So if you have been hankering to encrypt
+
+1:15:52.5 --> 1:15:56.2
+connect all the connections between your Bitcoin node
+
+1:15:56.2 --> 1:16:01.6
+and its peers, you can now turn on support for a V2
+
+1:16:01.6 --> 1:16:02.7
+transaction relay.
+
+1:16:04.0 --> 1:16:08.0
+This is off by default, but if you turn it on,
+
+1:16:08.9 --> 1:16:11.2
+nodes that both have turned it on, sorry,
+
+1:16:11.4 --> 1:16:15.9
+two peers that both support the new V2 relay,
+
+1:16:16.2 --> 1:16:18.1
+we'll figure that out during the handshake
+
+1:16:18.1 --> 1:16:26.8
+and then start using V2 P2P messages in order to communicate with each other and will encrypt
+
+1:16:26.8 --> 1:16:36.8
+their traffic. So if you do not rely on your node doing all the right things on your backend
+
+1:16:36.8 --> 1:16:43.9
+and just run it as a hobbyist without big infrastructure hanging from it or
+
+1:16:43.9 --> 1:16:46.4
+are more on the adventurous side,
+
+1:16:46.8 --> 1:16:50.9
+I would encourage you to turn that on just like I will
+
+1:16:50.9 --> 1:16:52.4
+when the release is out,
+
+1:16:52.8 --> 1:16:56.4
+and tell us if anything interesting happens
+
+1:16:56.4 --> 1:16:57.8
+that shouldn't be happening, please.
+
+1:16:58.8 --> 1:17:01.4
+Let's get to the new RPCs.
+
+1:17:01.9 --> 1:17:04.1
+There is four new RPCs.
+
+1:17:04.2 --> 1:17:07.2
+One is get prioritized transaction.
+
+1:17:08.3 --> 1:17:09.9
+So if you are a miner,
+
+1:17:10.1 --> 1:17:13.3
+you might have manually changed the order
+
+1:17:13.3 --> 1:17:16.2
+in which you want to mine transactions in the next block
+
+1:17:16.2 --> 1:17:20.4
+by prioritizing a transaction, for example,
+
+1:17:20.5 --> 1:17:23.5
+because you have personal interest in that being included
+
+1:17:23.5 --> 1:17:26.6
+or somebody bribed you out of band
+
+1:17:26.6 --> 1:17:29.4
+to get a confirmation more quickly.
+
+1:17:30.3 --> 1:17:35.4
+Now there is an RPC to see which items have been changed
+
+1:17:35.9 --> 1:17:38.4
+from their regular fee-based priority.
+
+1:17:39.5 --> 1:17:42.2
+Again, anybody catching me to make a mistake,
+
+1:17:42.2 --> 1:17:45.0
+I've only been staring at this for a few minutes,
+
+1:17:45.0 --> 1:17:47.6
+so I might misremember something.
+
+1:17:48.0 --> 1:17:50.7
+And if you care about this sort of stuff,
+
+1:17:50.8 --> 1:17:52.3
+please read the actual release notes.
+
+1:17:52.9 --> 1:17:55.6
+Also, the release notes are incomplete still at this time
+
+1:17:55.6 --> 1:17:57.3
+because it's release candidate one.
+
+1:17:59.7 --> 1:18:03.8
+Second item is a submit package RPC.
+
+1:18:04.4 --> 1:18:07.2
+I think we've covered that one a little bit previously.
+
+1:18:07.9 --> 1:18:10.7
+Submit package is used to test whether
+
+1:18:10.7 --> 1:18:17.1
+multiple transactions together would be able to enter the mempool rather than
+
+1:18:17.1 --> 1:18:23.0
+them being evaluated separately. So usually all transactions would be
+
+1:18:23.0 --> 1:18:29.3
+processed individually and each transaction for example has to supersede
+
+1:18:29.3 --> 1:18:34.9
+the dynamic minimum mempool fee rate. But if you for example have a low fee rate
+
+1:18:34.9 --> 1:18:40.6
+parent transaction and a high fee rate child you will now be able to submit
+
+1:18:40.6 --> 1:18:46.5
+that to your own node via RPC and get your node to evaluate
+
+1:18:46.5 --> 1:18:50.3
+those two transactions together. And if the child bumps the
+
+1:18:50.3 --> 1:18:54.2
+parent high enough that both of them would be viable in your
+
+1:18:54.2 --> 1:18:57.8
+mempool, they will be accepted into your mempool. So this is
+
+1:18:57.8 --> 1:19:03.5
+new. This is obviously part of the package relay effort. And if
+
+1:19:03.5 --> 1:19:06.7
+you, for example, run lightning infrastructure, this might be an
+
+1:19:06.7 --> 1:19:09.3
+interesting RPC for you to look at.
+
+1:19:09.9 --> 1:19:12.0
+This is getting lots of messages here.
+
+1:19:13.5 --> 1:19:17.8
+There is further an import mempool RPC.
+
+1:19:18.7 --> 1:19:22.0
+We've had a way to export the current mempool for a while.
+
+1:19:22.5 --> 1:19:24.5
+If you, for example, run multiple nodes
+
+1:19:24.5 --> 1:19:27.3
+because you're a miner and you want to synchronize
+
+1:19:27.3 --> 1:19:29.6
+what mempools they have, you could
+
+1:19:29.6 --> 1:19:32.9
+use the export mempool and the import mempool RPCs
+
+1:19:32.9 --> 1:19:35.8
+to transfer from one node to your other node.
+
+1:19:35.8 --> 1:19:40.8
+The danger here is if you just randomly import mempool stuff
+
+1:19:40.8 --> 1:19:45.6
+from other nodes, I think not all the checks are run on it
+
+1:19:45.6 --> 1:19:49.4
+because it assumes that the stuff is already validated.
+
+1:19:50.2 --> 1:19:53.0
+So don't randomly download mempools from other people
+
+1:19:53.0 --> 1:19:56.1
+and then trust them to accurately
+
+1:19:56.1 --> 1:19:58.0
+portray unconfirmed transactions.
+
+1:19:58.6 --> 1:20:04.4
+Or they could also fiddle with your prioritizations.
+
+1:20:04.4 --> 1:20:09.3
+So it imports, for example, the prioritized transaction
+
+1:20:09.3 --> 1:20:10.8
+settings on transactions.
+
+1:20:11.5 --> 1:20:14.0
+So this is more a thing you might
+
+1:20:14.0 --> 1:20:15.7
+want to do if you run multiple nodes
+
+1:20:15.7 --> 1:20:18.6
+and want to import mempools from one to the other.
+
+1:20:19.1 --> 1:20:22.0
+But maybe be cautious if you're downloading
+
+1:20:22.0 --> 1:20:23.8
+mempools from other people.
+
+1:20:24.7 --> 1:20:28.4
+There is also a getAddermanInfo RPC.
+
+1:20:29.6 --> 1:20:32.4
+Sorry, this is turning a little bit into a soliloquy.
+
+1:20:34.4 --> 1:20:36.5
+Let me know if you want to jump in or have
+
+1:20:36.5 --> 1:20:37.4
+comments on anything.
+
+1:20:38.7 --> 1:20:42.7
+So with GetAdderManInfo, we get a overview
+
+1:20:42.7 --> 1:20:46.0
+of what's in the new and in the tried table of the nodes
+
+1:20:46.0 --> 1:20:46.8
+address manager.
+
+1:20:47.5 --> 1:20:51.6
+And it just gives you a count of the addresses in new and tried
+
+1:20:51.6 --> 1:20:55.0
+and as well as some of all the networks.
+
+1:20:56.7 --> 1:21:00.8
+There is further a P2P change that
+
+1:21:00.8 --> 1:21:02.6
+makes sure that if you are connected
+
+1:21:02.6 --> 1:21:10.8
+to multiple networks, you always try to keep one connection open on every network, which
+
+1:21:10.8 --> 1:21:16.4
+previously not necessarily was true. So for example, if you were connected to ClearNet and Tor,
+
+1:21:17.5 --> 1:21:24.3
+but you had way fewer items in your table for Tor, you might lose connection to the Tor network.
+
+1:21:24.6 --> 1:21:28.6
+We will now protect at least the last connection to each network,
+
+1:21:28.8 --> 1:21:32.2
+so you're always connected to each of the networks that your node uses.
+
+1:21:34.1 --> 1:21:40.0
+Let's get to, oh, before I do wallet, let me say something about testnet.
+
+1:21:40.7 --> 1:21:46.4
+There's a huge change on how Bitcoin core will interact with the testnet.
+
+1:21:47.1 --> 1:21:51.7
+So far testnet was the wild west and you would allow all transactions.
+
+1:21:52.5 --> 1:21:58.3
+We will now make testnet behave a lot more or your node interacting with testnet a lot
+
+1:21:58.3 --> 1:22:02.3
+more like mainnet in the sense that your node will not
+
+1:22:02.3 --> 1:22:06.1
+accept non-standard transactions on testnet by default.
+
+1:22:06.6 --> 1:22:08.2
+If you want the old behavior, there
+
+1:22:08.2 --> 1:22:10.0
+is a way to turn that back on.
+
+1:22:10.6 --> 1:22:13.9
+But generally, we will not accept to our mempool
+
+1:22:13.9 --> 1:22:17.3
+or propagate non-standard transactions on testnet
+
+1:22:17.3 --> 1:22:17.6
+anymore.
+
+1:22:18.2 --> 1:22:20.0
+And I think the motivation here is mainly
+
+1:22:20.0 --> 1:22:25.3
+that we want to remove the difference in UX.
+
+1:22:25.3 --> 1:22:32.3
+So, some people might have been testing their stuff on testnet and everything works great.
+
+1:22:32.9 --> 1:22:38.1
+And then when they moved to deploy their software on mainnet, they realized that it actually
+
+1:22:38.1 --> 1:22:41.4
+does not work because they were using non-standard transactions.
+
+1:22:42.1 --> 1:22:51.9
+And this changed, sorry, the change to how we behave on testnet will now remove that
+
+1:22:51.9 --> 1:22:53.4
+source of confusion.
+
+1:22:53.4 --> 1:23:02.2
+All right. While it changes, a bunch of RPCs now return whether a transaction has been
+
+1:23:02.2 --> 1:23:09.8
+abandoned as an abandoned field. Hardened derivation is now indicated via an H on some
+
+1:23:09.8 --> 1:23:17.2
+of the descriptor and PSBT RPCs. Previously, that was an apostrophe. And as anyone that
+
+1:23:17.2 --> 1:23:23.0
+has been trying to use the Bitcoin Core node from the command line has noticed, getting
+
+1:23:23.0 --> 1:23:30.1
+the quotation marks for all of your calls, right, is a hassle. So having an apostrophe
+
+1:23:30.1 --> 1:23:40.4
+in the PSBT and descriptive descriptions sometimes made it harder to correctly phrase your command
+
+1:23:40.4 --> 1:23:50.4
+line commands. And now being able to use H instead makes that easier. A bunch of informational RPCs
+
+1:23:50.4 --> 1:23:55.3
+that get information include now a last processed block.
+
+1:23:56.2 --> 1:23:58.8
+And that will make it easier for you
+
+1:23:58.8 --> 1:24:03.5
+to learn about whether a response has been outdated
+
+1:24:03.5 --> 1:24:09.2
+by now or not, because you know what the latest state of the node
+
+1:24:09.2 --> 1:24:13.0
+was when you got that response from the RPC.
+
+1:24:13.9 --> 1:24:19.4
+In the wallet process, PSBT and descriptive process, PSBT calls.
+
+1:24:19.4 --> 1:24:24.2
+we now return the final transaction if it is final already.
+
+1:24:24.4 --> 1:24:27.5
+So if you are processing a partially signed
+
+1:24:27.5 --> 1:24:30.7
+Bitcoin transaction and you're adding a signature
+
+1:24:31.0 --> 1:24:33.0
+and this finalizes the transaction,
+
+1:24:33.2 --> 1:24:35.4
+you don't have to call separately
+
+1:24:35.4 --> 1:24:37.1
+to get back the final hex.
+
+1:24:37.6 --> 1:24:39.5
+You immediately get that delivered
+
+1:24:39.5 --> 1:24:41.5
+if the transaction is now complete
+
+1:24:41.7 --> 1:24:44.5
+and can directly put that into
+
+1:24:44.5 --> 1:24:46.9
+send draw transaction, for example.
+
+1:24:48.0 --> 1:24:51.0
+Also, something that is not in the release notes yet,
+
+1:24:51.0 --> 1:24:52.5
+because I haven't written them yet.
+
+1:24:53.1 --> 1:24:55.1
+If you're spending unconfirmed inputs
+
+1:24:55.1 --> 1:24:58.2
+and the parent transaction has a lower fee rate
+
+1:24:58.5 --> 1:25:01.4
+than the target fee rate of the transaction you're creating,
+
+1:25:02.0 --> 1:25:05.0
+you will automatically bump the parent transaction
+
+1:25:05.0 --> 1:25:06.4
+to the same fee rate now,
+
+1:25:07.0 --> 1:25:08.9
+which means that you're not creating
+
+1:25:08.9 --> 1:25:13.9
+an unexpected child pay for a parent situation
+
+1:25:13.9 --> 1:25:17.4
+and undershoot the target fee rate that you were aiming for.
+
+1:25:18.2 --> 1:25:22.1
+I call this ancestor aware funding or automatic CPFP.
+
+1:25:23.1 --> 1:25:25.0
+And if you want to read more about that,
+
+1:25:25.9 --> 1:25:27.8
+I will write release notes soon.
+
+1:25:29.1 --> 1:25:32.6
+OK, this is my 26.0 preview.
+
+1:25:33.4 --> 1:25:35.4
+If you're interested in any of those features,
+
+1:25:35.6 --> 1:25:38.2
+please do test the new release candidate.
+
+1:25:38.8 --> 1:25:40.8
+If you're interested in reading more about it,
+
+1:25:40.9 --> 1:25:42.6
+please look at the release notes.
+
+1:25:42.6 --> 1:25:47.1
+And if you want to get into Bitcoin core development,
+
+1:25:47.9 --> 1:25:50.8
+we should talk about that some other time.
+
+1:25:52.1 --> 1:25:57.8
+I think one new RPC that wasn't mentioned yet is the get chain states RPC.
+
+1:25:58.7 --> 1:26:00.2
+I just want to add that.
+
+1:26:00.8 --> 1:26:02.7
+So we talked a bunch about load Tx outset.
+
+1:26:03.8 --> 1:26:08.6
+And if you actually succeed in loading the UTXO set,
+
+1:26:08.6 --> 1:26:13.9
+then there's going to be temporarily two chain states.
+
+1:26:14.3 --> 1:26:16.2
+So one is going to be at the tip and the other one
+
+1:26:16.2 --> 1:26:18.8
+is going to do IBD in the background.
+
+1:26:19.7 --> 1:26:21.8
+And so to monitor the process, you
+
+1:26:21.8 --> 1:26:25.6
+can call get chain states to see what the progress is.
+
+1:26:26.6 --> 1:26:28.7
+I just grabbed through that and see
+
+1:26:28.7 --> 1:26:33.3
+that it is mentioned in the load Tx outset RPC,
+
+1:26:34.2 --> 1:26:37.2
+but that might need to be its own bullet point.
+
+1:26:38.7 --> 1:26:44.3
+Murch awesome I had no idea you were gonna have such thorough notes there
+
+1:26:44.3 --> 1:26:49.6
+this is great we can point people to this as a definitive place to look for
+
+1:26:49.6 --> 1:26:57.8
+26.0 ads so thank you thanks glad that it was well received well thanks everybody
+
+1:26:57.8 --> 1:27:03.5
+for joining us thanks to our special guests Bastian, Fabian, Ethan, Armin and
+
+1:27:03.5 --> 1:27:07.2
+and always to my co-hosts Murch. See you next week. See you!
