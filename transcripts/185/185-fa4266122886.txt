@@ -1,0 +1,2228 @@
+0:00:00.0 --> 0:00:03.8
+Welcome, everyone, to Bitcoin Optech newsletter number 332 recap.
+
+0:00:04.5 --> 0:00:09.1
+We're recording on Riverside this week. We're going to talk about a new transaction relay
+
+0:00:09.1 --> 0:00:13.9
+jamming attack. We're going to talk about the potential of a new fix being added to the
+
+0:00:13.9 --> 0:00:19.1
+consensus cleanup soft fork. And we have our usual notable code segments and releases and
+
+0:00:19.1 --> 0:00:23.5
+release candidates. I'm Mike Schmidt, contributor at Optech and executive director at Brain Funding
+
+0:00:23.5 --> 0:00:25.3
+Bitcoin open source developers.
+
+0:00:25.9 --> 0:00:26.0
+Rich?
+
+0:00:27.1 --> 0:00:27.7
+Hi, I'm Rich.
+
+0:00:28.0 --> 0:00:30.0
+I work on the Bitcoin stuff at Chaincode Labs.
+
+0:00:31.4 --> 0:00:32.3
+Antoine Riard?
+
+0:00:33.1 --> 0:00:34.1
+Hi, I'm Antoine.
+
+0:00:34.5 --> 0:00:38.2
+I'm a long-term contributor to Lightning and Bitcoin Core.
+
+0:00:38.7 --> 0:00:41.4
+Bitcoin Core, and I've been active in this space since 2018.
+
+0:00:42.8 --> 0:00:43.7
+Antoine Poinsot?
+
+0:00:44.9 --> 0:00:46.2
+Hey, I'm Antoine.
+
+0:00:46.5 --> 0:00:47.7
+I work at Chaincode Labs.
+
+0:00:48.0 --> 0:00:53.3
+Thank you both for joining us this week to cover the two respective news items that you
+
+0:00:53.3 --> 0:00:56.8
+guys kicked off. First one is titled in the newsletter,
+
+0:00:57.3 --> 0:01:01.9
+transaction censorship vulnerability. Antoine Riard, you
+
+0:01:01.9 --> 0:01:05.1
+posted to the Bitcoin Dev mailing list the disclosure of a
+
+0:01:05.1 --> 0:01:08.7
+jamming attack that you're calling transaction relay
+
+0:01:08.7 --> 0:01:13.5
+throughput overflow attacks and that type of attack or two types
+
+0:01:13.5 --> 0:01:17.3
+of attacks could target off chain protocols like lightning.
+
+0:01:18.6 --> 0:01:21.6
+Antoine, can you describe the attack and it's two different
+
+0:01:21.6 --> 0:01:28.3
+variations. Okay, okay. So we are going to get started. Should we start by a general reminder
+
+0:01:28.3 --> 0:01:34.5
+about like ocean protocol security model like lightning and we explained why timelocks are
+
+0:01:34.5 --> 0:01:40.3
+useful and why do they matter? Yeah, I think you can give a little bit of context if you can keep
+
+0:01:40.3 --> 0:01:45.5
+it fairly brief. Yeah, yeah, yeah. I just don't know what is what's the level of the audience.
+
+0:01:45.5 --> 0:01:52.0
+Yes, so basically in lighting, we're using time locks for like, for like two main operations.
+
+0:01:52.4 --> 0:01:57.9
+The first one is when you do rework the transactions, as a transaction, you're going to get a secret
+
+0:01:57.9 --> 0:02:03.2
+for your counterparties. And if this counterpartie is ever going to broadcast a rework its transition
+
+0:02:03.2 --> 0:02:09.9
+states on chain, you can, you do have like creative time locks encumbering these counterparty
+
+0:02:09.9 --> 0:02:14.4
+phones, and that lets you punish if you have to punish the counterpart.
+
+0:02:15.1 --> 0:02:19.4
+And there is a single main operation, which is like, where the
+
+0:02:19.4 --> 0:02:20.6
+time-locks are very useful.
+
+0:02:20.9 --> 0:02:24.6
+It's for the HDLC, second stage HDLC transactions.
+
+0:02:25.1 --> 0:02:30.3
+And we do have the HDLC time-out and the HDLC pre-mage.
+
+0:02:31.0 --> 0:02:38.7
+And the idea is like, I'll pre-promise you in HDLC and if you ever go offline
+
+0:02:38.7 --> 0:02:44.7
+or if you disappear, I can always broadcast my states and go to claim an SCLC before the
+
+0:02:44.7 --> 0:02:51.1
+time lock expires. Time locks are very at the very basis of like insecurity model.
+
+0:02:51.6 --> 0:02:58.0
+When we talk about like transaction really jamming, the idea is like, okay, can I,
+
+0:02:58.0 --> 0:03:05.8
+can I present my counterparties to go on chain and confirm a state by just jamming the confirmation
+
+0:03:05.8 --> 0:03:08.5
+of the transactions until the technology expires.
+
+0:03:09.7 --> 0:03:13.8
+So that's like basic idea with all those transaction
+
+0:03:13.8 --> 0:03:14.9
+re-atomic stuff.
+
+0:03:15.3 --> 0:03:17.4
+What is the transaction related to a book attack?
+
+0:03:17.7 --> 0:03:20.8
+It's some kind of old, known concern.
+
+0:03:21.2 --> 0:03:23.5
+It was known for a while among a few people
+
+0:03:23.5 --> 0:03:27.6
+that, in fact, you might be able to abuse,
+
+0:03:27.9 --> 0:03:30.5
+and you can abuse Bitcoin co-opera peer-to-peer stacks
+
+0:03:30.9 --> 0:03:34.4
+to just present your counterparty transactions
+
+0:03:34.4 --> 0:03:40.3
+layover of the network. And how you do that? Well, the main tricks explaining this right
+
+0:03:40.3 --> 0:03:46.5
+up is like exploring the fact that when you're going to send an announcement to your Bitcoin
+
+0:03:46.5 --> 0:03:52.9
+core peers. So let's just do some kind of pose and explain how the transaction really works
+
+0:03:52.9 --> 0:03:59.6
+in Bitcoin core. So first, we're going to send an announcement. So send a leave with a transaction
+
+0:03:59.6 --> 0:04:07.4
+ID or like if you do support BIPS 339 we test transaction ID and when you receive that like
+
+0:04:07.4 --> 0:04:12.9
+let's say I send a new transaction ID to Mike. Mike is going to look up in his own inventories
+
+0:04:12.9 --> 0:04:18.0
+and say hey do I have already this transaction yes or no if you don't have it you're going to do
+
+0:04:18.0 --> 0:04:24.5
+get data this get data is I will receive this get data and if I'm honest I will send you
+
+0:04:26.3 --> 0:04:31.4
+I will send you a transaction message and you do have the transactions and you're going
+
+0:04:31.4 --> 0:04:36.4
+to validate the transaction, add the transaction to your mempool and throw server a transaction
+
+0:04:36.4 --> 0:04:37.3
+over the network.
+
+0:04:37.8 --> 0:04:45.5
+So that's how the transaction related peer-to-peer network works if I'm correct and I'm not squeezing
+
+0:04:45.5 --> 0:04:46.1
+any state.
+
+0:04:46.8 --> 0:04:52.8
+So in this transaction-related mechanisms is the one which is exploited in this scenario
+
+0:04:52.8 --> 0:04:59.7
+where basically when we do an inf transaction ID we are going to solve them
+
+0:04:59.7 --> 0:05:03.7
+by charate. So we are going to take the I guess charate with the I guess
+
+0:05:03.7 --> 0:05:09.9
+ancestor score and like send those transaction ID. And you're going to do
+
+0:05:09.9 --> 0:05:15.1
+this like every three to seven seconds something like this because we don't
+
+0:05:15.1 --> 0:05:19.1
+have the same trickle rate between inbound and outbound peers. And when you do
+
+0:05:19.1 --> 0:05:25.1
+that. In fact, if you receive far more transactions, then you can actually flow out. At some point,
+
+0:05:25.3 --> 0:05:29.7
+the low-fairy transactions are never going to propagate, even if they have been over your
+
+0:05:29.7 --> 0:05:37.9
+few filters or few filter mechanisms. So that's all of this attack works. Let's say we are
+
+0:05:37.9 --> 0:05:43.4
+liking enterprise, and there is Alice and Bob, and they had to have pre-signed transactions.
+
+0:05:43.4 --> 0:05:50.4
+They pre-signed the stuff at five sites by pair of the bytes and what's an attacker can do is now like, okay
+
+0:05:50.4 --> 0:05:57.3
+I'm just going to like propagate gen transactions at six or seven sets pair of the bytes
+
+0:05:57.9 --> 0:06:00.0
+Just to get your transaction getting stuck
+
+0:06:00.5 --> 0:06:06.3
+Into the internal inventory of your modes and these transactions not to package over the network
+
+0:06:06.3 --> 0:06:11.1
+And you do that like you do that in loop until some kind of them not expires
+
+0:06:11.1 --> 0:06:18.5
+So I have a question here. So you described the attack as preventing the victim from being
+
+0:06:18.5 --> 0:06:24.2
+able to broadcast their transaction. But if you keep broadcasting a very high fee rate
+
+0:06:24.2 --> 0:06:31.7
+transactions, you're also competing for the block space. And could you describe what the
+
+0:06:31.7 --> 0:06:38.5
+advantages of preventing the victim from broadcasting their transaction versus just buying all the
+
+0:06:38.5 --> 0:06:41.3
+space because it seems like you're doing both of them.
+
+0:06:41.4 --> 0:06:42.1
+No, no, no.
+
+0:06:42.2 --> 0:06:43.4
+Yes, that's a very good question.
+
+0:06:43.8 --> 0:06:47.3
+So there is a trick which is mentioned in the article is you can
+
+0:06:47.3 --> 0:06:53.5
+exploit an input partitions because let's say like Murch and Mike both have
+
+0:06:53.5 --> 0:06:56.7
+like your posts like Bitcoin corners and your posts like broadcasting
+
+0:06:56.7 --> 0:07:03.3
+transactions, and there is no necessity that you have both, I can
+
+0:07:03.3 --> 0:07:11.1
+configs your mempool, and I'm just going to broadcast like 10 sites by parents A in
+
+0:07:11.1 --> 0:07:17.8
+Murch mempool, and the 10 sites by parent B in mic mempool, and then I'm going I can spend
+
+0:07:18.4 --> 0:07:26.3
+on top of these parents all the traffic which is going to reach the inv, which is going to like
+
+0:07:26.3 --> 0:07:33.2
+overflow the the throughputs of the inventory you can do for all the time
+
+0:07:33.2 --> 0:07:37.9
+periods so you are not going to buy the black space you're just going to like
+
+0:07:37.9 --> 0:07:46.1
+overflow transactions through yes the attacker is going to overflow turn
+
+0:07:46.1 --> 0:07:52.7
+traffic over your nodes but this traffic there is no necessity that is going to
+
+0:07:52.7 --> 0:07:56.0
+can see it and it's going to like, you know, learn some kind of
+
+0:07:56.0 --> 0:07:57.2
+minor block templates.
+
+0:07:57.4 --> 0:08:00.8
+Okay, basically, you're overwhelming the relay network
+
+0:08:00.8 --> 0:08:05.2
+with transactions that have a higher fee rate than the victim's
+
+0:08:05.2 --> 0:08:10.6
+transaction. And you can reuse transactions or replace
+
+0:08:10.6 --> 0:08:14.3
+transactions or have conflicting transactions go through the
+
+0:08:14.3 --> 0:08:17.8
+network. And that allows you to actually buy less than the total
+
+0:08:17.8 --> 0:08:21.1
+block space of the blocks that you prevent them from getting
+
+0:08:21.1 --> 0:08:21.4
+into.
+
+0:08:22.0 --> 0:08:22.1
+Yes.
+
+0:08:22.7 --> 0:08:27.3
+I don't know if you remember earlier this year, but I think it was Peter Todd who come
+
+0:08:27.3 --> 0:08:32.6
+with a few tricks to do free-or-lay attacks where actually you're not going to pay for
+
+0:08:32.6 --> 0:08:41.0
+the bandwidth of what you're laying, but you can also exploit those kind of victors as
+
+0:08:41.0 --> 0:08:42.3
+building blocks of these attacks.
+
+0:08:42.8 --> 0:08:44.1
+To lower your cost as an attacker.
+
+0:08:44.3 --> 0:08:44.6
+All right.
+
+0:08:45.1 --> 0:08:45.7
+Please continue.
+
+0:08:46.8 --> 0:08:47.3
+Yes.
+
+0:08:47.3 --> 0:08:51.5
+So that's mainly like the main idea.
+
+0:08:51.9 --> 0:08:59.8
+So I came up with a proof concept for iOverflow and I was test on version 27 or 28.
+
+0:09:00.3 --> 0:09:06.4
+And there was also like the iOverflow variants, which is the low overflow variants.
+
+0:09:06.9 --> 0:09:11.5
+And here it's more like conceptual because you have not done like we were testing a bit.
+
+0:09:11.5 --> 0:09:17.6
+And when you're doing transaction release, there is like the way the sender is ordering
+
+0:09:17.6 --> 0:09:20.6
+the EAVS, the inventory of transaction ID.
+
+0:09:21.2 --> 0:09:26.4
+And there is also like when I'm the receiving peer and I receive too much traffic, at some
+
+0:09:26.4 --> 0:09:28.6
+point I'm just going to like discount traffic.
+
+0:09:29.4 --> 0:09:30.9
+And it's a hard limit.
+
+0:09:31.2 --> 0:09:38.2
+It's the same for like for all the Bitcoin corners since version 2018 or 2019.
+
+0:09:38.2 --> 0:09:40.8
+and it's a max peer transaction announcement,
+
+0:09:41.0 --> 0:09:42.2
+it's an unit of five seconds.
+
+0:09:43.4 --> 0:09:44.6
+And here the idea is like,
+
+0:09:44.6 --> 0:09:46.1
+can you overflow these limits?
+
+0:09:46.8 --> 0:09:50.2
+And it's more like an open questions at the time of writing.
+
+0:09:50.8 --> 0:09:52.6
+You have not done like extensive tests
+
+0:09:52.6 --> 0:09:54.4
+because when you start to do that,
+
+0:09:54.4 --> 0:09:55.9
+you can play with a lot of topology
+
+0:09:55.9 --> 0:10:00.4
+and there is no guarantee that if I start to,
+
+0:10:01.7 --> 0:10:05.6
+you can have up to 125 transactions,
+
+0:10:08.2 --> 0:10:13.9
+default with beacon core and if you start to overflow the traffic fall not
+
+0:10:13.9 --> 0:10:19.1
+not even like the majority of it but a center of connection at some points you
+
+0:10:19.1 --> 0:10:23.7
+can observe there is a drift in the sense of the restricting players start to be more
+
+0:10:23.7 --> 0:10:28.6
+and more start to have a more and more like consequential buffer of none of
+
+0:10:29.1 --> 0:10:33.1
+receive transaction ID but non-process them and that's more like the high
+
+0:10:33.1 --> 0:10:40.1
+for variants and about the cost of the attack so it was a very raw estimation
+
+0:10:40.1 --> 0:10:47.8
+time-loxing like and talking here only for like implementations or I think it
+
+0:10:47.8 --> 0:10:53.1
+clears like 100 interval between the inbarnashes he's a barnashears he
+
+0:10:53.1 --> 0:10:59.2
+rest acting something like 42 collecting I think something like 30
+
+0:10:59.2 --> 0:11:04.9
+And then the, I think it's also something like FRC, but they do have also some kind
+
+0:11:04.9 --> 0:11:11.6
+of dynamic section mechanisms for like the relative time logs and punishment transactions.
+
+0:11:12.0 --> 0:11:18.3
+So regarding that second attack, you're flooding in the sense that you're just sending a ton
+
+0:11:18.3 --> 0:11:19.1
+of transactions.
+
+0:11:19.6 --> 0:11:26.5
+And when the queue of unrequested transactions goes to high, they will no longer accept new
+
+0:11:26.5 --> 0:11:31.5
+to inventory announcements, I think, but this is per peer, right?
+
+0:11:32.1 --> 0:11:39.4
+If you have, you said we're looking at up to 125 peers, of course, and the attacker
+
+0:11:39.4 --> 0:11:43.0
+controls some of those, but usually not all of them.
+
+0:11:43.8 --> 0:11:49.5
+So if they flood only their outbound, probably all of their outbound connections, because
+
+0:11:49.5 --> 0:11:53.6
+you would just add transactions to the node, those transactions will propagate.
+
+0:11:53.6 --> 0:11:59.1
+but what prevents another node to send the honest transaction is that why it's
+
+0:11:59.1 --> 0:12:06.9
+less reliable so you have to keep in mind you drop the Mallory Alice and Bob
+
+0:12:06.9 --> 0:12:12.5
+transaction related apology and Mallory is going to inject a turn traffic on
+
+0:12:12.5 --> 0:12:17.5
+Alice to overflow the transaction really connection between Alice and Bob and
+
+0:12:17.5 --> 0:12:27.5
+And if you do that on sufficient tiers, in this attack Alice is the original transaction
+
+0:12:27.5 --> 0:12:27.9
+issuer.
+
+0:12:28.4 --> 0:12:33.8
+Let's say Alice is an LSP, or like in nodes, or like running some kind of forcon joint
+
+0:12:33.8 --> 0:12:39.5
+coordinator or something like that, and is the only one originally broadcasting the transactions.
+
+0:12:40.5 --> 0:12:45.4
+So yes, one other way to basically get that is actually the rest of the network receiving
+
+0:12:45.4 --> 0:12:50.4
+the transaction from another, let's say, from another transaction podcast mechanism.
+
+0:12:50.8 --> 0:12:55.6
+But right now, it's not something standard. It has been discussed also for, in the past,
+
+0:12:55.9 --> 0:13:01.0
+for like time deviation attacks to have like redundant transaction-related podcast mechanisms,
+
+0:13:01.2 --> 0:13:03.7
+but it's not something very standard in Lightning Software.
+
+0:13:04.9 --> 0:13:10.8
+I see. So this attack would be mitigated pretty easily by having a second broadcast avenue
+
+0:13:10.8 --> 0:13:19.3
+you, and relying on your main node to be participating in the network and also being the sole source
+
+0:13:19.3 --> 0:13:19.9
+of progress.
+
+0:13:20.3 --> 0:13:20.7
+Yes, yes.
+
+0:13:20.9 --> 0:13:22.0
+I can dig into that.
+
+0:13:22.4 --> 0:13:29.6
+But one of the main intuition is as an attacker, all my turn traffic is going to be like reflect
+
+0:13:29.6 --> 0:13:35.6
+or like relay for all the honest peers, your sense of this overflow is going to be like,
+
+0:13:35.6 --> 0:13:41.4
+If I'm uniquely announce the transaction to Alice, like let's say in battery, and I'm
+
+0:13:41.4 --> 0:13:46.4
+crafting the transaction to be unique in the network, there is no way the peers get them
+
+0:13:46.4 --> 0:13:47.8
+from another someone else.
+
+0:13:48.6 --> 0:13:53.8
+And that means like all this traffic is going like, we'll have to go through, we'll have
+
+0:13:53.8 --> 0:13:57.8
+to go through Alice, and we'll have to overflow all the other things of Alice.
+
+0:13:58.6 --> 0:14:05.5
+But it's the same unique traffic for, from, and yes, so one of the, that's the most, that's
+
+0:14:05.5 --> 0:14:11.8
+most easiest communication or at least most intuitive one like we're talking about it's
+
+0:14:11.8 --> 0:14:19.2
+overprovisioning transaction relay, throughputs with adjacent full node where yes so let's say
+
+0:14:19.2 --> 0:14:26.1
+you're on LSP or like a big liking up and you will have like ideally you're going to separate your
+
+0:14:26.8 --> 0:14:31.7
+your full node doing block relay and you're not doing transaction relay and you're not doing
+
+0:14:31.7 --> 0:14:37.9
+transaction relay is going not going to take inbound connection from the outside and we just have
+
+0:14:37.9 --> 0:14:43.8
+like outbound connections open to special nodes and yes ideally you are going to open like
+
+0:14:43.8 --> 0:14:50.7
+adjacent full nodes to your transaction relay nodes and that way you're going to increase
+
+0:14:50.7 --> 0:14:55.5
+your max capacity and make the attacks more costlier
+
+0:14:56.6 --> 0:15:00.7
+And Tuan, I have a question you can help clarify, maybe it's just my understanding.
+
+0:15:01.0 --> 0:15:06.7
+But for the high overflow variant, if someone, if I want to get a transaction broadcast and
+
+0:15:06.7 --> 0:15:11.6
+someone's trying to use this high overflow variant, they're going to send me a thousand
+
+0:15:11.6 --> 0:15:17.6
+unconfirmed transactions or more, and they're going to be perhaps a higher fee rate than
+
+0:15:17.6 --> 0:15:19.8
+the one that I would like to broadcast.
+
+0:15:19.8 --> 0:15:28.0
+And because Bitcoin Core doesn't give any preferential treatment to my transaction,
+
+0:15:29.2 --> 0:15:39.3
+then it gets behind on the IQs. So, I mean, just I guess the maybe naive version would be,
+
+0:15:39.5 --> 0:15:46.2
+well, hey, if it's my node, put my transaction in there at least said 999 or something like that.
+
+0:15:46.2 --> 0:15:51.6
+So I was, it's not, it doesn't appear in the reports, but we talk about it among the coordination
+
+0:15:51.6 --> 0:15:52.2
+group.
+
+0:15:52.4 --> 0:15:52.5
+Yes.
+
+0:15:52.7 --> 0:15:56.6
+Like, you know, in the past, there was this idea of priority fees in Bitcoin Core.
+
+0:15:57.6 --> 0:16:03.0
+And where you were able to bless your transactions, yes, to favor its propagation, something like
+
+0:16:03.0 --> 0:16:03.2
+Yeah.
+
+0:16:03.4 --> 0:16:07.6
+Wasn't that something about how long the coin, the age of the UTXOs or no?
+
+0:16:08.0 --> 0:16:11.4
+There was something like that too, but in my memory, it's something different.
+
+0:16:11.7 --> 0:16:13.8
+No, it's a prioritized transaction.
+
+0:16:13.8 --> 0:16:19.0
+So you give your transaction in your own, give a transaction in your own mempool and
+
+0:16:19.0 --> 0:16:20.8
+elevate it to virtual fee rate.
+
+0:16:21.1 --> 0:16:21.7
+Yes.
+
+0:16:22.0 --> 0:16:25.2
+That's what I'm talking about, which has been removed like years ago.
+
+0:16:25.5 --> 0:16:26.0
+No, no, no.
+
+0:16:26.1 --> 0:16:26.8
+That still exists.
+
+0:16:27.8 --> 0:16:28.3
+When...
+
+0:16:28.3 --> 0:16:28.6
+Prioritized transaction.
+
+0:16:28.6 --> 0:16:28.7
+Sorry.
+
+0:16:29.0 --> 0:16:33.0
+Are you talking about coinage priority, which was removed?
+
+0:16:33.8 --> 0:16:39.6
+Or are you talking about prioritized transaction to change the virtual fee rate of transactions
+
+0:16:39.6 --> 0:16:40.3
+in your mempool?
+
+0:16:41.1 --> 0:16:42.9
+I think I'm talking about prioritized transactions.
+
+0:16:42.9 --> 0:16:44.6
+That still exists.
+
+0:16:45.5 --> 0:16:47.0
+There is a new RPC for that?
+
+0:16:47.2 --> 0:16:48.9
+I'm pretty sure that still exists.
+
+0:16:49.5 --> 0:16:51.3
+It does exist, still. I just checked.
+
+0:16:52.4 --> 0:16:53.6
+Just check. Okay.
+
+0:16:54.2 --> 0:16:58.2
+So, yeah, I went through the whole priority cut when I was working on that.
+
+0:16:59.1 --> 0:17:04.3
+And, yes, so, ideally, like, you could, like,
+
+0:17:04.5 --> 0:17:12.0
+you could use that for, like, prioritize the fees of your own traffic.
+
+0:17:12.0 --> 0:17:16.1
+But does that affect relay, or does that just affect?
+
+0:17:16.8 --> 0:17:17.9
+That's a good question.
+
+0:17:18.1 --> 0:17:19.0
+So let me check the cover.
+
+0:17:20.3 --> 0:17:25.1
+It does affect relay, I think, because it treats the transaction as if it has a high
+
+0:17:25.1 --> 0:17:26.2
+FV rate in your mempool.
+
+0:17:26.6 --> 0:17:29.1
+But it does not affect your...
+
+0:17:29.1 --> 0:17:31.4
+It shouldn't overwhelm filters.
+
+0:17:31.6 --> 0:17:38.0
+So if a connection says, don't send me anything over 12 sats per vbed and it's below that,
+
+0:17:38.2 --> 0:17:39.2
+you wouldn't send it.
+
+0:17:39.2 --> 0:17:42.7
+but it might affect relay, like relay priority.
+
+0:17:43.4 --> 0:17:44.5
+That's a good question.
+
+0:17:45.2 --> 0:17:46.7
+Maybe we can find that out offline.
+
+0:17:47.4 --> 0:17:48.5
+Yeah, prioritize set transactions.
+
+0:17:50.1 --> 0:17:52.5
+We do have an RPC in our RPC, Mike.
+
+0:17:53.2 --> 0:17:54.0
+You have to prioritize set transactions.
+
+0:17:54.8 --> 0:17:56.5
+Yeah, I guess the question is if that
+
+0:17:56.5 --> 0:17:59.2
+affects in this scenario with this thousand unconfirmed
+
+0:17:59.2 --> 0:18:02.3
+transaction limit, does that move it up or down?
+
+0:18:02.9 --> 0:18:05.1
+In my understanding, it would be like,
+
+0:18:05.3 --> 0:18:07.8
+it would improve the issue, at least for the IOR workflow.
+
+0:18:07.8 --> 0:18:14.6
+Okay. All right. Well, I mean, it sounds like there's more to dig into as well.
+
+0:18:14.9 --> 0:18:22.0
+I noted in the newsletter right up that this disclosure happened pretty close to the newsletter
+
+0:18:22.0 --> 0:18:26.6
+publication. And so there may be some more discussion on this that we dig into in the
+
+0:18:26.6 --> 0:18:31.1
+future. Antoine, anything that you'd say to wrap up this news item before we move on?
+
+0:18:31.1 --> 0:18:36.2
+To wrap up that, yeah, it's not safe, very explicit, in the report.
+
+0:18:36.7 --> 0:18:40.7
+It's funny talking about liking the report, but most of the analysis should
+
+0:18:40.7 --> 0:18:47.1
+hold for others contracting protocol like conjoin, pendjoin, wait with time logs,
+
+0:18:47.6 --> 0:18:50.1
+submarine swaps, wells, on-chain DLC.
+
+0:18:51.0 --> 0:18:55.3
+Yeah, anything which is using time logs, yes, might is very likely also affected.
+
+0:18:55.6 --> 0:18:59.5
+It depends on the time log durations, but that's my final point.
+
+0:18:59.5 --> 0:19:04.7
+Yeah, Antoine, thanks for joining us. You're welcome to stay on. I think there is a mention
+
+0:19:04.7 --> 0:19:10.5
+of an LNDPR related to HTLC endorsements and channel jamming, if that's curious too,
+
+0:19:10.6 --> 0:19:13.2
+you can stay on. Otherwise, if you need to drop, we understand.
+
+0:19:14.3 --> 0:19:17.2
+I can stay until like 10 minutes from now, so.
+
+0:19:17.6 --> 0:19:22.3
+Okay. Our second news item this week is titled continued discussion about consensus cleanup
+
+0:19:22.3 --> 0:19:27.8
+software proposal. Antoine Poinsol, you followed up to the delving Bitcoin thread on the great
+
+0:19:27.8 --> 0:19:33.0
+consensus cleanup, saying, quote, I think the consensus cleanup should include a fix
+
+0:19:33.0 --> 0:19:36.2
+for the Murch Zawi attack, unquote.
+
+0:19:36.8 --> 0:19:45.0
+We covered the Murch Zawi time warp attack in newsletter 316 and Murch, I think you represented
+
+0:19:45.0 --> 0:19:49.7
+the research on that in that podcast 316 discussion.
+
+0:19:50.1 --> 0:19:54.7
+But Antoine, perhaps you can describe this new attack for us.
+
+0:19:54.7 --> 0:20:02.6
+Yes, I think it's more useful maybe to give an intuition of what this attack performs
+
+0:20:02.6 --> 0:20:10.5
+and how it relates to the existing time warp vulnerability and what would be the fix for
+
+0:20:10.5 --> 0:20:12.0
+this attack, for this new attack.
+
+0:20:12.2 --> 0:20:19.3
+As a quick recap for the time warp vulnerability, the issue is that the retarget periods considered
+
+0:20:19.3 --> 0:20:25.4
+to pay the Bitcoin protocols for the difficulty adjustments do not overlap. The last block
+
+0:20:26.2 --> 0:20:32.8
+in a difficulty period is a retarget period. It is not the first block for the next one.
+
+0:20:33.5 --> 0:20:40.4
+It means that it is possible because the time that is going to be taken into account to pay
+
+0:20:40.4 --> 0:20:50.2
+protocol to consider the time it took to mine the 2016 blocks is going to be the time of the first
+
+0:20:50.2 --> 0:20:54.5
+block in the period and the time of the last block in the period. So it's possible to have
+
+0:20:54.5 --> 0:21:00.7
+the last block of one period be very far in the future as much as you can. So currently by
+
+0:21:00.7 --> 0:21:06.7
+protocol rules it's two hours in the future and immediately have the first block of the next
+
+0:21:06.7 --> 0:21:09.7
+period be as far back in the past as you can.
+
+0:21:10.4 --> 0:21:16.3
+So that's why it's called a time warp because you're going back in time when you go at the
+
+0:21:16.3 --> 0:21:16.9
+next period.
+
+0:21:17.3 --> 0:21:22.0
+So the fix for this attack, which was already included in the original proposal for the
+
+0:21:22.0 --> 0:21:28.5
+consensus cleanup, is to tie the timestamp of the last block in a period to the timestamp
+
+0:21:28.5 --> 0:21:34.4
+of the first block of the next period so that you cannot go back in time or you can only
+
+0:21:34.4 --> 0:21:40.3
+go back in time by a tiny amount, such as it's safe to roll out for miners, but it does not
+
+0:21:40.3 --> 0:21:50.2
+enable an exploit of Timewarp. This second issue, the Timewarp attack requires the majority of the
+
+0:21:50.2 --> 0:21:59.6
+hash rate to collude, but it's still fairly achievable and pretty catastrophic if exploited
+
+0:21:59.6 --> 0:22:07.8
+to the full potential. This new attack is more theoretical but enables the same
+
+0:22:07.8 --> 0:22:13.4
+impact. So it will be harder to roll out I think but enables the same impact as
+
+0:22:13.4 --> 0:22:18.0
+the time of vulnerability which is to drastically reduce the difficulty of
+
+0:22:18.0 --> 0:22:22.8
+mining such as you and with a very very low difficulty which makes it hard
+
+0:22:22.8 --> 0:22:28.5
+for the network to converge in the end. This new attack exploits the fact that
+
+0:22:28.5 --> 0:22:34.6
+the target for the difficulty is going to be clamped by 4. Between two
+
+0:22:34.6 --> 0:22:40.4
+difficulty periods the difficulty cannot be bumped by more
+
+0:22:40.4 --> 0:22:45.2
+than four times or divided by more than four. So what this attack is getting is
+
+0:22:45.2 --> 0:22:50.0
+that's what at the end of the day this attack is going to exploit. So the
+
+0:22:50.0 --> 0:22:55.5
+attack goes like that. A miner starts mining the first two weeks of blocks
+
+0:22:55.5 --> 0:23:01.9
+with I need much I need to speak under your your your correction but the miner
+
+0:23:01.9 --> 0:23:07.4
+mines the first two weeks of block and is going to put the last time stamp as
+
+0:23:07.4 --> 0:23:13.3
+far in the future as possible it's the first period is still publishable they
+
+0:23:13.3 --> 0:23:17.7
+keep the time stamp back of all blocks and only the last block they put eight
+
+0:23:17.7 --> 0:23:24.2
+weeks into the future cannot publish the last block of the first
+
+0:23:24.2 --> 0:23:30.3
+attacker period yet. Yeah, so they hold back the timestamps for one period. Last block,
+
+0:23:30.7 --> 0:23:36.2
+they put it very high in the future. So it means that at this point, the miner starts mining on...
+
+0:23:38.3 --> 0:23:45.0
+Difficulty. Yeah. Without publishing their block. Like they're hiding their block. Whereas with
+
+0:23:45.0 --> 0:23:49.7
+time warp, they're always still publishing their block. And the network just accepts them because
+
+0:23:49.7 --> 0:23:56.4
+it's broken. But with this new attack, to just hide their block, and because it was for eight
+
+0:23:56.4 --> 0:24:02.1
+weeks in the future, it divides the difficulty by four. So they start mining the next period,
+
+0:24:02.2 --> 0:24:07.4
+so it's going to take two weeks divided by four to mine the next block period, and they still
+
+0:24:07.4 --> 0:24:13.4
+do the same. So they still put it eight more weeks in the future. So the last block in the
+
+0:24:13.4 --> 0:24:20.6
+next period is going to be 16 weeks in the future. And so they will make it, it will
+
+0:24:20.6 --> 0:24:26.9
+make it possible to still reduce the difficulty by a factor of four. And they are going to
+
+0:24:26.9 --> 0:24:34.0
+keep doing that until the real clock time is going to be. So at this point, they go
+
+0:24:34.0 --> 0:24:39.4
+let me let me jump in here briefly. Yeah, go. They keep the timestamps of all blocks
+
+0:24:39.4 --> 0:24:43.8
+in the past as far as possible and you only have to increase the timestamp block
+
+0:24:43.8 --> 0:24:49.1
+of every sixth block by one second so basically they can keep the timestamp of
+
+0:24:49.1 --> 0:24:54.6
+all the blocks of the attacker chain at the time that they started the attack
+
+0:24:54.6 --> 0:24:59.3
+with like some minuscule increase in seconds then in the first difficulty
+
+0:24:59.3 --> 0:25:04.8
+period they set the highest sorry the last block to eight weeks in the future
+
+0:25:04.8 --> 0:25:10.6
+And because the first block of the next difficulty period is clamped to it, that one also has
+
+0:25:10.6 --> 0:25:12.8
+a timestamp of roughly eight weeks in the future.
+
+0:25:13.8 --> 0:25:17.6
+And then in the second difficulty period, they keep all the blocks in the past again,
+
+0:25:17.6 --> 0:25:18.8
+except for the first one.
+
+0:25:19.2 --> 0:25:22.3
+And then the last one, they set 16 weeks in the future.
+
+0:25:22.8 --> 0:25:28.0
+Because another eight weeks have passed between eight weeks and 16 weeks, they reduced the
+
+0:25:28.0 --> 0:25:29.7
+difficulty again by a factor four.
+
+0:25:30.0 --> 0:25:33.8
+So they're now at one-sixteenth of the original difficulty.
+
+0:25:33.8 --> 0:25:34.0
+difficulty.
+
+0:25:34.4 --> 0:25:39.4
+And then in the third difficulty period, and here that's the part that was missing, they
+
+0:25:40.2 --> 0:25:46.6
+start with a very high future time, 16 weeks in the future, but then they set the last
+
+0:25:46.6 --> 0:25:52.1
+timestamp in the difficulty period to the most in the past that they can.
+
+0:25:52.4 --> 0:25:57.8
+So to the time of the start of the attack, that means that the difficulty is increased
+
+0:25:57.8 --> 0:26:03.5
+by a factor 4 because now minus 16 weeks passed for the third difficulty period.
+
+0:26:04.5 --> 0:26:09.9
+But because the difficulty adjustment is clamped to a factor 4, it can only increase up to
+
+0:26:09.9 --> 0:26:12.0
+factor 4 or reduce by a factor 4.
+
+0:26:12.6 --> 0:26:18.6
+They can basically go forward in two steps and reduce the difficulty by a factor 16 and
+
+0:26:18.6 --> 0:26:23.0
+then go back in a single step and increase the difficulty only by a factor 4.
+
+0:26:23.0 --> 0:26:28.3
+and this allows them now to repeatedly reduce the difficulty by another factor
+
+0:26:28.3 --> 0:26:34.1
+for increasing the speed at which their mining blocks by a factor for every two
+
+0:26:34.1 --> 0:26:39.1
+difficulty periods and that allows them to still produce a chain that roughly
+
+0:26:39.1 --> 0:26:45.4
+has the same total difficulty but mines a ton of blocks in a very short period
+
+0:26:45.4 --> 0:26:50.1
+of time with an increasing pace and eventually we have the same outcome as
+
+0:26:50.1 --> 0:26:55.6
+with the original time warp attack where they can just reduce the difficulty to minimum
+
+0:26:55.6 --> 0:27:01.4
+and just blot out any other participant in the network by broadcasting blocks so quickly.
+
+0:27:02.1 --> 0:27:07.7
+So they can collect more fees because they have more block space if the blocks are full
+
+0:27:07.7 --> 0:27:13.9
+in the defender chain and they can collect all of the rewards of, sorry, the subsidies
+
+0:27:13.9 --> 0:27:20.8
+of blocks so the attacker is potentially making more money than 50% of the
+
+0:27:20.8 --> 0:27:25.5
+network up to more than a hundred percent of what the other network is
+
+0:27:25.5 --> 0:27:31.4
+earning the defending chain but they have to be in secret for 16 weeks
+
+0:27:31.4 --> 0:27:39.8
+roughly actually longer right because a well anyway they can only publish the
+
+0:27:39.8 --> 0:27:47.7
+hacker chain when the timestamp is 16 weeks progressed, so the attack requires an extreme
+
+0:27:47.7 --> 0:27:55.6
+amount of selfish mining in private where they have to continue to hold roughly 50%
+
+0:27:55.6 --> 0:27:56.4
+of the hash rate.
+
+0:27:56.8 --> 0:28:01.5
+So it's extremely unlikely to be used, but it still works even when the last and the
+
+0:28:01.5 --> 0:28:06.6
+first block of at the end of a difficulty period to the start of the next one are clamped
+
+0:28:06.6 --> 0:28:07.1
+together.
+
+0:28:07.8 --> 0:28:08.8
+Okay, back to you.
+
+0:28:08.8 --> 0:28:14.7
+Yes, so I think the main observation also that Murch pointed out, even if you didn't
+
+0:28:14.7 --> 0:28:20.2
+understand the whole attack from just an audio, if you look at the table for each block and
+
+0:28:20.2 --> 0:28:25.0
+the difficulty at this block, you would be able to understand the attack pretty quickly.
+
+0:28:25.2 --> 0:28:30.3
+But the other important thing to understand and to take away from this podcast is also
+
+0:28:30.3 --> 0:28:33.9
+that the time warp fix does not fix this attack.
+
+0:28:33.9 --> 0:28:39.8
+That's why a merge description of the attack assumes that the first block is clamped to the
+
+0:28:40.4 --> 0:28:48.8
+time stamp of the last block of the previous period. And the fix for this is also as simple
+
+0:28:48.8 --> 0:28:55.6
+as the fix for the time warp. Pretty much like we tied together the first block of a period with
+
+0:28:55.6 --> 0:29:02.5
+the last block of the previous period. For this fix it's to say that the last block of one period
+
+0:29:02.5 --> 0:29:08.6
+can never have a timestamp that is lower than the first block of the same period, which
+
+0:29:08.6 --> 0:29:19.0
+makes absolute sense. Why would a block 2016, well blocks later, have a timestamp lower
+
+0:29:19.0 --> 0:29:27.2
+than the block 2016 blocks before? It's also, as far as I know, never happened. On mainnet,
+
+0:29:27.2 --> 0:29:33.9
+But it would be very safe to roll out, yeah, and we'd completely prevent this attack.
+
+0:29:34.3 --> 0:29:42.3
+So I took also the Bitcoin Optech newsletter when you mentioned that, yeah, sorry, go ahead.
+
+0:29:42.5 --> 0:29:47.8
+So basically, we're just requiring that a difficulty period at least takes one second.
+
+0:29:48.6 --> 0:29:51.0
+2016 blocks should take more than one second.
+
+0:29:51.0 --> 0:29:55.4
+And this prevents you from doing the going
+
+0:29:55.4 --> 0:30:01.2
+Going overly back in time thing in a difficulty period which allows you to exploit the clamp, right?
+
+0:30:01.7 --> 0:30:09.0
+Where you previously were going down a quarter down to a sixteenth in two steps and then back up a
+
+0:30:09.0 --> 0:30:14.3
+factor four but resetting the time so you could reuse the time span and
+
+0:30:14.9 --> 0:30:17.0
+this doesn't work anymore because you're
+
+0:30:17.0 --> 0:30:24.4
+your going back is inhibited to not going back at all. You can't go
+
+0:30:24.4 --> 0:30:29.2
+negative time in a difficult period. I think when this discussion came up in
+
+0:30:29.2 --> 0:30:37.6
+2016, it was around testnet 4. Is testnet vulnerable to this attack and
+
+0:30:37.6 --> 0:30:42.8
+isn't anyone doing any shenanigans with that? I'm not aware of anyone
+
+0:30:42.8 --> 0:30:43.6
+exploiting it.
+
+0:30:43.9 --> 0:30:48.4
+Yeah, we have not seen Time Warp on any Bitcoin related network, I think.
+
+0:30:49.6 --> 0:30:53.3
+I don't know if any Altcoin has ever experienced a Time Warp attack or anything.
+
+0:30:53.6 --> 0:30:57.8
+It did happen on like, was it Vergecoin or something like that?
+
+0:30:58.2 --> 0:30:59.4
+Verge, yeah, on Verge, yes.
+
+0:31:00.0 --> 0:31:02.4
+Was that the same as the big reorg attack?
+
+0:31:02.7 --> 0:31:09.6
+I thought that was, I seem to remember that, I thought it was Vergecoin had this 1000 block
+
+0:31:09.6 --> 0:31:13.7
+rework, but I'm not sure if they also did a timer at the same time today.
+
+0:31:14.2 --> 0:31:17.4
+I am pretty sure that there's a first timer a day more.
+
+0:31:18.6 --> 0:31:24.6
+Cool. All right. So in the newsletter, we mentioned that some other people had
+
+0:31:24.6 --> 0:31:32.1
+other ideas about how this attack would be fixed. Do you want to get into that a little bit?
+
+0:31:32.1 --> 0:31:40.7
+Sure. So there we had a lot of ideas about a lot of attacks and a lot of fixes for this specific
+
+0:31:40.7 --> 0:31:46.8
+issue. I do not think all of them are applicable to today's Bitcoin and it would not be realistic
+
+0:31:46.8 --> 0:31:53.4
+to do a lot of the recommendations. One of them was potentially applicable to today's Bitcoin,
+
+0:31:53.6 --> 0:31:59.7
+which is basically what we're saying when we want to say that one period takes at least one second
+
+0:31:59.7 --> 0:32:05.8
+is that we enforce monotone, I was sure I would trip on this one, monotony city
+
+0:32:05.8 --> 0:32:09.9
+between the first block of a period and the last block and what he was saying
+
+0:32:09.9 --> 0:32:14.8
+well actually we could just enforce monotony city between every block in
+
+0:32:14.8 --> 0:32:19.8
+the period and this way we have better time logs and blah blah and we have
+
+0:32:19.8 --> 0:32:24.7
+better things and AJ was like that's probably safe to do because we have 10
+
+0:32:24.7 --> 0:32:29.1
+minutes between each block it's not like we have 10 seconds block intervals so I could cause a coordination issue. interval so
+
+0:32:29.1 --> 0:32:40.4
+I feel like the entire difficulty adjustment algorithm only relies on two timestamps, which
+
+0:32:40.4 --> 0:32:43.0
+is the first and the last block of periods.
+
+0:32:44.3 --> 0:32:46.0
+And that's where the issue lies.
+
+0:32:46.6 --> 0:32:52.0
+And I feel like the cleanup for we are fixing Bitcoin on the fly here.
+
+0:32:52.0 --> 0:32:59.1
+So I think we should go for the safest, simplest fix that entirely fixes the attack.
+
+0:33:00.0 --> 0:33:05.2
+So maybe it would be nice to have to have monotonicity between each block, but not fixing
+
+0:33:05.2 --> 0:33:05.7
+on the fly.
+
+0:33:06.8 --> 0:33:12.8
+So what would be potential problems if every block had to have a higher timestamp or same
+
+0:33:12.8 --> 0:33:14.9
+timestamp as the previous block?
+
+0:33:15.0 --> 0:33:21.0
+That would mean that if someone starts doing shenanigans with the timestamp and broadcasting
+
+0:33:21.0 --> 0:33:24.1
+a block with a timestamp of up to two hours in the future.
+
+0:33:24.7 --> 0:33:27.7
+Of course, all of the subsequent blocks
+
+0:33:27.7 --> 0:33:31.0
+would have to adjust to that and basically
+
+0:33:31.0 --> 0:33:33.9
+regenerate from that in the next two hours.
+
+0:33:33.9 --> 0:33:36.4
+As blocks are found, the timestamps
+
+0:33:36.4 --> 0:33:38.7
+gets closer to the real time again.
+
+0:33:39.5 --> 0:33:43.4
+But I think that AJ also mentioned the idea of requiring
+
+0:33:43.4 --> 0:33:47.8
+that no timestamp can be more than two hours earlier
+
+0:33:47.8 --> 0:33:54.4
+than the previous block, which matches the two-hour window, it does not, I think, however,
+
+0:33:54.6 --> 0:34:00.2
+fix the Murch-savvy time warp attack.
+
+0:34:00.8 --> 0:34:09.8
+Because if you just go back two hours in every block, like from block one to block 2016,
+
+0:34:09.8 --> 0:34:18.2
+you can go back 4,000 hours and that should be probably more than eight weeks,
+
+0:34:18.2 --> 0:34:27.4
+right? Well, if you if you require... Yeah, of course. Yeah, if you require one
+
+0:34:27.4 --> 0:34:34.7
+seconds more every time, yes, you can still you can still do it a little bit
+
+0:34:34.7 --> 0:34:41.1
+because you have seven thousand and two hundred seconds and you have only 2016
+
+0:34:41.1 --> 0:34:48.8
+blocks I'm not sure my calculator says that if you can go back two hours in
+
+0:34:48.8 --> 0:34:55.4
+every block you can actually achieve never mind the MTP prevents them
+
+0:34:56.4 --> 0:35:02.3
+because your last seven your last 11 blocks would then never be more yeah
+
+0:35:02.3 --> 0:35:08.3
+Okay, never mind. You can't hold back a timestamp that way anymore. So that does prevent the issue.
+
+0:35:09.7 --> 0:35:14.7
+It's fine, because you can just keep it two hours. The first block is two hours back in the
+
+0:35:14.7 --> 0:35:21.4
+from time, then the next block is the same, then you arrive at the sixth block where you need to
+
+0:35:21.4 --> 0:35:27.4
+put it two hours plus one second, and then you have a budget of six more blocks. And you do that,
+
+0:35:27.4 --> 0:35:31.6
+and you just need to bump by one second, basically, so it doesn't prevent it entirely.
+
+0:35:31.6 --> 0:35:37.6
+Well, I'll have to think more about it, but if you can't go more than two hours back and
+
+0:35:37.6 --> 0:35:44.0
+you always look at the last 11 blocks, putting the last and first block at a difficulty period
+
+0:35:44.0 --> 0:35:51.8
+edge to the actual time or a future time would mean that you can only move back six hours,
+
+0:35:52.0 --> 0:35:53.7
+six times two hours from that point.
+
+0:35:54.6 --> 0:35:59.4
+Because with each step, you can only go back two more hours and then at some point your
+
+0:35:59.4 --> 0:36:01.5
+MTP will catch up.
+
+0:36:01.7 --> 0:36:05.0
+So you can't go back more than I think 12 hours is my intuition,
+
+0:36:05.0 --> 0:36:08.8
+but I'd have to verify that we're also getting super in the weeds.
+
+0:36:09.1 --> 0:36:10.2
+Yeah, we are.
+
+0:36:10.4 --> 0:36:12.5
+And I think it's a good illustration of my point.
+
+0:36:12.6 --> 0:36:15.5
+Like it's like the, the bell curve IQ meme, right?
+
+0:36:16.4 --> 0:36:19.1
+Just prevents negative timestamp for one period.
+
+0:36:19.3 --> 0:36:22.2
+Actually we can make it monotonicity between each block.
+
+0:36:22.3 --> 0:36:25.7
+And actually it would cover the attack, but it just makes it harder to reason
+
+0:36:25.7 --> 0:36:29.6
+about and actually just avoid, but it's been negative.
+
+0:36:30.3 --> 0:36:30.8
+Yeah.
+
+0:36:30.9 --> 0:36:34.7
+And it has potential other second order effects that we have to think through
+
+0:36:34.7 --> 0:36:39.7
+maybe some mining hash rate, wouldn't notice that they have to always match
+
+0:36:39.7 --> 0:36:45.3
+at least the last block minus two hours, or people might publish invalid
+
+0:36:45.3 --> 0:36:49.6
+blocks and lose money, or maybe our timestamps would get stuck two hours
+
+0:36:49.6 --> 0:36:54.0
+in the future all the time for some reason that like, that I'd want to
+
+0:36:54.0 --> 0:36:57.7
+think more about, but things like that pop in the mind that need to be checked.
+
+0:36:58.8 --> 0:37:06.3
+Yes. So TLDR, my opinion on this is that it's probably applicable, but I think it would be
+
+0:37:06.3 --> 0:37:12.3
+more reasonable to do if we were to design Bitcoin from scratch and not if we are trying to fix it
+
+0:37:12.3 --> 0:37:19.8
+on the fly. Can I talk to the last item on the newsletter or do we have anything else on the
+
+0:37:19.8 --> 0:37:20.4
+timestamps.
+
+0:37:20.6 --> 0:37:32.2
+Just like the thing that is to make a block wouldn't be valid if more than two hours in
+
+0:37:32.2 --> 0:37:34.4
+the past compared to your local wild talk.
+
+0:37:37.8 --> 0:37:40.4
+So there's two restrictions on the timestamp.
+
+0:37:40.7 --> 0:37:45.6
+One is nodes do not accept blocks that are timestamped more than two hours in the future
+
+0:37:45.6 --> 0:37:46.8
+from their own time.
+
+0:37:47.2 --> 0:37:47.3
+Yeah.
+
+0:37:47.3 --> 0:37:52.8
+And the other one would be that that was one of the proposed solutions that you cannot
+
+0:37:52.8 --> 0:37:57.6
+go back more than two hours from the timestamp of the predecessor block.
+
+0:37:57.9 --> 0:37:59.1
+You cannot go back.
+
+0:37:59.4 --> 0:38:00.1
+That means...
+
+0:38:00.1 --> 0:38:05.5
+Like if the last block was mined at noon today, then you can't have more than 10 a.m. today
+
+0:38:05.5 --> 0:38:07.2
+as the next block timestamp.
+
+0:38:07.5 --> 0:38:09.3
+The last block was 1 p.m.
+
+0:38:09.8 --> 0:38:14.8
+The next block cannot be as 11 a.m., but that's the idea.
+
+0:38:14.8 --> 0:38:21.0
+Yeah, it sounds super risky because now, like, I can just, I can't choose, especially if you have like a difficulty periods where the difficulty a t-t-ty period
+
+0:38:21.0 --> 0:38:28.0
+where the t-t-ty is going down, I can mine cheaper blocks and use them to restrict.
+
+0:38:28.3 --> 0:38:28.6
+I don't know.
+
+0:38:28.8 --> 0:38:34.5
+You would still have to adhere to the MTP rule, so if the last 11 blocks have timestamps
+
+0:38:34.5 --> 0:38:35.9
+that are lower…
+
+0:38:35.9 --> 0:38:36.4
+Yeah.
+
+0:38:38.0 --> 0:38:38.8
+Well, anyway.
+
+0:38:39.2 --> 0:38:42.2
+So it would be a second restriction on it.
+
+0:38:42.2 --> 0:38:44.9
+You can't go back more than two hours than the previous block.
+
+0:38:46.2 --> 0:38:46.3
+Yeah.
+
+0:38:46.6 --> 0:38:49.8
+Anyway, I think we're reopening the same conversation again that Antoine
+
+0:38:49.8 --> 0:38:51.0
+and I have had just before.
+
+0:38:52.4 --> 0:38:58.0
+And Antoine, did you want to talk about the duplicate transaction component?
+
+0:38:59.6 --> 0:38:59.8
+Go ahead.
+
+0:39:00.2 --> 0:39:00.3
+Yeah.
+
+0:39:00.6 --> 0:39:01.5
+Uh, very quick.
+
+0:39:01.6 --> 0:39:05.4
+I think we already discussed it back when you had me on when I published
+
+0:39:05.4 --> 0:39:08.0
+the research and the consensus cleanup.
+
+0:39:08.0 --> 0:39:13.0
+I think it would be nice to make Coinbase unique,
+
+0:39:14.4 --> 0:39:16.5
+with transactions unique from now on,
+
+0:39:16.6 --> 0:39:19.2
+such as we do not have to re-enable
+
+0:39:19.8 --> 0:39:23.0
+the check for duplicate transaction in the future,
+
+0:39:23.3 --> 0:39:26.7
+which is something like 20 years from now.
+
+0:39:26.9 --> 0:39:28.3
+But if we're going to do a cleanup, soft fork, there is a
+
+0:39:28.4 --> 0:39:31.2
+there is very simple fix that we can include,
+
+0:39:31.4 --> 0:39:35.6
+such as Bitcoin transactions are actually unique again.
+
+0:39:36.6 --> 0:39:37.2
+So that's cool.
+
+0:39:37.2 --> 0:39:45.5
+However, it requires slightly tweaking the Coinbase transaction, so I was just curious
+
+0:39:45.5 --> 0:39:49.9
+if there was any reason I was not aware of that.
+
+0:39:50.1 --> 0:39:57.5
+One way of fixing it would be more complicated for miners to roll out than another.
+
+0:39:58.2 --> 0:40:06.8
+So I posted to the Bitcoin mining dev a mailing list to gather opinions about various possibilities
+
+0:40:06.8 --> 0:40:13.8
+is to fix this. I've got one reply from one person. I'm not sure from what organization there are,
+
+0:40:13.9 --> 0:40:20.9
+but they said that this did not pose any of the fix, did not pose particular issue,
+
+0:40:21.2 --> 0:40:27.8
+or should be preferred over another. So, various fixes have also interesting features that would
+
+0:40:27.8 --> 0:40:34.4
+be nice to have. So, if they're the same, all other things equal, we could probably favor one,
+
+0:40:34.4 --> 0:40:39.9
+which allows, for instance, to take the block height value from the lock time
+
+0:40:39.9 --> 0:40:43.7
+field of a Coinbase transaction without having to pass the script SIG.
+
+0:40:44.6 --> 0:40:46.2
+That would be, would be nice to have.
+
+0:40:46.7 --> 0:40:47.3
+Yeah.
+
+0:40:47.5 --> 0:40:48.3
+So that's it.
+
+0:40:48.3 --> 0:40:51.7
+It was mostly a request for feedback from mining pools.
+
+0:40:52.8 --> 0:40:59.4
+So please, if you're interested in, or if you run mining operations and you're
+
+0:40:59.4 --> 0:41:06.0
+familiar with the restrictions on Coinbase transactions in your block template creation
+
+0:41:06.0 --> 0:41:13.8
+or hardware. And if there's any restrictions on this, please chime in and let protocol
+
+0:41:13.8 --> 0:41:19.6
+developers that are proposing to potentially add more restrictions to Coinbase transactions,
+
+0:41:20.1 --> 0:41:25.9
+please let them know if you would not be able to adhere to them or implement them. Other
+
+0:41:25.9 --> 0:41:29.1
+Other than that, I have a question while I have you here Antoine.
+
+0:41:29.8 --> 0:41:37.0
+If you put the lock time to the current block height, that would, of course, be invalid
+
+0:41:37.0 --> 0:41:44.1
+if the sequence enforces that lock time to be active, because the lock time in a transaction
+
+0:41:44.7 --> 0:41:49.4
+shows the last block that cannot include a transaction if the lock time is active.
+
+0:41:49.4 --> 0:41:56.4
+So, essentially, you would be restricting both the sequence value to the max value which
+
+0:41:56.4 --> 0:42:01.4
+disables the logtime, as well as the logtime field to a specific value.
+
+0:42:02.0 --> 0:42:05.1
+Did anyone previously set other values there?
+
+0:42:05.8 --> 0:42:08.6
+Why aren't people using that for entropy or something?
+
+0:42:08.7 --> 0:42:13.0
+That seems like such an available field in Coinbase transactions.
+
+0:42:14.0 --> 0:42:15.4
+Yeah, I don't know.
+
+0:42:15.4 --> 0:42:20.2
+I suggested to use the sequence final as well on the delving post as you know.
+
+0:42:21.0 --> 0:42:27.4
+I think I'm coming around to just putting the block height minus one in the in the log time
+
+0:42:27.4 --> 0:42:35.0
+field instead because hey well we're already constraining four bytes. Let's keep the four
+
+0:42:35.0 --> 0:42:40.7
+bytes from the sequence free to be used by anything in the future or as you mentioned
+
+0:42:40.7 --> 0:42:46.2
+And if anybody has some courage to actually use it today, let's not make it invaded.
+
+0:42:46.6 --> 0:42:47.1
+One more question.
+
+0:42:47.6 --> 0:42:52.3
+So another option would be to require that the Coinbase transaction uses version two
+
+0:42:52.3 --> 0:42:57.2
+or version three for whatever reason, maybe not version three, because that would limit
+
+0:42:57.2 --> 0:42:58.7
+the size of the Coinbase transaction.
+
+0:42:58.9 --> 0:43:01.4
+But version two, is there any downsides to that?
+
+0:43:01.5 --> 0:43:04.1
+That seems like a very clean, very simple fix.
+
+0:43:05.3 --> 0:43:09.2
+Version three would not limit the size of the Coinbase transaction.
+
+0:43:09.2 --> 0:43:14.8
+it's only a standardness rule, right? That is correct, yes. You are most correct.
+
+0:43:15.2 --> 0:43:17.7
+You're technically correct, which is the only way of being correct.
+
+0:43:18.6 --> 0:43:23.6
+Yeah, the downside is that currently you can have software that might be interested in
+
+0:43:23.6 --> 0:43:28.8
+learning the block, the height of a block just from the Coinbase transaction. And right now,
+
+0:43:28.8 --> 0:43:39.2
+it requires parsing the scripts of the Coinbase transaction, which is mildly annoying. That's feasible, but it's a bit annoying.
+
+0:43:39.2 --> 0:43:45.2
+could just from the header of the Coinbase transaction be able to learn the block height
+
+0:43:45.2 --> 0:43:50.4
+of the block, which is the unlock time field in the Coinbase is the in the header of the
+
+0:43:50.4 --> 0:43:51.1
+coinbase transaction.
+
+0:43:52.6 --> 0:43:53.5
+It would be neat.
+
+0:43:54.0 --> 0:44:01.3
+So let's say the trade off here is we can just use constrain one bit in the version
+
+0:44:02.1 --> 0:44:08.0
+of the Coinbase transaction and we would fix the bug, but if we were to trade four bytes,
+
+0:44:08.0 --> 0:44:13.1
+we could also have this neat way of querying the block height of a transaction.
+
+0:44:14.2 --> 0:44:19.8
+Okay, let me throw you, spitball you something. Why not put the block height in the version?
+
+0:44:20.4 --> 0:44:24.6
+I think it's just non-standard, right? Not invalid to have higher versions.
+
+0:44:26.5 --> 0:44:30.4
+Yeah, I think it's possible. Didn't I mention it? I think I mentioned it.
+
+0:44:30.9 --> 0:44:35.0
+I'm sorry, I read it like weeks ago. I didn't read it again before our podcast.
+
+0:44:35.0 --> 0:44:42.7
+But yeah, anyway, okay, so there's lots of waiting on a can can because there is weird constraints
+
+0:44:42.7 --> 0:44:51.5
+From earlier soft fork about block versions, so we will have to see if the red people people signal for
+
+0:44:55.2 --> 0:44:58.1
+That's in the block version, not in the transaction version, right?
+
+0:44:58.4 --> 0:45:02.3
+So I think by consensus, we reject block with block version.
+
+0:45:02.7 --> 0:45:03.8
+Oh yeah, no, that's block versions.
+
+0:45:04.2 --> 0:45:04.8
+That's nonsense.
+
+0:45:06.5 --> 0:45:06.7
+Okay.
+
+0:45:06.9 --> 0:45:10.9
+Let's do on-the-fly protocol development some other time.
+
+0:45:11.2 --> 0:45:12.5
+I think, what do you think, Mike?
+
+0:45:12.8 --> 0:45:14.6
+Have we covered this news item sufficiently?
+
+0:45:15.3 --> 0:45:15.8
+Yeah.
+
+0:45:16.0 --> 0:45:16.7
+Yeah, this is great.
+
+0:45:17.3 --> 0:45:23.3
+So I think the call to action here, Antoine, is you've posted on Delving.
+
+0:45:23.3 --> 0:45:28.4
+you've posted on the Bitcoin Dev mailing list, and you've also posted on the Bitcoin
+
+0:45:29.3 --> 0:45:35.8
+development minor mailing list to solicit feedback on the approach here. So if you're affiliated
+
+0:45:36.4 --> 0:45:40.2
+with a mining organization, you should take a look at one of those
+
+0:45:41.0 --> 0:45:45.2
+places and opine accordingly, even if you don't have further thoughts.
+
+0:45:46.6 --> 0:45:47.4
+Anything else, Antoine?
+
+0:45:48.6 --> 0:45:51.8
+No, I don't have anything else. And of course, if you're listening to this and
+
+0:45:51.8 --> 0:45:56.2
+film that comfortable, maybe shaming in public or opinionating on the protocol.
+
+0:45:56.5 --> 0:46:02.7
+And you want to reach out about that. I'm happy to discuss what the potential impact
+
+0:46:02.7 --> 0:46:07.9
+to your mining business could be of this. So yeah, reach out in any way possible.
+
+0:46:08.2 --> 0:46:10.6
+If a miner is listening to this, reach out in any way possible.
+
+0:46:11.0 --> 0:46:16.4
+I was excited. I saw the discussion and I went to post on the mining dev mailing list
+
+0:46:16.4 --> 0:46:19.4
+and you had already posted. So thank you.
+
+0:46:20.3 --> 0:46:25.0
+Yeah, and I was confused because I didn't see it because he sent in the same email to
+
+0:46:25.0 --> 0:46:29.9
+the mining dev mailing list and Bitcoin dev and then sorted into the Bitcoin dev filter.
+
+0:46:30.9 --> 0:46:32.3
+Thanks for joining us, Antoine.
+
+0:46:32.5 --> 0:46:34.9
+You're welcome to stay on or drop if you need to.
+
+0:46:35.2 --> 0:46:36.7
+Releases and release candidates.
+
+0:46:37.2 --> 0:46:42.2
+We have all the major lighting implementations having a release or release candidate this
+
+0:46:42.2 --> 0:46:43.8
+week, which I think is the first.
+
+0:46:43.8 --> 0:46:52.4
+First one, Eclair 0.11.0, which adds a official support for Bolt 12 offers.
+
+0:46:53.0 --> 0:46:59.8
+It also stops accepting non-anchor channels, and it adds a bunch of features around liquidity
+
+0:46:59.8 --> 0:47:03.3
+management that we spoke about with T-Bast previously.
+
+0:47:04.1 --> 0:47:07.3
+Many of those PRs were from newsletter 323.
+
+0:47:08.0 --> 0:47:10.3
+We had T-Bast on in podcast 323.
+
+0:47:10.8 --> 0:47:13.5
+He did a great overview of the features there.
+
+0:47:13.5 --> 0:47:19.6
+So I figured we wouldn't bother him to do that again here. So refer back to that episode for the details
+
+0:47:19.6 --> 0:47:26.5
+I really recommend you listen to that segment which included a discussion of liquidity ads on the fly funding and fee credits as well
+
+0:47:26.5 --> 0:47:33.4
+LDK 0.0.1.25. This is a bug fix release. It looked like it had four bug fixes
+
+0:47:33.4 --> 0:47:38.7
+the most important bug fix that was noted was a fix for a bug that
+
+0:47:38.7 --> 0:47:44.9
+That happened when you were upgrading to the previous version, 0.0.124.
+
+0:47:45.9 --> 0:47:51.6
+And during that upgrade process, it could cause unintended force closures of channels
+
+0:47:51.6 --> 0:47:55.2
+and the details were beyond my understanding.
+
+0:47:55.4 --> 0:47:59.2
+But check out the release notes if you're curious about that or just jump to 1.20.
+
+0:47:59.3 --> 0:48:05.0
+Core Lightning 24.11 Release Candidate 3, which follows from our coverage of this Release
+
+0:48:05.0 --> 0:48:06.8
+Candidate 2 from last week.
+
+0:48:06.8 --> 0:48:14.5
+and I see as of yesterday this 24.11 is actually officially released so I'm going to reach out to
+
+0:48:14.5 --> 0:48:19.0
+the Core Lightning team to see if someone would like to join us perhaps next week when we cover
+
+0:48:19.0 --> 0:48:25.9
+the official release we can discuss that. LND 0.18.4 Beta Release Candidate 1 which is a release
+
+0:48:25.9 --> 0:48:32.0
+candidate that we covered last week so refer back to that. So test your release candidates please.
+
+0:48:32.0 --> 0:48:47.5
+And last release candidate, Bitcoin Core 28.1, release candidate 1, I have in my notes here a link to the release notes, but I wanted to hunt to Murch if you had any commentary on this release candidate.
+
+0:48:48.2 --> 0:48:56.7
+Yeah, I looked at it briefly. So this is the latest in the major 28 branch, which is of course the release that just came out in October.
+
+0:48:56.7 --> 0:49:02.5
+It looks like there's just six bug fixes and there's, I don't know, nothing too major.
+
+0:49:02.7 --> 0:49:08.5
+If you are on the 28 branch, I would suggest that you check whether any of those fixes
+
+0:49:08.5 --> 0:49:09.8
+are relevant for you.
+
+0:49:10.1 --> 0:49:14.2
+And generally you want to be on the latest version, but other than that, it's just a
+
+0:49:14.2 --> 0:49:15.0
+maintenance release.
+
+0:49:15.1 --> 0:49:17.0
+Notable code and documentation changes.
+
+0:49:17.8 --> 0:49:26.0
+Bitcoin Core 30,700 and adds a git descriptor activity RPC that gets all the transactions
+
+0:49:26.0 --> 0:49:31.9
+is associated with a descriptor within a set of block hashes, it gets the activity. So you pass in
+
+0:49:31.9 --> 0:49:38.5
+a list of block hashes and get back from the RPC all the events for that descriptor, including
+
+0:49:38.5 --> 0:49:45.2
+spends and receives relevant to that descriptor. If someone's not familiar with the scan blocks RPC,
+
+0:49:45.4 --> 0:49:49.6
+your first question would be, how do you know which block hashes are relevant to your descriptor?
+
+0:49:49.6 --> 0:49:55.3
+descriptor, and there is an RPC for that as well. The scan blocks RPC was added to Bitcoin
+
+0:49:55.3 --> 0:50:01.4
+Core in 2022, which, given a descriptor, will give you a list of blocks, block hashes that
+
+0:50:01.4 --> 0:50:07.0
+contain activity for that descriptor. So you can use those two in conjunction.
+
+0:50:08.2 --> 0:50:15.1
+So if you, for example, had multiple descriptors on your wallets, you could use this to only
+
+0:50:15.1 --> 0:50:21.6
+look at the activity regarding one. For example, if you give someone a pubkey or a descriptor
+
+0:50:21.6 --> 0:50:27.8
+that they always paid to, you would that way sort of have an account-like feature after
+
+0:50:27.8 --> 0:50:31.6
+the account feature was removed in Bitcoin Core a few years ago.
+
+0:50:32.0 --> 0:50:39.3
+Core Lightning 7832 changes Core Lightning's behavior around anchor transactions. So previously
+
+0:50:39.3 --> 0:50:44.9
+Obviously in Core Lightning, if a commitment transaction didn't have any HTLCs and wasn't
+
+0:50:44.9 --> 0:50:50.9
+urgent, Core Lightning didn't create an anchor at all, which could cause issues since Core
+
+0:50:50.9 --> 0:50:54.2
+Lightning didn't provide a good way for users to do this themselves.
+
+0:50:55.2 --> 0:51:02.5
+So with this PR, Core Lightning will now create a low priority anchor for these low fee unilateral
+
+0:51:02.5 --> 0:51:05.2
+closes, even if there is no urgency.
+
+0:51:06.3 --> 0:51:07.8
+And so I think we noted in the newsletter.
+
+0:51:07.8 --> 0:51:13.2
+And when you say we'll create an anchor, you mean a transaction that spends the anchor output, right?
+
+0:51:14.2 --> 0:51:22.5
+Yes. And the approach is a 2016 block, so two week block target, and then slowly going down
+
+0:51:22.5 --> 0:51:26.0
+over time to that 12 block fee target over time.
+
+0:51:26.4 --> 0:51:30.0
+That way, if you don't agree with your enterprise on like your closing share rates
+
+0:51:30.0 --> 0:51:35.1
+for your channel, you can go with the lowest one and just like feed my bets with the CPFP.
+
+0:51:35.2 --> 0:51:35.8
+Thanks, Antoine.
+
+0:51:35.8 --> 0:51:44.5
+on. Now LND8270, the quiescence protocol PR, the quiescence protocol, essentially the
+
+0:51:44.5 --> 0:51:48.7
+way I think about it is it just pauses the channel for a period of time while larger
+
+0:51:48.7 --> 0:51:54.7
+changes to the channel can happen. One such change would be, for example, for splicing
+
+0:51:54.7 --> 0:52:02.3
+and quiescence is a requirement for splicing. This PR is part of a series of PRs implementing
+
+0:52:02.3 --> 0:52:07.6
+dynamic commitments in LND and it follows from the quiescence protocol
+
+0:52:07.6 --> 0:52:13.0
+updates in the Bolt specs that we covered earlier this year in newsletter number
+
+0:52:13.0 --> 0:52:18.8
+309. And the quiescence protocol is actually pre-requisite for dynamic
+
+0:52:18.8 --> 0:52:24.5
+commitments. And dynamic commitments as a channel commitment upgrade mechanism.
+
+0:52:25.2 --> 0:52:28.8
+That's right. One thing to note that I saw from the write-up here, quote,
+
+0:52:28.8 --> 0:52:34.0
+quote, this PR does not include a mechanism for timing out a quiescent session. This means
+
+0:52:34.0 --> 0:52:39.2
+that if we have an intentionally or unintentionally uncooperative peer, the channel will remain
+
+0:52:39.2 --> 0:52:40.6
+quiesced indefinitely.
+
+0:52:41.3 --> 0:52:42.4
+That seems kind of dangerous.
+
+0:52:43.4 --> 0:52:45.6
+It did to me, so I thought I would note it.
+
+0:52:45.8 --> 0:52:49.0
+Well, your peer can always decide to stop responding to mis-AG.
+
+0:52:49.3 --> 0:52:57.6
+LND 8390 adds the ability for LND to set and relay an experimental field that signals endorsement
+
+0:52:57.6 --> 0:52:59.2
+of the HTLC.
+
+0:53:00.2 --> 0:53:01.3
+We note in the newsletter,
+
+0:53:01.8 --> 0:53:03.8
+quote, if a node receives an HTLC
+
+0:53:03.8 --> 0:53:05.6
+with the signaling field, it will
+
+0:53:05.6 --> 0:53:07.9
+relay the field as is, otherwise
+
+0:53:07.9 --> 0:53:09.6
+it sets a default value of
+
+0:53:09.6 --> 0:53:10.9
+zero, unquote.
+
+0:53:12.0 --> 0:53:13.6
+The goal here is
+
+0:53:13.6 --> 0:53:15.8
+continuation of research into
+
+0:53:15.8 --> 0:53:17.6
+channel jamming attacks and
+
+0:53:17.6 --> 0:53:19.7
+potential mitigations that we've covered over
+
+0:53:19.7 --> 0:53:21.8
+the last couple years. I think
+
+0:53:21.8 --> 0:53:23.7
+our topic entry on channel
+
+0:53:23.7 --> 0:53:26.0
+jamming gives a lot of historical
+
+0:53:26.0 --> 0:53:30.1
+historical context to this discussion and also links off to a lot of the
+
+0:53:30.1 --> 0:53:36.3
+newsletters where we covered different research topics. So so far this doesn't
+
+0:53:36.8 --> 0:53:43.6
+this does not mean that HTLC endorsements are active but rather HTLC
+
+0:53:43.6 --> 0:53:48.5
+embarrassment messages are being propagated so that the researchers can
+
+0:53:48.5 --> 0:53:55.1
+watch whether they do propagate and if they propagate what value do they have and that
+
+0:53:55.1 --> 0:53:58.4
+that would allow them to learn whether it's viable
+
+0:53:58.4 --> 0:54:02.7
+or if the solution will not have any adverse effects, hopefully.
+
+0:54:03.7 --> 0:54:07.1
+And it's a field on the HTLC that is a Boolean.
+
+0:54:07.4 --> 0:54:08.9
+Is that right, Murch?
+
+0:54:09.2 --> 0:54:11.6
+So it's, I endorse it or I don't.
+
+0:54:11.9 --> 0:54:12.1
+OK.
+
+0:54:12.6 --> 0:54:12.7
+Right.
+
+0:54:13.0 --> 0:54:16.1
+So if you endorse, OK, there was recently an OK.
+
+0:54:16.4 --> 0:54:21.8
+So originally, the idea was if you, so HTLCs are usually
+
+0:54:21.8 --> 0:54:24.6
+multi-hop contracts being set up.
+
+0:54:24.6 --> 0:54:30.2
+And they originally, from the center, the center builds a remote and then sends a set
+
+0:54:30.2 --> 0:54:37.7
+of onions wrapped in each other that set up all of the HTLC steps to the receiver, right?
+
+0:54:37.9 --> 0:54:46.0
+And the idea for the HTLC endorsement mechanism to fix, I believe it's slow jamming, is that
+
+0:54:46.2 --> 0:54:52.4
+you would reserve part of your capacity and part of your HTLC slots only for endorsed
+
+0:54:52.4 --> 0:54:59.5
+channels, sorry, endorsed HTLCs. And you wouldn't, once you're, let's say half of your capacity
+
+0:54:59.5 --> 0:55:08.0
+and half your slots are taken, you would not receive an unendorsed HTLC. And yes, the idea
+
+0:55:08.0 --> 0:55:14.1
+would be that when you set the HTLC, you signal to the other side, whether you endorse that HTLC.
+
+0:55:14.4 --> 0:55:20.7
+And if the other side sees that, they might take that into account towards whether they want to
+
+0:55:20.7 --> 0:55:26.6
+also endorse it to the next step. And I think there was recently a discovery that some issues
+
+0:55:26.6 --> 0:55:32.7
+are mitigated if you do it in reverse order, but I don't have it in detail right now. So
+
+0:55:32.7 --> 0:55:36.6
+maybe we'll talk about that in another episode sometime.
+
+0:55:36.9 --> 0:55:40.1
+Antoine or Antoine, any thoughts on this topic?
+
+0:55:40.5 --> 0:55:44.6
+I do not have thoughts on the topic because I'm not familiar, but I just checked and it's indeed
+
+0:55:44.6 --> 0:55:47.2
+It's just a flag, just a booty end set on display.
+
+0:55:47.5 --> 0:55:50.7
+Last PR this week to the BIPs repository, BIPs1534,
+
+0:55:51.0 --> 0:55:54.8
+which adds BIP 349, which is a specification
+
+0:55:54.8 --> 0:55:59.8
+for an op internal key tap script only op code.
+
+0:56:00.6 --> 0:56:02.6
+Murch, you're our resident BIPs editor,
+
+0:56:03.0 --> 0:56:06.1
+and I believe you hit the button or reviewed this.
+
+0:56:06.3 --> 0:56:07.0
+What's going on here?
+
+0:56:07.2 --> 0:56:08.4
+What is op internal key?
+
+0:56:09.0 --> 0:56:11.0
+OK, so there's been a lot of work
+
+0:56:11.0 --> 0:56:14.2
+on various introspection or otherwise.
+
+0:56:14.2 --> 0:56:18.0
+as new opcodes to make introspection and covenant
+
+0:56:18.0 --> 0:56:20.2
+proposals more feasible.
+
+0:56:20.7 --> 0:56:24.5
+This belongs to the suit of proposals
+
+0:56:24.5 --> 0:56:25.8
+that belong to Ellen Hans.
+
+0:56:26.1 --> 0:56:28.4
+And Ellen Hans, as a package, would
+
+0:56:28.4 --> 0:56:32.0
+be proposing mechanisms to do both
+
+0:56:32.0 --> 0:56:34.8
+Ellen symmetry for the Lightning Network
+
+0:56:35.1 --> 0:56:40.0
+and then things similar to CTV and, well, it includes CTV.
+
+0:56:40.3 --> 0:56:42.9
+So you'd be able to build covenants with it
+
+0:56:42.9 --> 0:56:48.9
+and other more complicated covenant-like structures, I think, like maybe payment pools would be
+
+0:56:48.9 --> 0:56:55.5
+pretty easy and things like that. Up internal key specifically is a very simple new upcode.
+
+0:56:55.6 --> 0:57:03.0
+It would push the internal key of the taproot output to the stack and then you could, for example,
+
+0:57:03.1 --> 0:57:08.5
+interact with it with checksick from stack and use it as like the key to check this signature
+
+0:57:08.5 --> 0:57:13.6
+again. So if there's a message, a signature, and a key, you can do a signature verification
+
+0:57:13.6 --> 0:57:18.9
+with checksick from stack. So it belongs to that set of things. It's, as I said, fairly
+
+0:57:18.9 --> 0:57:24.8
+simple as an opcode because it just reveals that internal key of the tabroot construction.
+
+0:57:25.4 --> 0:57:30.6
+So maybe to explain, tabroot outputs have two keys, the publicly visible external key.
+
+0:57:31.1 --> 0:57:36.7
+And then there's an internal key that is tweaked in a combination with the Merkle root of the
+
+0:57:36.7 --> 0:57:42.0
+taproot tree. So this one would just reveal the internal key, not the external key that
+
+0:57:42.0 --> 0:57:48.2
+the pubkey is already revealing. Sorry, the output script shows. Anyway, in some constructions
+
+0:57:48.2 --> 0:57:54.5
+it can save 8v bytes and it's merged. It's still a draft, but I'm not sure the Ellen
+
+0:57:54.5 --> 0:58:01.1
+Hans suite is one of multiple competing proposals that I feel like all could use a little more
+
+0:58:01.1 --> 0:58:07.0
+public discussion or endorsement. And yeah, if if governance stuff interests you, I hope
+
+0:58:07.0 --> 0:58:10.4
+you can refer to up internal key as big nine.
+
+0:58:10.6 --> 0:58:15.2
+Thanks, March. Well, that's it for the newsletter this week. Thank you to Antoine for joining
+
+0:58:15.2 --> 0:58:20.8
+and for Antoine for joining and my co host as always, March, and for you all for listening.
+
+0:58:21.8 --> 0:58:22.0
+Cheers.
+
+0:58:22.9 --> 0:58:23.8
+Thanks for having us.
+
+0:58:24.2 --> 0:58:24.4
+Cheers.
+
+0:58:24.4 --> 0:58:25.0
+Here you sit.

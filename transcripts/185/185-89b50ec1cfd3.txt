@@ -1,0 +1,3356 @@
+0:00:00.0 --> 0:00:06.2
+Welcome everyone to Bitcoin Optech newsletter number 316 recap on Twitter spaces. Today,
+
+0:00:06.8 --> 0:00:11.0
+we're going to be talking about a new time warp vulnerability and testnet,
+
+0:00:11.4 --> 0:00:17.0
+a paper about denial of service risks with onion messages, an opt-in authentication of
+
+0:00:17.0 --> 0:00:22.1
+sender's feature in Lightning, Bitcoin Core's switch to the CMake build system,
+
+0:00:22.7 --> 0:00:26.5
+and our weekly releases and notable code change topics.
+
+0:00:26.5 --> 0:00:30.3
+I'm Mike Schmidt, contributor at Optech and executive director at Brink.
+
+0:00:30.8 --> 0:00:31.2
+Murch?
+
+0:00:32.4 --> 0:00:33.4
+Hi, I'm Murch.
+
+0:00:33.6 --> 0:00:36.5
+I work at Chaincode Labs on all sorts of Bitcoin stuff.
+
+0:00:37.5 --> 0:00:37.8
+T-Vast?
+
+0:00:38.8 --> 0:00:39.6
+Hi, I'm Bastian.
+
+0:00:39.8 --> 0:00:44.1
+I work on Lightning at Asan, on the Lightning spec, on the implementation and wallet software.
+
+0:00:44.5 --> 0:00:44.8
+And Adi?
+
+0:00:45.6 --> 0:00:49.7
+Hi, I'm Hibasta, a Bitcoin contributor working for Brink.
+
+0:00:50.0 --> 0:00:52.5
+Well, thank you both for joining us this week.
+
+0:00:52.5 --> 0:00:58.3
+We have a few news items and a bunch of interesting PRs later on.
+
+0:00:58.8 --> 0:01:02.8
+If you're listening, bring up newsletter 316 in your browser,
+
+0:01:02.8 --> 0:01:04.5
+and we'll try to go through that sequentially.
+
+0:01:05.4 --> 0:01:07.4
+First news item is titled,
+
+0:01:07.7 --> 0:01:11.5
+new time warp vulnerability in testnet 4.
+
+0:01:11.7 --> 0:01:15.7
+Murch, you were involved with sort of cultivating
+
+0:01:15.7 --> 0:01:18.1
+the discovery of this vulnerability.
+
+0:01:18.1 --> 0:01:22.6
+Maybe you can walk us through how the idea was surfaced
+
+0:01:22.6 --> 0:01:26.8
+and how you sort of built upon the original idea by Zawi.
+
+0:01:28.7 --> 0:01:34.9
+So we included in testnet for the proposed fix
+
+0:01:34.9 --> 0:01:36.7
+for the great consensus cleanup,
+
+0:01:36.8 --> 0:01:41.2
+which would prevent the original time warp attack
+
+0:01:41.2 --> 0:01:42.5
+as it was described.
+
+0:01:43.7 --> 0:01:47.7
+And the time warp attack is based on being able
+
+0:01:47.7 --> 0:01:54.2
+to shift the start of a difficulty period compared to the end of the prior difficulty
+
+0:01:54.2 --> 0:01:54.7
+period.
+
+0:01:55.1 --> 0:02:02.5
+So as some of you might know, there is an off by one error in the difficulty adjustment
+
+0:02:02.5 --> 0:02:10.3
+calculation which allows or which makes the difficulty periods not overlap.
+
+0:02:10.3 --> 0:02:18.4
+So, instead of actually taking the time that a difficulty period took, which is the time
+
+0:02:18.4 --> 0:02:25.7
+of the last 2016 blocks, it only takes the time of the last 2015 blocks, namely the timestamp
+
+0:02:25.7 --> 0:02:32.9
+of the zeroth, the first block in a new difficulty period, and the timestamp of the last block
+
+0:02:32.9 --> 0:02:34.0
+in a difficulty period.
+
+0:02:34.4 --> 0:02:39.7
+To make that overlap, that would have to be from the last of the previous to the last
+
+0:02:39.7 --> 0:02:40.7
+of the current, right?
+
+0:02:41.8 --> 0:02:44.8
+So anyway, in the classic time warp attack,
+
+0:02:45.1 --> 0:02:50.6
+this shifts by taking a lower time stamp on the first block
+
+0:02:50.6 --> 0:02:53.6
+of the new difficulty period than the last block
+
+0:02:53.6 --> 0:02:55.1
+of the previous difficulty period.
+
+0:02:55.6 --> 0:02:58.1
+I think we've explained the time warp attack here before.
+
+0:02:58.4 --> 0:03:02.2
+So I'm not going to explain how all of that works in detail.
+
+0:03:03.0 --> 0:03:07.1
+But anyway, so in the great consensus cleanup fix,
+
+0:03:07.1 --> 0:03:13.7
+fix, we required that the first block of the new difficulty period is no more than 10 minutes
+
+0:03:13.7 --> 0:03:20.7
+before the last block of the prior difficulty period. So it limits the shift. That's a soft
+
+0:03:20.7 --> 0:03:27.5
+fork. It's also something that shouldn't affect anyone that honestly minds. So yeah, that
+
+0:03:27.5 --> 0:03:33.1
+fix was just put into testnet 4 because why not? We're starting a new network. We might
+
+0:03:33.1 --> 0:03:41.2
+as well test the things that we want to do to main net eventually. Now on Twitter a user
+
+0:03:41.2 --> 0:03:51.4
+called Zavi mentioned, oh there's this time warp attack that is not fixed by the new rule
+
+0:03:51.4 --> 0:03:59.3
+that you put into testnet 4 and he described it on Twitter and I felt that the description
+
+0:03:59.3 --> 0:04:07.0
+was a little hard to access, so I wrote it up or sorry actually the the first description was
+
+0:04:07.0 --> 0:04:11.1
+on the testnet 4 pull request and it was sort of getting a little out of
+
+0:04:11.1 --> 0:04:17.9
+the main topic there which was the code review for testnet 4. So anyway I wrote it up in detail
+
+0:04:17.9 --> 0:04:23.6
+on delving again as I understood it because I thought I felt that it was a bit hard to understand
+
+0:04:23.6 --> 0:04:27.7
+and while writing it up, I actually had an idea
+
+0:04:27.7 --> 0:04:29.2
+how to improve the attack.
+
+0:04:30.3 --> 0:04:32.6
+And in the original version of the attack,
+
+0:04:33.7 --> 0:04:37.2
+the attacker could, well,
+
+0:04:38.0 --> 0:04:40.5
+Mike, how did you want to go through this
+
+0:04:40.5 --> 0:04:42.6
+or do I just narrow it?
+
+0:04:42.9 --> 0:04:44.2
+This is great, keep going.
+
+0:04:44.7 --> 0:04:47.6
+All right, so maybe I'll get into
+
+0:04:47.6 --> 0:04:49.3
+how this attack works here now.
+
+0:04:49.3 --> 0:04:54.8
+So as you know, there are some restrictions on timestamps.
+
+0:04:55.5 --> 0:04:57.2
+Hopefully, you know, if you're a regular listener.
+
+0:04:57.5 --> 0:04:58.3
+But let me recap.
+
+0:04:59.1 --> 0:05:02.5
+So the timestamp cannot be more than two hours
+
+0:05:02.5 --> 0:05:06.8
+in the future of a Bitcoin node's own clock.
+
+0:05:07.3 --> 0:05:09.4
+Otherwise, it'll just not accept it.
+
+0:05:10.0 --> 0:05:11.8
+Obviously, that's not a consensus rule
+
+0:05:11.8 --> 0:05:15.5
+because as time progresses, maybe those two hours,
+
+0:05:15.5 --> 0:05:19.0
+is this horizon is reached, and then a node would accept it.
+
+0:05:19.5 --> 0:05:22.9
+So this is more of a temporary validity rule.
+
+0:05:23.5 --> 0:05:25.6
+The other rule is that a timestamp
+
+0:05:25.6 --> 0:05:29.3
+has to be at least the median of the last 11 blocks
+
+0:05:29.3 --> 0:05:30.0
+timestamps.
+
+0:05:30.7 --> 0:05:33.1
+So you look at the prior 11 blocks,
+
+0:05:33.8 --> 0:05:36.9
+sort them in order, start their timestamps in order, which
+
+0:05:36.9 --> 0:05:39.7
+may be different from the order in which the blocks were
+
+0:05:39.7 --> 0:05:42.8
+produced, and take the median element, which is just
+
+0:05:42.8 --> 0:05:44.4
+the sixth element in this order.
+
+0:05:44.4 --> 0:05:51.2
+and the timestamp has to be actually bigger by one second than that median
+
+0:05:51.2 --> 0:05:58.7
+element. So we have sort of a mechanism to force that timestamps move forward
+
+0:05:58.7 --> 0:06:03.7
+over time and we have a mechanism that protects us against the timestamps
+
+0:06:03.7 --> 0:06:08.4
+running away into the future because then people could obviously just cheat
+
+0:06:08.4 --> 0:06:12.8
+and say oh yeah this totally took eight weeks and here's my timestamp far in
+
+0:06:12.8 --> 0:06:15.2
+future, and I'm going to reduce the difficulty
+
+0:06:15.2 --> 0:06:16.9
+by a factor four every single time.
+
+0:06:17.8 --> 0:06:21.4
+So what this attack does is it does exactly that.
+
+0:06:21.6 --> 0:06:24.7
+It says, oh, let's pretend that the first difficulty period
+
+0:06:24.7 --> 0:06:27.0
+actually took eight weeks, which allows
+
+0:06:27.0 --> 0:06:30.2
+me to reduce the difficulty by the maximum of a factor four.
+
+0:06:30.6 --> 0:06:33.3
+And then in another difficulty period,
+
+0:06:33.7 --> 0:06:36.6
+we're also going to pretend that it took eight weeks
+
+0:06:37.3 --> 0:06:41.2
+and put a timestamp that is now 16 weeks from the start
+
+0:06:41.2 --> 0:06:47.0
+of the attack in the future. And that way, we reduce the difficulty again by a factor
+
+0:06:47.0 --> 0:06:54.2
+4. Meanwhile, on all the other blocks, we only increment the timestamp by the absolute
+
+0:06:54.2 --> 0:07:01.8
+minimum necessary. And as you might have noticed, if you're looking at the median of the last
+
+0:07:01.8 --> 0:07:08.6
+11 blocks, it means you can only increment the timestamp by one second every sixth block.
+
+0:07:08.6 --> 0:07:15.8
+block. So you can have six blocks per second according to the time stamps. And then on
+
+0:07:15.8 --> 0:07:21.6
+the last block, you set it to eight weeks into the future. And you do that again, you
+
+0:07:21.6 --> 0:07:29.5
+keep incrementing all of the time stamps of most blocks by a minimum. And then the last
+
+0:07:29.5 --> 0:07:37.4
+block is at 16 weeks into the future. So you've increased the difficulty, sorry, decreased
+
+0:07:37.4 --> 0:07:45.0
+the difficulty by a factor four twice and now in the third difficulty period you use the minimum
+
+0:07:45.0 --> 0:07:50.2
+time stamp the one that you had been cultivating over the last two difficulty periods which is
+
+0:07:50.2 --> 0:07:57.7
+just a few hours from the start of the attack time stamp and therefore you increase the difficulty
+
+0:07:57.7 --> 0:08:04.7
+by a factor four. Now reducing it twice by a factor four and then increasing it once by a
+
+0:08:04.7 --> 0:08:07.3
+factor for means that overall the difficulty is still
+
+0:08:07.3 --> 0:08:09.5
+a quarter of the start of the time.
+
+0:08:10.3 --> 0:08:12.6
+To perform a time warp attack because you
+
+0:08:12.6 --> 0:08:14.7
+have to control the majority of the time stamps,
+
+0:08:15.2 --> 0:08:17.4
+you need at least a majority of the hash rate.
+
+0:08:19.3 --> 0:08:23.6
+So at least at the point where you publish a block that
+
+0:08:23.6 --> 0:08:25.4
+is eight weeks in the future, nobody else
+
+0:08:25.4 --> 0:08:26.4
+will accept your block.
+
+0:08:26.8 --> 0:08:28.2
+So you're mining by yourself.
+
+0:08:29.0 --> 0:08:31.1
+And with half the hash rate roughly,
+
+0:08:31.1 --> 0:08:36.7
+that'll take you about four weeks to produce 2016 blocks.
+
+0:08:38.0 --> 0:08:39.5
+And in the first difficulty period,
+
+0:08:39.5 --> 0:08:40.6
+but then it gets faster
+
+0:08:40.6 --> 0:08:42.8
+because it's reduced by a difficulty of four.
+
+0:08:43.3 --> 0:08:46.5
+So the next difficulty period only takes you a week.
+
+0:08:47.0 --> 0:08:49.6
+Then you reduce the difficulty by effective four again,
+
+0:08:50.2 --> 0:08:53.1
+which means now it takes a quarter of a week.
+
+0:08:55.0 --> 0:08:58.1
+So this is actually not the original attack
+
+0:08:58.1 --> 0:09:03.5
+that Zavi described. Zavi had the trick with the eight weeks into the future and 16 weeks
+
+0:09:03.5 --> 0:09:10.9
+into the future. And then he kept started alternating between using the minimum timestamp
+
+0:09:10.9 --> 0:09:18.6
+and the 16 weeks in the future timestamp for the last blocks, which let him reduce the difficulty
+
+0:09:18.6 --> 0:09:25.4
+by a factor four, increase the difficulty by a factor four, and vice versa. And that way,
+
+0:09:25.4 --> 0:09:39.4
+Overall, it looked like the difficulty was only well, five fourths, sorry, five sixteenths of the actual difficulty.
+
+0:09:40.2 --> 0:09:45.2
+I'll have to think a little more about that, but you can produce more blocks than you should
+
+0:09:45.2 --> 0:09:47.8
+be able with half the hash rate.
+
+0:09:47.8 --> 0:10:02.1
+And, yeah, so with my idea that you can repeat this incrementing the timestamp only to eight weeks and then to 16 weeks again in the ratcheting up the difficulty.
+
+0:10:02.4 --> 0:10:05.9
+Sorry, ratcheting up the timestamp in order to reduce the difficulty.
+
+0:10:05.9 --> 0:10:13.6
+you can subsequently reduce the difficulty by a quarter to a quarter of the previous cycles
+
+0:10:13.6 --> 0:10:20.9
+difficulty in each of these three difficulty period cycles and that way you can reduce the
+
+0:10:20.9 --> 0:10:27.4
+difficulty to the minimum just like with the original time warp attack. Okay that was a lot
+
+0:10:28.2 --> 0:10:36.9
+explanation. Any questions so far? I have a question. Does this vulnerability then,
+
+0:10:37.3 --> 0:10:43.1
+since we applied the consensus cleanup time warp attack remedy to testnet 4,
+
+0:10:43.6 --> 0:10:47.8
+and it's there's still this other vulnerability that you've outlined, does
+
+0:10:47.8 --> 0:10:51.9
+that mean that the consensus cleanup time warp attack mitigation needs to be
+
+0:10:51.9 --> 0:10:53.1
+iterated upon?
+
+0:10:53.9 --> 0:10:57.0
+Right, so this attack is possible on mainnet right now,
+
+0:10:57.2 --> 0:10:59.2
+just like the original time warp attack
+
+0:10:59.2 --> 0:11:01.2
+is possible on mainnet right now.
+
+0:11:01.5 --> 0:11:03.2
+Both of them are fairly impractical
+
+0:11:03.2 --> 0:11:06.7
+because A, you need at least half of the hash rate.
+
+0:11:07.4 --> 0:11:10.7
+You need to collude on keeping back the time stamps,
+
+0:11:12.1 --> 0:11:14.4
+or, well, that would be extremely visible.
+
+0:11:15.1 --> 0:11:17.6
+And then with this Savvie's attack
+
+0:11:17.6 --> 0:11:19.4
+and my variant of Savvie's attack,
+
+0:11:19.4 --> 0:11:24.3
+you would just drop off with half the hash rate
+
+0:11:24.3 --> 0:11:25.7
+at the end of a difficulty period.
+
+0:11:26.3 --> 0:11:29.7
+First, you publicly keep back the time stamps
+
+0:11:29.7 --> 0:11:31.8
+or you do that in private as well already,
+
+0:11:32.2 --> 0:11:35.4
+but that extends the time of your attack by two weeks,
+
+0:11:36.1 --> 0:11:37.4
+or maybe not by two weeks,
+
+0:11:37.5 --> 0:11:39.6
+but makes it slower for you to produce
+
+0:11:39.6 --> 0:11:41.8
+the blocks of the first difficulty period.
+
+0:11:42.5 --> 0:11:44.4
+So it would be extremely visible.
+
+0:11:44.5 --> 0:11:46.0
+You need at least half the hash rate
+
+0:11:46.0 --> 0:11:48.9
+and the defense against this attack
+
+0:11:48.9 --> 0:11:52.7
+is once the attacker's chain is published,
+
+0:11:53.1 --> 0:11:55.6
+you call invalidate block on the first block.
+
+0:11:55.8 --> 0:11:58.4
+And then hopefully, if your node didn't
+
+0:11:58.4 --> 0:12:03.6
+die from a 16-week block reorg, you just reorg back
+
+0:12:03.6 --> 0:12:06.3
+to the chain that everyone was on for the last 16 weeks.
+
+0:12:07.5 --> 0:12:10.8
+But theoretically, this attack is possible.
+
+0:12:12.1 --> 0:12:15.7
+And yeah, the idea of fixing it with the great consensus
+
+0:12:15.7 --> 0:12:22.9
+is cleanup. We did fix the original one, which is more practical, but we would need another
+
+0:12:22.9 --> 0:12:29.4
+rule here in order to fix the new one. And this rule would be required that the last
+
+0:12:29.4 --> 0:12:34.9
+block in a difficulty period is at least one second larger than the first block of a difficulty
+
+0:12:34.9 --> 0:12:41.0
+period. Now, that should usually take 14 days, even if you have a lot of hash rate, it's
+
+0:12:41.0 --> 0:12:44.7
+probably not going to be significantly less than 14 days.
+
+0:12:45.4 --> 0:12:46.8
+So requiring that there's at least
+
+0:12:46.8 --> 0:12:49.7
+an increase of one second between the first blocks
+
+0:12:49.7 --> 0:12:51.6
+timestamp and the last blocks timestamp
+
+0:12:52.3 --> 0:12:54.1
+doesn't feel like a rule that would
+
+0:12:54.1 --> 0:12:57.4
+be impacting any honest participants in the network.
+
+0:12:58.4 --> 0:13:00.8
+So yeah, my suggestion was, let's just
+
+0:13:00.8 --> 0:13:03.3
+require that the last block is after the first block.
+
+0:13:04.5 --> 0:13:05.1
+Excellent.
+
+0:13:06.2 --> 0:13:09.4
+Tibest or Hanadi, you guys are welcome to jump in as well.
+
+0:13:09.4 --> 0:13:16.0
+Well, it sounds like Murch, as we note at the end of this write-up, the trade-offs between
+
+0:13:16.0 --> 0:13:18.1
+the proposed solutions were being discussed.
+
+0:13:18.4 --> 0:13:21.0
+It sounds like this is an ongoing thing now.
+
+0:13:21.8 --> 0:13:23.4
+Anything else to note before we wrap up?
+
+0:13:24.1 --> 0:13:30.4
+I think actually the only two time stamps that matter for the difficulty adjustment
+
+0:13:30.4 --> 0:13:34.5
+are that of the first block and that of the last block in the difficulty period.
+
+0:13:34.5 --> 0:13:41.3
+So the alternative suggestion was to have stricter rules on timestamps, for example,
+
+0:13:41.4 --> 0:13:48.7
+only being able to increase or no timestamp ever being able to be less than two hours of any prior
+
+0:13:48.7 --> 0:13:54.8
+blocks timestamp. I think that those rules would also work. I think that those rules should also
+
+0:13:54.8 --> 0:14:02.1
+not impact any honest miners, but they would be more invasive code changes in the consensus code
+
+0:14:02.1 --> 0:14:09.6
+area. So I think the the rule that the last block in a difficulty period has to be at least one
+
+0:14:09.6 --> 0:14:18.1
+second greater than the first block is just way less invasive. And yeah, it fixes this attack
+
+0:14:18.1 --> 0:14:26.8
+specifically. Next news item titled onion message denial of service risk discussion. So there was a
+
+0:14:26.8 --> 0:14:37.0
+paper published recently by two researchers, Amen Beshari and Majid Kambazian. And this
+
+0:14:37.0 --> 0:14:43.2
+paper was covering onion messages and potential denial of service factors for distributing
+
+0:14:43.2 --> 0:14:47.7
+onion messages in the Lightning Network. Heiss, I believe is how you pronounce it, Van Dam
+
+0:14:47.7 --> 0:14:54.9
+posted to Delving to discuss that recent paper, but Heiss was not able to join us this week.
+
+0:14:54.9 --> 0:15:00.5
+but good news is that T-BAST was and I think T-BAST you mentioned in
+
+0:15:00.5 --> 0:15:03.0
+in our pre-discussion that you can speak to this item?
+
+0:15:03.8 --> 0:15:04.5
+Yeah, exactly.
+
+0:15:05.4 --> 0:15:09.3
+So let's first detail what under messages are
+
+0:15:09.3 --> 0:15:13.9
+and why we potentially care about being just through under messages.
+
+0:15:14.8 --> 0:15:19.0
+So initially, the only thing we had in Lightning to be able to reach
+
+0:15:19.0 --> 0:15:22.0
+a remote node was to send payments that use
+
+0:15:22.0 --> 0:15:24.2
+an onion encryption scheme called Sphinx
+
+0:15:24.2 --> 0:15:27.1
+that we slightly modified to fit our payment use case.
+
+0:15:27.1 --> 0:15:31.6
+and we figured that there were cases where we would want,
+
+0:15:31.8 --> 0:15:34.1
+some people started actually using HTLC
+
+0:15:34.1 --> 0:15:38.0
+to send small messages, which was actually bad
+
+0:15:38.0 --> 0:15:41.0
+because it locked liquidity for intermediate nodes
+
+0:15:41.0 --> 0:15:43.8
+along the road for things that were actually not payments.
+
+0:15:44.3 --> 0:15:46.0
+So it made sense to introduce another way
+
+0:15:46.0 --> 0:15:48.9
+to be able to pass data from one node to a remote node
+
+0:15:48.9 --> 0:15:52.4
+while keeping the privacy benefits of onion encryption.
+
+0:15:53.1 --> 0:15:56.0
+And this was also something that was needed for bold 12,
+
+0:15:56.0 --> 0:16:01.2
+where we want to use to create a static payment address that you can then reuse
+
+0:16:01.2 --> 0:16:05.7
+to generate invoices on the fly and we use onion messages for that. So an onion
+
+0:16:05.7 --> 0:16:11.9
+message works at the encryption level quite like an HTLC. You choose a route
+
+0:16:11.9 --> 0:16:16.6
+through the payment through the network and then you do you do an encryption of
+
+0:16:16.6 --> 0:16:20.9
+your message and you can also include in the payload for the last node a reply
+
+0:16:20.9 --> 0:16:25.7
+path so that they can reply to you and this reply path is a blended path so
+
+0:16:25.7 --> 0:16:27.8
+that you can keep your sender privacy.
+
+0:16:28.5 --> 0:16:31.5
+The receiver does not know who sent a message to them
+
+0:16:31.5 --> 0:16:32.9
+if you don't want to reveal that.
+
+0:16:33.5 --> 0:16:36.4
+And potentially, receivers can also use blended paths
+
+0:16:36.4 --> 0:16:40.4
+for people to reach them so that they can receive messages
+
+0:16:40.4 --> 0:16:43.6
+without disclosing their identity, which is really nice,
+
+0:16:43.6 --> 0:16:45.7
+but opens the door, obviously, for abuse,
+
+0:16:45.9 --> 0:16:47.9
+because then if anyone is able to send
+
+0:16:47.9 --> 0:16:49.3
+on your messages to anyone,
+
+0:16:49.7 --> 0:16:52.3
+and intermediate nodes are just relaying messages
+
+0:16:52.3 --> 0:16:55.4
+is without knowing who sent them and where it goes.
+
+0:16:55.7 --> 0:16:58.2
+Potentially, that can be used to send dummy data
+
+0:16:59.0 --> 0:17:01.7
+and use a lot of bandwidth across the whole network.
+
+0:17:02.3 --> 0:17:04.7
+So that's why one of the important design
+
+0:17:04.7 --> 0:17:07.1
+goals of Onion Messages was to make them very light
+
+0:17:07.1 --> 0:17:07.8
+to relay.
+
+0:17:08.3 --> 0:17:10.1
+So whenever you relay an Onion Message,
+
+0:17:10.3 --> 0:17:13.5
+the only thing you do is that you receive an incoming packet
+
+0:17:13.5 --> 0:17:15.7
+that is at most 65 kilobytes.
+
+0:17:15.7 --> 0:17:19.7
+You do one ECDH operation and one ChaCha 20 decryption.
+
+0:17:19.7 --> 0:17:22.3
+and then you relay that on the outgoing link.
+
+0:17:22.7 --> 0:17:24.4
+So it's, and you don't have to store anything
+
+0:17:24.4 --> 0:17:26.9
+in your DB or even in RAM.
+
+0:17:27.2 --> 0:17:28.2
+So this is very light,
+
+0:17:28.5 --> 0:17:32.3
+which potentially makes it hard to do this
+
+0:17:32.3 --> 0:17:34.8
+because since this is very easy to relay
+
+0:17:34.8 --> 0:17:35.8
+and very late to relay,
+
+0:17:36.4 --> 0:17:39.0
+even a small node can easily relay a lot of messages
+
+0:17:39.0 --> 0:17:41.0
+without being impacted at all.
+
+0:17:41.9 --> 0:17:46.3
+But we also figured one of the very early discussion
+
+0:17:46.3 --> 0:17:48.4
+about sending messages was that even though
+
+0:17:48.4 --> 0:17:53.1
+it is really light to relay, it can still potentially be abused, and we want to have
+
+0:17:53.1 --> 0:17:59.4
+a way to mitigate that abuse. So that's why two years ago, during one of the lighting summits,
+
+0:17:59.5 --> 0:18:08.7
+we worked on a design for a very simple mitigation where each node applies some rate limits to
+
+0:18:10.5 --> 0:18:15.5
+incoming messages. And whenever they drop an unknown message, instead of just dropping it
+
+0:18:15.5 --> 0:18:20.1
+not saying anything, they would send a very small message back saying, oh, I'm dropping that onion,
+
+0:18:20.2 --> 0:18:27.1
+by the way. And then you are able to quite easily statistically get that back to the sender of a
+
+0:18:27.1 --> 0:18:36.2
+payment and penalize the incoming link. So nobody has implemented it yet, but we have detailed the
+
+0:18:36.2 --> 0:18:42.4
+protocol and it's quite, oh, yeah, much go ahead. Sorry, just a quick question at that point. I
+
+0:18:42.4 --> 0:18:44.4
+I thought that when you forward the onion message,
+
+0:18:44.7 --> 0:18:48.8
+you don't keep any log of what you forwarded.
+
+0:18:49.7 --> 0:18:53.3
+So if you say you drop a message,
+
+0:18:54.0 --> 0:18:58.2
+wouldn't that only work if the sender was the hop before you?
+
+0:18:58.8 --> 0:19:00.9
+OK, so that's where with this mitigation,
+
+0:19:01.3 --> 0:19:03.0
+when implementing this rate limiting,
+
+0:19:03.3 --> 0:19:06.8
+then you need to start recording something for each onion
+
+0:19:06.8 --> 0:19:07.4
+message relay.
+
+0:19:07.9 --> 0:19:09.4
+And the thing you actually record
+
+0:19:09.4 --> 0:19:16.9
+is that whenever you relay on an outgo to another outgoing peer, you remember the last incoming peer
+
+0:19:16.9 --> 0:19:21.5
+who sent that message to you. And if you relay then another on your message, you just replace
+
+0:19:21.5 --> 0:19:30.5
+the previous incoming peer with the latest one. So for each of your peer, you only store 43 bytes
+
+0:19:30.5 --> 0:19:37.7
+for another idea of a previous peer. And then that means that statistically you will send the
+
+0:19:37.7 --> 0:19:43.5
+response, you will attribute the failure to the right incoming peer, but potentially not
+
+0:19:43.5 --> 0:19:49.4
+all the time. If you receive a failure from downstream and you have relayed another on
+
+0:19:49.4 --> 0:19:53.9
+your message since the previous one from a different incoming peer, then maybe you don't
+
+0:19:53.9 --> 0:20:00.8
+attribute it to the right attacker. So that's why it's only a statistical rate limiting
+
+0:20:00.8 --> 0:20:06.4
+scheme that it only works statistically, but it's probably good enough. And when we posted
+
+0:20:06.4 --> 0:20:11.1
+it, we said, oh, it's an interesting research problem to see if that actually is good enough
+
+0:20:11.1 --> 0:20:16.8
+in practice and modeled that correctly to be able to have real figures on how well it works.
+
+0:20:17.5 --> 0:20:23.1
+And then this paper came out later. It only mentions our rate permitting scheme at the end
+
+0:20:23.1 --> 0:20:28.5
+in the conclusion, and it tried to do it differently. It says that if there is an
+
+0:20:28.5 --> 0:20:34.4
+issue with DDoS, with unknown messages, they propose two ways, yeah, two ways and some other
+
+0:20:34.4 --> 0:20:38.7
+standard implementation steps to potentially mitigate thus.
+
+0:20:39.5 --> 0:20:41.6
+The first one, the first thing they propose
+
+0:20:41.6 --> 0:20:44.9
+is completely changing the encoding,
+
+0:20:45.2 --> 0:20:48.3
+the way the packets are encoded
+
+0:20:48.3 --> 0:20:50.3
+to separate the routing information,
+
+0:20:50.5 --> 0:20:53.2
+the information that says to whom you are supposed
+
+0:20:53.2 --> 0:20:56.6
+to relay the other messages from the data itself
+
+0:20:56.6 --> 0:21:00.3
+so that we can keep a small routing part
+
+0:21:00.3 --> 0:21:03.2
+to make sure that it cannot be more than nhops,
+
+0:21:03.2 --> 0:21:09.4
+for example, four or five hops, limiting it to five hops already limits the dust potential
+
+0:21:09.4 --> 0:21:16.2
+and makes it easier to attribute to relay, to attribute errors to incoming links, basically.
+
+0:21:16.7 --> 0:21:21.0
+But the thing is, since it completely changes the packet format, I don't think we want to do that
+
+0:21:21.5 --> 0:21:25.7
+at all. It's interesting in theory, but in practice, we won't change everything for that
+
+0:21:26.2 --> 0:21:31.7
+because the already proposed rating meeting scheme probably does that well enough already.
+
+0:21:31.7 --> 0:21:36.4
+but the other thing they propose which I think is way more interesting is that
+
+0:21:36.4 --> 0:21:41.1
+they say that one of the issues is that an onion message can potentially travel
+
+0:21:41.1 --> 0:21:47.3
+through 500 hops because you have at most they say 42k in the paper but
+
+0:21:47.3 --> 0:21:50.8
+actually you can use more than that so you can potentially create an onion
+
+0:21:50.8 --> 0:21:56.5
+message that bounces through many many many nodes and right now we have not
+
+0:21:56.5 --> 0:21:59.6
+committed that, even though our rate limiting potentially
+
+0:21:59.6 --> 0:22:02.1
+could prevent that.
+
+0:22:03.3 --> 0:22:07.6
+But they introduce an exponentially growing proof
+
+0:22:07.6 --> 0:22:11.5
+of work that creators of onion messages
+
+0:22:11.5 --> 0:22:13.0
+would have to create.
+
+0:22:13.7 --> 0:22:16.3
+Basically, when you create the shared secrets
+
+0:22:16.3 --> 0:22:19.3
+when doing the onion encryption, they
+
+0:22:19.3 --> 0:22:23.6
+would force each shared secret to meet proof of work difficulty
+
+0:22:23.6 --> 0:22:24.0
+target.
+
+0:22:24.5 --> 0:22:26.1
+And then the next shared secret has
+
+0:22:26.1 --> 0:22:27.6
+to build on top of a previous one,
+
+0:22:27.9 --> 0:22:30.1
+so it gets exponentially harder to create
+
+0:22:30.1 --> 0:22:31.2
+long onion messages.
+
+0:22:31.7 --> 0:22:32.4
+Yeah, go ahead, Murch.
+
+0:22:33.3 --> 0:22:37.4
+Right, so the sender would have to do the proof of work.
+
+0:22:37.5 --> 0:22:40.0
+It would exponentially increase with each hop.
+
+0:22:40.8 --> 0:22:43.0
+And then each hop would check, hey,
+
+0:22:43.3 --> 0:22:45.2
+I got this amount of proof of work.
+
+0:22:45.9 --> 0:22:48.8
+The one that I'm forwarding, I can also see the proof of work.
+
+0:22:48.9 --> 0:22:52.2
+And the proof of work is exponentially bigger than mine.
+
+0:22:52.7 --> 0:22:55.1
+Or do you actually get a difficulty statement?
+
+0:22:55.1 --> 0:23:05.1
+because if you are very lucky at generating the proof of work for one hop and the hops don't know
+
+0:23:05.1 --> 0:23:10.8
+how far away from the sender they are so they don't know the target, you might have a very
+
+0:23:10.8 --> 0:23:17.3
+low value on your prior hop and that would make it more difficult for all substitute corn hops or
+
+0:23:17.3 --> 0:23:24.1
+how would it work? I think that currently proposed version would not be what we would
+
+0:23:24.1 --> 0:23:28.1
+eventually do, because there are a few things that are actually, I think, impossible to
+
+0:23:28.1 --> 0:23:32.6
+use in practice. So we would do something that looks like that takes the overall idea,
+
+0:23:32.7 --> 0:23:37.0
+but reworks them in something more into something more practical. But I think that's what they're
+
+0:23:37.0 --> 0:23:42.9
+proposing today is that you choose a difficulty target for the whole network. And it's a setting
+
+0:23:42.9 --> 0:23:49.6
+that is part of a protocol. And since each has to build on top of the other one, that's
+
+0:23:49.6 --> 0:23:53.0
+why it gets exponentially harder, because first you have to get a solution for the first
+
+0:23:53.0 --> 0:23:58.8
+node and then you use the result of that solution to build the chart secret from the next one.
+
+0:23:58.9 --> 0:24:03.7
+So you have to redo the proof of work again and again and again and again for every hops.
+
+0:24:04.5 --> 0:24:08.7
+But that would only be a linear increase, not an exponential increase, right?
+
+0:24:13.3 --> 0:24:21.6
+Good question. Because they are actually not detailing it that much in the paper. They're
+
+0:24:21.6 --> 0:24:24.6
+just providing a picture that shows how they use
+
+0:24:24.6 --> 0:24:28.2
+different sources of the Bitcoin latest block hash,
+
+0:24:28.4 --> 0:24:30.5
+for example, and how they exalt things with each other,
+
+0:24:30.7 --> 0:24:34.1
+but they don't detail how it gets-
+
+0:24:34.1 --> 0:24:38.9
+I guess if you, if changing the later hops
+
+0:24:38.9 --> 0:24:42.2
+requires redoing the prior hops, it would be exponential.
+
+0:24:42.5 --> 0:24:43.7
+Yeah, I think that's it.
+
+0:24:44.0 --> 0:24:44.6
+Yeah, maybe that's it.
+
+0:24:45.1 --> 0:24:46.6
+Yeah, I think that's the goal,
+
+0:24:47.1 --> 0:24:50.2
+but since we would have to change a few things
+
+0:24:50.2 --> 0:24:55.1
+in the way they do it, we would have to ensure that this is still the case. So I think the
+
+0:24:55.1 --> 0:25:03.1
+overall idea is great that some form of exponential power makes sense to limit the length of onion
+
+0:25:03.1 --> 0:25:07.9
+messages. That's probably something we would add because it can be added on top of the existing
+
+0:25:07.9 --> 0:25:16.5
+protocol without having to redo everything. But we wouldn't do exactly the way they do it in the
+
+0:25:16.5 --> 0:25:21.8
+Because, for example, they use the latest Bitcoin block hash, and they assume that everyone
+
+0:25:21.8 --> 0:25:27.5
+has access to the latest Bitcoin block hash, where we know that nodes potentially are lagging
+
+0:25:27.5 --> 0:25:31.7
+behind and would reject the messages if they don't agree on the latest.
+
+0:25:31.8 --> 0:25:35.6
+They would think that the proof of work is invalid, even though it is potentially valid
+
+0:25:35.6 --> 0:25:38.7
+if they just don't have the latest of the same block tip.
+
+0:25:39.7 --> 0:25:44.7
+So some of those things would need to be done differently, but the overall idea makes sense.
+
+0:25:44.7 --> 0:25:51.8
+but I think it's really a long-term thing because right now I don't think something
+
+0:25:53.1 --> 0:25:59.1
+clues more complex than the very simple rate-limiting protocol that we have is necessary. So
+
+0:25:59.1 --> 0:26:06.4
+that paper doesn't explain why the currently proposed simple rate-limiting scheme is not
+
+0:26:06.4 --> 0:26:12.3
+enough. So we would have to first model this correctly and if it's not enough then we would
+
+0:26:12.3 --> 0:26:15.4
+work on implementing that exponential pull as well.
+
+0:26:16.1 --> 0:26:18.4
+So I think that is for a few years,
+
+0:26:18.4 --> 0:26:21.1
+we're just going to run with a very simple rate limiting.
+
+0:26:21.8 --> 0:26:23.9
+And then more research work needs
+
+0:26:23.9 --> 0:26:26.3
+to be done before we do anything more complex.
+
+0:26:26.9 --> 0:26:27.3
+Cool.
+
+0:26:27.7 --> 0:26:29.8
+Thanks for explaining all that.
+
+0:26:30.4 --> 0:26:33.7
+T-Bast, I missed it if you mentioned it,
+
+0:26:33.8 --> 0:26:36.4
+but I think RoastBeef had a proposal
+
+0:26:36.4 --> 0:26:39.1
+for preventing onion message abuse
+
+0:26:39.1 --> 0:26:41.2
+by charging for data relay.
+
+0:26:41.2 --> 0:26:46.1
+what's your take on that and if you mentioned that apologies I stepped away
+
+0:26:46.1 --> 0:26:51.6
+for a moment. Yeah I don't think he highlighted it again that's something he
+
+0:26:51.6 --> 0:26:55.5
+proposed at the very beginning when we first introduced on the messages and
+
+0:26:56.1 --> 0:27:02.3
+then it was basically re-adding almost all the same complexity as using payments
+
+0:27:02.3 --> 0:27:06.5
+for what is basically on your messages so I personally don't think it's a good
+
+0:27:06.5 --> 0:27:11.9
+idea and I don't think Matt and Rusty thought it was a good idea either. I don't think we need it
+
+0:27:11.9 --> 0:27:19.8
+and I think we I need to re-ask Laolu again but I think if he was okay once we when he started
+
+0:27:19.8 --> 0:27:26.2
+reviewing the rate limiting protocol we proposed he seemed okay with just going with that without
+
+0:27:26.2 --> 0:27:31.6
+having to pay for bandwidth basically but that potentially discussion we can have again but I
+
+0:27:31.6 --> 0:27:34.5
+don't think he wanted to pursue that that option.
+
+0:27:35.7 --> 0:27:39.7
+Okay, thanks for clarifying. Anything else to wrap up this
+
+0:27:39.7 --> 0:27:40.6
+topic, Tibas?
+
+0:27:41.5 --> 0:27:44.8
+No, I think it's good. People can, the paper is actually
+
+0:27:44.8 --> 0:27:48.0
+quite a short paper. So people can read it and people can also
+
+0:27:48.0 --> 0:27:51.8
+read the, it links to the, in the conclusion, it links to the
+
+0:27:51.8 --> 0:27:57.1
+rate limiting email that I sent from 2022, I think. So people
+
+0:27:57.1 --> 0:28:00.9
+can also read that if they want to get an idea of how the values
+
+0:28:00.9 --> 0:28:03.9
+proposed rate-committing options for onion messages are.
+
+0:28:04.5 --> 0:28:10.2
+Well, the next news item is also T-BAST motivated, posting the delving,
+
+0:28:10.6 --> 0:28:14.8
+optional identification and authentication of LN payers.
+
+0:28:15.2 --> 0:28:20.5
+T-BAST maybe walk us through the motivation of why we would want identification and
+
+0:28:20.5 --> 0:28:26.1
+authentication in such a protocol and then we can walk through the idea a little bit more.
+
+0:28:26.1 --> 0:28:29.8
+Sure. So this is something that builds on top of Vault 12.
+
+0:28:30.2 --> 0:28:31.7
+So once you have Vault 12,
+
+0:28:31.8 --> 0:28:34.9
+you have one static QR code or maybe a handful of
+
+0:28:34.9 --> 0:28:37.8
+static QR codes that you reuse to receive payments.
+
+0:28:38.8 --> 0:28:40.3
+Based on those QR codes,
+
+0:28:41.5 --> 0:28:45.6
+payers will send you an onion message to get an actual invoice,
+
+0:28:46.1 --> 0:28:48.0
+and you will send them an onion message back with
+
+0:28:48.0 --> 0:28:50.1
+the actual invoice and then they will pay you.
+
+0:28:51.0 --> 0:28:55.2
+Since we have this back and forth that happens at payment time,
+
+0:28:55.2 --> 0:29:02.5
+time, we can embed data from the payer to the recipient that potentially exchange keys
+
+0:29:02.5 --> 0:29:04.4
+if necessary or exchange anything.
+
+0:29:05.4 --> 0:29:12.0
+One thing that people miss a lot in payment apps, in a Bitcoin payment apps compared to
+
+0:29:12.0 --> 0:29:16.9
+normal payment apps, basically, is to be able to send money to your friends and to have
+
+0:29:16.9 --> 0:29:18.7
+your friends see that it was coming from you.
+
+0:29:18.7 --> 0:29:23.2
+And the issue is that if you just include a text field that says,
+
+0:29:23.6 --> 0:29:27.2
+oh, this is coming from me, there's no way to actually trust this.
+
+0:29:27.7 --> 0:29:32.8
+Anybody could have set this value and you cannot verify it.
+
+0:29:33.2 --> 0:29:37.7
+But since people actually have long-term identities, long-term keys,
+
+0:29:38.0 --> 0:29:55.7
+We could divide the system where every user has some kind of contact key or a set of public keys that are the contact information that whenever you add people to your trusted, yeah, go ahead much i'm kind of confused by the problem.
+
+0:29:56.7 --> 0:30:03.7
+So if i'm asking someone to pay me an amount and i get a payment that matches the offer.
+
+0:30:03.7 --> 0:30:09.8
+clearly they must have communicated in some way and either I got the payment
+
+0:30:09.8 --> 0:30:18.8
+from the person that I intended or that I expected me to pay, to pay me, or I got
+
+0:30:18.8 --> 0:30:23.8
+it from someone that did it on behalf of them. So could you walk me through a
+
+0:30:23.8 --> 0:30:28.4
+scenario where I would be concerned that someone else paid on behalf of the
+
+0:30:28.4 --> 0:30:32.9
+actual sender? That's because you're still thinking in Vault 11, you're
+
+0:30:32.9 --> 0:30:33.9
+still in the past, Murch.
+
+0:30:34.6 --> 0:30:35.3
+Okay, fine.
+
+0:30:35.7 --> 0:30:36.5
+No, more seriously.
+
+0:30:37.6 --> 0:30:41.2
+No, more seriously, Bolt 11 is really awkward
+
+0:30:41.2 --> 0:30:43.2
+because whenever you wanna receive a payment,
+
+0:30:43.2 --> 0:30:45.0
+you have to generate an invoice for it
+
+0:30:45.0 --> 0:30:47.1
+and you have to send that to a payer
+
+0:30:47.1 --> 0:30:48.3
+which requires interaction.
+
+0:30:48.7 --> 0:30:50.9
+And we can actually get rid of that interaction
+
+0:30:50.9 --> 0:30:53.2
+with Bolt 12 because with Bolt 12,
+
+0:30:53.2 --> 0:30:56.7
+what can happen is that only once I add people
+
+0:30:56.7 --> 0:30:58.4
+to my contact list, for example, Murch,
+
+0:30:58.4 --> 0:31:01.0
+who gave me your offer, I add it to my contact list.
+
+0:31:01.0 --> 0:31:03.9
+and then I never have to speak to you again
+
+0:31:03.9 --> 0:31:05.7
+whenever I want to make payments to you.
+
+0:31:06.1 --> 0:31:08.3
+I'm just going to choose you as a contact in my app
+
+0:31:08.3 --> 0:31:09.8
+and say that I want to send you money
+
+0:31:09.8 --> 0:31:12.8
+and it's going to use that default offer to send you money.
+
+0:31:12.9 --> 0:31:15.2
+But that default offer will have no amount in it
+
+0:31:15.2 --> 0:31:18.3
+because it's basically default offer to be able to reach me
+
+0:31:18.3 --> 0:31:20.0
+for anything that you want to send me.
+
+0:31:20.4 --> 0:31:22.5
+And then I want to authenticate myself
+
+0:31:22.5 --> 0:31:25.0
+because that offer you could also have posted it on Twitter
+
+0:31:25.0 --> 0:31:27.8
+to receive tips or donations or anything.
+
+0:31:28.3 --> 0:31:30.1
+So if you want to be able to identify
+
+0:31:30.1 --> 0:31:35.1
+that payments are coming from me you need something more and that's something more that
+
+0:31:35.1 --> 0:31:40.8
+I'm proposing is that if I add you to my contacts list and you add me to your contact list then
+
+0:31:40.8 --> 0:31:45.5
+whenever I'm trying to pay you because you are one of my contacts that offer is one of my contacts
+
+0:31:45.5 --> 0:31:50.8
+I will also use something derived from my own contact key so that you can authenticate that
+
+0:31:50.8 --> 0:31:57.0
+the payment was coming from me. Yes go ahead. So the problem is not that I as the receiver
+
+0:31:57.0 --> 0:32:03.4
+I am concerned who paid me, but you as the sender want to be able to prove that you were
+
+0:32:03.4 --> 0:32:05.4
+the one that paid me, right?
+
+0:32:07.8 --> 0:32:12.0
+And basically, just simply in VUX, we want to be able to show in your payment history,
+
+0:32:12.4 --> 0:32:15.2
+you receive this payment from March, you receive this payment from Bastion.
+
+0:32:15.7 --> 0:32:17.8
+And we want that to be done automatically.
+
+0:32:18.2 --> 0:32:23.6
+And this way, whenever a payment, we have identified that the payment comes from one
+
+0:32:23.6 --> 0:32:28.7
+of your contact, we can also display a potential message that they included.
+
+0:32:29.0 --> 0:32:33.2
+Because if it doesn't come from one of your contact, we probably don't want to display
+
+0:32:33.2 --> 0:32:37.6
+messages because it could be phishing information, because anyone could have sent that payment.
+
+0:32:37.8 --> 0:32:41.5
+So potentially, if they send payment with phishing information inside it, that puts
+
+0:32:41.5 --> 0:32:42.4
+the user at risk.
+
+0:32:42.5 --> 0:32:48.6
+Whereas if we identify that the payment came from a known contact, then it's less risky
+
+0:32:48.6 --> 0:32:49.6
+to display the message.
+
+0:32:49.6 --> 0:32:56.0
+So, it's really mostly for UX, so that people have a UX that they feel matches what they
+
+0:32:56.0 --> 0:33:00.1
+expect from payment apps, where they have their contacts, usually their phone contacts,
+
+0:33:00.3 --> 0:33:04.9
+and they are able to send money to their contacts, and they are able to see when they receive
+
+0:33:04.9 --> 0:33:08.0
+payments from their contacts that this was coming from a specific contact.
+
+0:33:09.5 --> 0:33:14.8
+And there are many ways, yeah, there are many ways we can do the crypto for that, and many
+
+0:33:14.8 --> 0:33:20.2
+ways we can create the keys that we would use for that mechanism so that Delving Bitcoin
+
+0:33:20.2 --> 0:33:26.9
+post is mostly to gather feedback on a set of proposals I made for that but there are
+
+0:33:26.9 --> 0:33:33.2
+potentially also other options mainly to exchange the contact keys so I'm interested in feedback
+
+0:33:33.2 --> 0:33:39.7
+and review from from anyone who cares about being able to have their contact list in their
+
+0:33:39.7 --> 0:33:48.5
+lighting wallets. And yeah, completely random and not super related. I'm so looking forward
+
+0:33:48.5 --> 0:33:54.2
+to a future where we have push payments on the internet that properly work because pull payments
+
+0:33:54.2 --> 0:34:04.0
+suck. What do you mean exactly? I had a fun interaction with a car rental last week again
+
+0:34:04.0 --> 0:34:07.8
+and now I have some charges on my card because they can just pull it in.
+
+0:34:07.8 --> 0:34:15.8
+So, the idea that I'll be able to just push the amount and they'll verify that they got
+
+0:34:15.8 --> 0:34:22.0
+paid and we're all happy and I never have to look at past interactions again and review
+
+0:34:22.0 --> 0:34:26.6
+them and check that they actually only took as much as they were supposed to and so forth.
+
+0:34:27.0 --> 0:34:30.2
+That prospect seems marvelous to me.
+
+0:34:30.8 --> 0:34:35.1
+Yeah, I completely agree with that and that was one of the main motivations when Rusty
+
+0:34:35.1 --> 0:34:39.0
+he did BOLT12 and he initially included a recurrence scheme
+
+0:34:39.0 --> 0:34:41.5
+directly inside the first BOLT12 proposal
+
+0:34:41.5 --> 0:34:43.3
+so that you can take a subscription
+
+0:34:43.9 --> 0:34:46.4
+and instead of the money being pulled from you,
+
+0:34:46.6 --> 0:34:47.9
+you're just gonna pay that subscription,
+
+0:34:48.2 --> 0:34:50.6
+you're gonna push that subscription amount every month
+
+0:34:50.6 --> 0:34:52.6
+and your wallet can show you your active subscription
+
+0:34:52.6 --> 0:34:55.8
+and you can just decide to stop anything at any time.
+
+0:34:56.2 --> 0:35:00.8
+Unilaterally, without having to contact the URL
+
+0:35:00.8 --> 0:35:04.0
+or anything, it would be entirely controlled by you,
+
+0:35:04.0 --> 0:35:09.9
+which is a very, I agree, important feature compared to what we have today with credit cards.
+
+0:35:11.1 --> 0:35:19.8
+Tibas, what's feedback been from the Delving posts, as well as I know you have a blip open, a related blip as well.
+
+0:35:20.6 --> 0:35:26.6
+Yeah, so we discussed it. There was only feedback on the Delving post from Dave, but I discussed
+
+0:35:27.2 --> 0:35:33.8
+this with Matt and Rusty in the late last two spec meetings and it's under
+
+0:35:33.8 --> 0:35:38.7
+to-do list to review that once they're done with their releases and we
+
+0:35:38.7 --> 0:35:43.4
+are going to discuss it also during the next Lightning Dev Summit in September
+
+0:35:43.4 --> 0:35:50.4
+October so this should see some progress during the fall I think and then we
+
+0:35:50.4 --> 0:35:54.0
+should be ship something hopefully by the end of the year that would be
+
+0:35:54.0 --> 0:35:56.0
+cross-compatible between multiple wallets.
+
+0:35:59.1 --> 0:36:02.5
+T-VAST, we appreciate you joining for these news items.
+
+0:36:02.8 --> 0:36:08.4
+There are some non-Eclair Lightning PRs later if you want to stick around.
+
+0:36:08.6 --> 0:36:11.2
+Otherwise, if you have things to do, we understand if you're going to drop.
+
+0:36:11.8 --> 0:36:13.0
+Sure, of course, I'll stick around.
+
+0:36:13.4 --> 0:36:14.3
+Thanks for having me.
+
+0:36:15.3 --> 0:36:20.3
+Last news item this week, Bitcoin Core switched to CMake Build System.
+
+0:36:20.3 --> 0:36:27.0
+And this news item was motivated by a Bitcoin Dev mailing list post from Corey Fields talking
+
+0:36:27.0 --> 0:36:31.7
+about the switch from auto tools to CMake for builds.
+
+0:36:32.2 --> 0:36:38.0
+Hanadi, you were mentioned here as one of the leading contributors to the effort.
+
+0:36:38.5 --> 0:36:45.0
+Maybe you can discuss with us a bit about the different build systems and the fact that
+
+0:36:45.0 --> 0:36:49.3
+there are different build systems and what are the differences between the two and what
+
+0:36:49.3 --> 0:36:57.6
+the timelines for all of this. Absolutely. We've been working on this project more than two years
+
+0:36:58.6 --> 0:37:07.4
+and the importance of having a good build system for the reference in Bitcoin client
+
+0:37:08.5 --> 0:37:16.7
+could be easy to see if you just count how many source files are in the source,
+
+0:37:16.7 --> 0:37:26.2
+in the source repository and if you also look into the download page in
+
+0:37:26.2 --> 0:37:35.2
+bitcoincore.org site there are binaries for the recent 27.1 version
+
+0:37:35.8 --> 0:37:46.0
+binaries for nine different platforms including Linux, MacOS, Windows and some
+
+0:37:46.0 --> 0:38:01.4
+Not so common platforms like RISC-V, PowerPC, and for example, single board computers running
+
+0:38:01.8 --> 0:38:04.8
+ARM 32-bit or 64-bit.
+
+0:38:06.6 --> 0:38:13.8
+And these releases, it's important to note that they are reproducible.
+
+0:38:13.8 --> 0:38:40.9
+So before publishing these releases, multiple developers around the world built the same binaries and they confirmed that binaries are exactly the same as binaries built by other contributors.
+
+0:38:40.9 --> 0:38:53.2
+I mean exactly bit by bit the same and more important also is a fact that it
+
+0:38:53.2 --> 0:38:59.9
+doesn't matter which platform is used as a build platform for example if one
+
+0:38:59.9 --> 0:39:16.4
+developer built on usual Linux x86 and got the binary and other built on ARM 64.
+
+0:39:17.2 --> 0:39:28.7
+They will get exactly the same binaries. Besides all the reproducibility, it's also important
+
+0:39:28.7 --> 0:39:37.8
+to maintain security of resulting binaries because current build tools we
+
+0:39:37.8 --> 0:39:47.4
+use during the building process which includes compiler, linker, different kinds
+
+0:39:47.4 --> 0:40:02.7
+of binary utilities have many features which result in binaries more resilient and could
+
+0:40:02.7 --> 0:40:11.1
+resist against, for example, such attacks like buffer overflow, which potentially allow an attacker
+
+0:40:11.1 --> 0:40:21.2
+to execute any code on users machine and a huge part of current build system is
+
+0:40:21.2 --> 0:40:30.7
+responsible to maintain such a high level of security for resulting binaries.
+
+0:40:30.7 --> 0:40:44.8
+So currently we use auto tools which is actually a set of multiple separated
+
+0:40:44.8 --> 0:40:53.9
+tools including autocon, automake, libtool and some other most small tools and
+
+0:40:53.9 --> 0:41:07.9
+And these build systems served us for years very good, but new times require more from
+
+0:41:07.9 --> 0:41:08.7
+the build system.
+
+0:41:10.0 --> 0:41:14.4
+And also AutoTools has a few flaws.
+
+0:41:16.1 --> 0:41:29.3
+For example, besides executables, which usually is a part of release package, including Bitcoin
+
+0:41:29.3 --> 0:41:48.4
+the main Bitcoin client, Bitcoin CLI to access to Bitcoin D using RPC interface or Bitcoin GUI or
+
+0:41:48.4 --> 0:42:01.1
+other utilities. Beside them, we also in the past provided a shared lib bitcoin consensus library
+
+0:42:01.5 --> 0:42:09.0
+which is currently deprecated and shortly we will ship lib bitcoin kernel library
+
+0:42:09.0 --> 0:42:23.2
+which will allow other developers to build their own implementations and using the same
+
+0:42:23.2 --> 0:42:32.4
+kernel functionality as Bitcoin Core, avoiding potential consensus-related failures. Hey, Vasto, Murch has his hand up, so give him a chance. Oh, sorry, Vasto, go ahead.
+
+0:42:37.3 --> 0:42:44.3
+Yeah, so I don't know a ton about build systems, so I asked around a little bit.
+
+0:42:44.5 --> 0:42:50.9
+My understanding is that AutoTools is basically a 30-year-old set of macros that is hardly
+
+0:42:50.9 --> 0:42:53.2
+maintained and it only works with Make.
+
+0:42:54.3 --> 0:43:00.8
+And so my understanding is that CMake is going to be way more compatible with a bunch of
+
+0:43:00.8 --> 0:43:03.8
+different build systems, build environments, I should say.
+
+0:43:04.7 --> 0:43:09.4
+And notably, Quarry, who originally bootstrapped
+
+0:43:09.4 --> 0:43:11.3
+Bitcoin Core's auto tools configuration,
+
+0:43:11.8 --> 0:43:13.9
+is extremely excited about CMake.
+
+0:43:16.4 --> 0:43:23.6
+Does that match or is that roughly the main points
+
+0:43:23.6 --> 0:43:25.6
+that we take away there or?
+
+0:43:26.7 --> 0:43:41.0
+Exactly. So, from the point of view of build system maintainers, switching from AutoTools
+
+0:43:41.0 --> 0:43:50.0
+to CMake could look very similar like, for example, switching from a very complex script
+
+0:43:50.0 --> 0:43:54.4
+written in a simple shell to a Python, for example.
+
+0:43:55.4 --> 0:44:04.6
+Also, CMake has own domain-specific language and it makes maintainability much simpler.
+
+0:44:05.5 --> 0:44:13.5
+And speaking of support different platforms, for example, to build on Windows natively,
+
+0:44:13.5 --> 0:44:21.4
+We still maintain currently a separated Microsoft-specific build system,
+
+0:44:23.5 --> 0:44:27.4
+which after migration to CMake will be on,
+
+0:44:27.8 --> 0:44:34.0
+because CMake natively supports a wide range of build tools,
+
+0:44:34.4 --> 0:44:37.0
+including Microsoft Visual Studio
+
+0:44:37.4 --> 0:44:43.0
+and Microsoft Xcode and can be tightly integrated
+
+0:44:43.0 --> 0:44:48.5
+with many integrated developer environment.
+
+0:44:49.6 --> 0:44:55.4
+Other problems with the current auto tools is
+
+0:44:55.4 --> 0:44:59.7
+that during the recent years,
+
+0:45:00.1 --> 0:45:04.7
+we upgraded our C++ standard from
+
+0:45:04.7 --> 0:45:19.4
+C++11 to C++17, then from C++17 to C++20. And with C++20 we lost ability to build our binaries
+
+0:45:19.4 --> 0:45:31.9
+for Android platforms. It's related to the point that our Android binaries are actually GUI,
+
+0:45:31.9 --> 0:45:41.2
+graphic user interface, which is built with the help of Qt framework and the
+
+0:45:41.2 --> 0:45:53.2
+currently supported Qt version 5 has built-in Android-specific library
+
+0:45:53.2 --> 0:46:03.7
+and decay, we are building standard library support only for a previous C++ standard.
+
+0:46:04.1 --> 0:46:14.2
+It doesn't support C++ manager. We need to switch to newer Qt 6, which effectively has
+
+0:46:16.5 --> 0:46:27.2
+CMake as a native build system. So it's another point, another benefit of CMake.
+
+0:46:28.6 --> 0:46:35.6
+Right. So with the recent switch to C++20, we would have not been able to ship the GUI
+
+0:46:36.2 --> 0:46:40.8
+as it was previously written, because we would have just not been able to build it anymore.
+
+0:46:40.8 --> 0:46:49.5
+I mean, we are able to ship GUI for all platforms except for Android the problem. Oh, yeah, sorry
+
+0:46:52.6 --> 0:46:54.2
+Also besides
+
+0:46:55.3 --> 0:46:59.8
+Platforms be I already mentioned for releases
+
+0:47:01.8 --> 0:47:04.6
+We support and document
+
+0:47:05.6 --> 0:47:13.4
+built procedures for, for example, all flavors of BSD systems, including open BSD, free BSD,
+
+0:47:13.7 --> 0:47:23.6
+net BSD, and their own native make tool is not compatible with GNU make, which is currently
+
+0:47:23.6 --> 0:47:25.5
+required for auto tools.
+
+0:47:26.2 --> 0:47:30.5
+CMake handles these platforms equally.
+
+0:47:30.5 --> 0:47:43.2
+So when using CMake, no need to install some other additional tools when building Bitcoin Core on any BSD system.
+
+0:47:44.2 --> 0:47:54.2
+And as I already mentioned, having own domain-specific language makes the development much simpler.
+
+0:47:54.2 --> 0:47:58.6
+For example, my colleague, Nicholas Giorge,
+
+0:47:59.0 --> 0:48:02.8
+who works on a fuzzing test,
+
+0:48:03.8 --> 0:48:07.0
+someday asked me how to create
+
+0:48:07.0 --> 0:48:12.4
+an executable for each fuzz harness.
+
+0:48:15.2 --> 0:48:16.5
+For example, we have
+
+0:48:16.5 --> 0:48:21.0
+200 different harnesses for fuzzing,
+
+0:48:21.0 --> 0:48:33.9
+and for his persons properties requires exactly one executable per harness and currently
+
+0:48:35.2 --> 0:48:44.8
+using auto tools it's possible to complete this task just running 200 pieces of code
+
+0:48:44.8 --> 0:48:55.4
+separately for each target, which will make the whole build script hardly
+
+0:48:55.4 --> 0:49:02.4
+maintainable. For CMake, when using CMake, this task could be
+
+0:49:02.4 --> 0:49:14.7
+accomplished with a simple cycle, a simple loop. So it's a completely
+
+0:49:14.7 --> 0:49:23.4
+With the different approach for maintaining. And with this current release cycle, we are expecting that next Bitcoin Core version 22 will be
+
+0:49:23.4 --> 0:49:25.5
+released in a couple of months.
+
+0:49:27.1 --> 0:49:37.4
+This version will be the last one built using auto tools, and the version 29, which is expected
+
+0:49:37.4 --> 0:49:47.4
+to be released next spring will be the first one which will use CMake as a build system.
+
+0:49:48.0 --> 0:50:03.0
+The current pull request 30454 has also updated build documentation for all platforms and all
+
+0:50:03.0 --> 0:50:15.7
+developers and who work on Bitcoin core and who uses Bitcoin core as a sub
+
+0:50:15.7 --> 0:50:25.7
+project in their own projects. I encourage to test that pull request using
+
+0:50:25.7 --> 0:50:35.2
+CMake in their own environments and the different build testing and any other scenarios.
+
+0:50:38.2 --> 0:50:44.5
+Right, let me jump in here for a moment. So the upcoming release will still be with
+
+0:50:44.5 --> 0:50:51.2
+other tools. This is the release that we just did feature freeze for last week and that's coming out
+
+0:50:51.2 --> 0:50:53.0
+I think in October.
+
+0:50:54.2 --> 0:50:57.5
+And the next one, so this project
+
+0:50:57.5 --> 0:51:03.4
+is getting merged right after the future branch,
+
+0:51:03.9 --> 0:51:06.7
+or sorry, the release branch has been forked off.
+
+0:51:07.3 --> 0:51:11.9
+And then in the master, like the old or the main repository
+
+0:51:12.3 --> 0:51:16.1
+will get the CMake tooling.
+
+0:51:16.4 --> 0:51:19.8
+And then there is a pull request right now already
+
+0:51:19.8 --> 0:51:24.9
+that you can use to test whether CMake will work with your use cases.
+
+0:51:25.3 --> 0:51:32.7
+So if you build your own Bitcoin core binaries or have customization in your Bitcoin node,
+
+0:51:33.6 --> 0:51:39.8
+please take the time to try and build from this branch in order to surface any issues
+
+0:51:39.8 --> 0:51:45.5
+that might come up to give the developers that work on the CMake project more time to
+
+0:51:45.5 --> 0:51:50.0
+fix any upcoming issues before the 29 release in 10 months.
+
+0:51:50.6 --> 0:51:51.4
+No, sorry, eight months.
+
+0:51:52.4 --> 0:51:57.8
+So yeah, just if you use your own custom builds
+
+0:51:57.8 --> 0:52:01.0
+or build the binary yourself, please help with testing.
+
+0:52:01.4 --> 0:52:04.2
+Thanks much for wrapping up.
+
+0:52:04.4 --> 0:52:06.9
+Habaso, thank you for walking us through that.
+
+0:52:07.1 --> 0:52:09.6
+Thank you for your perseverance on this project
+
+0:52:09.6 --> 0:52:14.2
+for several years, getting it to the point where it's almost
+
+0:52:14.2 --> 0:52:21.3
+across the finish line. Murch, thanks for the call to action. I think that's how I was thinking
+
+0:52:21.3 --> 0:52:27.2
+of wrapping as well. I do have a feeling that no matter how much we scream from the rooftops to
+
+0:52:27.2 --> 0:52:33.6
+test this, that there will be a series of a flurry of issues on the repository or elsewhere about
+
+0:52:33.6 --> 0:52:40.2
+people having issues building in some period of time once this is out there. But we'll do all we
+
+0:52:40.2 --> 0:52:46.6
+can to make the parties aware that they should be testing and becoming aware of the new build
+
+0:52:46.6 --> 0:52:56.6
+process. It's a good thing that we will have CMake available at the very early stage of the
+
+0:52:57.3 --> 0:53:06.4
+29 version release cycle. So we will have a few months for polishing and testing. That's a good
+
+0:53:06.4 --> 0:53:14.3
+Yeah, and I'm really excited. I mean, it's a lot of work right now, and it's basically
+
+0:53:14.3 --> 0:53:19.6
+front-loading some of the pain, but then being able to have much simpler build processes
+
+0:53:19.6 --> 0:53:27.1
+to build to all these different environments easily. I like the example with the fuzzing.
+
+0:53:27.2 --> 0:53:32.7
+I've been doing a lot of fuzzing. If we can have our separate binaries for the fuzz tests
+
+0:53:32.7 --> 0:53:37.3
+instead of running all of Bitcoin core every time, I assume it's going to be much quicker.
+
+0:53:38.2 --> 0:53:43.3
+So, this sounds amazing to me, even if we have a little pain to go through it right now.
+
+0:53:43.7 --> 0:53:49.0
+Cool. Thanks again, Himbasto. You're welcome to stay on through the rest of the newsletter.
+
+0:53:49.7 --> 0:53:52.0
+Otherwise, if you have other things to do, we understand.
+
+0:53:52.6 --> 0:53:55.3
+Next segment from the newsletter, releases and release candidates.
+
+0:53:55.3 --> 0:54:01.8
+We have trusty old BDK 1.0.0 beta 1, which we've talked about forever.
+
+0:54:02.1 --> 0:54:05.2
+I do promise we will get somebody on and talk about this when it's ready.
+
+0:54:05.7 --> 0:54:07.5
+Nothing new to add from my side.
+
+0:54:07.8 --> 0:54:13.9
+We also have two other release candidates, one for Core Lightning 2408 release candidate 2.
+
+0:54:14.5 --> 0:54:19.8
+I know we keep some of these things under wraps until it's officially released.
+
+0:54:20.2 --> 0:54:25.2
+I didn't happen to drill into this release candidate to give you any sneak preview bits.
+
+0:54:25.2 --> 0:54:26.9
+I don't know if you did.
+
+0:54:27.5 --> 0:54:28.7
+No, I'm afraid not.
+
+0:54:29.8 --> 0:54:35.8
+And similarly with LND 0.18.3 beta RC1 release candidate for minor bug fix.
+
+0:54:36.1 --> 0:54:41.0
+I did not look at that bug fix or those bug fixes in LND.
+
+0:54:42.9 --> 0:54:47.2
+Perhaps these will be on next week and we can divulge a little bit more.
+
+0:54:48.3 --> 0:54:50.0
+Notable code and documentation changes.
+
+0:54:50.0 --> 0:54:56.4
+If you have a question for Murch, myself, T-Bast, or Habasto about build systems or cool lightning stuff,
+
+0:54:57.0 --> 0:55:01.0
+feel free to post it in the Twitter thread or request speaker access.
+
+0:55:01.8 --> 0:55:07.3
+Bitcoin Core 29.5.19 is a change to Bitcoin Core's peer-to-peer code
+
+0:55:07.3 --> 0:55:10.4
+when using the Assume UTXO feature.
+
+0:55:10.8 --> 0:55:15.7
+As a reminder, since the next two PRs here, I think are Assume UTXO,
+
+0:55:15.7 --> 0:55:22.6
+that assume UTXO allows node operators to load a snapshot of the UTXO set
+
+0:55:22.6 --> 0:55:24.7
+at a certain point in time in the past.
+
+0:55:25.8 --> 0:55:28.2
+Typically, when bootstrapping a new full node,
+
+0:55:28.7 --> 0:55:32.2
+so for example, someone loads a UTXO snapshot as of a month ago,
+
+0:55:32.7 --> 0:55:35.7
+then assuming the snapshot represents the best chain,
+
+0:55:36.2 --> 0:55:39.9
+the node can verify those blocks from the last month
+
+0:55:39.9 --> 0:55:43.0
+and in addition to any new incoming blocks
+
+0:55:43.0 --> 0:55:48.3
+blocks and then have an operational node sooner than if they started initial block download
+
+0:55:48.3 --> 0:55:54.2
+from scratch the traditional way and I guess a note here that the node would still download
+
+0:55:54.2 --> 0:55:59.8
+and verify historical blocks to prove that the initial snapshot was indeed correct.
+
+0:56:00.4 --> 0:56:01.5
+So what does this PR do?
+
+0:56:01.6 --> 0:56:05.2
+This PR fixes a couple of things with Assumeu TXO at the peer to peer level.
+
+0:56:05.9 --> 0:56:12.0
+First, if the snapshot is not in one of our peers best chains, we don't download blocks
+
+0:56:12.0 --> 0:56:16.6
+from that particular peer, which I guess makes sense since you're going to be downloading blocks
+
+0:56:16.6 --> 0:56:22.7
+that aren't what you think are the correct blocks. And then second, it ensures that the blocks
+
+0:56:23.4 --> 0:56:30.6
+after the snapshot are prioritized for download, as opposed to downloading or prioritizing historical
+
+0:56:30.6 --> 0:56:39.0
+blocks before the snapshot. So there was a bug that was fixed here. So when a snapshot was loaded,
+
+0:56:39.0 --> 0:56:44.6
+the last common block variable was not updated and maybe Murch can speak more
+
+0:56:44.6 --> 0:56:51.0
+about that specific variable but this fixes that so that now that last common
+
+0:56:51.0 --> 0:56:56.7
+block is the snapshot so then these newer blocks after the snapshot are
+
+0:56:56.7 --> 0:57:00.1
+prioritized so you can get up to speed and get your node running as opposed to
+
+0:57:00.1 --> 0:57:03.2
+downloading some of the historical blocks that you don't really need to do
+
+0:57:03.2 --> 0:57:13.6
+just yet Murch how did I do that I think you did great I have actually not looked
+
+0:57:13.6 --> 0:57:19.3
+into this enough to be sure but I have a guess what's going on here so when you
+
+0:57:19.3 --> 0:57:28.1
+use assume UTXO you download a state a few months from the current chain tip
+
+0:57:28.1 --> 0:57:30.8
+in the form of a UTXO set,
+
+0:57:31.3 --> 0:57:34.0
+and then you first sync to the chain tip, right?
+
+0:57:34.5 --> 0:57:37.3
+And that makes you come online very quickly.
+
+0:57:37.3 --> 0:57:38.7
+You have the recent history,
+
+0:57:38.8 --> 0:57:40.9
+you know about all the UTXOs that exist.
+
+0:57:41.5 --> 0:57:43.2
+So if you import a wallet,
+
+0:57:43.6 --> 0:57:46.1
+you will know what your spendable balance is
+
+0:57:46.1 --> 0:57:50.1
+because you have processed from the UTXO snapshot
+
+0:57:50.1 --> 0:57:51.2
+to the current time.
+
+0:57:51.6 --> 0:57:54.1
+So any transactions that happened since and all that
+
+0:57:54.1 --> 0:57:57.4
+will be accounted and you know any new stuff
+
+0:57:57.4 --> 0:57:58.9
+if you've received very quickly.
+
+0:57:59.8 --> 0:58:08.3
+And I think what happens now is the p-index last common blocks.
+
+0:58:08.7 --> 0:58:10.7
+So that's pointer, of course, p-index.
+
+0:58:11.7 --> 0:58:14.2
+So the index of the last common block
+
+0:58:14.6 --> 0:58:18.2
+would then, I think, usually be what
+
+0:58:18.2 --> 0:58:22.2
+you track your local chain tip with.
+
+0:58:22.2 --> 0:58:27.0
+And guessing from the context, I'd
+
+0:58:27.0 --> 0:58:29.6
+say it jumps back to the genesis block
+
+0:58:29.6 --> 0:58:33.5
+and then moves forward as you sync the background chain.
+
+0:58:34.0 --> 0:58:37.0
+And now you wouldn't be downloading any new blocks
+
+0:58:37.0 --> 0:58:40.8
+after initially catching up to the current chain tip.
+
+0:58:41.1 --> 0:58:44.6
+As new blocks come in, your node wouldn't get them.
+
+0:58:44.7 --> 0:58:47.2
+And you would remain stuck at that point
+
+0:58:47.2 --> 0:58:51.8
+that you first caught up to until your background sync
+
+0:58:51.8 --> 0:58:59.7
+finishes and what this fix does is that it allows you to continue to jump to the chain
+
+0:58:59.7 --> 0:59:08.6
+tip and get those blocks and update your chain state on that current chain tip even while
+
+0:59:08.6 --> 0:59:15.2
+you're in the background processing the old history to validate the snapshots. Maybe
+
+0:59:15.2 --> 0:59:20.0
+Instagibs knows more if he's here and has looked at us.
+
+0:59:21.4 --> 0:59:25.6
+In the meantime, we can continue since the next one is also Assume UTXO.
+
+0:59:26.0 --> 0:59:28.8
+So we can keep riffing on Assume UTXO here.
+
+0:59:29.4 --> 0:59:33.6
+Bitcoin Core 30,598, another Assume UTXO related PR.
+
+0:59:34.0 --> 0:59:41.4
+This time the PR is removing a piece of data from the UTXO snapshot data structure, specifically
+
+0:59:41.4 --> 0:59:42.3
+the
+
+0:59:42.3 --> 0:59:47.9
+block height, the numerical block height. There was a recommendation to remove
+
+0:59:47.9 --> 0:59:53.5
+block height from the snapshot because either, one, since you're downloading the
+
+0:59:53.5 --> 0:59:59.6
+snapshot from the internet, the value is untrusted and thus cannot be used, or two,
+
+1:00:00.3 --> 1:00:04.1
+since the block height value is eventually checked and validated anyways,
+
+1:00:04.5 --> 1:00:09.5
+in which case that block height value is redundant with the value that you're
+
+1:00:09.5 --> 1:00:10.5
+checking it against.
+
+1:00:11.6 --> 1:00:17.7
+So there was some debate about removing that block height field along with considerations
+
+1:00:17.7 --> 1:00:21.9
+of its usefulness or not with some of the PRs and issues around this topic.
+
+1:00:22.1 --> 1:00:29.3
+So check out Bitcoin Core 30,516, which was an alternate approach to handling this, and
+
+1:00:29.3 --> 1:00:30.3
+that's now closed.
+
+1:00:30.7 --> 1:00:35.3
+And then there's an issue that motivated both that PR and this PR that we're covering this
+
+1:00:35.3 --> 1:00:44.4
+week which is issue 30,514 that I think was actually sanitizer check that
+
+1:00:44.4 --> 1:00:50.5
+surfaced this integer value in the snapshot potentially having problems so
+
+1:00:50.5 --> 1:00:55.1
+they resolved to just remove it at this point. Rich have you been following along
+
+1:00:55.1 --> 1:01:00.3
+with that discussion at all? I have not but of course the block height is not
+
+1:01:00.3 --> 1:01:04.8
+unique you could have multiple blocks at the same height even if there's only one
+
+1:01:04.8 --> 1:01:12.0
+block at each height in the best chain, that's well, you could have more than one block at
+
+1:01:12.0 --> 1:01:18.0
+a given height. So if you already have the block hash, that is actually unique. And that is
+
+1:01:19.4 --> 1:01:25.4
+a better identifier for blocks. I think there's a similar problem in many wallets when they
+
+1:01:26.6 --> 1:01:32.2
+store just the height at which a transaction was received, that usually causes problems around
+
+1:01:33.0 --> 1:01:37.2
+reorgs. Because, of course, when they reorg, they have to roll
+
+1:01:37.2 --> 1:01:41.2
+back. And sometimes transactions are only included in one of the
+
+1:01:41.2 --> 1:01:45.5
+blocks at the same height. So or even a double spend could be in
+
+1:01:45.5 --> 1:01:50.4
+the other chain tip. Yeah, don't don't use height as a block
+
+1:01:50.4 --> 1:01:52.3
+identifier, use the block hash.
+
+1:01:53.2 --> 1:01:55.8
+Except for your block locks, you got to have the block height.
+
+1:01:56.3 --> 1:02:00.8
+Yeah, sure. I mean, having the height in the context of the best
+
+1:02:00.8 --> 1:02:08.2
+chain, the height is unique, right? But it is not a good identifier to say exactly this block,
+
+1:02:08.3 --> 1:02:14.0
+like this header and these transactions is what I'm talking about. If you just want to know what
+
+1:02:14.0 --> 1:02:21.7
+the highest height is, then the highest height is the information. Bitcoin Core 28280. This is
+
+1:02:21.7 --> 1:02:28.3
+another PR around initial bootstrapping and block download. This one is a performance optimization
+
+1:02:28.3 --> 1:02:32.8
+for initial block download when you're in pruned mode.
+
+1:02:33.6 --> 1:02:36.7
+Murch, you're free to double-click into this a little bit deeper,
+
+1:02:36.8 --> 1:02:39.5
+but the optimization involves the DB cache,
+
+1:02:39.8 --> 1:02:45.1
+which could slow down syncing because every coin in the cache was scanned.
+
+1:02:45.6 --> 1:02:48.3
+And so instead of scanning all of them,
+
+1:02:48.5 --> 1:02:51.1
+there's this logic to mark some as dirty,
+
+1:02:51.2 --> 1:02:57.7
+which improves the efficiency of IBD up to 32% for pruned nodes.
+
+1:02:58.3 --> 1:03:04.8
+Yeah. So, the DB cache is used to keep track of the unspent transaction output set.
+
+1:03:05.9 --> 1:03:14.6
+And the UTXO set, of course, changes at every block. And so, there's
+
+1:03:15.7 --> 1:03:22.5
+optimization when you're doing IBD. If a UTXO is created and it's spent before you've last
+
+1:03:22.5 --> 1:03:29.8
+written to disk, you never have to write it to disk. Because obviously, it's just ephemeral anyway,
+
+1:03:30.1 --> 1:03:36.2
+it only, UTXO only exists between it being created by a transaction and then it being consumed by
+
+1:03:36.2 --> 1:03:45.9
+a transaction. So what this PR does is basically it keeps track of UTXOs that have already
+
+1:03:47.9 --> 1:03:51.2
+been invalidated versus UTXOs that still exist.
+
+1:03:52.1 --> 1:03:54.2
+And the dirty ones are actually the ones
+
+1:03:54.2 --> 1:03:56.7
+that it would need to write to disk if it flushes.
+
+1:04:00.2 --> 1:04:03.0
+So previously all of these were stored together.
+
+1:04:03.3 --> 1:04:04.3
+And then when you flushed,
+
+1:04:05.1 --> 1:04:08.3
+the simplest thing was to flush all of the changes at once
+
+1:04:08.3 --> 1:04:09.9
+and then empty the cache
+
+1:04:09.9 --> 1:04:13.0
+and not remember any of the prior UTXOs,
+
+1:04:13.0 --> 1:04:19.2
+which was annoying because then if you had new transactions
+
+1:04:19.2 --> 1:04:23.2
+to process, you'd load those very same UTXOs from the disk
+
+1:04:23.2 --> 1:04:26.3
+again, the ones that were still surviving.
+
+1:04:27.2 --> 1:04:32.4
+And here with the with the optimization, you keep track
+
+1:04:32.4 --> 1:04:35.6
+of the ones that you still want to keep versus the ones
+
+1:04:35.6 --> 1:04:40.0
+that have been obsolete it, and then you can more easily
+
+1:04:40.0 --> 1:04:44.4
+only throw away the ones that you don't need to keep, and that actually makes it
+
+1:04:44.4 --> 1:04:51.5
+much faster. Thanks for breaking that down, Murch. Bitcoin Core 28052, which is a
+
+1:04:51.5 --> 1:04:59.2
+change that now Bitcoin Core XORs the block data files. So before this, Bitcoin
+
+1:04:59.2 --> 1:05:04.8
+Core stored the block data files as they came in from a peer, and the potential
+
+1:05:04.8 --> 1:05:08.9
+problem with that could be that the contents of the files could be scanned
+
+1:05:08.9 --> 1:05:16.6
+or flagged by antivirus or other software and then seen as malicious and quarantined or however
+
+1:05:16.6 --> 1:05:22.4
+the antivirus software handles those potentially nasty files that it thinks that the block data
+
+1:05:22.4 --> 1:05:30.4
+has. So instead of storing the files as is, there is this random XOR operation that's performed on
+
+1:05:30.4 --> 1:05:37.1
+the files and then those sort of scrambled, I'll use the term, merchkin correct me, files are then
+
+1:05:37.1 --> 1:05:45.9
+stored on disk. Similar changes have been merged in the past to obfuscate Bitcoin Core data on disk.
+
+1:05:46.7 --> 1:05:55.5
+In 2015, there was a similar XOR obfuscation for chain state, and in 2023, mempool data was also
+
+1:05:55.5 --> 1:06:00.1
+XORed. Murch, you have some color commentary on this?
+
+1:06:00.6 --> 1:06:06.0
+No, pretty much what you said. The interesting thing is that the key with which it's XORed is
+
+1:06:06.0 --> 1:06:12.0
+stored locally, so everyone has their own, which means that the files will look different on every
+
+1:06:12.0 --> 1:06:18.9
+local machine, which makes it impractical to search for sequences in the blockchain to identify that
+
+1:06:18.9 --> 1:06:27.9
+you have Bitcoin core on your machine. Other than that, people write all sorts of junk into
+
+1:06:29.1 --> 1:06:36.5
+the Bitcoin blockchain, the blocks files had previously usually not been affected by antivirus
+
+1:06:36.5 --> 1:06:42.5
+because there are 100 megabytes or bigger and antivirus usually only scans small files.
+
+1:06:43.1 --> 1:06:52.1
+But this just follows up on prior efforts to solve these sort of virus signature problems
+
+1:06:52.1 --> 1:06:53.4
+or other stuff.
+
+1:06:53.4 --> 1:07:03.9
+So, all the data is just basically salted with random sequence that you generate locally.
+
+1:07:04.3 --> 1:07:07.6
+It shouldn't affect your speed or anything.
+
+1:07:07.9 --> 1:07:09.6
+It just makes it hard to search for.
+
+1:07:11.8 --> 1:07:15.8
+Rich, how would you describe XORing the data?
+
+1:07:16.1 --> 1:07:18.1
+It's not encrypting the data.
+
+1:07:18.4 --> 1:07:20.2
+It's not hashing the data.
+
+1:07:20.2 --> 1:07:27.9
+What is what is happening there exactly? I mean it it is sort of a form of encryption you basically
+
+1:07:27.9 --> 1:07:34.9
+Generate a bit sequence ones and zeros and then XOR means that you
+
+1:07:37.2 --> 1:07:43.3
+Basically mirror it around that random sequence that you use so you turn every
+
+1:07:45.7 --> 1:07:46.5
+Bit
+
+1:07:47.6 --> 1:07:49.3
+I think it's
+
+1:07:51.1 --> 1:07:58.8
+Well, it's a reversible operation with this bit sequence, and so it's basically a form
+
+1:07:58.8 --> 1:07:59.4
+of encryption.
+
+1:08:00.6 --> 1:08:00.8
+Okay.
+
+1:08:01.2 --> 1:08:01.5
+Thanks.
+
+1:08:02.0 --> 1:08:11.5
+Core Lightning 7528 is a PR titled Adjust the Sweep Fee Estimation, and I was scanning
+
+1:08:11.5 --> 1:08:16.4
+through the pull request description and some of the release notes, and I thought that this
+
+1:08:16.4 --> 1:08:19.7
+was most descriptive of the change, quote,
+
+1:08:20.0 --> 1:08:21.7
+sweeping funds from channel closes,
+
+1:08:21.9 --> 1:08:24.5
+we now use an absolute deadline of two weeks,
+
+1:08:24.9 --> 1:08:26.7
+rather than a relative deadline,
+
+1:08:26.7 --> 1:08:30.7
+which causes sweeps not to confirm for prolonged times,
+
+1:08:31.2 --> 1:08:34.9
+unquote, so it introduces this slow sweep deadline function
+
+1:08:34.9 --> 1:08:38.2
+for correlating on chain sweeps when closing channels,
+
+1:08:38.9 --> 1:08:42.1
+you can look at sort of the algorithm in more detail
+
+1:08:42.1 --> 1:08:43.4
+and in the pull request.
+
+1:08:43.4 --> 1:08:52.6
+So, I guess the issue motivating this was previously that fee rate was set to that 300
+
+1:08:52.6 --> 1:08:59.6
+block timeframe, which sometimes caused transactions to be stuck at the minimum fee, minimum relay
+
+1:08:59.6 --> 1:09:01.6
+fee limit causing those delays.
+
+1:09:03.4 --> 1:09:09.1
+Yeah, I think this is a very simple but kind of nifty approach and nothing to do with lease
+
+1:09:09.1 --> 1:09:18.9
+are just, yeah, the point is that you basically target just two weeks in the future. And then
+
+1:09:18.9 --> 1:09:26.3
+as you get closer to that time, you linearly increase the fee rate and presumably every time
+
+1:09:26.3 --> 1:09:34.3
+it goes over the minimum relay fee rate amount as an increase. Like when you start with one
+
+1:09:34.3 --> 1:09:41.6
+per V-Bud, once it's over two SADs, once it's over three SADs, you rebroadcast a closing
+
+1:09:41.6 --> 1:09:48.3
+transaction. So this should generally be very cost efficient. It might be a little slower than
+
+1:09:49.2 --> 1:09:58.7
+other possible approaches, but eventually I think it goes on the current two-hour estimate. So
+
+1:10:00.0 --> 1:10:05.8
+Presumably, if it doesn't go through then before at that point, it'll go through the
+
+1:10:05.8 --> 1:10:10.4
+next night when usually block space demand drops off a little bit.
+
+1:10:11.4 --> 1:10:21.1
+Next PR, Core Lightning 7533, which updates, oh, I got the wrong one here, yeah, 7533.
+
+1:10:21.1 --> 1:10:25.8
+a PR that's titled bookkeeper meets splicing.
+
+1:10:26.4 --> 1:10:29.2
+And this allows Core Lightning's bookkeeper plugin
+
+1:10:29.2 --> 1:10:32.0
+to become aware of the splicing features
+
+1:10:32.0 --> 1:10:34.1
+that are being added to the protocol.
+
+1:10:34.8 --> 1:10:37.3
+The bookkeeper plugin in Core Lightning
+
+1:10:37.8 --> 1:10:40.4
+stores a lot of different accounting information
+
+1:10:40.4 --> 1:10:42.6
+about Core Lightning operations,
+
+1:10:43.6 --> 1:10:45.7
+node operations for the user,
+
+1:10:46.2 --> 1:10:47.8
+that fun accounting stuff in Lightning.
+
+1:10:48.9 --> 1:10:50.0
+So yeah, I guess it makes sense
+
+1:10:50.0 --> 1:10:54.8
+that this Bookkeeper plugin is aware of the notion of splices and how to handle that.
+
+1:10:55.2 --> 1:10:55.8
+Any thoughts, Murch?
+
+1:10:56.3 --> 1:10:57.0
+Oh, too vast.
+
+1:10:57.3 --> 1:10:57.5
+All right. Yeah.
+
+1:10:59.2 --> 1:11:04.8
+And this shows that CLN is reworking and working more on splicing to match the eClare implementation.
+
+1:11:05.6 --> 1:11:12.3
+And hopefully we will have interrupt between CLN and eClare on splicing in a few months,
+
+1:11:12.3 --> 1:11:12.8
+I guess.
+
+1:11:13.1 --> 1:11:17.5
+So we're finally going to be able to officially ship splicing, even though it has been used
+
+1:11:17.5 --> 1:11:19.6
+in the wild for a very long time now.
+
+1:11:19.8 --> 1:11:25.3
+Core Lightning 7517 added a plugin named Ask Renee.
+
+1:11:25.8 --> 1:11:31.0
+Renee being a reference to Renee Picard who's done a lot of research on pathfinding and
+
+1:11:31.0 --> 1:11:33.5
+lightning, Picard payments among other things.
+
+1:11:34.3 --> 1:11:40.8
+This plugin uses Renee's min-cost flow implementation originally from ReneePay, which I think is
+
+1:11:40.8 --> 1:11:48.9
+another plug-in. And we discussed Renee Pay and newsletter and podcast 263. I'm curious,
+
+1:11:49.4 --> 1:11:55.6
+Tves, what are your thoughts on Renee Pay slash Picard Payments and some of this discussion?
+
+1:11:56.4 --> 1:12:00.2
+So most people have been lagging behind on implementing that because I think one of the
+
+1:12:00.2 --> 1:12:06.5
+reasons was that the initial plug-in for CLN was quite unstable and because of implementation
+
+1:12:06.5 --> 1:12:10.3
+issues and because it's a way more complex algorithm that's using than
+
+1:12:10.3 --> 1:12:16.5
+using just a few diatriles. And also on the research side, Rene has kept
+
+1:12:16.5 --> 1:12:23.2
+working on this and finding new stuff and kept refining his research and a
+
+1:12:23.2 --> 1:12:28.1
+view of how liquidity works in the network. So he's working on a
+
+1:12:28.1 --> 1:12:34.1
+new paper that he's close to finalize and we've all delayed actually
+
+1:12:34.1 --> 1:12:39.0
+implementing anything because usually the newspapers make the previous thing obsolete
+
+1:12:39.0 --> 1:12:46.3
+and it's not completely obsolete the previous René pay stuff but at least not as good compared
+
+1:12:46.3 --> 1:12:53.6
+to what we have today as was initially thought. So this is interesting I think mostly for research
+
+1:12:53.6 --> 1:13:00.6
+if you want to play out with it and compare how it works with compared to other standard payment
+
+1:13:00.6 --> 1:13:05.7
+algorithms, but I think it's only to turn it on by default for all of your payments.
+
+1:13:06.2 --> 1:13:15.4
+Thanks for that color, to your best. LND 8955, which adds coin control capabilities to LND's
+
+1:13:15.4 --> 1:13:22.8
+send coins function. It was possible to do coin selection in LND before, but it took several steps,
+
+1:13:23.2 --> 1:13:28.2
+and actually I'll list them here because there's quite a lot. Coin selection itself, fee estimation,
+
+1:13:28.2 --> 1:13:32.2
+PSBT funding, PSBT completion, and transaction broadcasting.
+
+1:13:32.9 --> 1:13:39.7
+So by adding this UTXO field on the sendcoins function, or sorry, I guess it's an RPC command,
+
+1:13:40.9 --> 1:13:45.7
+you shortcut all of that additional work into one command.
+
+1:13:46.8 --> 1:13:49.2
+That sounds like a useful change.
+
+1:13:49.9 --> 1:13:56.2
+I have just a pet peeve, I find it confusing when people use coin selection for manual
+
+1:13:56.2 --> 1:14:03.2
+coin selection, which I would usually use coin control for. That's how the feature was
+
+1:14:03.2 --> 1:14:09.6
+named when it shipped, I think, first in Bitcoin Core. Coin selection is the automated process
+
+1:14:09.6 --> 1:14:14.0
+in my opinion, but then I guess people use it differently.
+
+1:14:15.1 --> 1:14:20.3
+Mark, you'd be proud. In my notes, I originally had coin selection in my write-up here and I
+
+1:14:20.3 --> 1:14:24.7
+changed into coin control with the exception of the coin selection last piece because I was quoting
+
+1:14:24.7 --> 1:14:31.8
+the newsletter. So give me my proper kudos. Sure, sure. Kudos to you.
+
+1:14:32.8 --> 1:14:38.1
+T-VAS, I hope we can help with this next one as well. And we actually added a topic about inbound
+
+1:14:38.1 --> 1:14:39.2
+forwarding fees, but
+
+1:14:41.6 --> 1:14:45.0
+LND8886, which adds support for inbound forwarding fees.
+
+1:14:46.2 --> 1:14:50.3
+I think, I don't remember if Tvets, you're on when we talked about the original news
+
+1:14:50.3 --> 1:14:55.8
+item discussing this, but maybe, I guess regardless, folks, including myself, forgot your opinion
+
+1:14:55.8 --> 1:15:00.2
+on inbound forwarding fees, including maybe starting with what they are.
+
+1:15:00.9 --> 1:15:01.2
+Okay.
+
+1:15:01.4 --> 1:15:05.8
+So inbound forwarding fees are a way to price differently payments coming.
+
+1:15:05.8 --> 1:15:12.5
+Usually, you set a price on the outgoing payment, you tell the network, if you want me to relay
+
+1:15:12.5 --> 1:15:15.6
+a payment through this channel, it's going to cost you that much.
+
+1:15:16.0 --> 1:15:20.3
+But you don't tell people wherever it comes from, basically it costs the same thing.
+
+1:15:20.7 --> 1:15:27.5
+So if I have a channel with a mic, a channel with Murch, and an outgoing channel with someone
+
+1:15:27.5 --> 1:15:33.2
+else, if mic or Murch want to meet relay payment through that outgoing channel, I'm going to
+
+1:15:33.2 --> 1:15:34.8
+press it the same for both of them.
+
+1:15:34.8 --> 1:15:42.2
+But potentially, you may want to price differently depending on where the payment is coming from
+
+1:15:42.2 --> 1:15:44.0
+and not only where it's going to.
+
+1:15:44.8 --> 1:15:48.4
+And that's why the LND folks wanted to introduce inbound fees.
+
+1:15:48.7 --> 1:15:53.1
+That's the goal, where for each of your incoming channels, you can say, oh, by the way, my
+
+1:15:53.1 --> 1:15:54.4
+outgoing fee is that much.
+
+1:15:54.8 --> 1:15:59.6
+But if it's coming from this channel, I'm going to put, for example, a discount on premium.
+
+1:15:59.6 --> 1:16:05.7
+If I remember correctly, they're only supposed to use it for discounts to incentivize moving
+
+1:16:05.7 --> 1:16:12.1
+liquidity from one side of the channel to the other, not to add additional fees on top
+
+1:16:12.1 --> 1:16:13.1
+of the routing fees.
+
+1:16:13.6 --> 1:16:18.7
+And I'm not exactly sure what was the latest decision for the protocol because it was,
+
+1:16:19.0 --> 1:16:25.0
+we initially started discussing that in a blip, but there was a lot of pushback on how
+
+1:16:25.0 --> 1:16:27.6
+or the IND folks wanted to do it.
+
+1:16:27.7 --> 1:16:29.4
+And I'm not sure which version they shipped.
+
+1:16:30.5 --> 1:16:31.6
+And I'm not sure.
+
+1:16:31.8 --> 1:16:34.4
+I think LDK was also working on something similar,
+
+1:16:34.5 --> 1:16:36.5
+but potentially not with the same protocol.
+
+1:16:37.0 --> 1:16:39.6
+So at that point, it's really just an experiment.
+
+1:16:40.3 --> 1:16:42.6
+And you should be careful when you use that,
+
+1:16:42.6 --> 1:16:44.3
+because potentially you're going to be,
+
+1:16:44.6 --> 1:16:47.3
+this is going to be ignored by the rest of the network who
+
+1:16:47.3 --> 1:16:50.1
+does not support that specific flavor of inbound fees.
+
+1:16:50.1 --> 1:16:55.0
+So potentially, yeah, potentially you will have weird results.
+
+1:16:55.4 --> 1:17:01.1
+And also there's a bug in the current LND version that created a lot of issues with Gossip,
+
+1:17:01.4 --> 1:17:06.5
+where they put, they created invalid signatures for channel updates that was discovered recently
+
+1:17:06.5 --> 1:17:11.7
+because of these inbound features. So if you are using this, really make sure you always
+
+1:17:11.7 --> 1:17:16.7
+grab the latest version so that you at least don't have the bugs. Yes, Murch, go ahead.
+
+1:17:17.9 --> 1:17:24.5
+Regarding LDK, I think we had a news item a few weeks ago which stated that LDK was
+
+1:17:25.1 --> 1:17:32.0
+going to implement inbound forwarding fees only if they're negative. So if a routing node
+
+1:17:32.0 --> 1:17:38.3
+chooses to charge less, if the inbound payment comes on a certain route, it's free money for
+
+1:17:38.3 --> 1:17:44.2
+that node and they were supportive of that but they would not support positive inbound fees.
+
+1:17:44.2 --> 1:17:46.4
+I think that was the news item.
+
+1:17:47.0 --> 1:17:50.0
+I don't recall exactly which newsletter it was.
+
+1:17:50.8 --> 1:17:52.7
+Okay. And I think that makes sense.
+
+1:17:52.8 --> 1:17:55.8
+And I think that's the only way I would use Inbound Fists 4.
+
+1:17:56.0 --> 1:17:58.9
+We had a lot of discussions, I think, on the mailing list
+
+1:17:58.9 --> 1:18:02.2
+about that a long time ago, where we all expressed our opinions.
+
+1:18:02.7 --> 1:18:05.4
+I generally don't think this is useful at all.
+
+1:18:05.5 --> 1:18:09.7
+And I detailed that in my post on the mailing list.
+
+1:18:10.1 --> 1:18:13.3
+But if people were at the point where it's nice
+
+1:18:13.3 --> 1:18:17.4
+that people can experiment with it and if they find it useful and I'm proven
+
+1:18:17.4 --> 1:18:22.3
+wrong I'd be happy to implement that in a car as well and this if this is
+
+1:18:22.3 --> 1:18:26.3
+actually useful for people it will eventually be in every implementation
+
+1:18:26.3 --> 1:18:30.8
+but I think that at this point it's just an experiment mostly for people who
+
+1:18:30.8 --> 1:18:35.9
+think that this way they can keep their channels balanced for some reason where
+
+1:18:35.9 --> 1:18:41.5
+I fundamentally don't think it's a goal to keep your channel balanced and to
+
+1:18:41.5 --> 1:18:47.2
+it can be exploited and we've seen a lot of plugins that try to do rebalancing, lose a lot of money
+
+1:18:47.2 --> 1:18:51.9
+because they were countering each other and one side was rebalancing and the other side was
+
+1:18:51.9 --> 1:18:57.6
+rebalancing in the opposite direction automatically and it's completely done. But yeah, this is really
+
+1:18:57.6 --> 1:19:02.6
+in the experimentation phase at that point. So if you are using it, make sure you always grab the
+
+1:19:02.6 --> 1:19:08.9
+latest versions and be prepared for potential incompatibilities with the rest of the network.
+
+1:19:10.0 --> 1:19:17.8
+Yeah, so to reiterate, this idea is not a bolt. There are a couple blips, I believe,
+
+1:19:18.9 --> 1:19:26.9
+blips 18 and blips 22 document these different approaches. And so I guess, you know, this
+
+1:19:26.9 --> 1:19:31.5
+is not something I'm working with day to day. But the fact that the TBS is saying proceed
+
+1:19:31.5 --> 1:19:38.7
+with caution is probably a valid path to consider, is proceed with caution.
+
+1:19:39.3 --> 1:19:44.1
+Yeah, make sure you understand it before you actually turn it on and start playing with it
+
+1:19:44.1 --> 1:19:56.4
+on your node. LND8967 adds a new STFU message. STFU or STFU is something fundamental is underway.
+
+1:19:57.0 --> 1:20:02.1
+this is used for quiescing or I think of it as like kind of pausing a channel in
+
+1:20:02.1 --> 1:20:06.9
+preparation for some sort of a channel protocol upgrade. Tibas, is that how you
+
+1:20:06.9 --> 1:20:10.1
+think about it? Is like pausing and then upgrading the channel in some capacity?
+
+1:20:11.3 --> 1:20:15.8
+Yeah, exactly. It's telling you over peer. I'm not going to send you any more
+
+1:20:15.8 --> 1:20:22.5
+updated HCLCs or fail or fulfill HCLCs. I'm hoping you do the same once you're
+
+1:20:22.5 --> 1:20:25.7
+done with your current set of changes. We're then going to pause for a few
+
+1:20:25.7 --> 1:20:29.2
+seconds for running HCLCs while we upgrade the channel
+
+1:20:29.2 --> 1:20:29.7
+to something.
+
+1:20:30.0 --> 1:20:31.4
+For example, to do splice, that's
+
+1:20:31.4 --> 1:20:33.2
+the first step in the splice.
+
+1:20:33.5 --> 1:20:34.8
+You first end STFU.
+
+1:20:35.6 --> 1:20:39.4
+This way, it ensures that both commitment transactions
+
+1:20:39.4 --> 1:20:42.2
+are synchronized, contain the same HCLCs,
+
+1:20:42.7 --> 1:20:45.1
+which makes other things simpler,
+
+1:20:45.1 --> 1:20:48.1
+because otherwise some edge cases would be potentially
+
+1:20:48.1 --> 1:20:50.1
+impossible to reconcile.
+
+1:20:51.0 --> 1:20:55.0
+And when you are at that stage where commitment transactions
+
+1:20:55.0 --> 1:20:59.8
+contains exactly the same set of HCLCs, then you can upgrade the channels or change some
+
+1:20:59.8 --> 1:21:07.2
+channel parameters, and LND wants to use that to be able to move to Taproot channels.
+
+1:21:07.9 --> 1:21:12.7
+Before Taproot channels are actually fully specified and can be advertised to the network.
+
+1:21:13.4 --> 1:21:19.0
+We are already using this for splicing, and there are also proposals to use this to update
+
+1:21:19.0 --> 1:21:23.7
+some of the static channel parameters, some parameters to channels that are static today,
+
+1:21:23.7 --> 1:21:30.5
+for example the death limit or your reserve that we may want to make dynamic in the future
+
+1:21:30.5 --> 1:21:35.2
+and you would have to go through this STFU step before you change those parameters.
+
+1:21:36.0 --> 1:21:42.8
+So this is a quite fundamental tiny protocol to put your channel in a state where it can then
+
+1:21:42.8 --> 1:21:46.3
+run another protocol that changes deep things about the channel.
+
+1:21:46.3 --> 1:21:56.0
+I'll plug here the topics wiki on BitcoinOps.org. There were two new entries, I think, this week.
+
+1:21:56.5 --> 1:22:02.0
+One was for inbound fees, which was referenced in the last PR we discussed from LND. And then
+
+1:22:02.0 --> 1:22:07.4
+we also have this channel commitment upgrades topic that was also added this week. So read
+
+1:22:07.4 --> 1:22:12.0
+a few paragraphs on those to get a summary of what those things are.
+
+1:22:14.7 --> 1:22:20.0
+Ldk3215, a PR titled, Protect Against Core's Merkle Leaf Node Witness.
+
+1:22:20.2 --> 1:22:25.7
+Murch, I did not run the idea of throwing the statue, but I'm going to throw the statue.
+
+1:22:25.9 --> 1:22:28.9
+What is Bitcoin Core's Merkle Leaf Node Weakness?
+
+1:22:29.3 --> 1:22:33.9
+If you don't know, I can regurgitate something that I have pre-written here if you want.
+
+1:22:34.3 --> 1:22:34.9
+But I figured...
+
+1:22:34.9 --> 1:22:37.1
+How about you start with that and then I'll add color.
+
+1:22:37.1 --> 1:22:44.4
+Okay. I'm going to regurgitate from the comment in the LDK PR. So there's actually comments in
+
+1:22:44.4 --> 1:22:50.9
+the code here that explain this. And it states, quote, Bitcoin cords, Merkle tree implementation
+
+1:22:50.9 --> 1:22:57.2
+has no way to discern between internal and leaf node entries. As a consequence, it's susceptible
+
+1:22:57.2 --> 1:23:04.1
+to an attacker injecting additional transactions by crafting 64 byte transactions, matching an
+
+1:23:04.1 --> 1:23:10.0
+inner Merkle nodes hash. To protect against this highly unlikely attack vector, we check that the
+
+1:23:10.0 --> 1:23:18.1
+transaction is at least 65 bytes in length. Right. So the Merkle tree as it was created for Bitcoin
+
+1:23:18.1 --> 1:23:24.5
+or implemented for Bitcoin has a few weaknesses. One of those weaknesses is for example,
+
+1:23:25.5 --> 1:23:33.1
+addressed in the Taproot tree, in the script tree for Taproot, where we use tagged hashes.
+
+1:23:33.1 --> 1:23:39.2
+this. So for each hash in the tree, we use a different prefix
+
+1:23:39.2 --> 1:23:42.9
+depending on where it is positioned in the tree. So a
+
+1:23:42.9 --> 1:23:46.9
+transaction hash will have a different tag than a inner node
+
+1:23:46.9 --> 1:23:51.3
+hash. This didn't exist for the old Merkle tree, we can't change
+
+1:23:51.3 --> 1:23:57.5
+it because that would be a hard fork. And this leads to issues
+
+1:23:57.5 --> 1:24:04.7
+is, well, when you do a hash, the inner nodes
+
+1:24:04.7 --> 1:24:08.3
+are just the concatenation of the hashes of the two child
+
+1:24:08.3 --> 1:24:13.3
+nodes, just written after each other smushed together.
+
+1:24:14.0 --> 1:24:17.5
+And if you create a transaction that actually matches
+
+1:24:17.5 --> 1:24:23.3
+one of those hashes by solving a partial preimage,
+
+1:24:26.0 --> 1:24:29.9
+Well, it's hard to create these, but you could wreak a lot of chaos.
+
+1:24:30.2 --> 1:24:35.0
+You could, I think, make people either believe that a transaction was confirmed that is not
+
+1:24:35.0 --> 1:24:40.6
+in the blockchain, and in another variant of this attack, you can make people reject
+
+1:24:40.6 --> 1:24:41.5
+a valid block.
+
+1:24:42.4 --> 1:24:49.1
+So yeah, transactions that are smaller than 65 bytes are potentially problematic.
+
+1:24:49.1 --> 1:24:59.7
+topic. And that's why we do not allow transactions that are 64 bytes specifically in the non-witness
+
+1:24:59.7 --> 1:25:02.6
+data. The witness data doesn't count into this.
+
+1:25:03.4 --> 1:25:08.2
+And I think I misspoke earlier when I said that we added inbound forwarding fees topic
+
+1:25:08.2 --> 1:25:14.7
+and the channel commitment updates topics. Actually, it was the inbound forward fees
+
+1:25:14.7 --> 1:25:20.0
+and then this Merkle Tree Vulnerabilities topic that's actually timely to this particular
+
+1:25:20.0 --> 1:25:20.4
+PR.
+
+1:25:21.6 --> 1:25:27.1
+So Dave actually did a great write-up of Merkle Tree Vulnerabilities that's on Bitcoin
+
+1:25:27.1 --> 1:25:29.3
+Ops topics wiki.
+
+1:25:29.5 --> 1:25:30.3
+So check that out.
+
+1:25:30.5 --> 1:25:31.6
+There's diagrams in there.
+
+1:25:32.8 --> 1:25:36.5
+It's really useful visualization of what Murch is talking about.
+
+1:25:37.3 --> 1:25:37.4
+Yeah.
+
+1:25:37.5 --> 1:25:39.4
+And I don't think we harp enough on this.
+
+1:25:39.4 --> 1:25:44.5
+So the Bitcoin Optic site has 145 topic pages,
+
+1:25:44.9 --> 1:25:47.4
+and not only do they give usually a rundown
+
+1:25:47.4 --> 1:25:50.1
+on what exactly a topic is about
+
+1:25:50.1 --> 1:25:53.7
+with an explanation on the important fundamental details,
+
+1:25:54.3 --> 1:25:57.7
+they also link to every single newsletter appearance
+
+1:25:57.7 --> 1:25:58.8
+of that topic.
+
+1:25:59.5 --> 1:26:02.3
+So if you wanna know about, I don't know,
+
+1:26:03.0 --> 1:26:06.3
+A is Arc, for example, if you wanna know about Arc,
+
+1:26:06.8 --> 1:26:08.8
+you'll click on it, you get an explanation
+
+1:26:08.8 --> 1:26:15.2
+on what ARK is and then all the two newsletter items that we had about ARKs
+
+1:26:15.2 --> 1:26:21.6
+and some relevant related topics like joint pools and covenants. So if you're
+
+1:26:21.6 --> 1:26:29.2
+ever researching topics please think of our topics index. Last PR this week is
+
+1:26:29.2 --> 1:26:37.9
+to the BLPS repository. BLPS 27 which adds BLIP 04 for HTLC endorsement. I
+
+1:26:37.9 --> 1:26:42.2
+would take a crack at summarizing this if Tibas wasn't here, but it would be a shame
+
+1:26:42.2 --> 1:26:47.1
+not to utilize his brain for this. Tibas, what's HTLC endorsement?
+
+1:26:49.0 --> 1:26:54.4
+So there's been an issue with lighting channels for a very long time that is called channel
+
+1:26:54.4 --> 1:27:00.3
+jamming, where you can use HTLCs to potentially fill someone's channels with pending HTLCs,
+
+1:27:00.4 --> 1:27:04.7
+and this way they cannot rely on payments anymore. And you can use that as a dust mechanism
+
+1:27:04.7 --> 1:27:10.5
+them to make sure that your adversaries are not able to earn money from the channels they
+
+1:27:11.0 --> 1:27:11.5
+are using.
+
+1:27:11.7 --> 1:27:14.8
+For example, if you are malicious if you only choose LSP and you want to target another LSP.
+
+1:27:15.8 --> 1:27:23.0
+And unfortunately, it is quite hard to mitigate because having anonymous payments and protecting
+
+1:27:23.0 --> 1:27:28.1
+against spam is basically pulling on the rope in two different directions.
+
+1:27:28.1 --> 1:27:33.6
+but we've been investigating ideas for the researching ideas for those
+
+1:27:33.6 --> 1:27:38.1
+mitigations for a very long time. Mostly Caroline and Clara from Chaincode have
+
+1:27:38.1 --> 1:27:44.0
+been working on that a lot and the first step they have a good reputation
+
+1:27:44.0 --> 1:27:51.4
+algorithm that we would like to try out on the network on mainnet because we can
+
+1:27:51.4 --> 1:27:57.4
+only really see if those algorithms work on real traffic but we cannot get real
+
+1:27:57.4 --> 1:28:03.2
+traffic from the network because every node in the network only sees a part of the real traffic.
+
+1:28:03.8 --> 1:28:12.1
+So the idea is that we're going to use a TLV field that we add to the HCLCs where nodes that
+
+1:28:12.1 --> 1:28:18.1
+run a reputation algorithm can decide to set the reputation of an HCLC. Basically, when they
+
+1:28:18.1 --> 1:28:24.2
+receive an HCLC and are asked to relay it, they will tell the next peer, I think my confidence
+
+1:28:24.2 --> 1:28:28.4
+that this HCLC is honest and will succeed is that much.
+
+1:28:29.3 --> 1:28:32.5
+And then the next peer can take that value as input
+
+1:28:32.9 --> 1:28:35.5
+and feed it into their own reputation algorithm
+
+1:28:35.9 --> 1:28:38.7
+and their own local thinking of
+
+1:28:38.7 --> 1:28:43.0
+which of their incoming channels are honest or malicious
+
+1:28:43.4 --> 1:28:46.0
+and decide whether to relay or not the HCLC
+
+1:28:46.5 --> 1:28:48.2
+or relay it with an updated value.
+
+1:28:48.8 --> 1:28:50.3
+The first step for that is that notes
+
+1:28:50.3 --> 1:28:56.3
+that do not support any kind of reputation algorithm should at least relay what they
+
+1:28:56.3 --> 1:29:02.3
+receive as input. If you receive an HLC with a confidence value and endorsement value,
+
+1:29:02.8 --> 1:29:07.5
+you should relay it to the outgoing node. This way, we'll be able to send payments across
+
+1:29:07.5 --> 1:29:12.4
+the network. And if we control the sender and the receiver, we can see the end value
+
+1:29:12.4 --> 1:29:21.1
+for the endorsement and measure potential accuracy of the algorithms based on the data we get.
+
+1:29:22.1 --> 1:29:29.3
+So Eclaire and LND have code to relay that endorsement value and we are both working on
+
+1:29:29.3 --> 1:29:34.9
+actually also enabling a reputation algorithm so that your node can decide to set this value
+
+1:29:34.9 --> 1:29:41.7
+to something that is based on their history of payments from incoming channels and to
+
+1:29:41.7 --> 1:29:46.7
+outgoing channels. So this is exciting because we're finally going to get closer to a good
+
+1:29:46.7 --> 1:29:52.7
+solution to channel jamming once we go through enough rounds of collecting data on mainnet.
+
+1:29:54.2 --> 1:30:00.2
+I have one quick question. So obviously I don't work on Lightning Network day-to-day. I happened
+
+1:30:00.2 --> 1:30:06.3
+to share the office with Karla and Clara. So I've heard an update talk a month ago or so.
+
+1:30:06.3 --> 1:30:11.6
+I was just wondering, my understanding was that the endorsement value is binary.
+
+1:30:12.1 --> 1:30:19.2
+So you would either say, so this came with an endorsement and I trust my peer that endorsed
+
+1:30:19.2 --> 1:30:19.6
+it.
+
+1:30:19.9 --> 1:30:26.9
+So I'll also endorse it or this came on and without an endorsement or just came on a channel
+
+1:30:26.9 --> 1:30:28.7
+with a peer that I don't trust.
+
+1:30:28.7 --> 1:30:34.0
+So, I don't endorse it and just forward it as an unendorsed payment.
+
+1:30:37.1 --> 1:30:42.8
+Is this an evolution of what I heard last that you said it has a numeric value, or is
+
+1:30:42.8 --> 1:30:45.1
+this an implementation detail that I was missing?
+
+1:30:46.4 --> 1:30:51.3
+So, this is basically part of the experiment because Carla and Clara's algorithm works
+
+1:30:51.3 --> 1:30:57.0
+with binary values, but Thomas and my team wanted to use more discrete values.
+
+1:30:57.0 --> 1:31:01.8
+so we have this way we have two different reputation algorithms the one
+
+1:31:01.8 --> 1:31:06.0
+designed by Caroline Clara that works on binary values and the ones we're going
+
+1:31:06.0 --> 1:31:10.8
+to be using that works on more buckets of discrete values and we're going to be
+
+1:31:10.8 --> 1:31:15.8
+able to see what works and what doesn't work by just comparing the results. The
+
+1:31:15.8 --> 1:31:20.3
+only difficulty to introduces is that since we are going to create values that
+
+1:31:20.3 --> 1:31:28.5
+are between, we decided to have eight thresholds to just use eight potential values in that byte.
+
+1:31:29.0 --> 1:31:33.6
+So we're going to have to decide on a cutoff threshold below which
+
+1:31:34.4 --> 1:31:39.9
+Caroline Clara's algorithm will consider it zero and above which they will consider it one. So
+
+1:31:39.9 --> 1:31:44.9
+that's something we were not sure yet what to use. And I think Thomas is working with them on that.
+
+1:31:44.9 --> 1:31:52.9
+But yeah, it's just a way to potentially allow experimenting with either binary or bucketed
+
+1:31:52.9 --> 1:31:53.5
+algorithms.
+
+1:31:54.9 --> 1:31:59.2
+But we don't know which one we're going to, which one we'll actually use in a, I don't
+
+1:31:59.2 --> 1:32:03.0
+know, one year or two on the network once we have results and see what what works.
+
+1:32:04.4 --> 1:32:05.8
+Thank you for explaining that.
+
+1:32:06.6 --> 1:32:09.4
+I don't see any questions, so I think we can wrap up.
+
+1:32:09.4 --> 1:32:14.0
+Thank you very much, Tibast, for joining and staying on
+
+1:32:14.0 --> 1:32:16.3
+for this hour and a half plus.
+
+1:32:16.6 --> 1:32:19.5
+It was very useful to have you for the new sections
+
+1:32:19.5 --> 1:32:24.9
+as well as the PRs that were talking about interesting lightning things.
+
+1:32:25.1 --> 1:32:27.0
+We very much appreciate having you on.
+
+1:32:27.4 --> 1:32:30.9
+Thanks for having me. It had been a while, so I'm happy to come back.
+
+1:32:32.1 --> 1:32:36.0
+Awesome. And, Hibasto dropped, but thank you, Hibasto,
+
+1:32:36.0 --> 1:32:38.7
+for joining us and talking about the build system changes
+
+1:32:38.7 --> 1:32:44.8
+And thanks always to my co-hosts Murch and for you all for listening. See you next week. Thanks. I hear you soon
+
+1:32:45.7 --> 1:32:46.6
+Thanks. Bye everyone

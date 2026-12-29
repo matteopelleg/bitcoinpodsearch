@@ -1,0 +1,2783 @@
+0:00:00.0 --> 0:00:05.4
+Welcome, everyone, to Bitcoin Optech newsletter number 278 recap on Twitter spaces.
+
+0:00:06.0 --> 0:00:11.4
+Today we're going to be discussing an offers compatible LN address in the potential ways
+
+0:00:11.4 --> 0:00:12.5
+that that could be achieved.
+
+0:00:13.1 --> 0:00:18.8
+We have eight interesting updates to different projects in our changes to client and services
+
+0:00:18.8 --> 0:00:20.2
+software monthly segment.
+
+0:00:20.8 --> 0:00:26.2
+And we also have our weekly coverage of releases, release candidates and notable PRs.
+
+0:00:26.5 --> 0:00:27.1
+Introductions.
+
+0:00:27.3 --> 0:00:27.8
+I'm Mike Schmidt.
+
+0:00:27.8 --> 0:00:32.3
+I'm a contributor at Optech and also executive director at Brink where we fund Bitcoin open
+
+0:00:32.3 --> 0:00:33.2
+source developers.
+
+0:00:34.3 --> 0:00:37.1
+Murch is out again this week, which is bad news.
+
+0:00:37.2 --> 0:00:41.8
+But the good news is we have Dave as co-host again this week.
+
+0:00:42.0 --> 0:00:43.1
+Dave, do you want to introduce yourself?
+
+0:00:44.3 --> 0:00:44.9
+Hi, I'm Dave Harding.
+
+0:00:45.3 --> 0:00:50.1
+I'm co-author of the Optech newsletter and also co-author of the recently released Mastering
+
+0:00:50.1 --> 0:00:51.0
+Bitcoin Third Edition.
+
+0:00:51.8 --> 0:00:55.6
+We have a couple of great special guests here that we'll introduce as well.
+
+0:00:56.0 --> 0:00:56.2
+Bastian.
+
+0:00:56.2 --> 0:01:01.6
+Hi, I'm Bastian. I've been working on the Lightning specification and Eclair, one of
+
+0:01:01.6 --> 0:01:03.6
+its implementations for a while.
+
+0:01:05.7 --> 0:01:10.1
+Hi, I'm Robin. I work on ZeroSync and on Bitvm.
+
+0:01:10.8 --> 0:01:15.6
+Thank you both for joining us. We'll jump in and go through the newsletters sequentially
+
+0:01:15.6 --> 0:01:21.6
+here starting with our first and only news item this week, which is offers compatible
+
+0:01:21.6 --> 0:01:28.4
+LN addresses. Bastian, maybe for context, it would make sense. Can you explain the existing
+
+0:01:28.4 --> 0:01:33.1
+Lightning address standard that folks may be familiar with? And then maybe we can get into
+
+0:01:33.1 --> 0:01:37.4
+your ideas for how a comparable protocol that uses offers could be implemented.
+
+0:01:38.2 --> 0:01:42.8
+Sure. First of all, I'm very lucky that I'm the only main news item this week,
+
+0:01:43.1 --> 0:01:48.7
+but I'll take this opportunity to spend some time on that. So Lightning address is something that
+
+0:01:48.7 --> 0:01:52.6
+has become quite popular since I don't remember exactly
+
+0:01:52.6 --> 0:01:54.9
+when it was initially proposed.
+
+0:01:55.4 --> 0:01:57.9
+The idea is that without letting address
+
+0:01:57.9 --> 0:02:01.1
+and we've only bought 11 like we had before,
+
+0:02:01.3 --> 0:02:03.9
+the only way to get paid is to share an invoice
+
+0:02:03.9 --> 0:02:05.8
+with a person that is paying you,
+
+0:02:05.9 --> 0:02:08.3
+which is a QR code or a string
+
+0:02:08.3 --> 0:02:10.7
+that is basically unreadable for humans.
+
+0:02:11.7 --> 0:02:15.1
+And they wanted to find a way to make it a much better UX.
+
+0:02:15.1 --> 0:02:19.0
+Like, I want to send money to one of my friend, Bob.
+
+0:02:19.7 --> 0:02:21.4
+I should be able to send it to something
+
+0:02:21.4 --> 0:02:25.9
+that looks like an email address that is Bob at some domain.
+
+0:02:26.3 --> 0:02:28.9
+And it should find a way to reach Bob.
+
+0:02:29.6 --> 0:02:32.1
+And that is really nice from a UX point of view.
+
+0:02:32.4 --> 0:02:34.3
+But the issue is that it was quite limited
+
+0:02:34.3 --> 0:02:37.1
+with what Bolt 11 allowed.
+
+0:02:37.7 --> 0:02:40.0
+So the way they are currently doing that
+
+0:02:40.0 --> 0:02:43.9
+is that the wallet provider or domain owner
+
+0:02:43.9 --> 0:02:51.0
+is hosting special files on an HTTP web server for each of their users so that
+
+0:02:51.0 --> 0:02:56.6
+each file contains basically a mapping to the Lightning identity of that user
+
+0:02:56.6 --> 0:03:03.2
+and lets them request an invoice on the fly for that specific user. But the main
+
+0:03:03.2 --> 0:03:08.0
+issue with that is that since it relies on the domain owner running an HTTP
+
+0:03:08.0 --> 0:03:13.0
+server, the payer is going to be connecting for HTTP to that server to
+
+0:03:13.0 --> 0:03:14.7
+get information about the receiver,
+
+0:03:14.9 --> 0:03:17.8
+to get an invoice to be able to pay the receiver, which
+
+0:03:17.8 --> 0:03:21.5
+means that this server learns both who the payer is
+
+0:03:21.5 --> 0:03:24.4
+by the IP address and who the recipient is.
+
+0:03:24.5 --> 0:03:27.0
+Because usually, the recipient is a wallet user
+
+0:03:27.0 --> 0:03:28.9
+that is directly connected to their node.
+
+0:03:29.6 --> 0:03:33.4
+And you cannot avoid your LSP from learning
+
+0:03:33.4 --> 0:03:36.2
+that you are a recipient if you're a mobile wallet user.
+
+0:03:36.6 --> 0:03:38.1
+But you should make sure that they
+
+0:03:38.1 --> 0:03:39.5
+don't learn who the sender is.
+
+0:03:39.5 --> 0:03:41.7
+Because otherwise, they have just too much information.
+
+0:03:41.7 --> 0:03:46.9
+they could be they could be compelled to filter IP addresses, they could be
+
+0:03:46.9 --> 0:03:52.2
+compelled to track IP addresses, so we'd rather not have that information in the
+
+0:03:52.2 --> 0:03:57.3
+first place and not have the and just prevent that entirely. But the thing is
+
+0:03:57.3 --> 0:04:02.1
+it was not easy to make it better with Bolt 11 because Bolt 11 only uses
+
+0:04:02.1 --> 0:04:06.7
+one-time invoices. Another issue with that is that you are also trusting the
+
+0:04:06.7 --> 0:04:10.2
+provider to give you an invoice that really belongs to the person you want to
+
+0:04:10.2 --> 0:04:14.8
+pay, but they could just swap it with an invoice that sends the funds to themselves, and you
+
+0:04:14.8 --> 0:04:20.1
+would pay that automatically without being able to verify that it belongs to the intended
+
+0:04:20.1 --> 0:04:25.3
+recipient, unless you do some pinning of another idea of a recipient once, and then you verify
+
+0:04:25.3 --> 0:04:29.6
+that, which is possible, but none of the wallets currently do it today.
+
+0:04:31.2 --> 0:04:37.3
+So my idea, I wanted to, since we've been working on Vault 12 for a while now, for a very long
+
+0:04:37.3 --> 0:04:40.2
+while, but we're nearing the end of the development cycle.
+
+0:04:40.7 --> 0:04:43.2
+So we have many implementations that
+
+0:04:43.2 --> 0:04:44.9
+have all the bricks in place.
+
+0:04:44.9 --> 0:04:48.1
+It's going to take time to build the entire UX and end-to-end
+
+0:04:48.7 --> 0:04:51.6
+experience, but the technical bricks are all here,
+
+0:04:51.6 --> 0:04:53.3
+and all the issues have been solved.
+
+0:04:53.7 --> 0:04:55.6
+So I wanted to revisit Lightning Address
+
+0:04:55.6 --> 0:04:59.0
+to see if there was a way to remove those issues
+
+0:04:59.0 --> 0:05:01.6
+by leveraging Vault 12 and potentially something
+
+0:05:01.6 --> 0:05:02.6
+different than HTTP.
+
+0:05:03.3 --> 0:05:06.3
+So the idea is really simple, is that since Vault 12
+
+0:05:06.3 --> 0:05:10.4
+lets you have what is the same thing as a static invoice,
+
+0:05:10.6 --> 0:05:12.8
+which we call an offer, that's something
+
+0:05:12.8 --> 0:05:15.5
+that you only need to fetch once for your recipient.
+
+0:05:16.5 --> 0:05:18.5
+And to fetch that thing, you don't really
+
+0:05:18.5 --> 0:05:19.7
+need to go through HTTP.
+
+0:05:20.1 --> 0:05:21.6
+You could just use DNS for that.
+
+0:05:22.3 --> 0:05:25.0
+And one of the main drawbacks of using DNS
+
+0:05:25.4 --> 0:05:27.6
+is that, on the application side,
+
+0:05:27.9 --> 0:05:31.1
+maybe it's hard to work with low-level DNS queries.
+
+0:05:31.6 --> 0:05:33.3
+But thankfully, there's this thing
+
+0:05:33.3 --> 0:05:38.2
+called DNS over HTTPS that has become quite popular in the past years and there are a
+
+0:05:38.2 --> 0:05:44.7
+lot of providers right now that let you actually do DNS queries but over HTTPS which is better
+
+0:05:44.7 --> 0:05:49.0
+for your privacy and also much better for the application developers because it just
+
+0:05:49.0 --> 0:05:50.3
+looks like HTTP to them.
+
+0:05:50.4 --> 0:05:53.8
+It's just a normal HTTP query to get the DNS record.
+
+0:05:54.1 --> 0:05:58.0
+And what's nice with that is that they're going to get the DNS record that contains
+
+0:05:58.0 --> 0:06:04.0
+And either directly via the Vault 12 offer for the recipient that they want to pay.
+
+0:06:05.4 --> 0:06:09.9
+And the DNS server that is going to answer them is not the Lightning service provider
+
+0:06:09.9 --> 0:06:10.6
+of that user.
+
+0:06:10.9 --> 0:06:14.8
+So the Lightning service provider of that user does not learn who the sender is.
+
+0:06:15.5 --> 0:06:28.0
+Or another alternative that I suggest is that the Lightning service providers who own a domain store a link to their node ID in one DNS record so that you learn the node ID
+
+0:06:28.0 --> 0:06:31.0
+from the DNS server, you learn the node ID
+
+0:06:31.0 --> 0:06:32.5
+of the LSP of the recipient.
+
+0:06:33.0 --> 0:06:34.6
+And then you can contact that LSP
+
+0:06:35.0 --> 0:06:36.9
+to get an offer from the recipient.
+
+0:06:37.2 --> 0:06:40.4
+And the way you contact that LSP is using onion messages
+
+0:06:40.4 --> 0:06:43.4
+so that you don't reveal your identity to the LSP.
+
+0:06:44.3 --> 0:06:46.4
+So both of these proposals, I think,
+
+0:06:46.8 --> 0:06:49.9
+should both be implemented because they are both quite
+
+0:06:49.9 --> 0:06:52.0
+simple, especially on the application side.
+
+0:06:52.6 --> 0:06:56.1
+And they entirely remove a privacy leak of the center.
+
+0:06:56.1 --> 0:07:02.1
+So I think it's really useful and it's going to be, yeah, I think we should definitely do that.
+
+0:07:02.5 --> 0:07:09.9
+But most of the people who are currently managing Lightning Address are concerned about backwards compatibility
+
+0:07:09.9 --> 0:07:12.2
+and the messaging for users.
+
+0:07:12.7 --> 0:07:17.1
+But what I like with this proposal is that this can be entirely hidden from the user
+
+0:07:17.1 --> 0:07:24.4
+and an existing Lightning Address should be able to be migrated to that new system without the user having to change anything.
+
+0:07:24.4 --> 0:07:29.8
+and that's what I would really like to do because I think it would be confusing for users to have to
+
+0:07:29.8 --> 0:07:35.1
+move to a different protocol that looks exactly the same but is not the same thing, whereas you
+
+0:07:35.1 --> 0:07:41.2
+could just hide those technical details under the implementation. So I hope we're going to be able
+
+0:07:41.2 --> 0:07:45.4
+to converge on that, and I'm still waiting for more feedback on people before I turn this into
+
+0:07:45.4 --> 0:07:52.3
+a real specification. If that's something that's unclear, don't hesitate to ask because I think
+
+0:07:52.3 --> 0:07:55.4
+it's clear we have diagrams and I put some of the diagrams in a
+
+0:07:55.4 --> 0:07:58.2
+guest and I'm going to add more diagrams to make sure that the
+
+0:07:58.2 --> 0:07:59.5
+flows are easy to understand.
+
+0:08:01.5 --> 0:08:05.8
+You mentioned the sort of cross compatibility. How would it work
+
+0:08:05.8 --> 0:08:10.4
+in a world where both of these potential standards are co
+
+0:08:10.4 --> 0:08:16.6
+existing? Would a particular wallet just try both and see if
+
+0:08:16.6 --> 0:08:19.1
+one works and then fall back to the second one? Or how would
+
+0:08:19.1 --> 0:08:19.5
+that work?
+
+0:08:19.5 --> 0:08:26.4
+Yeah, that's exactly how I see it. The wallets could be updated to first try the DNS approach
+
+0:08:26.4 --> 0:08:31.9
+that directly contains a bolt-well offer. If that fails, they try the DNS approach that
+
+0:08:31.9 --> 0:08:37.2
+gives them a way to contact the LSP over a hand-in-hand message. And if that fails, then
+
+0:08:37.2 --> 0:08:43.3
+they then fall back to the existing Lightning address key. And on the LSP side, it's the
+
+0:08:43.3 --> 0:08:47.4
+same. It's really easy to implement all three of them. If you're able to create the DNS
+
+0:08:47.4 --> 0:08:50.1
+records to hold the offers, you do it.
+
+0:08:50.7 --> 0:08:52.3
+And you can keep maintaining an HTTP
+
+0:08:52.3 --> 0:08:54.8
+server for the old clients that are still
+
+0:08:54.8 --> 0:08:57.0
+using the previous Lightning Address protocol.
+
+0:08:57.8 --> 0:09:00.4
+So I don't think there's anything hard here.
+
+0:09:01.1 --> 0:09:03.1
+It's really easy to make these backports compatible.
+
+0:09:03.9 --> 0:09:06.5
+It's just, yeah, we just need to do it.
+
+0:09:06.7 --> 0:09:08.6
+And we just need to basically show people
+
+0:09:08.6 --> 0:09:10.5
+how easy it is on the client side
+
+0:09:10.5 --> 0:09:13.6
+and potentially maybe provide libraries
+
+0:09:13.6 --> 0:09:16.0
+that do those, that perform those calls
+
+0:09:16.0 --> 0:09:19.5
+to make it easy for any wallet to implement that.
+
+0:09:20.1 --> 0:09:21.3
+And also on the LSP side.
+
+0:09:21.7 --> 0:09:23.1
+On the LSP side, it's really simple
+
+0:09:23.1 --> 0:09:24.7
+because it's only creating DNS records.
+
+0:09:25.2 --> 0:09:26.6
+It's something that you would do depending
+
+0:09:26.6 --> 0:09:30.8
+on your cloud service provider or how you host your node
+
+0:09:30.8 --> 0:09:31.5
+and your domain.
+
+0:09:32.0 --> 0:09:34.9
+So there isn't much that we have to provide
+
+0:09:34.9 --> 0:09:36.7
+on the library side.
+
+0:09:37.0 --> 0:09:39.7
+The rest of it is just going to be standard lighting protocol
+
+0:09:39.7 --> 0:09:41.3
+for onion messages and bolt wall.
+
+0:09:41.7 --> 0:09:44.0
+So it's going to be shipped in every lighting implementation
+
+0:09:44.0 --> 0:09:44.6
+by default.
+
+0:09:46.0 --> 0:09:52.2
+You mentioned DNS over HTTPS, and that's something that was new to me, and I'm personally a bit
+
+0:09:52.2 --> 0:09:58.6
+curious about who is providing those DNS records over HTTPS. How does that work?
+
+0:09:59.7 --> 0:10:05.9
+Right now, I think most people who provide standard DNS resolvers, they also provide
+
+0:10:06.8 --> 0:10:14.0
+a way to fetch them over HTTPS. So the main internet players all run some of those
+
+0:10:14.7 --> 0:10:21.5
+DNS over HTTPS providers, and also, yeah, anyone who has a DNS
+
+0:10:21.5 --> 0:10:27.3
+own file just can do that. So right now we need to choose, I
+
+0:10:27.3 --> 0:10:30.4
+don't know exactly how we choose on the application side, who
+
+0:10:30.4 --> 0:10:33.4
+which DNS providers we connect to. That's something I haven't
+
+0:10:33.4 --> 0:10:37.4
+looked into a lot. But I've just checked that there are a lot of
+
+0:10:37.4 --> 0:10:40.8
+them and that we can choose from a very large list of existing
+
+0:10:40.8 --> 0:10:46.6
+providers. There was a third proposed design that you put forth, it sounds like
+
+0:10:46.6 --> 0:10:52.1
+you're leaning towards the DNS option, the two DNS options that you outlined,
+
+0:10:52.1 --> 0:10:57.0
+but there was this notion of being able to provide some of the information in an
+
+0:10:57.0 --> 0:11:01.3
+SSL certificate. Can you talk a little bit about that and why that is or isn't
+
+0:11:01.3 --> 0:11:05.6
+a good idea? Yeah, exactly. Initially, I wanted to find an alternative that did
+
+0:11:05.6 --> 0:11:12.0
+not rely on either HTTP servers nor DNS, and that was entirely self-contained within Lightning.
+
+0:11:12.7 --> 0:11:17.8
+And my idea was to use the node announcements when you are an LSP node and you want to advertise that
+
+0:11:17.8 --> 0:11:22.2
+you also own a domain. You could just add information into your node announcement that
+
+0:11:22.2 --> 0:11:27.2
+you propagate to the whole network to tell people, this is my domain, this is my certificate,
+
+0:11:27.6 --> 0:11:31.9
+and this is my certificate chain that goes all the way to this certificate to the authority
+
+0:11:31.9 --> 0:11:36.6
+so that people can know that this node ID is associated to this domain.
+
+0:11:37.2 --> 0:11:40.4
+But the issue with that is that it takes some space in node announcements
+
+0:11:40.4 --> 0:11:43.2
+and it's something that every node in the network has to store.
+
+0:11:43.5 --> 0:11:45.1
+So if we could avoid it, that would be better.
+
+0:11:45.2 --> 0:11:49.7
+It's more bandwidth that is shared across the whole network.
+
+0:11:50.0 --> 0:11:53.0
+And also it requires adding certificate validation
+
+0:11:53.0 --> 0:11:56.2
+and we need every basically letting implementation
+
+0:11:56.2 --> 0:11:58.4
+to be able to verify those fields
+
+0:11:58.4 --> 0:12:01.7
+because you don't want anyone to be able to claim their own domain,
+
+0:12:01.7 --> 0:12:06.9
+but give you a wrong certificate or a certificate that changed to a certificate authority that
+
+0:12:06.9 --> 0:12:12.9
+you do not trust. And this is a lot of very annoying legacy crypto. Validating that thing
+
+0:12:12.9 --> 0:12:19.0
+has a lot of caveats because just on the encoding side, the encoding of the certificate, certificate
+
+0:12:19.0 --> 0:12:25.4
+chains are not trivial. It's going to be pulling dependencies from all the old crypto that we'd
+
+0:12:25.4 --> 0:12:27.0
+like to avoid if we can.
+
+0:12:29.5 --> 0:12:32.7
+But I didn't see another way to do it entirely in lighting.
+
+0:12:33.0 --> 0:12:35.5
+So that's why, since I was not satisfied with that option,
+
+0:12:35.8 --> 0:12:37.3
+I explored the DNS options.
+
+0:12:37.7 --> 0:12:40.0
+And I find the DNS options much more satisfying,
+
+0:12:40.0 --> 0:12:44.3
+because even though they rely on an external service, DNS,
+
+0:12:44.6 --> 0:12:46.4
+this is something that we know scales.
+
+0:12:46.9 --> 0:12:50.4
+And this is something that is there are many providers,
+
+0:12:50.6 --> 0:12:54.3
+way enough providers, that they probably won't target you
+
+0:12:54.3 --> 0:12:57.2
+specifically, and you can still query many of them
+
+0:12:57.2 --> 0:12:59.8
+to make sure that if one of them gives you a wrong answer,
+
+0:13:00.2 --> 0:13:02.8
+then you get the right answer from someone else.
+
+0:13:03.2 --> 0:13:05.1
+And there's been a lot of work in the recent years
+
+0:13:05.6 --> 0:13:06.6
+about DNS security.
+
+0:13:07.4 --> 0:13:11.6
+So I think this is why this is a good solution.
+
+0:13:13.1 --> 0:13:14.8
+Dave, do you have questions or comments?
+
+0:13:16.1 --> 0:13:16.2
+Sure.
+
+0:13:17.5 --> 0:13:19.9
+Just to point out, for DNS over HTTP,
+
+0:13:20.2 --> 0:13:23.7
+I believe Firefox is currently using that as the only method
+
+0:13:23.7 --> 0:13:32.5
+by default. So it is widely used. So it's out there for sure. I guess another thing
+
+0:13:32.5 --> 0:13:39.3
+to point out here is this is just for one particular use of offers. It's just for when
+
+0:13:39.3 --> 0:13:47.6
+people want an email style address to pay. Offers work great without any of this infrastructure
+
+0:13:47.6 --> 0:13:53.2
+in lots of other contexts so if you have a cafe or whatever and you want to
+
+0:13:53.2 --> 0:13:59.1
+collect payments your lightning node you can just put a static offers your QR
+
+0:13:59.1 --> 0:14:04.3
+code you know on the table or on your receipt or whatever and people can just
+
+0:14:04.3 --> 0:14:08.7
+pay that so we only need this for one specific things offers already works
+
+0:14:08.7 --> 0:14:15.4
+well without this infrastructure for lots of other things yeah I guess I
+
+0:14:15.4 --> 0:14:20.7
+I guess my only color comment was that I think it was great
+
+0:14:20.7 --> 0:14:23.8
+that ASEAN provided the option of SSL certificates
+
+0:14:24.3 --> 0:14:26.4
+in note announcements,
+
+0:14:26.8 --> 0:14:30.3
+but I just, it just seems so awful and ugly to me.
+
+0:14:31.3 --> 0:14:33.8
+I think we kind of want to get away
+
+0:14:33.8 --> 0:14:37.2
+from SSL compatible cartography if we can
+
+0:14:37.2 --> 0:14:41.5
+and stick with more pure things.
+
+0:14:41.9 --> 0:14:42.8
+We can get away with it.
+
+0:14:43.0 --> 0:14:43.7
+So that's it for me.
+
+0:14:43.7 --> 0:14:49.4
+Yeah, I totally agree with all that and I think this is bad on and in many in many cases
+
+0:14:49.4 --> 0:14:54.8
+my first to be honest my first reaction to lighting address was we don't need that anymore
+
+0:14:54.8 --> 0:15:00.3
+once we have all 12 we can just share a QR code for both 12 invoice and that will work
+
+0:15:00.3 --> 0:15:01.8
+in most cases is just
+
+0:15:02.1 --> 0:15:05.0
+The Lightning address still adds a bit of better UX
+
+0:15:05.0 --> 0:15:08.4
+for people who are more used to normal payment apps,
+
+0:15:08.5 --> 0:15:11.5
+where you just even use your contact list on your phone
+
+0:15:11.5 --> 0:15:13.5
+and it lets you send messages to them,
+
+0:15:13.6 --> 0:15:14.6
+it sends money to them.
+
+0:15:15.1 --> 0:15:18.1
+So I think it brings a small UX improvement.
+
+0:15:18.9 --> 0:15:21.9
+But as you say, I don't think it's a crucial improvement.
+
+0:15:22.2 --> 0:15:23.2
+Once we have Vault 12,
+
+0:15:23.3 --> 0:15:26.2
+we can also do directly with Vault 12 offers.
+
+0:15:27.0 --> 0:15:29.5
+So yeah, Vault 12 is gonna be a great improvement
+
+0:15:29.5 --> 0:15:30.0
+on its own.
+
+0:15:30.8 --> 0:15:38.7
+T-Bast, what are the downsides to this or concerns people have brought up, or can you
+
+0:15:38.7 --> 0:15:43.4
+steel man the case against this, or is it just a net positive?
+
+0:15:44.6 --> 0:15:46.0
+I do believe it's a net positive.
+
+0:15:46.3 --> 0:15:48.4
+I know that DNS scares some people.
+
+0:15:48.5 --> 0:15:52.1
+A lot of people say it's more complex, it's additional complexity.
+
+0:15:53.0 --> 0:15:53.8
+I don't think it is.
+
+0:15:53.9 --> 0:15:58.8
+I think people who say that have not really studied the proposal enough to see how simple
+
+0:15:58.8 --> 0:16:03.5
+it is from the provider side, especially if you only support what I called option one,
+
+0:16:03.6 --> 0:16:10.8
+which is just create once the DNS record linking to your node. And this seems trivial to me on the
+
+0:16:10.8 --> 0:16:16.6
+application side, it seems trivial to me as well, because it's only a few calls to DOH providers.
+
+0:16:17.4 --> 0:16:23.6
+So I'm having trouble following that argument. But I'm still waiting. Maybe someone can explain
+
+0:16:23.6 --> 0:16:28.0
+that in more details. And maybe they will have a point. But it seems to me that is really simple
+
+0:16:28.0 --> 0:16:33.8
+to implement and provides the lightning address UX without some of its drawbacks.
+
+0:16:34.1 --> 0:16:40.8
+So I think it's a net positive, but I'm happy to be wrong if someone explains why it has
+
+0:16:40.8 --> 0:16:41.2
+drawbacks.
+
+0:16:41.4 --> 0:16:46.5
+I'm waiting for feedback, especially on the mailing list if some people want to really
+
+0:16:46.5 --> 0:16:48.4
+detail their objections to it.
+
+0:16:48.9 --> 0:16:54.3
+But so far, I've only seen good feedback on things that should be clearer in the spec,
+
+0:16:54.5 --> 0:16:56.2
+things that should be improved.
+
+0:16:56.2 --> 0:17:00.4
+but there may be there may be valid objections but and I'd be happy to
+
+0:17:00.4 --> 0:17:04.7
+discuss them so don't hesitate to reach out on the mailing list if that's the
+
+0:17:04.7 --> 0:17:09.3
+case if you think there's a an objection to this scheme. Bastian thank you for
+
+0:17:09.3 --> 0:17:15.1
+joining us and walking us through your ideas here we do have an offers related
+
+0:17:15.7 --> 0:17:19.8
+eclair pull request that we cover towards the end of the newsletter so if
+
+0:17:19.8 --> 0:17:23.5
+you're able to stay on great if not thank you for your time and you're free
+
+0:17:23.5 --> 0:17:27.7
+move on if you have to drop. Yeah, I should be able to stay on. I still have one hour.
+
+0:17:28.2 --> 0:17:33.0
+Excellent. Next section from the newsletter is our monthly segment that highlights interesting
+
+0:17:33.0 --> 0:17:41.0
+updates to Bitcoin wallet services and other software around Bitcoin. We have eight this month.
+
+0:17:41.4 --> 0:17:49.2
+The first one is Bitmask wallet 0.6.3 being released. We hadn't covered Bitmask previously
+
+0:17:49.2 --> 0:17:56.0
+and it is a web-based and browser extension-based wallet that supports
+
+0:17:56.0 --> 0:18:02.8
+Bitcoin and a couple different layer 2 protocols including Lightning and RGB and
+
+0:18:03.3 --> 0:18:11.1
+it also has pay join support. I believe that this particular released allowed
+
+0:18:11.1 --> 0:18:18.0
+RGB on mainnet or at least some features of RGB on mainnet was the thrust of this
+
+0:18:18.0 --> 0:18:25.4
+particular release. Dave, back in my days as a web developer, maybe you didn't want
+
+0:18:25.4 --> 0:18:32.0
+to be having large amounts of private or sensitive information in the browser or
+
+0:18:32.0 --> 0:18:35.4
+browser extension. That's really the only thing that comes to mind here on this
+
+0:18:35.4 --> 0:18:38.9
+particular piece of software. I think it's cool that they have something that
+
+0:18:38.9 --> 0:18:42.9
+can support RGB and Lightning and PageJoin, but I don't know. Has that
+
+0:18:42.9 --> 0:18:47.1
+changed? Should we be having large sums of money in the browser or is this just
+
+0:18:47.1 --> 0:18:51.7
+more for sort of playing around what do you think? Absolutely not absolutely do
+
+0:18:51.7 --> 0:18:59.2
+not put large amounts of Bitcoin or our GP assets or you know fill up your
+
+0:18:59.2 --> 0:19:09.5
+lightning node on a browser. I yeah I'm from the old same old-school category as
+
+0:19:09.5 --> 0:19:16.8
+you on that but it's great to see these technologies integrated together and made
+
+0:19:16.8 --> 0:19:22.9
+easy for people to play around with. I, you know, whatever your safe value is, I
+
+0:19:22.9 --> 0:19:28.2
+think it's great that we have such a variety of options that you can use. You
+
+0:19:28.2 --> 0:19:32.9
+know, I have a mobile wallet on my phone. I would absolutely not trust that
+
+0:19:32.9 --> 0:19:37.8
+for a large amount of money, but I'm happy to trust it for roughly the same
+
+0:19:37.8 --> 0:19:42.0
+amount of money that I carry in cash in my physical wallet. I think that's just
+
+0:19:42.0 --> 0:19:46.6
+fine. Somebody could steal my physical wallet, get robbed. Somebody could, you know,
+
+0:19:46.6 --> 0:19:50.4
+steal money from my phone, I get robbed that way. It's just a
+
+0:19:50.4 --> 0:19:52.5
+usable amount. I think that's just great. You can play around
+
+0:19:52.5 --> 0:19:56.9
+with this in a browser and use it on websites and stuff.
+
+0:19:57.2 --> 0:19:59.6
+Yeah, I think it'd be super convenient for sort of maybe
+
+0:19:59.6 --> 0:20:02.3
+day to day lightning interactions to have that there.
+
+0:20:03.6 --> 0:20:06.7
+So very nice that Bitmask integrates those different pieces
+
+0:20:06.7 --> 0:20:10.2
+of lightning technology. Next piece of software that we
+
+0:20:10.2 --> 0:20:14.0
+highlighted was opcode documentation website being
+
+0:20:14.0 --> 0:20:18.7
+announced and we link to it in the newsletter here but for folks that don't have that up
+
+0:20:18.7 --> 0:20:26.0
+it's opcodeexplained.com and there is an associated GitHub where contributions are welcome and
+
+0:20:26.0 --> 0:20:33.7
+this particular effort provides explanations of many of Bitcoin's opcodes. Most of them
+
+0:20:33.7 --> 0:20:37.8
+have some sort of an explanation but there's actually if you go to the website and click
+
+0:20:37.8 --> 0:20:42.7
+on the opcode section there's actually several that are still under construction and looking
+
+0:20:42.7 --> 0:20:50.8
+for feedback. Dave, I'm curious from your perspective as someone involved with documenting
+
+0:20:50.8 --> 0:20:56.4
+the coin text stuff over the years, what do you think of something like this?
+
+0:20:57.4 --> 0:21:03.5
+I think it's great. I cooked around a bunch earlier today and one of the things I liked
+
+0:21:03.5 --> 0:21:09.1
+in particular was that for some of the more important opcodes, they had examples and it's
+
+0:21:09.1 --> 0:21:13.3
+really, really useful for script to see examples,
+
+0:21:13.3 --> 0:21:16.8
+especially if you're not someone who's experienced
+
+0:21:17.2 --> 0:21:19.1
+in programming in a stack-based language.
+
+0:21:20.8 --> 0:21:23.0
+So just, you know, it's great to click around
+
+0:21:23.0 --> 0:21:26.1
+and if you are learning this,
+
+0:21:26.6 --> 0:21:29.2
+it's actually always a great chance to contribute,
+
+0:21:29.3 --> 0:21:30.8
+to go there, go to this website,
+
+0:21:31.2 --> 0:21:32.4
+while you're learning to quit,
+
+0:21:32.5 --> 0:21:34.9
+find something that isn't well-documented,
+
+0:21:35.4 --> 0:21:37.7
+figure it out yourself by reading the source code,
+
+0:21:37.7 --> 0:21:41.9
+by Googling, you know, and then go and contribute and make it better.
+
+0:21:42.3 --> 0:21:48.8
+Next software update was to Athena Bitcoin ATM providers and they've added Lightning
+
+0:21:48.8 --> 0:21:56.6
+support specifically the ATM software will be able to receive Lightning payments in exchange
+
+0:21:56.6 --> 0:22:03.0
+for cash withdraws and I think they have something like 2000 or more ATMs and I believe they're
+
+0:22:03.0 --> 0:22:05.8
+rolling this out in El Salvador first.
+
+0:22:06.5 --> 0:22:08.6
+And so that's interesting to see that you could
+
+0:22:08.6 --> 0:22:13.6
+sans the KYC process, just take your Lightning Wallet
+
+0:22:13.6 --> 0:22:15.5
+and take out some cash.
+
+0:22:16.0 --> 0:22:16.6
+Any thoughts, Dave?
+
+0:22:17.5 --> 0:22:18.6
+Just sounds pretty cool.
+
+0:22:18.8 --> 0:22:21.8
+It's just great seeing Lightning integrated into this stuff.
+
+0:22:22.4 --> 0:22:25.1
+Blixt 0.6.9 released,
+
+0:22:25.6 --> 0:22:28.9
+and they've added support for simple taproot channels.
+
+0:22:28.9 --> 0:22:38.3
+They also now default to BEC32M receive addresses and they add additional support for Zero Conf channels.
+
+0:22:39.0 --> 0:22:48.2
+And as a reminder, I think we've covered Blix before, but it's a wallet that is an open source lightning wallet for Android,
+
+0:22:48.2 --> 0:22:51.1
+and it's backed by LND and Neutrino.
+
+0:22:51.1 --> 0:22:58.8
+So, I guess it makes sense that with the LND support for simple taproot channels that they've
+
+0:22:58.8 --> 0:23:01.6
+rolled this out in their Android wallet as well.
+
+0:23:02.2 --> 0:23:03.4
+T-Bastard Dave, any comments?
+
+0:23:03.9 --> 0:23:04.3
+All right.
+
+0:23:07.3 --> 0:23:13.6
+Next two items that we highlighted this month are both white papers and not necessarily
+
+0:23:13.6 --> 0:23:17.5
+pieces of software, although there are some early prototypes for one of them.
+
+0:23:17.5 --> 0:23:24.3
+Robin, I may want your feedback on this one that wasn't one you authored, but this durabit
+
+0:23:24.3 --> 0:23:29.0
+white paper that was announced, and if I, I'm not totally sure, but I think it might
+
+0:23:29.0 --> 0:23:34.1
+have been announced by someone putting some text into an ordinal or an inscription.
+
+0:23:34.9 --> 0:23:40.6
+And that white paper outlines a protocol for using time locked Bitcoin transactions along
+
+0:23:40.6 --> 0:23:48.1
+along with chameon e-cash style mints to incentivize the seeding of large files, I think, specifically
+
+0:23:48.1 --> 0:23:49.4
+for BitTorrent.
+
+0:23:50.0 --> 0:23:51.6
+Robin, are you familiar with this proposal?
+
+0:23:51.9 --> 0:23:53.6
+I'm kind of surprising you with it, but.
+
+0:23:55.0 --> 0:23:55.8
+Not that much.
+
+0:23:56.0 --> 0:23:56.4
+Like a bit.
+
+0:23:56.8 --> 0:23:58.9
+I can contrast it to Bitstream, definitely.
+
+0:23:59.5 --> 0:24:05.6
+I know DuraBit is mostly a protocol to incentivize long-term storage.
+
+0:24:05.6 --> 0:24:10.5
+So yeah, for example, for backups of your wallet or so,
+
+0:24:10.7 --> 0:24:14.7
+backing up your scripts and stuff like that, in that use
+
+0:24:14.7 --> 0:24:17.5
+case, you want to have very reliable long-term storage.
+
+0:24:17.7 --> 0:24:20.6
+And I think DuraBit aims for that.
+
+0:24:21.1 --> 0:24:25.2
+In contrast, Bitstream does something very different.
+
+0:24:25.4 --> 0:24:28.1
+It aims for short-term storage, and it
+
+0:24:28.1 --> 0:24:32.3
+aims for scaling decentralized file hosting.
+
+0:24:32.3 --> 0:24:35.9
+And then a use case would be that, for example,
+
+0:24:36.1 --> 0:24:40.0
+Edward Snowden posts on Nostra a high-resolution video,
+
+0:24:40.3 --> 0:24:41.8
+and now a million people want to watch it.
+
+0:24:42.3 --> 0:24:45.0
+And that would be the perfect use case for bitstream.
+
+0:24:46.1 --> 0:24:48.9
+And nobody would care if, in two years from now,
+
+0:24:48.9 --> 0:24:51.0
+that video is not available anymore, which
+
+0:24:51.0 --> 0:24:53.1
+is very different than the use case
+
+0:24:53.1 --> 0:24:57.4
+that DuraBit is targeting, where it would be extremely
+
+0:24:57.4 --> 0:25:01.1
+catastrophic if, in two years, your files would be gone.
+
+0:25:01.1 --> 0:25:09.9
+Maybe we can roll in a bit to Bitstream maybe so for folks Robin is the author
+
+0:25:09.9 --> 0:25:15.2
+of the Bitstream white paper as well as the developer of an early prototype that
+
+0:25:15.2 --> 0:25:20.0
+we linked to in the newsletter. Robin you mentioned a little bit about the
+
+0:25:20.0 --> 0:25:25.7
+use case do you want to get a bit into maybe a layer deeper of how that might
+
+0:25:25.7 --> 0:25:36.7
+work? Sure. Bitstream is essentially an atomic swap for files for coins. So it is really atomic
+
+0:25:36.7 --> 0:25:44.9
+in the sense that the person who provides the bandwidth or who sells the file, they only get
+
+0:25:44.9 --> 0:25:51.9
+the coins if they actually serve the correct file. And the recipient only gets the correct file if
+
+0:25:51.9 --> 0:25:53.1
+they actually paid it over.
+
+0:25:54.1 --> 0:25:56.6
+So this is what I mean by an atomic swap
+
+0:25:56.6 --> 0:25:57.7
+of fights against coins.
+
+0:25:59.2 --> 0:26:02.2
+And the payment can be facilitated basically
+
+0:26:02.2 --> 0:26:05.7
+over every way that is in Bitcoin.
+
+0:26:06.5 --> 0:26:08.3
+We can do it with on-chain transaction.
+
+0:26:08.8 --> 0:26:10.5
+With an on-chain HDLC, we can also
+
+0:26:10.5 --> 0:26:11.6
+do it with a Lightning transaction.
+
+0:26:11.9 --> 0:26:14.9
+We can do it with some e-cash transaction
+
+0:26:14.9 --> 0:26:19.9
+if they support HDLCs, which Cashew and those services do.
+
+0:26:21.9 --> 0:26:28.0
+And yeah, this atomic swap then enables essentially everyone
+
+0:26:28.0 --> 0:26:32.1
+to share their access storage and bandwidth capacities
+
+0:26:32.5 --> 0:26:38.1
+and monetize them by serving decentralized multimedia
+
+0:26:38.7 --> 0:26:40.5
+services like Nostra, for example.
+
+0:26:41.5 --> 0:26:44.7
+I've already mentioned the ideal use case
+
+0:26:44.7 --> 0:26:47.9
+that you can picture would be that Edward Snowden posts
+
+0:26:47.9 --> 0:26:54.2
+a high resolution video where he makes huge new announcements
+
+0:26:54.2 --> 0:26:57.1
+about what the NSA does and stuff like that.
+
+0:26:57.2 --> 0:26:58.4
+And then everybody is super curious
+
+0:26:58.4 --> 0:27:00.1
+and wants to watch it right now.
+
+0:27:00.3 --> 0:27:05.4
+And this idea of serving some large file to potentially
+
+0:27:05.4 --> 0:27:08.6
+millions of users pretty much simultaneously
+
+0:27:09.3 --> 0:27:13.6
+is the ideal use case of the Bitstream protocol.
+
+0:27:14.8 --> 0:27:18.7
+And in general, it's not totally new,
+
+0:27:18.8 --> 0:27:20.9
+or like the idea behind it is not totally new.
+
+0:27:21.3 --> 0:27:24.3
+There has already been verifiable encryption
+
+0:27:24.3 --> 0:27:27.7
+and people have already experimented with ideas
+
+0:27:27.7 --> 0:27:29.0
+around verifiable encryption.
+
+0:27:29.5 --> 0:27:32.2
+And verifiable encryption would essentially allow you
+
+0:27:32.2 --> 0:27:35.0
+to do exactly what I just described, this atomic swap.
+
+0:27:35.9 --> 0:27:39.6
+And it works such that the server sends you
+
+0:27:39.6 --> 0:27:42.5
+an encrypted file and the file is encrypted
+
+0:27:42.5 --> 0:27:48.8
+in such a way that you can verify that if you buy the decryption key for it, then you can decrypt
+
+0:27:48.8 --> 0:27:54.0
+the file and the decrypted thing will actually be exactly what you wanted. That is what you use
+
+0:27:54.0 --> 0:28:04.2
+verifiable encryption for. And that works. And it is kind of practical, but it is kind of slow as
+
+0:28:04.2 --> 0:28:11.0
+well. In that use case of serving the file to millions of users, it would probably be too heavy
+
+0:28:11.0 --> 0:28:15.9
+wait. And yeah, that's, that's why it's not really well suited
+
+0:28:15.9 --> 0:28:23.0
+for things like web hosting for multimedia hosting. And that's
+
+0:28:23.0 --> 0:28:25.4
+essentially like this observation is essentially the
+
+0:28:25.4 --> 0:28:28.9
+basis for the bitstream protocol, because the bitstream
+
+0:28:28.9 --> 0:28:34.2
+protocol tries to do the same thing, which tries to solve the
+
+0:28:34.2 --> 0:28:37.2
+same problem that very fiber encryption does, but it tries to
+
+0:28:37.2 --> 0:28:39.3
+of it in a way more efficient way.
+
+0:28:39.9 --> 0:28:44.4
+And the main idea to do that is to use an optimistic protocol.
+
+0:28:45.2 --> 0:28:48.9
+And that works such that the encrypted thing
+
+0:28:48.9 --> 0:28:54.1
+will be just sent to the client, and then the client
+
+0:28:54.1 --> 0:28:56.3
+buys the decryption key, and then they decrypt it.
+
+0:28:56.5 --> 0:28:59.4
+And if the file was incorrect, then they
+
+0:28:59.4 --> 0:29:01.0
+can punish the server.
+
+0:29:01.7 --> 0:29:04.6
+So they are not sure before they bought the file
+
+0:29:04.6 --> 0:29:06.2
+that they get the correct file.
+
+0:29:06.2 --> 0:29:09.7
+and there is no guarantee that they get the correct file,
+
+0:29:09.8 --> 0:29:12.8
+but they are guaranteed that if the server lies to them
+
+0:29:12.8 --> 0:29:14.2
+and sends them the incorrect file,
+
+0:29:14.2 --> 0:29:15.5
+then they can punish the server.
+
+0:29:15.9 --> 0:29:20.3
+So the server is disincentivized to send the wrong file.
+
+0:29:20.5 --> 0:29:22.1
+They are incentivized to send the correct file.
+
+0:29:22.6 --> 0:29:24.7
+And yeah, you can easily have a bond contract
+
+0:29:24.7 --> 0:29:27.1
+which contains more money than the file costs.
+
+0:29:27.5 --> 0:29:31.9
+So there's absolutely nothing to gain for the server in line.
+
+0:29:32.4 --> 0:29:34.4
+So they are highly incentivized
+
+0:29:34.4 --> 0:29:35.8
+to actually send the correct file.
+
+0:29:36.3 --> 0:29:37.6
+And the cool thing here is that we
+
+0:29:37.6 --> 0:29:39.0
+don't need any fancy cryptography.
+
+0:29:39.7 --> 0:29:42.1
+We can use very, very basic encryption,
+
+0:29:42.2 --> 0:29:44.8
+and we essentially just have to hash the file.
+
+0:29:45.4 --> 0:29:48.2
+And hashing a file is pretty quick in comparison
+
+0:29:48.2 --> 0:29:50.6
+to this verifiable encryption thing.
+
+0:29:51.6 --> 0:29:57.8
+And that leads to a system that is extremely lean
+
+0:29:57.8 --> 0:30:02.7
+and actually enables the server to serve large files
+
+0:30:02.7 --> 0:30:05.0
+to lots of clients simultaneously
+
+0:30:05.4 --> 0:30:12.4
+And, yeah, the main parts or like the most complex part of it is that bond contract,
+
+0:30:12.8 --> 0:30:19.9
+which allows the client to punish the server with the fraud proof.
+
+0:30:21.0 --> 0:30:23.9
+And the fraud proof is essentially just a miracle path.
+
+0:30:24.2 --> 0:30:32.4
+Like the file is miracleized and each leaf kind of contains a commitment to what it should
+
+0:30:32.4 --> 0:30:38.6
+be to what the chunk should decrypt to.
+
+0:30:39.1 --> 0:30:43.8
+And if it doesn't decrypt to that commitment, then you can easily prove that it doesn't
+
+0:30:43.8 --> 0:30:44.8
+commit to that commitment.
+
+0:30:45.8 --> 0:30:47.9
+And the bond contract can check that.
+
+0:30:48.2 --> 0:30:56.1
+And if the bond contract receives a valid fraud proof, then the contract destroys the
+
+0:30:56.1 --> 0:30:57.1
+deposit of the server.
+
+0:30:57.1 --> 0:31:04.4
+And yeah, the main thing about that is to build that bond contract on Bitcoin, we would
+
+0:31:04.4 --> 0:31:08.9
+need opcat because we have to verify Merkle path.
+
+0:31:09.7 --> 0:31:15.0
+And currently we cannot verify Merkle path with the existing opcodes because we cannot
+
+0:31:15.0 --> 0:31:22.8
+concatenate byte strings and to verify a Merkle path, you always have to compute the, you
+
+0:31:22.8 --> 0:31:25.6
+You have to hash together two nodes to get the next node.
+
+0:31:26.0 --> 0:31:27.2
+And the resulting node, again, has
+
+0:31:27.2 --> 0:31:28.8
+to be hashed together with another node.
+
+0:31:29.2 --> 0:31:31.0
+And that's why you need concatenation for.
+
+0:31:31.8 --> 0:31:34.3
+And that's why we need op-cat to do it on Bitcoin.
+
+0:31:35.0 --> 0:31:38.2
+However, on Liquid, for example, it
+
+0:31:38.2 --> 0:31:40.6
+is already possible to implement the bond contract.
+
+0:31:40.9 --> 0:31:44.0
+And I have already implemented it together with Tero.
+
+0:31:46.6 --> 0:31:49.9
+And the code is open source.
+
+0:31:50.2 --> 0:31:51.0
+You can see it on GitHub.
+
+0:31:51.0 --> 0:31:54.4
+up. And we have already done like a couple of test
+
+0:31:54.4 --> 0:31:57.2
+transactions on the liquid testnet to see that it actually
+
+0:31:57.2 --> 0:32:01.4
+works. And, you know, that's mostly it.
+
+0:32:02.0 --> 0:32:06.5
+So in the example of the Snowden video, somehow, there's some
+
+0:32:06.5 --> 0:32:11.4
+identifier to that video. And I as somebody who wants to watch
+
+0:32:11.4 --> 0:32:15.3
+that can somehow request the contents of that video. And if
+
+0:32:15.3 --> 0:32:20.3
+someone tries to edit that video, and he's saying nice things
+
+0:32:20.3 --> 0:32:25.3
+about the NSA. Instead, I can sort of have a proof that that
+
+0:32:25.3 --> 0:32:28.9
+I didn't get the video that I requested based on some
+
+0:32:28.9 --> 0:32:33.2
+identifier. And there's actually not only do I know that I also
+
+0:32:33.2 --> 0:32:37.9
+get a I guess the the server then loses money for for
+
+0:32:37.9 --> 0:32:42.0
+attempting to serve me something that I didn't request. Am I
+
+0:32:42.0 --> 0:32:42.4
+getting that right?
+
+0:32:43.2 --> 0:32:47.8
+Yeah, exactly. I jumped over that too much, I guess, like, in
+
+0:32:47.8 --> 0:32:50.8
+In general, in file sharing systems like BitTorrent
+
+0:32:50.8 --> 0:32:55.4
+or something, you usually use the Merkle root of the file
+
+0:32:55.4 --> 0:32:56.8
+as the file identifier.
+
+0:32:57.6 --> 0:32:59.2
+And that's exactly the same thing
+
+0:32:59.2 --> 0:33:00.1
+that Bitstream is doing.
+
+0:33:00.6 --> 0:33:03.3
+The Merkle root of a file is its identifier,
+
+0:33:03.4 --> 0:33:05.4
+such that Snowden, for example, he
+
+0:33:05.4 --> 0:33:07.3
+would just post a Nostra note containing
+
+0:33:07.3 --> 0:33:09.5
+that hash, like the Merkle root of his file.
+
+0:33:10.0 --> 0:33:12.0
+And then everybody who knows Snowden's key
+
+0:33:12.0 --> 0:33:15.2
+could be certain that this is exactly the root of the file
+
+0:33:15.2 --> 0:33:20.0
+that Snowden posted, then any server can trustlessly serve
+
+0:33:20.0 --> 0:33:22.8
+that file to any client, and that client can verify
+
+0:33:22.8 --> 0:33:24.5
+that they got exactly the correct file.
+
+0:33:25.1 --> 0:33:29.3
+And this may be a level above the bitstream proposal,
+
+0:33:29.5 --> 0:33:32.8
+but how does this discoverability work in that case?
+
+0:33:33.3 --> 0:33:36.4
+If a bunch of people wanna download the original,
+
+0:33:37.0 --> 0:33:40.6
+and they verify that it is the correct one
+
+0:33:40.6 --> 0:33:43.0
+in matches that I didn't fire, and they wanna serve it up,
+
+0:33:43.0 --> 0:33:46.8
+How does if I want to do that and serve that up for people,
+
+0:33:46.9 --> 0:33:50.1
+maybe for money, how would people even
+
+0:33:50.1 --> 0:33:53.4
+discover my lowly little server hosting this video?
+
+0:33:56.2 --> 0:33:58.3
+So there is fly discoverability and there's
+
+0:33:58.3 --> 0:33:59.2
+server discoverability.
+
+0:33:59.4 --> 0:34:00.6
+The servers are discovered simply
+
+0:34:00.6 --> 0:34:03.1
+by watching the blockchain, because the servers have
+
+0:34:03.1 --> 0:34:04.8
+to set up their bond contract.
+
+0:34:05.6 --> 0:34:07.4
+And they post the bond contract.
+
+0:34:07.4 --> 0:34:10.6
+They set the bond contract up in the blockchain
+
+0:34:10.6 --> 0:34:18.3
+such that everybody can see that this is setting up the bond contract and then
+
+0:34:18.3 --> 0:34:23.9
+clients just watch the blockchain and then they create a directory of valid
+
+0:34:23.9 --> 0:34:29.2
+servers which is exactly the people who created a valid bond contract and I
+
+0:34:29.2 --> 0:34:33.5
+guess like you would have some kind of URL or some IP or so that you would
+
+0:34:33.5 --> 0:34:39.4
+inscribe into the blockchain with your your bond contract. Okay so then you know
+
+0:34:39.4 --> 0:34:44.8
+who the servers are and then I guess there would be some mechanism to scan those looking for.
+
+0:34:45.2 --> 0:34:50.3
+Does anybody have this particular piece of media based on the identifier? Okay.
+
+0:34:52.5 --> 0:34:57.2
+Dave, do you have questions or comments on the DuraBit white paper or the bitstream that
+
+0:34:57.2 --> 0:35:04.8
+Robin outlined? Of course, of course I do. So it probably won't be a surprise to Robin
+
+0:35:04.8 --> 0:35:07.0
+and based on our previous discussions on Twitter,
+
+0:35:07.0 --> 0:35:09.6
+but I am kind of skeptical
+
+0:35:09.6 --> 0:35:12.4
+about this style of bond contract.
+
+0:35:12.9 --> 0:35:16.4
+So the idea here is that a service provider
+
+0:35:17.4 --> 0:35:20.3
+deposits some money into a UTXL.
+
+0:35:20.8 --> 0:35:22.1
+So it's confirmed on chain.
+
+0:35:22.8 --> 0:35:26.0
+And then if you can prove that service provider
+
+0:35:26.7 --> 0:35:32.7
+commit fraud, you can take that money.
+
+0:35:33.7 --> 0:35:38.6
+Practically, in a lot of these schemes, all you can do is spend them to fees.
+
+0:35:39.0 --> 0:35:43.4
+Because if a minor discovers they're fraud-proof, they can also take the money, and a minor
+
+0:35:43.4 --> 0:35:44.8
+is just going to take the money from you.
+
+0:35:46.0 --> 0:35:54.7
+And the problem with these types of schemes is that the person who has fraud committed
+
+0:35:54.7 --> 0:35:57.3
+against them, they still lose their money.
+
+0:35:57.3 --> 0:36:04.5
+And there is no guarantee that the service provider will actually have to pay for that
+
+0:36:04.5 --> 0:36:05.3
+loss of money.
+
+0:36:06.9 --> 0:36:13.0
+In a very simple scheme, for example, the service provider could work with a miner to
+
+0:36:13.0 --> 0:36:14.1
+execute a fitting attack.
+
+0:36:14.3 --> 0:36:21.4
+That means they mine a block with a transaction spending the money back to themselves before
+
+0:36:21.4 --> 0:36:23.0
+they commit the fraud.
+
+0:36:23.0 --> 0:36:30.5
+and so there is no way for the fraud proof to actually, for a user to use the
+
+0:36:30.5 --> 0:36:39.2
+fraud proof to steal from the steal to enforce the bond against the service
+
+0:36:39.2 --> 0:36:43.6
+provider. So I don't think there's a fatal flaw in this protocol especially for
+
+0:36:43.6 --> 0:36:49.7
+something that you can create arbitrarily small chunks of the data but
+
+0:36:49.7 --> 0:36:54.4
+But it also, it points to me that there's probably going to be a reputational element
+
+0:36:54.4 --> 0:36:55.5
+in a protocol like this.
+
+0:36:55.6 --> 0:37:02.0
+It isn't a pure fair exchange protocol, or it won't in practice be a pure fair exchange
+
+0:37:02.0 --> 0:37:02.6
+protocol.
+
+0:37:02.9 --> 0:37:06.9
+It'll probably have at least a small reputational element attached to it.
+
+0:37:07.7 --> 0:37:07.9
+I don't know.
+
+0:37:08.2 --> 0:37:10.0
+Robin, do you want to respond to any of that?
+
+0:37:11.5 --> 0:37:12.2
+Yeah, sure.
+
+0:37:12.8 --> 0:37:19.0
+I would disagree here, because, like, first of all, I would design the contract such that
+
+0:37:19.0 --> 0:37:23.0
+And you don't get your money back, you can only burn the deposit of the server.
+
+0:37:23.5 --> 0:37:29.7
+This prevents that attack that you said where essentially the server pretends to be a client
+
+0:37:29.7 --> 0:37:35.8
+and then they pretend to be a defrotted client and then they slash the server, even though
+
+0:37:35.8 --> 0:37:39.1
+they are the server themselves, and then they get the deposit of the server.
+
+0:37:39.7 --> 0:37:41.6
+I think the attack that you mentioned.
+
+0:37:42.7 --> 0:37:47.6
+And yeah, that is mitigated simply by burning the funds.
+
+0:37:47.6 --> 0:37:50.2
+this way, if the server wants to slash themselves,
+
+0:37:50.3 --> 0:37:51.5
+they can just slash their money,
+
+0:37:51.6 --> 0:37:52.7
+but they can always do that.
+
+0:37:53.3 --> 0:37:55.8
+So I think that is much more safe.
+
+0:37:56.4 --> 0:37:58.8
+However, of course, it does not solve the other problem
+
+0:37:58.8 --> 0:38:02.1
+that you mentioned, which is if a client is defrauded,
+
+0:38:02.3 --> 0:38:03.5
+then they lose their money.
+
+0:38:03.8 --> 0:38:04.2
+That is true.
+
+0:38:05.0 --> 0:38:08.9
+However, yeah, there can be a huge asymmetry here
+
+0:38:08.9 --> 0:38:13.7
+because serving the files will probably be not very expensive.
+
+0:38:14.2 --> 0:38:16.2
+Like even if it's a video or something,
+
+0:38:16.8 --> 0:38:19.0
+it will not be a lot of money,
+
+0:38:19.4 --> 0:38:21.5
+like it will be some small amount of money.
+
+0:38:22.0 --> 0:38:26.8
+So the deposit can be a relatively large amount of money.
+
+0:38:27.4 --> 0:38:28.8
+It can be like a hundred times more
+
+0:38:28.8 --> 0:38:29.9
+than what you pay for the file.
+
+0:38:30.5 --> 0:38:35.0
+And this way there is a huge disincentive for the server
+
+0:38:35.0 --> 0:38:36.9
+to try to defraud the client.
+
+0:38:37.2 --> 0:38:39.3
+Because like, first of all, they will lose anyway,
+
+0:38:39.6 --> 0:38:40.9
+like they will lose their deposit
+
+0:38:40.9 --> 0:38:43.1
+because it is locked in the way that it gets burned.
+
+0:38:43.1 --> 0:38:55.7
+And second, the deposit is just a hundred times more valuable than the money that they could steal from the client.
+
+0:38:56.6 --> 0:38:59.7
+That makes sense. That's very compelling.
+
+0:38:59.7 --> 0:39:07.9
+and I guess the other thing I noticed reading the paper was that there's no
+
+0:39:07.9 --> 0:39:15.6
+way to punish a server who promises to provide you data, provides you a bunch of
+
+0:39:15.6 --> 0:39:20.4
+data that you download, but doesn't provide the decryption key. I don't think
+
+0:39:20.4 --> 0:39:24.2
+you know in that case all that's happened is the client has had their
+
+0:39:24.2 --> 0:39:28.4
+bandwidth wasted and the server also wasted their bandwidth at the same time
+
+0:39:28.4 --> 0:39:30.1
+So it's probably not a major problem.
+
+0:39:31.3 --> 0:39:32.6
+But that was, yeah, that was it.
+
+0:39:32.7 --> 0:39:34.1
+I liked the proposal.
+
+0:39:35.0 --> 0:39:39.1
+So that's my comments on the bitstream proposal, Mike.
+
+0:39:39.9 --> 0:39:40.4
+Yeah, that's true.
+
+0:39:40.6 --> 0:39:41.6
+Clients control the server.
+
+0:39:42.2 --> 0:39:43.7
+The main concern of this design was
+
+0:39:43.7 --> 0:39:45.4
+to protect the server from clients
+
+0:39:45.4 --> 0:39:49.2
+so that clients cannot steal bandwidth from the server.
+
+0:39:49.6 --> 0:39:50.2
+But you're right.
+
+0:39:51.8 --> 0:39:54.2
+Service could, yeah, they could waste their bandwidth
+
+0:39:54.2 --> 0:39:56.4
+to control clients, but yeah.
+
+0:39:56.4 --> 0:40:00.4
+Dave, did you have any commentary on the Durabit white paper?
+
+0:40:00.8 --> 0:40:03.9
+We sort of just gave a high level, I don't know if you have anything to add to that.
+
+0:40:05.8 --> 0:40:06.2
+Sure.
+
+0:40:07.0 --> 0:40:13.6
+Looking at that paper, I think this is a problem that people have been trying to solve for
+
+0:40:13.6 --> 0:40:14.6
+a long time at Bitcoin.
+
+0:40:15.1 --> 0:40:21.0
+I actually looked up a paper that I'd liked from back in the day, back in 2014, the researcher
+
+0:40:21.0 --> 0:40:27.4
+Dr. Andrew Miller and several other researchers posted a paper called PermaCoin that kind
+
+0:40:27.9 --> 0:40:35.8
+of offered file storage as an alternative to Bitcoin's proof-of-work function, and that
+
+0:40:35.8 --> 0:40:40.1
+has lots of problems. I'm not pushing that. I just think that was a very interesting paper
+
+0:40:40.1 --> 0:40:43.7
+that goes into this subject a bit more depth than this paper.
+
+0:40:43.7 --> 0:40:51.4
+And so the challenge with this paper is the ideas seem to be less ensuring that the data
+
+0:40:51.4 --> 0:40:54.5
+was stored and more that it was distributed.
+
+0:40:54.8 --> 0:40:57.8
+And that's a really hard problem to solve.
+
+0:40:59.7 --> 0:41:11.0
+If I want to make sure that Mike is sharing copies of this podcast, how do I do that?
+
+0:41:11.0 --> 0:41:16.9
+How do I make sure that, you know, Robin can download a copy of this podcast?
+
+0:41:17.5 --> 0:41:23.4
+Mike can prove to me very easily, cryptographically, that he has a podcast using hashes.
+
+0:41:25.0 --> 0:41:34.3
+But he can't prove to me that he gave a copy to Robin without me knowing who Robin is in
+
+0:41:34.3 --> 0:41:37.6
+advance and having a key from Robin, Robin having an identity.
+
+0:41:38.3 --> 0:41:44.9
+and so you have this sort of problem and what the durabit does is it has this
+
+0:41:44.9 --> 0:41:49.6
+intermediary here so there's a person who wants the data to be shared and
+
+0:41:49.6 --> 0:41:57.8
+then there's an entity who it delegates it pays to share that to to test whether
+
+0:41:57.8 --> 0:42:03.2
+that file is being shared and I just I think this is a really hard problem and
+
+0:42:03.2 --> 0:42:06.2
+And I don't think this paper offers a particularly
+
+0:42:06.2 --> 0:42:08.2
+satisfactory solution for that problem.
+
+0:42:08.5 --> 0:42:10.7
+It just discusses the mechanics of paying.
+
+0:42:11.6 --> 0:42:15.3
+So that's my commentary on that,
+
+0:42:15.4 --> 0:42:19.5
+is that I think the paper could be enhanced
+
+0:42:19.5 --> 0:42:23.6
+if it went into more detail about how to measure
+
+0:42:23.9 --> 0:42:26.1
+that the file was actually being shared.
+
+0:42:26.3 --> 0:42:27.6
+Cause I think that's a really hard problem.
+
+0:42:28.3 --> 0:42:30.6
+I don't think there's a satisfactory solution for it.
+
+0:42:30.6 --> 0:42:34.6
+Thanks for those insights, Dave. That's great. The next piece of software that we
+
+0:42:34.6 --> 0:42:39.1
+highlighted this month, there's actually two proof of concepts that we're
+
+0:42:39.1 --> 0:42:46.8
+building on BitVM and BitVM is something that we've covered previously. I didn't
+
+0:42:46.8 --> 0:42:51.5
+write down the newsletter, but if you do a search for the Optech podcast, we talk
+
+0:42:51.5 --> 0:42:58.0
+about it with Robin, who's here again. Robin, I think you were the one that did
+
+0:42:58.0 --> 0:43:02.1
+the Blake 3 hash function, and it sounds like somebody else
+
+0:43:02.1 --> 0:43:05.6
+did SHA-256 using the BitVM framework.
+
+0:43:06.0 --> 0:43:08.6
+Can you maybe give a quick overview of what is BitVM?
+
+0:43:09.2 --> 0:43:11.6
+And then we can talk about these hash functions
+
+0:43:11.6 --> 0:43:15.7
+and what could potentially be done with these hash functions
+
+0:43:15.7 --> 0:43:18.7
+other than just proving that this concept works out.
+
+0:43:19.4 --> 0:43:24.1
+Yeah, BitVM is a way to enhance Bitcoin's scripting
+
+0:43:24.1 --> 0:43:24.9
+capabilities.
+
+0:43:26.2 --> 0:43:29.6
+It's also, it's very similar to bitstream actually,
+
+0:43:29.7 --> 0:43:30.8
+it's the success of bitstream.
+
+0:43:31.0 --> 0:43:33.5
+Like I invented bitstream and then later on I thought
+
+0:43:33.5 --> 0:43:36.9
+about how to generalize it for general computation.
+
+0:43:37.2 --> 0:43:40.6
+And then essentially bitvm was the result of it.
+
+0:43:41.0 --> 0:43:44.5
+And yeah, it's also using an optimistic scheme
+
+0:43:44.5 --> 0:43:46.0
+that is also based on fraud proofs.
+
+0:43:46.7 --> 0:43:51.2
+And yeah, it essentially works such that both approver
+
+0:43:51.2 --> 0:43:53.6
+and like there are two parties, improver and a verifier.
+
+0:43:53.6 --> 0:43:59.9
+and both of them they do some computation and they do it off-chain and then they come to a
+
+0:43:59.9 --> 0:44:05.4
+particular result and they tell each other the result and if they agree then everybody's happy
+
+0:44:05.4 --> 0:44:12.9
+and they can settle their contracts bilaterally but if they disagree then they can make statements
+
+0:44:12.9 --> 0:44:20.8
+in a way that they are binding such that the other party can disprove them succinctly by just asking
+
+0:44:20.8 --> 0:44:26.5
+a couple more questions, similarly to how you disprove somebody who's lying. When you know
+
+0:44:26.5 --> 0:44:31.5
+somebody is lying, you just ask them more questions until they contradict themselves.
+
+0:44:32.7 --> 0:44:40.3
+Similarly to that, there are BitvM works. It's piling a lot of interesting hacks on top of each
+
+0:44:40.3 --> 0:44:50.0
+other that in the end enable, I would say, you can essentially verify any kinds of computation
+
+0:44:50.0 --> 0:44:55.1
+on Bitcoin and when we are using it in particular for our other the thing that
+
+0:44:55.5 --> 0:44:58.3
+my team and I are working on is to actually build
+
+0:44:58.3 --> 0:45:01.4
+a virtual machine that is very similar to RISC-V,
+
+0:45:01.6 --> 0:45:05.5
+for example, and then you can run any kinds
+
+0:45:05.5 --> 0:45:07.5
+of computation on that RISC-V machine.
+
+0:45:07.7 --> 0:45:09.8
+You can just compile existing code to it.
+
+0:45:09.8 --> 0:45:12.6
+In particular, you can compile existing ZKP verifiers
+
+0:45:12.6 --> 0:45:14.1
+and stuff like that to it.
+
+0:45:14.8 --> 0:45:16.9
+And then you can compile any kinds of computation,
+
+0:45:17.7 --> 0:45:19.7
+sorry, then you can run any kinds of computation
+
+0:45:19.7 --> 0:45:21.4
+on that virtual machine.
+
+0:45:21.4 --> 0:45:27.6
+And the main thing is that this virtual machine is designed in such a way that you can easily
+
+0:45:27.6 --> 0:45:30.6
+make statements about what the result of that machine was.
+
+0:45:30.9 --> 0:45:37.9
+And then you can use these kinds of taproot circuits that I just talked about to disprove
+
+0:45:37.9 --> 0:45:39.7
+an incorrect result of that machine.
+
+0:45:41.4 --> 0:45:49.1
+And yeah, in general, whenever you have like huge amounts of data, then you're happy to
+
+0:45:49.1 --> 0:45:50.0
+have Merkle paths.
+
+0:45:51.1 --> 0:45:53.4
+And sorry, Merkle trees.
+
+0:45:54.0 --> 0:45:56.7
+And to verify Merkle paths in Bitcoin script,
+
+0:45:57.2 --> 0:46:01.6
+we need some kind of way to concatenate byte strings.
+
+0:46:02.1 --> 0:46:04.2
+And it's essentially the same problem
+
+0:46:04.2 --> 0:46:05.4
+that I just mentioned for bitstream.
+
+0:46:07.2 --> 0:46:09.2
+It's really about verifying Merkle paths.
+
+0:46:09.8 --> 0:46:11.6
+And since we cannot do that right now,
+
+0:46:11.6 --> 0:46:15.0
+we are building a bitvm circuit that
+
+0:46:15.0 --> 0:46:17.0
+allows us to verify Merkle paths.
+
+0:46:17.0 --> 0:46:19.1
+because if we can verify Markov path,
+
+0:46:19.3 --> 0:46:21.9
+we can use that to like as a primitive
+
+0:46:21.9 --> 0:46:24.4
+to build that risk five like VM.
+
+0:46:25.5 --> 0:46:29.6
+And yeah, the most simple hash functions,
+
+0:46:29.9 --> 0:46:32.3
+hash function that we could find was plague three.
+
+0:46:33.1 --> 0:46:35.9
+And so we implemented it in Bitcoin script.
+
+0:46:36.9 --> 0:46:41.4
+And yeah, that took us a whole lot of interesting hacks
+
+0:46:41.9 --> 0:46:46.4
+because yeah, the primitives of plague three
+
+0:46:46.4 --> 0:46:55.4
+are essentially U32 addition, U32 rotations, and U32 XR operations. And essentially none of these
+
+0:46:55.4 --> 0:47:06.7
+operations are available in Bitcoin natively. We do have 32 bits arithmetics, though these 32-bit
+
+0:47:06.7 --> 0:47:13.6
+arithmetics, they use that quirky type that Bitcoin script is using, which is not really U32,
+
+0:47:14.3 --> 0:47:15.8
+because it does overflow.
+
+0:47:16.0 --> 0:47:18.7
+It overflows to like more than 32 bits.
+
+0:47:19.6 --> 0:47:23.0
+And it is a very quirky type that is usually
+
+0:47:23.6 --> 0:47:25.2
+not used anywhere else in the world,
+
+0:47:25.3 --> 0:47:26.5
+except for in Bitcoin script.
+
+0:47:27.4 --> 0:47:32.6
+And this, what we did essentially is that we used
+
+0:47:32.6 --> 0:47:34.8
+this quirky type and the existing arithmetics
+
+0:47:35.3 --> 0:47:38.4
+to build on top our own data type,
+
+0:47:38.5 --> 0:47:42.2
+which we call a U32 type, obviously.
+
+0:47:43.6 --> 0:47:48.6
+Then we implemented U32 edition, which actually overflows
+
+0:47:48.6 --> 0:47:51.6
+and we implemented U32 rotations.
+
+0:47:52.1 --> 0:47:55.7
+And also we implemented U32 bitwise XOR.
+
+0:47:56.7 --> 0:48:01.1
+And yeah, to do that, we implemented a lookup table
+
+0:48:01.1 --> 0:48:05.6
+for bytewise XOR, there's a pretty cool hack
+
+0:48:05.6 --> 0:48:09.3
+how you can emulate XOR with a lookup table
+
+0:48:09.3 --> 0:48:11.7
+and edition and subtraction in the end.
+
+0:48:11.7 --> 0:48:15.0
+And yeah, this is the most efficient way
+
+0:48:15.0 --> 0:48:17.3
+that we could come up with to implement XOR.
+
+0:48:18.2 --> 0:48:22.2
+And yeah, this way we implemented our own U32 XOR thing.
+
+0:48:22.9 --> 0:48:26.3
+And all of these opcodes, they are themselves already
+
+0:48:26.3 --> 0:48:27.1
+quite complex.
+
+0:48:27.4 --> 0:48:29.3
+Like all of them, they have like 100 opcodes,
+
+0:48:29.6 --> 0:48:33.4
+or like up to 300 opcodes, I think, for XOR.
+
+0:48:34.1 --> 0:48:37.8
+And it would be kind of hard to assemble them
+
+0:48:37.8 --> 0:48:39.7
+into more high-level programs if we
+
+0:48:39.7 --> 0:48:44.0
+would have to copy the entire 300 opcodes for every core.
+
+0:48:44.6 --> 0:48:47.0
+So what we did is that we implemented a templating
+
+0:48:47.0 --> 0:48:48.8
+language on top of JavaScript, essentially,
+
+0:48:49.0 --> 0:48:52.2
+or we kind of use JavaScript as a templating language
+
+0:48:52.7 --> 0:48:57.2
+and use that to then define our own opcodes.
+
+0:48:57.8 --> 0:49:02.0
+So we now have opcodes for U32x or stuff like that.
+
+0:49:02.1 --> 0:49:06.1
+And then behind the scenes, when we compile everything,
+
+0:49:06.1 --> 0:49:09.1
+they get replaced by the native opcodes that actually
+
+0:49:09.1 --> 0:49:13.3
+existent in Bitcoin script. And long story short, now we have
+
+0:49:13.3 --> 0:49:15.7
+that high level templating language. And that allows us to
+
+0:49:15.7 --> 0:49:19.5
+define our own opcodes and then to compose our own opcodes. And
+
+0:49:19.5 --> 0:49:22.7
+also we have added a couple of like syntactic sugar, for
+
+0:49:22.7 --> 0:49:29.3
+example, some mechanisms to unroll loops, like Bitcoin
+
+0:49:29.3 --> 0:49:33.1
+script doesn't have loops, which is kind of cumbersome. And often
+
+0:49:33.1 --> 0:49:37.0
+you want to do things a couple like a particular number of
+
+0:49:37.0 --> 0:49:38.8
+times, in particular, in Blake 3,
+
+0:49:39.0 --> 0:49:41.4
+you have these rounds that are all the same,
+
+0:49:41.6 --> 0:49:44.0
+and you want to repeat them a couple of times.
+
+0:49:44.3 --> 0:49:46.6
+So we implemented into our templating language
+
+0:49:46.6 --> 0:49:51.7
+a way to unroll loops and also to parameterize scripts.
+
+0:49:52.1 --> 0:49:56.5
+So we can write scripts that have particular parameters,
+
+0:49:56.8 --> 0:49:59.4
+and then we can instantiate them with different parameters.
+
+0:50:00.1 --> 0:50:02.5
+And long story short, this all gives us
+
+0:50:02.5 --> 0:50:06.5
+nice high-level primitives that allowed us to implement
+
+0:50:06.5 --> 0:50:10.6
+and Blake 3 in essentially one or two pages.
+
+0:50:11.6 --> 0:50:13.9
+And yeah, this Blake 3 function,
+
+0:50:14.0 --> 0:50:17.1
+then this allows us to verify Merkle trees
+
+0:50:17.1 --> 0:50:20.9
+and like Merkle inclusion proofs Merkle paths
+
+0:50:21.2 --> 0:50:22.4
+and these Merkle paths,
+
+0:50:22.4 --> 0:50:25.0
+then they allow us to make statements
+
+0:50:25.0 --> 0:50:29.3
+about four gigabyte of memory that our VM will have.
+
+0:50:29.8 --> 0:50:33.2
+And yeah, this allows us to have a VM
+
+0:50:33.2 --> 0:50:37.3
+and that really has essentially as much memory
+
+0:50:37.3 --> 0:50:39.3
+as it will need for any application.
+
+0:50:40.0 --> 0:50:43.8
+As this BitVM ecosystem sort of starts to build itself out,
+
+0:50:44.2 --> 0:50:49.8
+is it, do you see it as such that once a few different
+
+0:50:49.8 --> 0:50:54.5
+primitives are in place that folks can build on top
+
+0:50:54.5 --> 0:50:57.2
+without having to muck around at the lower level,
+
+0:50:57.4 --> 0:51:00.5
+or will folks that want to build on BitVM
+
+0:51:00.5 --> 0:51:03.0
+have to be doing this kind of thing themselves
+
+0:51:03.0 --> 0:51:05.4
+in order to implement their bespoke features?
+
+0:51:06.2 --> 0:51:10.7
+Absolutely. That's the main goal of why we are building this RISC-V like VM.
+
+0:51:11.7 --> 0:51:16.2
+We want to build that virtual machine that then is very similar to, for example,
+
+0:51:16.3 --> 0:51:19.4
+the Ethereum VM or something where you really have some nice,
+
+0:51:19.4 --> 0:51:24.4
+nicely designed high-level language, and then you can compile all kinds of high-level
+
+0:51:25.4 --> 0:51:30.9
+contracts down to that VM, and then you will not have to deal with Bitcoin script at all.
+
+0:51:30.9 --> 0:51:34.8
+So I think it's very cumbersome to deal with Bitcoin script
+
+0:51:34.8 --> 0:51:36.5
+and to deal with these bit commitments
+
+0:51:36.5 --> 0:51:40.2
+and with transaction logic and these taproot trees
+
+0:51:40.2 --> 0:51:40.9
+and all that stuff.
+
+0:51:41.0 --> 0:51:42.0
+I think that's very cumbersome.
+
+0:51:42.2 --> 0:51:44.9
+So we should have only one universal setup
+
+0:51:44.9 --> 0:51:50.2
+that everybody can use to then run their own programs
+
+0:51:50.2 --> 0:51:54.5
+in the VM and only work on the high-level language
+
+0:51:54.5 --> 0:51:57.2
+instead of these low-level circuits.
+
+0:51:58.3 --> 0:51:58.9
+Dave, what do you think?
+
+0:51:59.7 --> 0:52:05.5
+Oh, it's, it's still cool stuff. I guess that one thing to note is that with an implementation
+
+0:52:05.5 --> 0:52:14.1
+of shot 256, one of the things you can do now is verify Bitcoin, Merkle inclusion proof.
+
+0:52:14.3 --> 0:52:22.6
+So you can prove that a transaction was included in a particular block just by putting that
+
+0:52:22.6 --> 0:52:28.7
+block header on the, on the stack and a Merkle improvement proof on the stack. And then just
+
+0:52:28.7 --> 0:52:35.8
+Just running all these millions of opcodes that have to be run to do that Merkle Inclusion
+
+0:52:35.8 --> 0:52:36.0
+group.
+
+0:52:36.1 --> 0:52:42.1
+There's been proposals in the past for Bitcoin to add an opcode, something like opmerkle
+
+0:52:42.1 --> 0:52:43.1
+branch verify.
+
+0:52:43.5 --> 0:52:47.6
+They won the proposals that would allow you to do this directly in Bitcoin script.
+
+0:52:48.2 --> 0:52:52.0
+That's always encountered resistance, but now you can do it.
+
+0:52:52.0 --> 0:53:02.4
+So you have lots of potential opportunities there for creating contracts about things
+
+0:53:02.4 --> 0:53:03.7
+that involve Bitcoin transactions.
+
+0:53:03.9 --> 0:53:11.2
+A very simple example would be some people have proposed a transaction confirmation insurance.
+
+0:53:12.6 --> 0:53:20.4
+So when I send a transaction, I want to know that it will be confirmed by, within 100 blocks.
+
+0:53:20.4 --> 0:53:23.5
+or my insurance provider will give me some money.
+
+0:53:24.0 --> 0:53:25.3
+And right now, I think, you know,
+
+0:53:25.6 --> 0:53:26.9
+if I understand everything correctly,
+
+0:53:26.9 --> 0:53:31.0
+that would now be possible to do with the BPM.
+
+0:53:31.6 --> 0:53:34.4
+You just, you know, say the current block is X,
+
+0:53:35.7 --> 0:53:39.1
+you know, and then the insurance company
+
+0:53:39.1 --> 0:53:42.3
+that has to go to a flock group just provides, you know,
+
+0:53:43.7 --> 0:53:46.6
+the block headers of the next 100 blocks at most,
+
+0:53:47.8 --> 0:53:49.8
+saying, you know, these are the next 100 blocks,
+
+0:53:49.8 --> 0:53:54.7
+And then here's a Merkle tree showing the transaction was included within those hundred blocks now
+
+0:53:54.7 --> 0:53:55.9
+I don't have to pay you insurance
+
+0:53:55.9 --> 0:54:02.4
+So it's just it's a it's really cool that they have these punches the the Blake tree for doing
+
+0:54:02.4 --> 0:54:11.3
+Efficient hash and Merkle trees in bit. Damn and then shot to 56 for action interest interacting with the history of the blockchain
+
+0:54:11.3 --> 0:54:13.5
+Dave that's a that's a wild idea
+
+0:54:13.5 --> 0:54:15.6
+I mean that you're gonna have
+
+0:54:16.2 --> 0:54:17.7
+miners essentially
+
+0:54:17.7 --> 0:54:23.0
+ensuring that transactions will get in a certain block if you if you have a
+
+0:54:23.0 --> 0:54:26.5
+certain contract with them but I mean that's that's pretty crazy. I know there's
+
+0:54:26.5 --> 0:54:32.0
+a lot of other things that folks are working on as well or at least talking
+
+0:54:32.0 --> 0:54:37.4
+about on Twitter. Robin what would your call to action for the audience be if
+
+0:54:37.4 --> 0:54:42.4
+they're interested in either following along with the developments going on with
+
+0:54:42.4 --> 0:54:46.2
+bit.vm or wanting to actively participate and build?
+
+0:54:47.5 --> 0:54:50.4
+Yeah, a good way is definitely to join the Telegram channel.
+
+0:54:51.0 --> 0:54:53.7
+It's quite active, and people are discussing it vividly
+
+0:54:53.7 --> 0:54:54.1
+there.
+
+0:54:54.8 --> 0:54:56.5
+It's just bit.vm, underscore chat.
+
+0:54:57.4 --> 0:55:00.2
+And yeah, I guess that's just the best way to get started.
+
+0:55:00.3 --> 0:55:02.2
+And there are also all the people
+
+0:55:02.2 --> 0:55:04.5
+sharing their projects and their different approaches.
+
+0:55:04.8 --> 0:55:08.0
+And yeah, I would say that's the best way to get started.
+
+0:55:08.7 --> 0:55:10.2
+Well, thanks, Robin, for joining us.
+
+0:55:10.3 --> 0:55:11.5
+You're welcome to stay on.
+
+0:55:11.5 --> 0:55:13.5
+But if you have things to do, you can drop.
+
+0:55:14.2 --> 0:55:15.2
+Thanks a lot for having me.
+
+0:55:16.3 --> 0:55:18.5
+Our last piece of software this week
+
+0:55:18.5 --> 0:55:23.4
+was Bitkit, which added support for Taproot Sending.
+
+0:55:24.8 --> 0:55:29.3
+Bitkit is a mobile Bitcoin and Lightning wallet built
+
+0:55:29.3 --> 0:55:30.8
+by the folks at Synonym.
+
+0:55:31.6 --> 0:55:35.0
+And they also have, I believe, an LSP product
+
+0:55:35.0 --> 0:55:36.5
+and some other open source projects
+
+0:55:36.5 --> 0:55:37.9
+that they work on, like hole punch.
+
+0:55:37.9 --> 0:55:41.5
+and so good to see additional taproot adoption there.
+
+0:55:42.4 --> 0:55:49.4
+That wraps up our monthly segment on changes to clients and services software.
+
+0:55:49.6 --> 0:55:52.6
+Next segment from the newsletter is releases and release candidates.
+
+0:55:53.0 --> 0:55:57.5
+First one here is LND 0.17.2 beta,
+
+0:55:57.9 --> 0:56:02.8
+and this is a hotfix release to fix a concurrency-related bug
+
+0:56:02.8 --> 0:56:08.8
+in the peer slash server that could lead to quote a panic and I had to kind of
+
+0:56:08.8 --> 0:56:15.3
+look this up but in in the go stack which LND builds on a panic is something
+
+0:56:15.3 --> 0:56:19.5
+that typically means something went unexpectedly wrong and so in this
+
+0:56:19.5 --> 0:56:23.7
+particular bug there are scenarios that can cause a race condition when sending
+
+0:56:23.7 --> 0:56:29.2
+channel messages and so this is a fix which addresses that particular issue
+
+0:56:29.2 --> 0:56:34.8
+Dave you may have more to add. Nope thumbs up. All right. Next Relief Canada
+
+0:56:34.8 --> 0:56:41.8
+here is Bitcoin Core 26.0 RC2 which we've covered last week. I'll point
+
+0:56:41.8 --> 0:56:46.9
+listeners to two other podcasts that we've done recently where we go into
+
+0:56:46.9 --> 0:56:56.0
+detail on a couple different topics. In the Optech recap number 274, Murch went
+
+0:56:56.0 --> 0:57:02.8
+into detail about what is included in this 26.0 release. And so if you jump over to our
+
+0:57:02.8 --> 0:57:08.1
+podcast page, we have a transcription with him walking through what the new features
+
+0:57:08.1 --> 0:57:15.3
+and changes are there. And then in last week's 277 recap podcast, we went through the 26.0
+
+0:57:15.3 --> 0:57:22.5
+testing guide with its author, Max Edwards. So if you're interested in testing, sooner
+
+0:57:22.5 --> 0:57:28.9
+than later. I know that a release candidate three is being worked on. So if you have a
+
+0:57:28.9 --> 0:57:32.3
+chance to go through that testing guide and provide feedback, I'm sure the developers
+
+0:57:32.3 --> 0:57:39.1
+would welcome that. Dave, anything to add? Oh, you knew it. All right. Last release core
+
+0:57:39.1 --> 0:57:44.8
+lightning 23.11 release candidate three. Murch and I spoke a bit about some interesting
+
+0:57:44.8 --> 0:57:53.3
+items that we found in this particular release in Optech podcast number 276 recap. So, feel free
+
+0:57:53.3 --> 0:57:59.1
+to look back on that. I don't have anything to add with the version 3 of this release candidate,
+
+0:57:59.8 --> 0:58:05.3
+but T-Bass does. Yeah, if you're running C Lightning, I strongly recommend you update
+
+0:58:05.3 --> 0:58:10.2
+because this makes C Lightning compliant with the latest state of a dual funding specification.
+
+0:58:10.2 --> 0:58:14.0
+And we noticed that our node is compliant with the latest
+
+0:58:14.0 --> 0:58:16.4
+really, the latest specified version of dual funding.
+
+0:58:16.8 --> 0:58:19.0
+But there are a lot of C-lighting nodes out there
+
+0:58:19.0 --> 0:58:21.6
+that still advertise for a dual funding feature bit,
+
+0:58:21.7 --> 0:58:23.6
+but with an earlier version of C-lighting
+
+0:58:23.6 --> 0:58:25.6
+and are first not spec compliant.
+
+0:58:26.0 --> 0:58:27.4
+And this creates a lot of issues
+
+0:58:27.4 --> 0:58:29.1
+when trying to open channels to them.
+
+0:58:29.5 --> 0:58:31.9
+So all those nodes who run that experimental feature
+
+0:58:31.9 --> 0:58:33.5
+with an older version of CLN,
+
+0:58:33.9 --> 0:58:35.8
+I strongly recommend that you update
+
+0:58:35.8 --> 0:58:38.2
+so that we can finally have dual funding channels
+
+0:58:38.2 --> 0:58:38.8
+with our node.
+
+0:58:38.8 --> 0:58:45.5
+awesome thanks to you best moving on to notable code changes we have two first
+
+0:58:45.5 --> 0:58:51.0
+one is core lightning 6857 which updates the names of several configuration
+
+0:58:51.0 --> 0:58:57.3
+options in the rest interface there is a see lightning rest plug-in for core
+
+0:58:57.3 --> 0:59:02.5
+lightning that's part of the ride the lightning repository that's been around
+
+0:59:02.5 --> 0:59:07.2
+for a while and that plug-in use configure up configuration option names
+
+0:59:07.2 --> 0:59:14.5
+that matched and thus conflicted with CLN's own configuration option names for its CLN
+
+0:59:14.5 --> 0:59:20.8
+REST plugin. So, this PR changes the names of those CLN config option names to have a
+
+0:59:20.8 --> 0:59:28.2
+quote CLN prefix so that this is something that was required for applications to have enough time
+
+0:59:28.2 --> 0:59:35.7
+for migrating from the C Lightning REST to CLN REST plugin. I feel like that was a,
+
+0:59:35.7 --> 0:59:44.3
+that was a mouthful. Last PR and last item from the newsletter this week is Eclair2752,
+
+0:59:44.7 --> 0:59:50.7
+and this is a pull request related to offers. And we have T-Bast here who's hung on, and hopefully
+
+0:59:50.7 --> 0:59:54.9
+we haven't hit our hour limit. And hopefully you can walk us through this one, T-Bast.
+
+0:59:55.3 --> 1:00:02.2
+Sure. So hopefully that is the latest spec change on the author specification. So in an offer,
+
+1:00:02.2 --> 1:00:04.5
+Our authors use something called BlindedPath,
+
+1:00:04.9 --> 1:00:08.5
+which let the recipient optionally hide their node ID
+
+1:00:08.5 --> 1:00:09.4
+from pairs.
+
+1:00:10.0 --> 1:00:11.2
+And this means that in the offer,
+
+1:00:11.4 --> 1:00:13.9
+you have a path that starts at some node that
+
+1:00:13.9 --> 1:00:16.6
+is identified by its node ID, then followed
+
+1:00:16.6 --> 1:00:18.1
+by potentially blinded hops.
+
+1:00:18.3 --> 1:00:20.2
+Or maybe if you don't want to hide your node,
+
+1:00:20.2 --> 1:00:22.1
+you don't put any blinded hops in there.
+
+1:00:22.3 --> 1:00:25.0
+But the first node that is identified
+
+1:00:25.0 --> 1:00:26.6
+and called the introduction node,
+
+1:00:27.0 --> 1:00:30.3
+if you identify it using the node ID, that takes 33 bytes.
+
+1:00:30.3 --> 1:00:34.9
+And the offer is something that we try to make as compact as possible, because since
+
+1:00:34.9 --> 1:00:40.7
+you're going to tattoo them on your chest, we want that to hurt, to not hurt too much.
+
+1:00:41.2 --> 1:00:47.4
+So there was a proposal that instead of using a whole public key in here, which uses 33
+
+1:00:47.4 --> 1:00:53.6
+bytes, you can instead just point to a channel on chain, which means that a channel is actually
+
+1:00:53.6 --> 1:00:59.2
+two nodes, and say which direction you are pointing to, to identify which node in that
+
+1:00:59.2 --> 1:01:01.0
+channel is the introduction node.
+
+1:01:01.5 --> 1:01:04.4
+So that only takes nine bytes instead of 33.
+
+1:01:05.1 --> 1:01:08.2
+So it means it's 20, yeah, nine bytes,
+
+1:01:08.4 --> 1:01:11.7
+22 bytes, 24 bytes less than you,
+
+1:01:11.9 --> 1:01:13.4
+that you have to tattoo on your chest.
+
+1:01:13.8 --> 1:01:15.9
+So it makes the world more compact
+
+1:01:16.4 --> 1:01:20.1
+and better to read also in using a phone's camera.
+
+1:01:21.3 --> 1:01:21.9
+Excellent.
+
+1:01:22.4 --> 1:01:23.2
+Thanks Bastian.
+
+1:01:24.0 --> 1:01:25.9
+Dave, did you have anything, any followup on that?
+
+1:01:26.4 --> 1:01:27.3
+I don't know.
+
+1:01:27.3 --> 1:01:31.9
+It feels like you're wasting seven bits there because you only need eight bytes and one bit.
+
+1:01:33.3 --> 1:01:35.8
+I'm just wondering what you got to put in those other seven bits.
+
+1:01:37.1 --> 1:01:42.2
+Future stuff. No, it's because we've had so many issues with byte alignment in the past
+
+1:01:42.2 --> 1:01:47.9
+that we are just so afraid of making things non-byte aligned anymore that we just took
+
+1:01:47.9 --> 1:01:53.5
+a whole byte for it. I don't see any requests for speaker access or comments on the thread here,
+
+1:01:53.5 --> 1:01:59.9
+so I think we can wrap up. Thanks to Robin for joining us and Bastian and my co-host this week,
+
+1:02:00.1 --> 1:02:07.6
+Dave Harding. If anybody is interested in learning more about the Bitcoin technicals in a very well
+
+1:02:07.6 --> 1:02:14.4
+articulated manner such that you've heard today, you might check out Dave's Mastering Bitcoin
+
+1:02:14.4 --> 1:02:20.1
+third edition book that is available now. And thank you all for listening. Cheers.
+
+1:02:20.9 --> 1:02:21.7
+Thank you.

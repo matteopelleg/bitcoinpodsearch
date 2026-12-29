@@ -1,0 +1,2678 @@
+0:00:00.0 --> 0:00:04.7
+Welcome everyone to Bitcoin Op Tech newsletter number 364, recap.
+
+0:00:05.5 --> 0:00:09.0
+Today we're going to talk about a L&D vulnerability related to gossip.
+
+0:00:09.4 --> 0:00:12.3
+We're going to talk about a technique that allows custodians to enforce
+
+0:00:12.3 --> 0:00:15.1
+spending policies without having an ex-pub.
+
+0:00:15.6 --> 0:00:19.1
+We want to talk about post-quantum signature schemes and how they could
+
+0:00:19.1 --> 0:00:23.6
+support things that we like, like HD wallets, silent payments, and other
+
+0:00:23.6 --> 0:00:25.4
+wallet primitives that we have today.
+
+0:00:25.4 --> 0:00:31.7
+We have three Stack Exchange questions, and then we have our regular notable code and release segments.
+
+0:00:32.6 --> 0:00:35.7
+Murch and I are joined this week by Matt Morehouse.
+
+0:00:36.0 --> 0:00:36.5
+Hey, Matt.
+
+0:00:37.2 --> 0:00:37.8
+Hey, folks.
+
+0:00:39.4 --> 0:00:40.8
+And Jesse Posner.
+
+0:00:40.9 --> 0:00:41.9
+Jesse, how are you doing?
+
+0:00:42.3 --> 0:00:43.6
+Good. Happy to be here.
+
+0:00:45.5 --> 0:00:49.2
+We're lucky to have both of you to help us cover the news this week.
+
+0:00:49.3 --> 0:00:51.9
+We have three news items that you both are involved with.
+
+0:00:51.9 --> 0:00:58.1
+the first one titled LND gossip filter DOS vulnerability that you posted to
+
+0:00:58.1 --> 0:01:02.7
+the Delving Bitcoin Forum about a disclosure of a vulnerability in LND
+
+0:01:02.7 --> 0:01:06.6
+around gossiping. What exactly did you find?
+
+0:01:09.1 --> 0:01:16.1
+So this vulnerability affects LND versions 0.18.2 and below and it
+
+0:01:16.1 --> 0:01:21.0
+basically causes the LND node to run out of memory and either crash or hang
+
+0:01:22.0 --> 0:01:27.1
+the vulnerability itself is pretty easy to understand. In the lightning protocol,
+
+0:01:27.1 --> 0:01:32.8
+there's this message called the gossip timestamp filter, and this message is
+
+0:01:33.4 --> 0:01:36.9
+something you send it to your peers to basically tell them you want to receive
+
+0:01:36.9 --> 0:01:41.9
+gossip within a certain range of timestamps. And this could be gossip
+
+0:01:41.9 --> 0:01:45.6
+that's received in the future, and you want them to look forward to you, or it
+
+0:01:45.6 --> 0:01:49.7
+could be gossip that they received at some point in the past, and you're asking
+
+0:01:49.7 --> 0:01:56.3
+them to load gossip from their database and send it to you. Now this is
+
+0:01:56.3 --> 0:02:02.3
+fundamentally an asymmetrical interaction. So the gossip timestamp
+
+0:02:02.3 --> 0:02:06.6
+filter is a 40-byte message, but the amount of gossip you're requesting from
+
+0:02:06.6 --> 0:02:11.9
+the peer could be several megabytes. And so it's very critical that lightning
+
+0:02:11.9 --> 0:02:16.6
+implementations are careful and how they handle this so that they don't use too
+
+0:02:16.6 --> 0:02:21.4
+many resources unfortunately L&D was not careful in this regard and they did
+
+0:02:21.4 --> 0:02:25.3
+just kind of the simplest way of handling this message you could think of
+
+0:02:25.3 --> 0:02:30.4
+they loaded all the requests of gossip into memory at the same time and then
+
+0:02:30.4 --> 0:02:34.9
+attempted to send it all immediately to the beer and what this meant is it was
+
+0:02:34.9 --> 0:02:39.0
+very trivial for an attacker to just send a whole bunch of gossip timestamp
+
+0:02:39.0 --> 0:02:44.0
+filters and cause L&D to run out of memory and that's the entire vulnerability
+
+0:02:45.0 --> 0:02:53.1
+LND 0.18.3D included a mitigation for this where they basically limited the
+
+0:02:53.1 --> 0:02:59.1
+global number of gospel time stand filters that they would service at the
+
+0:02:59.1 --> 0:03:04.9
+same time. They didn't really fix any of the the large memory usage for requests
+
+0:03:04.9 --> 0:03:10.8
+but this global limit is enough to prevent LND from running out of memory.
+
+0:03:11.8 --> 0:03:17.5
+Did I see that there was another attempted mitigation as well?
+
+0:03:18.5 --> 0:03:27.7
+Yeah, so the first attempt at fixing this, and it could be easily by the house, so it was a per
+
+0:03:27.7 --> 0:03:35.9
+peer limit originally. But unfortunately, it's very easy for an attacker to imitate different
+
+0:03:35.9 --> 0:03:40.5
+peers by just setting a different node ID when they connect to you and so this
+
+0:03:40.5 --> 0:03:45.5
+this meditation could be easily bypassed just by changing your node ID on each
+
+0:03:45.5 --> 0:03:50.8
+collection attempt because it doesn't have to be a channel peer that is
+
+0:03:50.8 --> 0:03:54.6
+requesting this information right so you can spawn up as many of these as you
+
+0:03:54.6 --> 0:03:59.7
+want exactly you don't have to open a channel at all the attack is zero house
+
+0:04:00.6 --> 0:04:05.6
+okay so previously there was no limit on rate limiting the number of these
+
+0:04:05.6 --> 0:04:10.4
+requests or the potential I guess size that you would be returning or amount of
+
+0:04:10.4 --> 0:04:14.2
+work that would need to be done per each request but now there is a limit on the
+
+0:04:14.2 --> 0:04:19.6
+number of requests is that right? Yeah so there's still no rate limiting on how
+
+0:04:19.6 --> 0:04:27.0
+fast they will send the messages to you but there is a limit to how many gossip
+
+0:04:27.0 --> 0:04:32.2
+timestamp filter requests they're going to respond to at any given time. So once
+
+0:04:32.2 --> 0:04:37.0
+that limit is hit than any other gossip timestamp filter messages just get
+
+0:04:37.0 --> 0:04:41.8
+queued and they don't respond to them until some point in the future when they
+
+0:04:41.8 --> 0:04:47.6
+have more bandwidth. And I saw that in your write-up you also noted that you
+
+0:04:47.6 --> 0:04:53.2
+set up a test for this and how long did it take for you to crash the L&D node
+
+0:04:53.2 --> 0:04:59.3
+in your testing and maybe what was the size of that machine? Yeah so I set up a
+
+0:04:59.3 --> 0:05:05.5
+a small machine with eight gigabytes of RAM, two gigabytes of swap and the RAM
+
+0:05:05.5 --> 0:05:10.0
+pretty much ran out immediately once I started the attack and once that happened
+
+0:05:10.0 --> 0:05:16.3
+it started swapping and the LND node became basically inoperable. Like it was
+
+0:05:16.3 --> 0:05:22.3
+just super super slow. I wouldn't feel safe if my node was swapping like that
+
+0:05:22.3 --> 0:05:28.3
+because there's no guarantee it's gonna respond to revolt commitment
+
+0:05:28.3 --> 0:05:34.0
+transactions being mined or things like that in a timely manner. But I kept doing the attack
+
+0:05:34.0 --> 0:05:41.7
+and it took two hours after swapping started for the process to actually be killed by the operating
+
+0:05:41.7 --> 0:05:49.0
+system. Was there an interesting story in how you found this particular vulnerability?
+
+0:05:50.0 --> 0:05:56.6
+Not really. So I was just looking at the coil and I didn't have to look very hard to find this.
+
+0:05:56.6 --> 0:06:04.5
+I don't think this vulnerability is very difficult for people to understand or even notice if they just
+
+0:06:04.5 --> 0:06:08.3
+I think any experienced engineer would be able to spot this
+
+0:06:09.2 --> 0:06:14.3
+So that makes me extra concerned about cool quality in general
+
+0:06:15.0 --> 0:06:21.2
+You know if I wasn't even really trying to find a vulnerability here and I saw that's kind of scary to me
+
+0:06:23.0 --> 0:06:27.7
+Well, I guess the call to action for folks here is if you're running an older version
+
+0:06:27.7 --> 0:06:31.0
+affected by this vulnerability, you should be upgrading.
+
+0:06:32.8 --> 0:06:35.1
+Any other takeaways you think here, Matt?
+
+0:06:36.4 --> 0:06:41.8
+I keep saying this, but I think there needs to be more investment in security for lightning
+
+0:06:41.8 --> 0:06:42.4
+in general.
+
+0:06:44.8 --> 0:06:50.7
+This vulnerability was introduced seven years ago, and I think back then, lightning was
+
+0:06:50.7 --> 0:06:54.8
+kind of in its infancy and I think it's totally understandable that people were
+
+0:06:54.8 --> 0:06:59.8
+trying to just get something shipped that worked but I think this sort of
+
+0:06:59.8 --> 0:07:04.8
+mindset is kind of carried over even till today and I'd really like to see
+
+0:07:04.8 --> 0:07:10.0
+more security development or security focused development because things
+
+0:07:10.6 --> 0:07:20.6
+like this could totally destroy the reputation of the Lightning Network. I mean if you think about this vulnerability affected
+
+0:07:20.6 --> 0:07:28.4
+at all LND nodes. LND is 90 plus percent of public routing nodes on the lighting network today. And
+
+0:07:28.4 --> 0:07:33.2
+if an attacker had exploited this, the whole network could have been brought to its knees,
+
+0:07:33.4 --> 0:07:39.6
+basically. And no one would have been able to route payments and people's funds would have
+
+0:07:39.6 --> 0:07:44.7
+been at risk. People could have had money stolen from them because their nodes weren't online to
+
+0:07:44.7 --> 0:07:47.8
+to punish revoke commitment transactions.
+
+0:07:48.6 --> 0:07:51.4
+And And you know, what does, what does this do to a user
+
+0:07:52.2 --> 0:07:53.9
+who's trying Lightning for the first time
+
+0:07:53.9 --> 0:07:57.8
+and then all of a sudden they can't make any payments
+
+0:07:57.8 --> 0:08:00.5
+or they lost funds somehow or whatever.
+
+0:08:01.0 --> 0:08:03.2
+They're never gonna wanna come back to Lightning again.
+
+0:08:03.9 --> 0:08:07.4
+And this is my major concern is that eventually,
+
+0:08:07.4 --> 0:08:09.2
+something like this is going to happen
+
+0:08:10.0 --> 0:08:12.7
+and what's the impact gonna be on Lightning?
+
+0:08:12.7 --> 0:08:19.7
+what's that going to be on Bitcoin adoption as a whole? And I really like to see all the
+
+0:08:19.7 --> 0:08:27.2
+implementations investing in more security type work and more careful engineering of
+
+0:08:27.2 --> 0:08:33.9
+how they develop these new features and things like that. It's definitely slower development to do,
+
+0:08:34.6 --> 0:08:42.2
+but I think this is the right way to go long term. And if your company is building their
+
+0:08:42.2 --> 0:08:48.0
+entire business model around leading some large-scale attack like this could
+
+0:08:48.0 --> 0:08:53.6
+really really hurt your business and so you should be considering getting ahead
+
+0:08:53.6 --> 0:09:00.2
+of this and trying to prevent it security major security catastrophes
+
+0:09:00.2 --> 0:09:05.7
+like this from happening we've had you on before Matt as well as other
+
+0:09:08.8 --> 0:09:13.6
+disclosure individuals who have gone through the, you know, what it would take to execute a
+
+0:09:13.6 --> 0:09:18.8
+particular exploit and, you know, based on what you've said here, you know, this one could have
+
+0:09:18.8 --> 0:09:25.8
+a high impact, but also fairly easy to execute, right? You can imagine just a little script that
+
+0:09:25.8 --> 0:09:31.6
+could do something like this across the network. So yeah, I share your concerns and I guess in
+
+0:09:31.6 --> 0:09:35.5
+second, that encouragement of bolstering lightning
+
+0:09:35.5 --> 0:09:37.2
+implementation security.
+
+0:09:38.3 --> 0:09:38.9
+Murch, any thoughts?
+
+0:09:40.2 --> 0:09:43.3
+Yeah, maybe a little earlier would have fit better.
+
+0:09:43.4 --> 0:09:47.0
+But I was trying to understand the vulnerability a little
+
+0:09:47.0 --> 0:09:47.4
+better.
+
+0:09:48.1 --> 0:09:50.4
+So the messages that were being repeated
+
+0:09:50.4 --> 0:09:52.6
+were the gossip messages.
+
+0:09:53.2 --> 0:09:57.2
+And you could just basically duplicate the same messages.
+
+0:09:57.3 --> 0:10:01.0
+Or were you asking for updates more often than you needed?
+
+0:10:01.0 --> 0:10:07.3
+Could you explain in a little more detail how the attack worked, assuming that it's
+
+0:10:07.3 --> 0:10:10.8
+safe to explain in detail because it's been fixed for a year now?
+
+0:10:12.9 --> 0:10:20.5
+Yeah, so this gossip timestamp filter message, it sounds like it's just a filter, like, you
+
+0:10:20.5 --> 0:10:23.0
+know, only send me this gossip that you get in the future.
+
+0:10:23.3 --> 0:10:28.6
+There's actually a second purpose to it where you can, if you set a timestamp sometime in
+
+0:10:28.6 --> 0:10:34.2
+the past, then you're asking the note to load all its gossip from its database
+
+0:10:35.0 --> 0:10:39.7
+that's newer than that timestamp and send it to you. And that's where the
+
+0:10:39.7 --> 0:10:47.1
+vulnerability here is, is, you know, you request a whole bunch of gossip all at
+
+0:10:47.1 --> 0:10:51.6
+once. And if the note just blindly responds to that and sends all that
+
+0:10:51.6 --> 0:10:55.5
+gossip to you, now they're using a ton of memory and a ton of bandwidth to do that.
+
+0:10:56.2 --> 0:11:07.8
+So, this could be easily exploited for LND by just sending a whole bunch of these gossip timestamp filters and LND would load all the gossip every single time and run out of memory.
+
+0:11:08.7 --> 0:11:18.8
+I see. So, the malicious attacker would simply ask, send me all the gossip, and it could ask for the same gossip multiple times. There's no deduplication or anything.
+
+0:11:20.2 --> 0:11:23.2
+Like, there could be 10 of these queued from the same peer.
+
+0:11:23.2 --> 0:11:33.0
+Yeah, absolutely. The spec actually says that a new gossip time stamp filter that comes in
+
+0:11:33.0 --> 0:11:41.1
+should replace any previous ones, but LND to this day has not implemented that. They used
+
+0:11:42.4 --> 0:11:50.4
+to handle all of them at the same time. Now they will handle the first five of them and then they
+
+0:11:50.4 --> 0:11:52.0
+Well, I'll start queuing them after that.
+
+0:11:52.1 --> 0:11:58.8
+Uh, but even, even if Allen D did, uh, do this, like the spec suggests, it
+
+0:11:58.8 --> 0:12:01.9
+still doesn't fix the vulnerability and because you can have many different
+
+0:12:01.9 --> 0:12:06.6
+peers all requesting gossip and they don't replace each other's filters.
+
+0:12:06.7 --> 0:12:08.0
+They just replace their own.
+
+0:12:08.2 --> 0:12:14.0
+So, and then it also ties into the, your first attempt at the mitigation
+
+0:12:14.0 --> 0:12:18.8
+was at this per peer level, but you could bypass it by just pretend
+
+0:12:18.8 --> 0:12:20.2
+will be a little different here.
+
+0:12:21.4 --> 0:12:24.7
+So it sounds like even if you do queue it,
+
+0:12:24.7 --> 0:12:29.4
+it would be still a bandwidth wasting attack that exists here.
+
+0:12:30.6 --> 0:12:31.2
+Yes.
+
+0:12:31.5 --> 0:12:34.0
+And so actually, it's funny you bring that up
+
+0:12:34.0 --> 0:12:37.4
+because that's something Allen D is dealing with right now,
+
+0:12:38.4 --> 0:12:40.7
+kind of after effects of fixing it this way.
+
+0:12:41.7 --> 0:12:46.6
+They still, so they recently implemented some rate limits
+
+0:12:46.6 --> 0:12:53.9
+that were maybe a little overly conservative. And then just by the natural traffic where people
+
+0:12:53.9 --> 0:12:59.6
+were requesting this sort of historical gossip data, they started hitting those rate limits and
+
+0:12:59.6 --> 0:13:04.6
+then peers were disconnecting because they thought the connection was idle and they were
+
+0:13:04.6 --> 0:13:13.2
+running into issues this way. And if they had fixed this originally by instead of just kind
+
+0:13:13.2 --> 0:13:18.7
+limiting how many gossip time standard filters they handle at once. If instead they had fixed
+
+0:13:18.7 --> 0:13:24.7
+this by loading less gossip into memory at a time and just sending it every now and then and, you
+
+0:13:24.7 --> 0:13:31.7
+know, kind of trickling the gossip that way. I think they probably would have avoided the issues
+
+0:13:31.7 --> 0:13:38.2
+they're seeing now. It's hard to know for sure, but I think that's the main source of their pain
+
+0:13:38.2 --> 0:13:44.9
+right now what they're dealing with is they're spending way too much outgoing bandwidth on
+
+0:13:44.9 --> 0:13:49.4
+gossip as a result of the gossip times data filter handling.
+
+0:13:50.8 --> 0:13:55.2
+Matt, one of the things that comes to my mind is, okay, this is one implementation that
+
+0:13:55.2 --> 0:14:01.8
+has this handling that's poorly and in this fact maybe doesn't even address this type
+
+0:14:01.8 --> 0:14:02.6
+of concern.
+
+0:14:03.3 --> 0:14:06.0
+So did you try the other implementations?
+
+0:14:07.4 --> 0:14:12.5
+I looked at the other implementations and I don't think any of them have this
+
+0:14:12.5 --> 0:14:17.1
+vulnerability that they're all more careful about how they handle gossip
+
+0:14:17.1 --> 0:14:22.5
+timestamp filter. They do this more of a trickle of gossip instead of just
+
+0:14:22.5 --> 0:14:28.2
+sending it all at once and none of them just load it all into memory. They always
+
+0:14:28.2 --> 0:14:33.2
+load a few messages at a time and then when they have outgoing bandwidth
+
+0:14:33.2 --> 0:14:37.8
+available, they'll send those messages to the peer, which I think this is, you
+
+0:14:37.8 --> 0:14:41.0
+know, the intent, the intended way to implement this.
+
+0:14:41.4 --> 0:14:45.8
+Um, I don't think normally you would, you would respond to, you know, the gossip.
+
+0:14:46.1 --> 0:14:50.1
+The idea behind gossip is not that you send all the gossip at once.
+
+0:14:50.2 --> 0:14:54.9
+It's the over time you converge on a full understanding of the network just
+
+0:14:54.9 --> 0:14:56.7
+by collecting gossip here and there.
+
+0:14:57.0 --> 0:14:59.6
+And so I think it's just, um,
+
+0:14:59.8 --> 0:15:04.6
+Yeah, it only seems to be a fucking L&D because of the way that they handled this message.
+
+0:15:05.4 --> 0:15:05.9
+Got it.
+
+0:15:06.4 --> 0:15:11.1
+Well, Matt, thank you for joining us. We appreciate your time in explaining this item for us.
+
+0:15:11.6 --> 0:15:13.1
+Absolutely. Thanks for having me, guys.
+
+0:15:13.7 --> 0:15:19.2
+Next item from the news section titled Chain Code Withholding for Multisake Scripts.
+
+0:15:20.0 --> 0:15:24.7
+Jesse, you and Jervis have been working on research to improve privacy and security of
+
+0:15:24.7 --> 0:15:29.6
+collaborative custody. Maybe you can take this any way you want, but I thought
+
+0:15:29.6 --> 0:15:33.5
+Maybe one way to start would be you can explain what are the existing issues
+
+0:15:33.5 --> 0:15:36.0
+with privacy and security in today's setups.
+
+0:15:38.0 --> 0:15:38.6
+Yeah, absolutely.
+
+0:15:39.1 --> 0:15:45.6
+So I think one thing that is really scary for anybody who is a self-custody
+
+0:15:45.6 --> 0:15:51.7
+user is the idea of your balance and your home address, that data being
+
+0:15:51.7 --> 0:15:55.5
+leaked, because that could make you a target at your home.
+
+0:15:55.5 --> 0:16:08.8
+And when we look at how the collaborative custodians operate right now, they have that in most instances, they have that data in their databases.
+
+0:16:09.3 --> 0:16:22.7
+So they know people's billing addresses, they might know their shipping addresses, they might know information about their emergency contacts, and they also know their customer balances.
+
+0:16:22.7 --> 0:16:34.9
+In some cases, this is more deliberate because they want to know this information for analytics or customer support, so they'll have the entire descriptor that they just store outright.
+
+0:16:36.0 --> 0:16:46.4
+But let's say a collaborative custodian doesn't want to know its customer balances. There's not a straightforward way to not have that information.
+
+0:16:46.4 --> 0:16:51.9
+by virtually the fact that they hold one of the keys in a multi-sig.
+
+0:16:53.0 --> 0:16:57.8
+And so when we look at how multi-sig works outside of Taproot,
+
+0:16:59.1 --> 0:17:02.5
+whenever you spend a multi-sig UTXO,
+
+0:17:03.0 --> 0:17:07.4
+you reveal all the public keys that are involved in the multi-sig,
+
+0:17:07.8 --> 0:17:10.2
+even the ones that aren't participating.
+
+0:17:10.2 --> 0:17:26.9
+So a collaborative custodian, if they wanted to find their customer transactions, they could use their XPUB to derive the derived child keys and then scan the blockchain and look for any of their child public keys.
+
+0:17:26.9 --> 0:17:33.4
+If they show up in the blockchain, they would know that's a customer transaction, even if they weren't involved in signing.
+
+0:17:34.2 --> 0:17:37.8
+So that's kind of the core issue.
+
+0:17:38.3 --> 0:17:40.8
+And then there's an additional issue, which is,
+
+0:17:41.4 --> 0:17:45.4
+what if we wanted to keep transaction data private,
+
+0:17:45.4 --> 0:17:48.2
+even when the collaborative custodian is signing,
+
+0:17:49.2 --> 0:17:54.6
+which is an even higher bar for privacy.
+
+0:17:55.1 --> 0:17:58.8
+So those were the two main motivations behind this idea.
+
+0:17:59.1 --> 0:18:00.1
+And then in the course of it,
+
+0:18:00.1 --> 0:18:04.6
+But we realized there's some cool security benefits in addition to the privacy benefits
+
+0:18:04.6 --> 0:18:05.1
+as well.
+
+0:18:05.8 --> 0:18:08.3
+Just so I'm clear, the privacy part makes sense.
+
+0:18:08.8 --> 0:18:14.1
+We wrote security as well, but that seems like it's a physical security thing more than
+
+0:18:14.1 --> 0:18:18.2
+any sort of cryptographical or otherwise security, right?
+
+0:18:18.8 --> 0:18:23.5
+Actually there is sort of a cryptography security component as well.
+
+0:18:23.5 --> 0:18:30.8
+And so, you know, with encryption, we have this idea of forward and future secrecy.
+
+0:18:31.2 --> 0:18:36.4
+Like this is something, for example, that Signal provides, where if one of the secrets is leaked
+
+0:18:36.4 --> 0:18:43.8
+in a Signal chat, it only decrypts a single message. It can't decrypt any of the past messages,
+
+0:18:43.8 --> 0:18:51.8
+and it can't decrypt any of the future messages. And so we end up getting a similar attribute
+
+0:18:51.8 --> 0:18:58.3
+with chain code delegation where if a collaborative custodian's private key is
+
+0:18:58.3 --> 0:19:04.9
+leaked if they don't have a chain code that private key is actually not usable
+
+0:19:04.9 --> 0:19:09.3
+to spend any UTXOs because not only do you need the private key you need to
+
+0:19:09.3 --> 0:19:13.0
+know the public keys you need to sign for and you need to know how to tweak
+
+0:19:13.0 --> 0:19:17.9
+the private key to sign for those child public keys so let's say a chain let's
+
+0:19:17.9 --> 0:19:30.3
+say a custodian learns a bit32 tweak or 10 bit32 tweaks and so their private key and
+
+0:19:30.3 --> 0:19:39.8
+some set of tweaks is leaked simultaneously, then the only UTXOs that could be signed for
+
+0:19:39.8 --> 0:19:47.6
+with that data is the UTXOs that are tied to those tweaks and any UTXOs that were created
+
+0:19:47.6 --> 0:19:52.7
+before or after would not be spendable.
+
+0:19:53.2 --> 0:20:01.3
+So we kind of noticed this as a cool benefit of this technique, even though it wasn't part
+
+0:20:01.3 --> 0:20:02.5
+of the original motivation.
+
+0:20:04.0 --> 0:20:10.0
+I think it might be helpful for people if we remind everybody what the chain code is
+
+0:20:10.0 --> 0:20:12.1
+and not the office in New York.
+
+0:20:13.8 --> 0:20:14.6
+Yeah, absolutely.
+
+0:20:14.6 --> 0:20:29.1
+So you have this thing called an X pub, which is really useful because it lets you with a single, with a single static data structure, you can derive many, many public public keys.
+
+0:20:30.3 --> 0:20:36.8
+And so, and of course, when in Bitcoin, we're always trying to avoid address reuse.
+
+0:20:36.8 --> 0:20:47.9
+And so this makes it really easy for a wallet to generate many, many addresses or many, many keys with a, with a single piece of public data or private data.
+
+0:20:48.2 --> 0:20:52.6
+There's an ex-proven and an ex-pub one for the private keys, one for the public keys.
+
+0:20:53.6 --> 0:21:04.9
+So what the ex-pub consists of is you have a standard public key and like a, you know, yeah, a standard public key.
+
+0:21:04.9 --> 0:21:10.8
+and then you have this additional 32 bytes of random data
+
+0:21:10.8 --> 0:21:12.6
+that we call the chain code.
+
+0:21:13.1 --> 0:21:16.9
+And basically if you concatenate those two things,
+
+0:21:16.9 --> 0:21:23.8
+you have an XPUB and the public key is your kind of root
+
+0:21:23.8 --> 0:21:28.3
+of the system and then the chain code gives you a method
+
+0:21:28.3 --> 0:21:33.9
+to tweak that public key and derive child keys with it.
+
+0:21:33.9 --> 0:21:47.9
+And so the I the technique and so the problem is if a collaborative custodian has an ex pub, they can derive the whole key tree and they can see all these different child keys.
+
+0:21:48.6 --> 0:21:55.3
+But if they only have half of the ex pub, they only have the public key part and not the chain code part.
+
+0:21:55.3 --> 0:22:03.5
+They can sign, but they can't derive public keys.
+
+0:22:03.7 --> 0:22:05.5
+They can't derive child public keys,
+
+0:22:06.1 --> 0:22:09.4
+and so they wouldn't be able to identify them on the blockchain.
+
+0:22:13.0 --> 0:22:16.0
+They wouldn't be able to identify them on the blockchain.
+
+0:22:16.3 --> 0:22:18.2
+If we combine that with blind signing,
+
+0:22:18.7 --> 0:22:20.2
+they wouldn't even be able to
+
+0:22:20.2 --> 0:22:24.1
+identify signatures that they were involved with as well.
+
+0:22:24.1 --> 0:22:28.7
+Maybe a quick sidebar, I know we're going to talk about Quantum in a second, but one
+
+0:22:28.7 --> 0:22:35.6
+of the concerns with Quantum is that you've shared your XPub with services or providers
+
+0:22:35.6 --> 0:22:44.6
+that may now have the public keys in their database or wherever, and if they are malicious
+
+0:22:44.6 --> 0:22:50.5
+or get hacked, that those public keys that you thought were not publicly available are.
+
+0:22:51.0 --> 0:22:53.3
+Does this scheme also help with that?
+
+0:22:53.3 --> 0:22:58.6
+Yeah, I mean, it makes it so that it's less likely those public keys are going to leak
+
+0:22:58.6 --> 0:23:08.0
+because they're not sitting in a third-party database, and so, yeah, I mean, even if you're
+
+0:23:08.0 --> 0:23:16.1
+not engaging in address reuse, even if you're using a hashed key-based address scheme, if
+
+0:23:16.1 --> 0:23:22.4
+If your expub leaks or any of your public keys leak, then that puts those UTXOs at risk
+
+0:23:22.4 --> 0:23:24.5
+for a quantum attack.
+
+0:23:25.5 --> 0:23:30.2
+The less exposure of that data, the less likely that it will leak.
+
+0:23:32.3 --> 0:23:35.2
+And so, you know, One way we can do this is with Taproot.
+
+0:23:36.7 --> 0:23:43.9
+If we want the weaker privacy property, which is basically, if I don't use the collaborative
+
+0:23:43.9 --> 0:23:49.7
+custodian for signing because a lot of the shape of the systems oftentimes is that you
+
+0:23:49.7 --> 0:23:56.9
+maybe you have let's say a two of three where a third key is held with a collaborative custodian
+
+0:23:56.9 --> 0:24:02.1
+and that's only used for emergencies or for recovery purposes but most of the time you're
+
+0:24:02.1 --> 0:24:09.6
+just using your own keys and so the the a nice property we would have is in the sort of in the
+
+0:24:09.6 --> 0:24:15.2
+in the default case where I'm not using the collaborative custodians key, I sign with my own
+
+0:24:15.2 --> 0:24:20.2
+keys and they won't be able to recognize those transactions on the blockchain. And only in the
+
+0:24:20.2 --> 0:24:26.6
+rare case would I have to use the collaborative custodians key and then they would only learn
+
+0:24:26.6 --> 0:24:32.3
+about that transaction. Although in practice, if you're using it for recovery, it's probably
+
+0:24:32.3 --> 0:24:37.4
+going to be a sweep transaction and they're probably going to learn your whole UTXO set
+
+0:24:37.4 --> 0:24:43.8
+in the process wouldn't necessarily be persisted in their database, but in general, it'd be nice
+
+0:24:43.8 --> 0:24:50.2
+to have this property where I can sign in a way that's more private, if available, and then only
+
+0:24:50.2 --> 0:24:56.7
+in emergencies would I sign in a way that's less private. And we could do that with this chain code
+
+0:24:56.7 --> 0:25:03.7
+delegation technique, or you can do that with Taproot because with Taproot, when you use a given
+
+0:25:03.7 --> 0:25:08.9
+spending path, it doesn't reveal all the different spending paths, all the different scripts.
+
+0:25:09.0 --> 0:25:15.5
+It only reveals the one that you used. So that's another way of getting this property. However,
+
+0:25:16.5 --> 0:25:23.8
+if we want to, in addition to have it so that even the custodian doesn't learn the transactions
+
+0:25:23.8 --> 0:25:30.3
+that they are involved with, then Taproot alone is not sufficient. We would still need to use
+
+0:25:30.3 --> 0:25:36.0
+this technique. And so this would have to be layered on with chain code
+
+0:25:36.0 --> 0:25:42.6
+delegation so they don't see their own public keys and a blind snore signature
+
+0:25:42.6 --> 0:25:48.0
+so they can't actually recognize the nonce commitment or the signature on
+
+0:25:48.0 --> 0:25:52.6
+chain or the message that's being signed. And then there's an additional technique
+
+0:25:52.6 --> 0:25:59.6
+called predicate blind signatures where if a custodian needs to enforce a policy
+
+0:25:59.6 --> 0:26:07.1
+maybe like a time delay or screening for like OFACT addresses or something like that,
+
+0:26:07.4 --> 0:26:13.1
+you could attach a zero knowledge proof that asserts that the policy predicates have passed,
+
+0:26:13.4 --> 0:26:18.4
+so they can verify their policies, they don't learn the transaction data, they don't learn
+
+0:26:18.4 --> 0:26:25.8
+the balances. And so even with Taproot, if you want that kind of full privacy case,
+
+0:26:25.8 --> 0:26:29.4
+this technique is still quite useful.
+
+0:26:30.2 --> 0:26:32.1
+Yeah, that's what I was going to throw in.
+
+0:26:32.6 --> 0:26:35.0
+With Taproot, you'd still have to
+
+0:26:35.0 --> 0:26:37.0
+decouple or split up the descriptor.
+
+0:26:37.9 --> 0:26:39.6
+This is pretty cool. So yes,
+
+0:26:39.9 --> 0:26:41.2
+we never want to address reuse.
+
+0:26:41.4 --> 0:26:44.4
+Address reuse has only downsides essentially,
+
+0:26:44.4 --> 0:26:48.2
+except for a tiny little bit of convenience in some cases.
+
+0:26:49.9 --> 0:26:52.2
+Especially in the context of quantum,
+
+0:26:52.4 --> 0:26:53.8
+if we're going to talk about that soon,
+
+0:26:53.8 --> 0:26:59.8
+And address reuse actually makes your coins vulnerable for long range attacks, because
+
+0:26:59.8 --> 0:27:06.7
+if your public key is on the chain, which is the case only after spending for many of
+
+0:27:06.7 --> 0:27:12.6
+the existing output types, for some it's also the case for all as soon as you're being paid.
+
+0:27:13.4 --> 0:27:19.3
+But with address reuse, if you reuse a hash based address, your public key is on the chain
+
+0:27:19.3 --> 0:27:31.2
+and a hypothetical quantum attacker would be able to attack your public key and decrypt
+
+0:27:31.2 --> 0:27:33.4
+the private key from that, quantum decrypt.
+
+0:27:36.2 --> 0:27:44.5
+I really like the idea of splitting up the chain code from the public key, making the
+
+0:27:44.5 --> 0:27:47.5
+extended public key two separate things.
+
+0:27:48.3 --> 0:27:55.6
+The downside, of course, is many of the services that you show, usually show you the balance
+
+0:27:55.6 --> 0:27:56.7
+that you have on chain.
+
+0:27:57.4 --> 0:28:05.9
+So it would also require additional work from the service provider that they find ways in
+
+0:28:05.9 --> 0:28:10.4
+which you can retrieve your balances from the service without revealing to the service
+
+0:28:10.4 --> 0:28:12.2
+what your balances are.
+
+0:28:12.2 --> 0:28:20.1
+So, that might be possible with some client-side block filtering, but it would require more
+
+0:28:20.1 --> 0:28:22.8
+bandwidth, more computation on the side of the client.
+
+0:28:23.6 --> 0:28:29.7
+And it also would require that the backup of the output descriptor that is being used
+
+0:28:29.7 --> 0:28:35.1
+happens client-side, or maybe an encrypted backup is left with the service provider.
+
+0:28:35.1 --> 0:28:44.5
+So, as so often, the tradeoff for more security and more privacy is less convenient and more
+
+0:28:44.5 --> 0:28:51.6
+complicated scheme and a little more overhead for the service provider as well. I think it's
+
+0:28:51.6 --> 0:28:59.1
+a great idea, but as usual, there's tradeoffs. Yeah, those are absolutely some great caveats
+
+0:28:59.1 --> 0:29:06.6
+to point out and are absolutely valid. Jesse, you mentioned in your write-up what
+
+0:29:06.6 --> 0:29:12.3
+we talked about the potential spending paths in TAP script and you also
+
+0:29:12.3 --> 0:29:19.2
+mentioned your write-up use of NPC or you also mentioned frost as potential
+
+0:29:19.2 --> 0:29:25.1
+solution to the problem. Can you tell us why those aren't great ideas or are they?
+
+0:29:25.1 --> 0:29:35.1
+They are. Yeah, Nick Farrow has a great post about how Frost can similarly kind of solve this privacy problem for the collaborative custodians.
+
+0:29:35.8 --> 0:29:43.6
+And it's also a similar technique where the chain code is not known by the collaborative custodian.
+
+0:29:44.3 --> 0:29:54.0
+In an NPC world, so in a non-MPC multisig, each signer has their own XPub, has their own chain code for their set of keys.
+
+0:29:54.0 --> 0:30:01.0
+But in a frost world, there's a single chain code because in a frost world, there's only one public key.
+
+0:30:01.2 --> 0:30:06.7
+there's multiple signers, but just a single public key and the private key is split between them all.
+
+0:30:07.3 --> 0:30:11.8
+So that also means there's only one chain code. So it kind of more naturally lends itself to the
+
+0:30:11.8 --> 0:30:19.3
+idea, well, maybe not all the signers need to know the chain code. And as part of the frost protocol,
+
+0:30:21.9 --> 0:30:25.0
+and also I think, yeah, the same technique is used in MuSig.
+
+0:30:25.0 --> 0:30:34.3
+Due to the linearity of the Schnoor signature, the BIP32 tweak can be added at the end during
+
+0:30:34.3 --> 0:30:35.5
+the aggregation phase.
+
+0:30:36.1 --> 0:30:43.4
+And so the signers themselves, the challenge hashes they use have to have the full public
+
+0:30:43.4 --> 0:30:46.2
+key for the child key that they're signing for.
+
+0:30:46.7 --> 0:30:54.8
+But when they use their private key or their share of a private key, they don't have to
+
+0:30:54.8 --> 0:31:04.7
+sign with the BIP32 tweak itself, they can just sign with the root private key. And then
+
+0:31:05.2 --> 0:31:11.6
+somebody else can add the tweak into the signature due to the linearity of Schnoor
+
+0:31:12.3 --> 0:31:20.1
+at the end of the process. And so that is why with Frost, it kind of, or with MuSig,
+
+0:31:20.2 --> 0:31:24.1
+it does this nicely where you can have some signer that doesn't know the chain code.
+
+0:31:24.9 --> 0:31:31.8
+They're given a challenge hash to sign or they're told what the what the public key is when they sign and
+
+0:31:32.4 --> 0:31:37.2
+Then their tweak is added after the fact and if they weren't involved in the signature
+
+0:31:37.2 --> 0:31:42.3
+They wouldn't because they don't have the chain code. They wouldn't be able to recognize it on chains
+
+0:31:42.8 --> 0:31:49.8
+May I put you on the spot? I was just wondering so one of the value add of having a
+
+0:31:49.8 --> 0:31:55.4
+distributed signing setup is that the other parties could be configured to
+
+0:31:55.4 --> 0:32:02.3
+only sign blindly or for small amounts. If the participants no longer learn what
+
+0:32:02.3 --> 0:32:09.4
+amounts are flowing because they're blinded, you are essentially making a
+
+0:32:09.4 --> 0:32:17.8
+request from your cosigner that they sign via your device and it may be the
+
+0:32:17.8 --> 0:32:22.9
+same device that also controls the original key, now you're just making a
+
+0:32:22.9 --> 0:32:26.6
+request to a service, they blindly sign whatever you send them, aren't you
+
+0:32:26.6 --> 0:32:32.7
+reducing your security from two or three to where one of them is like conditional
+
+0:32:32.7 --> 0:32:39.9
+and to one of three? Yeah I mean I don't know if it's a full reduction to one of
+
+0:32:39.9 --> 0:32:44.9
+three because they might be able to authenticate who you are, I mean it's
+
+0:32:44.9 --> 0:32:46.5
+It's definitely a weakening.
+
+0:32:46.7 --> 0:32:47.8
+There's no doubt about that.
+
+0:32:48.1 --> 0:32:53.4
+So there's a substantial security issue
+
+0:32:54.0 --> 0:32:56.6
+if they'll just sign anything that's given to them.
+
+0:32:57.7 --> 0:33:01.2
+And so there's two different ways to deal with that.
+
+0:33:01.4 --> 0:33:05.6
+One is that when you do ask the signer to sign,
+
+0:33:05.7 --> 0:33:06.6
+they don't do it blindly.
+
+0:33:07.0 --> 0:33:08.3
+You give them the transaction,
+
+0:33:08.3 --> 0:33:09.8
+they can verify the details.
+
+0:33:10.7 --> 0:33:11.9
+And if they're not involved,
+
+0:33:11.9 --> 0:33:15.4
+they wouldn't be able to recognize these transactions on-chain.
+
+0:33:15.7 --> 0:33:19.1
+But when they are involved, then they do learn the data.
+
+0:33:20.9 --> 0:33:22.4
+And so that's one approach.
+
+0:33:22.6 --> 0:33:27.1
+Or the other approach is this zero-knowledge proof approach,
+
+0:33:27.8 --> 0:33:35.5
+where whatever the signer needs to know is asserted with a ZK proof.
+
+0:33:36.7 --> 0:33:40.3
+And that way, they can pass their policies.
+
+0:33:42.8 --> 0:33:50.1
+Now, the thing about ZK proofs is generating them with a mobile client is not necessarily
+
+0:33:50.1 --> 0:33:55.4
+going to be practical, could take a couple minutes and drain a bunch of battery life
+
+0:33:55.4 --> 0:33:57.6
+and all of that.
+
+0:33:58.4 --> 0:34:04.3
+They're getting more efficient over time and so that might at some point become, at least
+
+0:34:04.3 --> 0:34:12.4
+with the kind of general purpose ZK proving systems, like a snark or a stark, if there
+
+0:34:12.4 --> 0:34:17.5
+are specific policies where you don't need a general purpose ZK, it could potentially
+
+0:34:17.5 --> 0:34:22.9
+be made much more efficient and be generated on a client.
+
+0:34:24.1 --> 0:34:29.1
+But the kind of easy mode is to use like a general purpose system where you can assert
+
+0:34:29.1 --> 0:34:32.4
+any arbitrary statement about the transaction whatsoever.
+
+0:34:32.4 --> 0:34:37.7
+However, one thing that really also makes it difficult is you're asserting a statement
+
+0:34:37.7 --> 0:34:39.5
+about the pre-image to a hash.
+
+0:34:40.8 --> 0:34:47.4
+And so usually you'd need the kind of more heavy machinery of like a snark in order to
+
+0:34:47.4 --> 0:34:51.8
+make statements about pre-images as they relate to hashes.
+
+0:34:52.7 --> 0:34:58.9
+So it works great if you have like a desktop client and a more powerful CPU.
+
+0:34:58.9 --> 0:35:04.3
+you, if you want to do this on a mobile phone, then you could run it into performance issues.
+
+0:35:05.1 --> 0:35:05.3
+Right.
+
+0:35:05.4 --> 0:35:07.5
+That's some good thoughts right there.
+
+0:35:08.6 --> 0:35:10.8
+It sounds like something that would be great.
+
+0:35:11.1 --> 0:35:15.9
+How do we incentivize service providers to actually adopt this sort of scheme?
+
+0:35:16.6 --> 0:35:21.1
+Because if we don't demand it, I am not sure it's on top of their to-do list.
+
+0:35:22.7 --> 0:35:22.9
+Yeah.
+
+0:35:23.1 --> 0:35:27.8
+I mean, I think customers asking for it, I think, you know, hopefully we're going to
+
+0:35:27.8 --> 0:35:34.9
+see a collaborative custodian introduce this because it could be a good competitive advantage
+
+0:35:34.9 --> 0:35:40.2
+to say, hey, why don't you use our service instead of the other person's service? Because you're
+
+0:35:40.2 --> 0:35:46.3
+going to be a lot safer. And I think wrench attacks are some of the scariest things that
+
+0:35:46.3 --> 0:35:52.1
+we have to deal with as Bitcoiners. So from a customer perspective, I'm going to want to use
+
+0:35:52.1 --> 0:35:56.5
+a service that takes that attack seriously and doesn't put myself and my
+
+0:35:56.5 --> 0:35:58.5
+family at risk to use the service.
+
+0:35:58.7 --> 0:36:05.0
+And so if we can even just get one company to come out and use this technique,
+
+0:36:05.7 --> 0:36:10.8
+that's really going to encourage everybody else to get on board because I
+
+0:36:10.8 --> 0:36:14.7
+think a lot of customers are going to, are going to value this feature quite highly.
+
+0:36:15.8 --> 0:36:17.1
+Yeah, I think so too.
+
+0:36:17.9 --> 0:36:18.6
+Sorry, I might go ahead.
+
+0:36:18.6 --> 0:36:23.2
+Jesse, we should give you an opportunity, if you want to, to talk about what you're
+
+0:36:23.2 --> 0:36:25.6
+working on and if it's related to this at all.
+
+0:36:26.2 --> 0:36:26.7
+Yeah.
+
+0:36:26.9 --> 0:36:27.2
+Thank you.
+
+0:36:28.9 --> 0:36:36.0
+Me and my co-founder, Eric Kasen, we started a company a few months ago called Vmora, where
+
+0:36:36.0 --> 0:36:42.6
+we're focused on a lot of the problems we've seen with self-custody, including related
+
+0:36:42.6 --> 0:36:47.6
+to wrench attacks or government seizure or key loss, which are basically the three main
+
+0:36:47.6 --> 0:36:50.7
+risks that you think about as a self-custody user.
+
+0:36:51.6 --> 0:36:59.5
+And so we are building an integrated hardware wallet, full node, and home security system,
+
+0:36:59.9 --> 0:37:01.5
+all in a single package.
+
+0:37:02.0 --> 0:37:08.3
+And we've got some cool cryptography and recovery techniques and hardware innovations.
+
+0:37:09.5 --> 0:37:15.8
+But one of the main things we're focused on is we are going to deliver this full stack
+
+0:37:16.6 --> 0:37:23.9
+chain code delegation, blind shore signatures, and predicate blind signing with the ZK proofs.
+
+0:37:24.7 --> 0:37:32.1
+And because our integrated node and hardware wallet is a desktop class server with a high
+
+0:37:32.1 --> 0:37:35.5
+end CPU, we can generate the zero knowledge proofs.
+
+0:37:35.7 --> 0:37:38.0
+We aren't dealing with mobile clients.
+
+0:37:38.8 --> 0:37:44.4
+And because there's a full node, because this is the other place where data can leak is
+
+0:37:44.4 --> 0:37:51.4
+even if you do all of this stuff, if you're querying your blockchain data from a third party
+
+0:37:52.5 --> 0:37:57.5
+and you're not running your own full node, that's another place where your balance information and
+
+0:37:57.5 --> 0:38:04.3
+your transaction information can leak. And so to really get the full safety as a self custody
+
+0:38:04.8 --> 0:38:10.4
+user, you need this stack of you need your own node. And if you're dealing with a collaborative
+
+0:38:10.4 --> 0:38:17.7
+custodian, you need the chain code delegation, blind signing, and all of that stuff together.
+
+0:38:18.2 --> 0:38:24.6
+And so we're working hard to provide that and to ship something to customers so that
+
+0:38:24.6 --> 0:38:31.3
+they can feel safe even when they're securing high value amounts of Bitcoin.
+
+0:38:32.4 --> 0:38:36.8
+Very cool, Jesse. Anything else you want to say on this item, either
+
+0:38:36.8 --> 0:38:45.0
+merger Jesse before we move to the next Jesse item. Okay. Yeah, I think that covers it. Right.
+
+0:38:46.7 --> 0:38:52.3
+Third news item this week, research indicates common Bitcoin primitives are compatible with
+
+0:38:52.3 --> 0:38:57.7
+quantum resistance signature algorithms. Jesse, we have you again for this news item. There's
+
+0:38:57.7 --> 0:39:03.1
+been a lot of chatter recently about quantum and Bitcoin. Some of the chatter includes which
+
+0:39:03.1 --> 0:39:08.2
+post quantum signature scheme Bitcoin might move to if quantum computers appeared
+
+0:39:09.0 --> 0:39:10.9
+With some of these half-spaced schemes
+
+0:39:10.9 --> 0:39:18.1
+It seems like we might lose a lot of the niceties that we might be used to and wallets like HD wallets MuSig
+
+0:39:18.1 --> 0:39:19.0
+Frost etc
+
+0:39:19.7 --> 0:39:26.5
+But you've dug into some of the research and and at least for some of the lattice based post quantum schemes
+
+0:39:26.5 --> 0:39:28.7
+Maybe maybe we can keep some of those goodies
+
+0:39:29.9 --> 0:39:40.2
+Yeah, exactly. So I was recently at the Bitcoin Quantum Summit at Presidio Bitcoin and encourage
+
+0:39:40.2 --> 0:39:46.9
+folks to check out the videos. There's a lot of great talks, but really got me thinking about
+
+0:39:46.9 --> 0:39:54.0
+post-quantum cryptography. And one of the things that I heard a lot of people lamenting about it
+
+0:39:54.0 --> 0:39:58.6
+is, hey, when we go to this, if we have to go to this post-quantum world,
+
+0:39:59.0 --> 0:40:04.0
+we're going to have to give up some of our favorite techniques in Bitcoin.
+
+0:40:05.0 --> 0:40:10.1
+We're going to have to give up our BIP32 key tweaks and our HD wallets.
+
+0:40:10.4 --> 0:40:12.9
+We're going to have to give up silent payments.
+
+0:40:13.7 --> 0:40:16.4
+We're going to have to let go of adapter signatures.
+
+0:40:16.6 --> 0:40:18.4
+We're going to have to let go of MuSig, frost.
+
+0:40:19.3 --> 0:40:23.5
+And all of these techniques kind of use the same sort of tricks,
+
+0:40:23.5 --> 0:40:29.2
+which is with ECC public keys, we can tweak public keys
+
+0:40:29.2 --> 0:40:31.6
+and that ends up having a relationship
+
+0:40:31.6 --> 0:40:33.8
+to the corresponding private key
+
+0:40:33.8 --> 0:40:37.1
+because there's a mathematical geometric structure
+
+0:40:37.5 --> 0:40:42.4
+that is intact even when you're modifying public keys,
+
+0:40:42.4 --> 0:40:45.9
+that that translates down to the private key level.
+
+0:40:46.6 --> 0:40:50.4
+And so this is this beautiful, powerful technique
+
+0:40:50.4 --> 0:40:56.6
+that we're able to use for all these different tools that have become fundamental to Bitcoin.
+
+0:40:57.9 --> 0:41:07.8
+So we do not want to have to let these go and give them up. And so I did a little bit of digging.
+
+0:41:07.9 --> 0:41:13.4
+I'm not an expert in post-quantum cryptography. I'd like to become one at some point, but I'm
+
+0:41:13.4 --> 0:41:20.4
+just starting to establish to zoom out and just kind of think about, in principle or in theory,
+
+0:41:21.1 --> 0:41:25.7
+is there a way that we're going to be able to bring these techniques over into a post-quantum
+
+0:41:25.7 --> 0:41:33.4
+world? And as you mentioned, Mike, there's a couple different ways, there's a couple different
+
+0:41:33.4 --> 0:41:41.4
+post-quantum proposals on the table. So there's BIP 360, which is proposing a post-quantum address
+
+0:41:41.4 --> 0:41:49.7
+scheme and in the BIP it identifies the like two what they believe are the most promising
+
+0:41:49.7 --> 0:41:55.6
+post-quantum signature types and one of them is a hash based technique called SPHINCS and then the
+
+0:41:55.6 --> 0:42:04.9
+other is this MLDSA that uses lattices for its post-quantum cryptography and with the hash based
+
+0:42:04.9 --> 0:42:13.3
+technique it's going to be very difficult if not impossible to have similar types of features
+
+0:42:14.1 --> 0:42:21.8
+with those signature types because hashes destroy the mathematical structure of what they're hashing
+
+0:42:22.1 --> 0:42:27.6
+and so if you modify a hash it's not really going to have any relationship back to the pre-image
+
+0:42:27.6 --> 0:42:34.9
+of the hash. However, lattices do have a mathematical structure that is preserved,
+
+0:42:34.9 --> 0:42:43.1
+and with lattice cryptography, we have these random points in this high-dimensional field,
+
+0:42:43.1 --> 0:42:49.7
+and then you're trying to find these very convoluted vector paths to the point.
+
+0:42:50.4 --> 0:42:55.2
+So the point is kind of like the public key, and the vector path is kind of like the private key.
+
+0:42:55.2 --> 0:43:01.8
+And so if you tweak the public key, you do get a change to the underlying path
+
+0:43:01.8 --> 0:43:05.3
+that you get to the new key in a proportional way.
+
+0:43:06.1 --> 0:43:11.9
+And so it felt like just looking at it from a very high level, that we have
+
+0:43:11.9 --> 0:43:17.1
+enough structure here that we should be able to have some analogous techniques.
+
+0:43:17.7 --> 0:43:22.2
+And so I started doing some digging to see, are there any papers out there
+
+0:43:22.2 --> 0:43:23.8
+that have explored this?
+
+0:43:23.8 --> 0:43:30.0
+and it turns out it's a very hot area of research for post-quantum cryptographers,
+
+0:43:30.3 --> 0:43:38.0
+and there's been a number of papers. There's a paper that specifically introduces an HD wallet,
+
+0:43:38.3 --> 0:43:46.0
+BIP32 style scheme built on lattices and has stealth addresses. So it has silent payment style
+
+0:43:46.0 --> 0:43:53.4
+public identifiers where a sender can derive an address that is only known to them and the
+
+0:43:53.4 --> 0:43:58.4
+receiver, and then there's some other papers that have MuSig style key
+
+0:43:58.4 --> 0:44:02.5
+aggregation. And then there's even a paper that does, um,
+
+0:44:02.5 --> 0:44:05.8
+frost style, um, threshold signing.
+
+0:44:06.3 --> 0:44:10.1
+And we're still at the early stages of this research.
+
+0:44:10.1 --> 0:44:14.7
+And if the mathematicians are already discovering these techniques,
+
+0:44:14.7 --> 0:44:19.0
+I think it's very promising that we're going to have
+
+0:44:19.0 --> 0:44:25.6
+have more discoveries here that will have better efficiencies, improved properties,
+
+0:44:26.2 --> 0:44:34.4
+and that the cryptographers of Bitcoin should not be discouraged by post-quantum.
+
+0:44:34.7 --> 0:44:41.6
+That there's still going to be a lot of room for creativity and bringing in all the kinds
+
+0:44:41.6 --> 0:44:43.2
+of techniques that we know and love.
+
+0:44:43.4 --> 0:44:47.5
+So that was the main purpose of this post, is to start a conversation around that.
+
+0:44:47.5 --> 0:44:56.2
+All right, I want to throw a little cold water. Yes, sounds good. So BIP360 was
+
+0:44:56.2 --> 0:44:56.8
+recently
+
+0:44:59.1 --> 0:45:07.0
+overhauled the BIP360 proposal now is a little condensed to proposing a new
+
+0:45:07.0 --> 0:45:14.0
+output type that does not and that is very similar to the tapered outputs but
+
+0:45:14.0 --> 0:45:19.1
+does not allow a cube path spend so by having only a script path spend
+
+0:45:19.1 --> 0:45:25.8
+component that is hash based it would be immune to long-range attacks unless of
+
+0:45:25.8 --> 0:45:34.0
+course, they are reused. Don't reuse addresses, please. They do discuss a little bit two different
+
+0:45:34.0 --> 0:45:41.4
+types of post-quantum safe signature schemes, however they no longer propose one. They are
+
+0:45:41.4 --> 0:45:48.7
+working currently on a second PIP that would make a recommendation in this regard. Now,
+
+0:45:48.7 --> 0:45:56.6
+I am not at all a cryptographer, but my understanding is there is two different schemes because
+
+0:45:56.6 --> 0:46:04.2
+they want to have a fallback in case one of them gets broken. One of them is based on lattices, so
+
+0:46:04.2 --> 0:46:11.1
+that would be potentially down the road compatible with all the good things that Jesse has described
+
+0:46:11.1 --> 0:46:19.8
+to us. The big issue there is lattice cryptography is based on new cryptographic assumptions
+
+0:46:19.8 --> 0:46:28.2
+that are fairly young. There have been some breakthroughs in how to break them. This is
+
+0:46:28.2 --> 0:46:35.0
+generally still pretty nascent cryptography. There are now some standards approved by NIST,
+
+0:46:35.0 --> 0:46:43.4
+But in the first round of those standard submissions, some of these proposals were broken on the
+
+0:46:43.4 --> 0:46:44.2
+first weekend.
+
+0:46:46.0 --> 0:46:51.4
+So even if they are currently approved, there might be some of them that still get broken.
+
+0:46:52.1 --> 0:46:58.0
+The nice advantage of the lattice-based cryptography, as far as I understand, is that they can be
+
+0:46:58.0 --> 0:47:10.5
+way more performant and they can use way smaller signature and public key sizes. So I don't
+
+0:47:10.5 --> 0:47:16.4
+have the numbers on top of my head, but I think it was Falcon that is interesting at
+
+0:47:16.4 --> 0:47:24.5
+this point and it's barely one digit multiple in size from current output types. Whereas
+
+0:47:24.5 --> 0:47:32.8
+because the hash based signatures are more like factor 100 bigger. So, or maybe, let's
+
+0:47:32.8 --> 0:47:43.0
+say 50, but the other fallback is based on hashes. So, I think that was things. You correct
+
+0:47:43.0 --> 0:47:51.0
+me Jesse, right? You know this better. But these would be way, way bigger and they would
+
+0:47:51.0 --> 0:47:56.5
+be more expensive to calculate. However, they make fewer cryptographic assumptions up to
+
+0:47:56.5 --> 0:48:03.3
+none compared to what we have already. So the downside there, of course, would be all
+
+0:48:03.3 --> 0:48:09.3
+of that would not be compatible with the goodies that Jesse just described. So I would imagine
+
+0:48:09.3 --> 0:48:16.6
+that it might be difficult to have a scheme that's based on not reusing addresses where
+
+0:48:16.6 --> 0:48:20.1
+I guess you could have a construction where you have a
+
+0:48:20.8 --> 0:48:24.8
+Merkle tree with script leaves where one has the falcon
+
+0:48:24.8 --> 0:48:28.2
+signature that is performant that might be based on MuSig
+
+0:48:28.2 --> 0:48:37.6
+or based on frost or other goodies with derived addresses,
+
+0:48:37.8 --> 0:48:41.9
+no address reuse, but then the second leaf would always be the
+
+0:48:41.9 --> 0:48:45.1
+same two keys and both of them would be ginormous and both
+
+0:48:45.1 --> 0:48:50.9
+people have to sign with like a four kilobyte signature in order to make that transaction
+
+0:48:50.9 --> 0:49:01.6
+work. So, yes, but there's some caveats there. Again, I was also at the Quantum Summit a
+
+0:49:01.6 --> 0:49:10.8
+couple weeks ago. There is some debate about how quickly this is impending upon us. Well,
+
+0:49:11.8 --> 0:49:17.3
+Well, I know nothing about quantum computers, but from what the experts said, it sounded
+
+0:49:17.3 --> 0:49:20.2
+more like, we'll find out in the next five years to me.
+
+0:49:20.9 --> 0:49:23.8
+We'll know more in the next five years how quickly it's coming out.
+
+0:49:24.1 --> 0:49:25.6
+It's going to be here in five years.
+
+0:49:26.2 --> 0:49:27.9
+But what do I know?
+
+0:49:28.8 --> 0:49:35.6
+And about the whole cryptography thing, since it is such a hot topic right now for cryptographers,
+
+0:49:35.6 --> 0:49:44.2
+for people that have business and cryptocurrencies and so forth. I think the speed at which stuff
+
+0:49:44.2 --> 0:49:49.0
+is being discovered is only accelerating. So hopefully in the next five years, as we are
+
+0:49:49.0 --> 0:49:54.7
+watching this, unless other people are convinced to do otherwise and do more than I will be doing
+
+0:49:54.7 --> 0:50:02.4
+in the next five years, we'll hopefully have better schemes by then, hopefully schemes that
+
+0:50:02.4 --> 0:50:09.7
+are compatible with these good derivation paths and key aggregation schemes and threshold
+
+0:50:09.7 --> 0:50:13.8
+signature schemes, and we'll have a better idea of what we want to do.
+
+0:50:14.2 --> 0:50:20.5
+Regardless of that, I would like to invite all of you to actually read the 360 and other
+
+0:50:20.5 --> 0:50:24.9
+proposals that are being brought up because this is a conversation that is happening right
+
+0:50:24.9 --> 0:50:25.2
+now.
+
+0:50:25.2 --> 0:50:32.5
+And even if we're not going to have to react urgently to a cryptographically relevant quantum
+
+0:50:32.5 --> 0:50:38.7
+computer in the next five years, one thing that we really need to debate is if we had to,
+
+0:50:39.0 --> 0:50:44.0
+what would be our proposal that we have in the drawer that we can get going in the next six
+
+0:50:44.0 --> 0:50:53.0
+months? And what needs to happen with the other coins that don't move? Because there's
+
+0:50:53.0 --> 0:50:59.2
+millions of coins, between four and eight million coins probably lost, so these will
+
+0:50:59.2 --> 0:50:59.8
+not move.
+
+0:50:59.9 --> 0:51:05.7
+A lot of them are on pay to pubkey addresses, sorry, not addresses, output types.
+
+0:51:06.6 --> 0:51:09.5
+And a bunch of them are on reused addresses.
+
+0:51:09.8 --> 0:51:16.4
+So for these coins that do not move, what is the appropriate handling of that?
+
+0:51:17.1 --> 0:51:22.4
+Should they be frozen and based on something like the life raft proposal from the Quantum
+
+0:51:22.4 --> 0:51:28.5
+Summit recoverable that might only work for a subset of keys because some of them might
+
+0:51:28.5 --> 0:51:36.5
+not have any script path spending or might not be derived from a BIP32 style address?
+
+0:51:39.0 --> 0:51:46.1
+Or should they just be up for grabs for anyone because quantum computers are great for humanity
+
+0:51:46.1 --> 0:51:50.9
+and the Bitcoin network wants to subsidize that even if there is no benefit to the Bitcoin
+
+0:51:50.9 --> 0:51:58.2
+community to invite people to misappropriate funds. Otherwise, that's the debate that we
+
+0:51:58.2 --> 0:52:04.0
+need to be having in the next couple of years. It's been ongoing on delving on the mailing list.
+
+0:52:04.2 --> 0:52:11.3
+You might have seen some podcasts or blog posts that also dip their toes into that,
+
+0:52:11.4 --> 0:52:14.0
+but that might be a topic you want to also look at.
+
+0:52:15.7 --> 0:52:20.5
+Jesse, from what you've said, I think I know the answer, but you mentioned all this innovation
+
+0:52:20.9 --> 0:52:30.8
+and schemes that are being built on lattices, I suppose that the amount of innovation on
+
+0:52:30.8 --> 0:52:37.3
+the hash-based schemes is zero because, like you said, the whole point of the hash is that
+
+0:52:37.3 --> 0:52:40.5
+it is obfuscating the underlying information.
+
+0:52:40.9 --> 0:52:46.7
+And so there's no research being done there, and in theory, nothing can be done on that
+
+0:52:46.7 --> 0:52:47.0
+front.
+
+0:52:47.0 --> 0:52:54.6
+or? Yeah, I think this Sphinx scheme is kind of old, or at least based on some older techniques
+
+0:52:54.6 --> 0:53:05.6
+and is a little bit more settled. But there may be some MPC tricks that we can do with hashes.
+
+0:53:08.3 --> 0:53:15.7
+There was a little bit of discussion at the summit about that. But you could potentially
+
+0:53:15.7 --> 0:53:24.3
+have multiple parties contributing to building a hash where none of them knows the full pre-image,
+
+0:53:24.4 --> 0:53:29.9
+and they're using some kind of multi-party computation to collaboratively construct these
+
+0:53:29.9 --> 0:53:42.2
+things. So I think that's basically the only opportunity we'd have to be able to kind of
+
+0:53:42.2 --> 0:53:47.4
+extend the techniques we apply to the SPHINCS-style signature.
+
+0:53:48.2 --> 0:53:51.5
+I don't think we'd get the full array of everything
+
+0:53:51.5 --> 0:53:53.3
+we want to be able to do, but we would
+
+0:53:53.3 --> 0:53:59.2
+be able to get some kind of multi-SIG, multi-party schemes
+
+0:54:00.5 --> 0:54:02.9
+that probably could be done with MPC.
+
+0:54:05.2 --> 0:54:07.1
+Anything else to say on this topic, Jesse?
+
+0:54:07.8 --> 0:54:23.7
+Um, yeah, I mean, I just think, you know, it's, it's worth it's a little bit risky as a mathematician or a cryptographer to put too much time into this because like Mert said, like we don't even know if it's going to be viable.
+
+0:54:24.1 --> 0:54:36.2
+You know, one thing that is unfortunate or just kind of a feature of these systems is that we rely on hard cryptographic problems and we don't have proofs that the problems are hard.
+
+0:54:36.2 --> 0:54:44.2
+All we have is time that nobody's come up with an efficient solution within some segment of time.
+
+0:54:44.4 --> 0:54:49.8
+And if it hasn't been done in 10 years or 20 years, like we build confidence that it can't be done.
+
+0:54:50.8 --> 0:55:01.9
+So there's no efficient solution that's been found to the lattice hard problems, but not that much time has been built in yet.
+
+0:55:01.9 --> 0:55:06.4
+And some, and one day we could wake up and somebody's like, found an efficient solution,
+
+0:55:06.8 --> 0:55:10.0
+not only with a quantum computer, but even with a classical computer,
+
+0:55:10.5 --> 0:55:13.4
+there could be efficient solutions lurking out there.
+
+0:55:13.9 --> 0:55:20.6
+So you could spend tons and tons of time figuring out, you know, BIP32 and frost for,
+
+0:55:20.6 --> 0:55:29.1
+for lattices, and then all that work disappears. But it's also a great opportunity to
+
+0:55:29.1 --> 0:55:34.5
+to do something new and innovative and it very well might hold up and it very well might
+
+0:55:34.5 --> 0:55:38.0
+become a critical part of the future of Bitcoin.
+
+0:55:39.1 --> 0:55:43.8
+And if you're a cryptographer that's just kind of getting maybe a little bit bored of
+
+0:55:43.8 --> 0:55:51.4
+elliptic curves and Schnoor signatures and ECDSA, it's a whole new world of mathematics
+
+0:55:51.4 --> 0:55:56.4
+that lattices opens up with a lot of fun puzzles and things to think about.
+
+0:55:56.4 --> 0:56:16.4
+So, and I just think the main, for me, the main takeaway is let's not get discouraged about the post quantum future, that let's stay excited, let's stay inspired, let's stay creative about what might be possible, even if we have to move to that world.
+
+0:56:17.8 --> 0:56:24.0
+because there's going to continue to be innovation and new ideas, and we're going to continue
+
+0:56:24.0 --> 0:56:29.2
+to be able to build great things with Bitcoin, and we shouldn't think of that as just sort
+
+0:56:29.2 --> 0:56:30.4
+of the end of the road.
+
+0:56:31.6 --> 0:56:35.3
+And so that's kind of my main takeaway.
+
+0:56:36.9 --> 0:56:38.2
+Nice way to wrap up, Jesse.
+
+0:56:38.6 --> 0:56:40.9
+Thank you for your time on both of these news items.
+
+0:56:41.1 --> 0:56:42.5
+We appreciate you joining us.
+
+0:56:43.0 --> 0:56:43.8
+Yeah, this was fun.
+
+0:56:44.0 --> 0:56:44.6
+Thanks for having me.
+
+0:56:45.3 --> 0:56:45.5
+Cheers.
+
+0:56:47.1 --> 0:56:54.6
+Moving on to the monthly segment we have on Q&A from the Stack Exchange. We have just three this
+
+0:56:54.6 --> 0:57:01.6
+month. Sorry, Murch. First. Let me jump in right there, maybe. People, you got to feed the beast.
+
+0:57:02.0 --> 0:57:08.2
+All of you are just talking to AIs now in order to learn about Bitcoin stuff. Sure, there is the
+
+0:57:08.2 --> 0:57:15.2
+mailing list and maybe, for example, the transcripts from this podcast that might get consumed and use
+
+0:57:15.2 --> 0:57:23.2
+for training eventually, but I'm low level sure that also all of Stack Exchange was consumed
+
+0:57:23.2 --> 0:57:25.4
+to train all of your LLMs.
+
+0:57:25.6 --> 0:57:31.9
+So for all the new topics, if you stop asking questions to Stack Exchange, our LLMs will
+
+0:57:31.9 --> 0:57:32.7
+stop learning.
+
+0:57:33.2 --> 0:57:34.3
+So feed the beast.
+
+0:57:36.2 --> 0:57:40.6
+Well, it's funny you mentioned that because this first Stack Exchange question was how
+
+0:57:40.6 --> 0:57:44.4
+How does Bitcoin Core handle re-orgs larger than 10 blocks?"
+
+0:57:45.2 --> 0:57:51.4
+The Charlatan answered and pointed to a section of the Bitcoin Core code that handles reorganizations
+
+0:57:51.4 --> 0:57:58.1
+and has this maximum 10 blocks worth of transactions that are re-added to the mempool.
+
+0:57:59.8 --> 0:58:03.9
+But I wanted to dig deeper, and I did ask the AIs this one.
+
+0:58:04.9 --> 0:58:12.7
+And they had no idea what the 10 block consideration would be in Bitcoin core when I was even giving
+
+0:58:12.7 --> 0:58:16.4
+it more and more hints about re-adding transactions to the mempool.
+
+0:58:17.2 --> 0:58:21.6
+So I should actually follow up to that question or ask a separate question, but maybe Murch,
+
+0:58:21.7 --> 0:58:22.4
+you know the answer.
+
+0:58:23.1 --> 0:58:25.4
+Let's say that there's a 15 block reorg.
+
+0:58:26.8 --> 0:58:30.5
+So 10 blocks worth of transactions are going to be re-added.
+
+0:58:31.1 --> 0:58:32.2
+Is it the oldest?
+
+0:58:32.2 --> 0:58:33.9
+Okay, already off.
+
+0:58:35.0 --> 0:58:41.0
+I think this is actually, I just noticed this morning, so it's not fixed yet, but I think
+
+0:58:41.0 --> 0:58:42.4
+there's a misunderstanding here.
+
+0:58:42.8 --> 0:58:48.2
+I believe that transactions are only added back if the reorg is not more than 10 blocks.
+
+0:58:48.7 --> 0:58:54.5
+If the reorg is more than 10 blocks, no transactions are added back to the mempool is my understanding.
+
+0:58:55.0 --> 0:58:56.7
+I will double check this later.
+
+0:58:57.0 --> 0:58:58.5
+I might be wrong on this one.
+
+0:58:58.5 --> 0:59:09.3
+Oh, so the concern, I think, probably is you can fit about 6,000 transactions into a block,
+
+0:59:09.4 --> 0:59:15.8
+I think, or maybe I'm off. Usually there are like 3,500 transactions per block or so.
+
+0:59:16.8 --> 0:59:24.6
+And so if you go back 10,000, 10 blocks, you'll add back something like 35,000 transactions to
+
+0:59:24.6 --> 0:59:33.1
+the mempool and I think the concern is that you would just basically flesh out all the
+
+0:59:33.1 --> 0:59:36.0
+unconfirmed transactions that are still waiting.
+
+0:59:37.0 --> 0:59:42.4
+So when you're reorging, you are reorging to a chain that has more weight, right?
+
+0:59:42.6 --> 0:59:49.8
+If you're reorging 10 blocks, you're reorging to a chain that probably has 11 blocks.
+
+0:59:49.8 --> 0:59:55.2
+if the other chain also includes transactions. Most likely almost all of
+
+0:59:55.2 --> 0:59:58.6
+these transactions will also be confirmed in the other chain tip.
+
+0:59:59.0 --> 1:00:05.6
+Now, the easiest way to verify that would be by putting them in the mempool, by using
+
+1:00:07.5 --> 1:00:10.1
+this already verified scripts, and so on.
+
+1:00:10.7 --> 1:00:13.9
+But we would lose all of our unconfirmed transactions.
+
+1:00:14.1 --> 1:00:15.1
+They would get flushed out.
+
+1:00:15.4 --> 1:00:24.7
+I think with 35,000 transactions, you'd probably eliminate a third or half of the mempool on
+
+1:00:24.7 --> 1:00:27.5
+default settings that would just get dropped on the floor.
+
+1:00:27.5 --> 1:00:36.5
+So I think the trade-off here is if you are reorging more instead of putting it back in
+
+1:00:36.5 --> 1:00:41.3
+the mempool, you process those blocks in full and get all the data for the blocks from peers.
+
+1:00:42.5 --> 1:00:48.2
+And that way, maintain the content of your mempool.
+
+1:00:49.2 --> 1:00:52.2
+But also, again, I'm mostly speculating here.
+
+1:00:52.8 --> 1:00:56.3
+You know, a speculation shouldn't be spoken aloud, but...
+
+1:00:56.3 --> 1:01:00.8
+You should ask on the Stack Exchange merge or ask an answer.
+
+1:01:02.1 --> 1:01:06.1
+Well, first I'd have to find out what the actual answer is, but that seems to be the
+
+1:01:06.1 --> 1:01:07.0
+most likely concern.
+
+1:01:07.2 --> 1:01:14.9
+You'd have all this data churn in your memory and then most of it would be confirmed immediately
+
+1:01:14.9 --> 1:01:19.3
+again and then you'd forget about all these other unconfirmed transactions that are still
+
+1:01:19.3 --> 1:01:19.6
+waiting.
+
+1:01:20.6 --> 1:01:21.3
+Yeah, that makes sense.
+
+1:01:21.3 --> 1:01:27.4
+And I guess stay tuned, listeners, for next month's Stack Exchange, where we might update
+
+1:01:27.4 --> 1:01:28.3
+the answer here.
+
+1:01:29.6 --> 1:01:34.1
+Second question from the Stack Exchange, advantages of a signing device over encrypted drive?
+
+1:01:35.0 --> 1:01:40.8
+This person was wondering, hey, I'd have an encrypted drive that achieves the same thing
+
+1:01:40.8 --> 1:01:45.3
+as these fancy Bitcoin hardware signing devices or hardware wallets.
+
+1:01:45.3 --> 1:01:52.4
+and Red Gritty Brick points out that the main, one main difference between using an
+
+1:01:52.4 --> 1:01:59.1
+encrypted drive versus a hardware wallet is that when you un-encrypt your drive, everything,
+
+1:01:59.2 --> 1:02:01.4
+all of the data is sitting there unencrypted.
+
+1:02:02.4 --> 1:02:07.9
+And when you have a hardware signing device, they're specifically designed to not un-encrypt
+
+1:02:07.9 --> 1:02:12.9
+and have available that data for someone to steal from you.
+
+1:02:12.9 --> 1:02:20.1
+So, this sort of key extraction or private data extraction attack is what hardware devices
+
+1:02:20.1 --> 1:02:22.2
+are designed to help mitigate.
+
+1:02:22.9 --> 1:02:23.1
+Right.
+
+1:02:23.6 --> 1:02:31.4
+By a hardware security module like an HSM or just the signing devices that people use
+
+1:02:31.4 --> 1:02:38.8
+at home, they are deliberately built exactly to resist this sort of vulnerability by having
+
+1:02:38.8 --> 1:02:47.0
+a very minor or small interface that is well controlled. You can only get certain actions
+
+1:02:47.0 --> 1:02:52.6
+from the hardware signer like, sign this message. Yes, it is actually me. I authenticated this
+
+1:02:52.6 --> 1:02:58.9
+request or whatever. And then you get a signature just for that transaction you provided. You
+
+1:02:58.9 --> 1:03:06.2
+can usually not exfiltrate the key material at all. But if you're just looking at an encrypted
+
+1:03:06.2 --> 1:03:13.5
+hard drive. The hard drive, when it's mounted and decrypted so you can use it, is readable
+
+1:03:13.5 --> 1:03:18.8
+by the operating system. So when there's malware on the operating system, it can read that
+
+1:03:18.8 --> 1:03:19.4
+hard drive.
+
+1:03:20.7 --> 1:03:25.3
+Last question from the SAC Exchange. Spending a taproot output through the key path and
+
+1:03:25.3 --> 1:03:32.3
+script path? And I think we talk about this a lot on the podcast and in the newsletter
+
+1:03:32.3 --> 1:03:38.0
+are spending, we talk about script path and key path spends, but I just thought that this
+
+1:03:38.0 --> 1:03:41.5
+answer was a good refresher for folks potentially.
+
+1:03:41.8 --> 1:03:46.8
+So Antoine Poinsault answered and included a diagram from learnmeabitcoin.com, which
+
+1:03:46.8 --> 1:03:53.6
+I thought was helpful to visualize the different pieces of the structure.
+
+1:03:53.9 --> 1:03:56.8
+When we say script path, what all does that mean?
+
+1:03:56.8 --> 1:04:01.6
+When we talk about LEAFs, you know, what does that look like?
+
+1:04:01.8 --> 1:04:03.4
+And there's a cool visualization there.
+
+1:04:03.6 --> 1:04:08.2
+So I thought we'd just point people to that to refresh themselves when we're talking about
+
+1:04:08.2 --> 1:04:09.9
+ScriptPath and KeyPath spins.
+
+1:04:10.7 --> 1:04:16.2
+Also, a shout out to Greg, his website, Learn Me at Bitcoin is awesome.
+
+1:04:16.7 --> 1:04:22.9
+If you want to understand how actually the output types work or key derivation and that
+
+1:04:22.9 --> 1:04:28.2
+sort of topics. There is even multiple level like explain it to a beginner,
+
+1:04:28.4 --> 1:04:33.4
+explain it advanced, explain it to an expert. Frankly I look up stuff there
+
+1:04:33.4 --> 1:04:40.9
+occasionally and it's amazing. Releases and release candidates libsecp256k1
+
+1:04:40.9 --> 1:04:46.9
+0.7.0 this is noted that it's primarily a maintenance release but
+
+1:04:46.9 --> 1:04:51.5
+along with some internal fixes in SecP it also includes some changes that
+
+1:04:51.5 --> 1:04:57.3
+affect the public API including removing previously deprecated function aliases
+
+1:04:57.3 --> 1:05:03.8
+and also some small changes to the data types of existing fields in the API. So
+
+1:05:03.8 --> 1:05:07.8
+check out the release notes for any details. If you're using SecP you should
+
+1:05:07.8 --> 1:05:21.4
+probably always be checking this release notes. Yeah that's it on SecP. Notable code and documentation changes.
+
+1:05:21.4 --> 1:05:27.2
+Bitcoin Core, 32.5.21. This is a pull request titled policy, make pathological transactions packed with legacy SIGOPS non-standard.
+
+1:05:27.8 --> 1:05:33.0
+Murch, we've had Antoine on to talk about the consensus cleanup.
+
+1:05:33.6 --> 1:05:38.6
+This appears to be related to that, but maybe you can sort of explain how this is something
+
+1:05:38.6 --> 1:05:44.6
+that we should consider doing just before consensus cleanup or if there even is or is
+
+1:05:44.6 --> 1:05:45.8
+not consensus cleanup.
+
+1:05:47.2 --> 1:05:47.7
+Right.
+
+1:05:47.7 --> 1:05:55.1
+So if we forbid trans... actually let me take another step back. So when we
+
+1:05:55.1 --> 1:06:05.5
+introduced the block weight limit instead of the block size limit, we created a
+
+1:06:05.5 --> 1:06:10.1
+single metric by which the block was limited that was stricter than the block
+
+1:06:10.1 --> 1:06:15.8
+size limit, but in a different way in an area that legacy blocks wouldn't
+
+1:06:15.8 --> 1:06:21.1
+consider, sorry legacy nodes wouldn't consider part of the block and you were
+
+1:06:21.1 --> 1:06:26.5
+actually allowed to write more data. Now you'd think that transactions are only
+
+1:06:26.5 --> 1:06:34.2
+limited by block weight and that is true for all of the output types that people
+
+1:06:34.2 --> 1:06:38.8
+regularly use but there's actually a second limit that makes it a
+
+1:06:38.8 --> 1:06:43.8
+multi-dimensional problem that people usually never run into but it is
+
+1:06:43.8 --> 1:06:51.6
+possible to run into the signature operation limit for standard transactions. Now, the
+
+1:06:51.6 --> 1:07:03.1
+signature operations are sort of a loose translation of how much cryptographical computations
+
+1:07:03.1 --> 1:07:10.1
+need to be done to verify a transaction. Like a object SIG is one signature operation in
+
+1:07:10.1 --> 1:07:16.1
+that sense, other operations have a weight to how much they
+
+1:07:16.1 --> 1:07:22.8
+count into sig ops. So for example, object multi sig counts
+
+1:07:22.8 --> 1:07:29.0
+as 80 signature operations in this limit. Because in object
+
+1:07:29.0 --> 1:07:33.5
+multi sig could have up to 20 keys and that's expensive to
+
+1:07:33.5 --> 1:07:39.6
+verify and legacy outputs are multiplied by four generally. So
+
+1:07:40.1 --> 1:07:48.8
+take multi-sig counts like 20, but if it appears in legacy code, it counts as 80. So if there's
+
+1:07:48.8 --> 1:07:56.7
+a limit in blocks for how many signature operations you're allowed to have, and I think that,
+
+1:07:56.8 --> 1:08:03.4
+was it F2 pool ran into this limit a few years ago, when they had blocks full of stamps?
+
+1:08:04.2 --> 1:08:06.6
+And yeah, do you have more details on that one?
+
+1:08:06.6 --> 1:08:10.5
+Oh, no, I didn't see it was dance what I was actually bringing that up while you were talking
+
+1:08:10.5 --> 1:08:15.0
+because I knew that there was this people may be familiar with the SIGOS limit of the
+
+1:08:15.0 --> 1:08:19.0
+terms of blocks because there is invalid blocks from F2 pool, yeah.
+
+1:08:19.6 --> 1:08:25.8
+I think it was like a couple of years ago or so, F2 pool mined two blocks that were
+
+1:08:25.8 --> 1:08:33.2
+invalid because they exceeded the signature operation limit for blocks while being within
+
+1:08:33.2 --> 1:08:34.0
+the weight limit.
+
+1:08:34.0 --> 1:08:40.0
+So just for the people that weren't aware, there is the second limit that usually never
+
+1:08:40.0 --> 1:08:46.7
+gets hit by the most commonly used output types because the signature operation budget
+
+1:08:46.7 --> 1:08:55.3
+is something like 40 weight units per signature operation or whatever.
+
+1:08:55.3 --> 1:09:05.2
+and usually it is always way lower for standard output types. The weight dominates so much
+
+1:09:05.2 --> 1:09:13.9
+that it is not a concern. If you're doing not stupid stuff, but stranger stuff like
+
+1:09:13.9 --> 1:09:21.0
+multi-sigs and legacy code, you can hit this limit. So, back to our original question.
+
+1:09:21.0 --> 1:09:28.9
+The problem is if we're gonna make transactions with an excessive amount of
+
+1:09:28.9 --> 1:09:37.0
+signature operations invalid, as in they cannot be mined in blocks because it
+
+1:09:37.0 --> 1:09:45.0
+will make the block invalid and the miner loses money, miners that haven't
+
+1:09:45.0 --> 1:09:49.4
+upgraded yet and mined blocks might create invalid blocks if someone spams
+
+1:09:49.4 --> 1:09:54.2
+these invalid transactions on the network and they appear standard to them and they
+
+1:09:54.2 --> 1:09:59.3
+appear in the blocks that these unupgraded miners mine.
+
+1:10:00.4 --> 1:10:08.9
+So we wouldn't want miners that are a little slow on the update to build blocks that bring
+
+1:10:09.4 --> 1:10:19.4
+a bunch of unupgraded nodes on a chain that will not persist because it's invalid to the majority of the network, and we don't want the
+
+1:10:19.4 --> 1:10:29.6
+miners to lose money either. So before activating the grade consensus cleanup that invalidates these transactions for good,
+
+1:10:30.0 --> 1:10:35.3
+we would want to make them non-standard so any miners that are at least running a few
+
+1:10:35.3 --> 1:10:42.6
+versions earlier, and maybe not the upgraded version yet, but have upgraded at some point,
+
+1:10:42.6 --> 1:10:45.4
+And they would not include these in their blocks.
+
+1:10:45.8 --> 1:10:53.1
+And the nodes would not propagate them, would not keep them in their mempools, would also
+
+1:10:54.7 --> 1:11:00.1
+be less vulnerable to ... They would still follow a chain if a miner mined it, but if
+
+1:11:00.1 --> 1:11:01.8
+miners don't mine it, it would be safer.
+
+1:11:02.4 --> 1:11:06.6
+So this is the context that I understand this to come from.
+
+1:11:06.6 --> 1:11:16.1
+It looks to me like it got merged where before the feature freeze of 30.0 so the next version
+
+1:11:16.1 --> 1:11:24.5
+Bitcoin Core 30.0 is going to have this limit and makes these pathological transactions non-standard
+
+1:11:24.5 --> 1:11:29.5
+so nodes would not propagate them, nodes by default would not include them in their blocks.
+
+1:11:29.5 --> 1:11:35.5
+This is also one of the things that miners probably won't want to manually change and
+
+1:11:36.3 --> 1:11:43.6
+pick up transactions for because, yeah, they are intended to go consensus invalid eventually
+
+1:11:43.6 --> 1:11:46.6
+so probably don't want to collect them.
+
+1:11:48.2 --> 1:11:54.2
+Do you know if a transaction like this has been mined on mainnet in the mainchain?
+
+1:11:54.2 --> 1:12:01.6
+I believe that Antoine posted a list of all the transactions that would be in
+
+1:12:01.6 --> 1:12:08.1
+conflict with this limit and it was I think it's in the pull request one sec
+
+1:12:08.1 --> 1:12:13.8
+no maybe it was somewhere else but maybe it was in the mailing list post yeah
+
+1:12:13.8 --> 1:12:20.8
+here it is looks like maybe 40 transactions or so yeah
+
+1:12:24.4 --> 1:12:31.2
+There have been some, but generally it doesn't look like stuff people usually do a lot.
+
+1:12:33.7 --> 1:12:40.3
+And we want to limit this because there are certain shenanigans that people can put together
+
+1:12:40.3 --> 1:12:46.1
+that would result in a slow, very slow validating transaction or block.
+
+1:12:46.3 --> 1:12:47.4
+Is that the-
+
+1:12:47.4 --> 1:12:47.6
+Right.
+
+1:12:47.8 --> 1:12:54.1
+So the context for the introduction of this limit is people could create blocks that are
+
+1:12:54.1 --> 1:13:01.8
+extremely slow to validate. This would be a big problem for people that run low
+
+1:13:01.8 --> 1:13:08.3
+computationally capable devices like microcomputers, Raspberry Pis, and stuff
+
+1:13:08.3 --> 1:13:24.0
+like that. It would also be a concern for other miners where the miner of the block that is this attack block would gain a lead time on the
+
+1:13:24.0 --> 1:13:29.0
+other miners or maybe even crash their nodes, make them incapable of following the best
+
+1:13:29.0 --> 1:13:35.2
+chain and thus increase their own hash rate relative hash rate to the total network.
+
+1:13:36.8 --> 1:13:43.7
+So I think that Antoine has been researching the worst possible blocks for a couple years
+
+1:13:43.7 --> 1:13:54.2
+and his conclusion is that by limiting the signature operations a transaction is allowed
+
+1:13:54.2 --> 1:14:02.7
+to have these attack blocks essentially become mitigated to a degree where they are slow but
+
+1:14:02.7 --> 1:14:12.6
+not concerningly slow. So this is sort of the lowest limit that he felt made it mostly safe,
+
+1:14:12.6 --> 1:14:18.4
+but is high enough that it will never be hit by any common or non-pathological
+
+1:14:18.4 --> 1:14:24.0
+transactions. So just transactions that are deliberately created to be slow to
+
+1:14:24.0 --> 1:14:29.7
+validate what even meet this limit. We covered some of that discussion about
+
+1:14:29.7 --> 1:14:36.9
+the soft consensus, great consensus, cleanup soft work, and the adaptation of
+
+1:14:36.9 --> 1:14:43.8
+it that Antoine came out with back in February and that was newsletter 340. So if you're curious
+
+1:14:43.8 --> 1:14:49.6
+some of the details about the consensus cleanup but also some of the thinking that went into this
+
+1:14:49.6 --> 1:14:57.4
+particular discussion that is now being rolled out on in policy check 340 for that.
+
+1:14:58.0 --> 1:15:06.6
+next PR Bitcoin core 31 829 PR titled improved TX orphanage denial of service
+
+1:15:06.6 --> 1:15:14.2
+bounds Murch we spoke with Gloria in podcast 362 because this PR happened to
+
+1:15:14.2 --> 1:15:19.3
+be highlighted in the PR review club and she was kind enough to come on and you
+
+1:15:19.3 --> 1:15:25.9
+and her had a great conversation about me things orphanage and all kinds of
+
+1:15:25.9 --> 1:15:32.3
+agents we went on with her, which was great. Do you have a TLDR on this one? Okay.
+
+1:15:33.1 --> 1:15:41.4
+Sure. Yeah, I guess I can... So the bigger context is that Gloria has been working on
+
+1:15:41.4 --> 1:15:48.2
+package relay for several years, might be almost five now. And the idea is currently
+
+1:15:48.2 --> 1:15:55.7
+Usually we only propagate transactions separately by themselves, but often transactions may
+
+1:15:55.7 --> 1:16:03.8
+only be attractive to be included in mempools and blocks as groups because a child transaction
+
+1:16:03.8 --> 1:16:07.8
+might be paying for the parent transaction and the parent transaction by itself doesn't
+
+1:16:07.8 --> 1:16:15.5
+seem attractive at all and previously may have poorly propagated in the network, but
+
+1:16:15.5 --> 1:16:20.2
+with the child would have been attractive enough to be included in the next block.
+
+1:16:21.1 --> 1:16:25.9
+In the future, it would also be amazing if we were able to propagate multiple parents
+
+1:16:25.9 --> 1:16:33.2
+with one child, for example, or multiple children together with one parent that, overall, make it
+
+1:16:33.2 --> 1:16:41.9
+attractive to include the entire group together. So, in this context, last release, no two releases
+
+1:16:41.9 --> 1:16:50.2
+ago, I think even 28, included something called the opportunistic one parent, one child package
+
+1:16:50.2 --> 1:16:57.0
+relay. So if you got an announcement of a parent transaction and the parent transaction
+
+1:16:57.0 --> 1:17:03.5
+was denied entry into the mempool due to a low fee rate and then someone announced a
+
+1:17:03.5 --> 1:17:10.0
+child transaction to you and the child transaction is obviously an orphan and we can't even figure
+
+1:17:10.0 --> 1:17:17.6
+out the fee rate of the orphan without knowing the parent, but the parent was only denied
+
+1:17:17.6 --> 1:17:23.7
+entry to the mempool due to a low fee rate, then we would now consider these two as a
+
+1:17:23.7 --> 1:17:30.0
+package together and see if parent and child together would be attractive to include in
+
+1:17:30.0 --> 1:17:30.5
+the mempool.
+
+1:17:31.3 --> 1:17:38.9
+This relies on transactions being in the orphanage, which is a data storage where we keep transactions
+
+1:17:38.9 --> 1:17:45.5
+that are missing inputs. And when we receive such a child for which we miss the input,
+
+1:17:45.6 --> 1:17:51.9
+we would ask for the relayer for the parent transaction and then we can do the test, whether
+
+1:17:51.9 --> 1:18:02.5
+they're as attractive as a package. This was not very robust necessarily in the face of
+
+1:18:02.5 --> 1:18:12.8
+antagonists because an antagonist could just broadcast a bunch of different transactions
+
+1:18:12.8 --> 1:18:18.4
+that are missing inputs and churn the orphanage and then people would lose these transactions
+
+1:18:18.4 --> 1:18:20.5
+maybe before they hear about a parent.
+
+1:18:21.5 --> 1:18:31.3
+So 31829 introduces a restructuring of the limits of the orphanage where we previously
+
+1:18:31.3 --> 1:18:37.8
+only allowed 100 transactions. We now allow transactions per peer and where we
+
+1:18:37.8 --> 1:18:42.6
+used to just randomly evict one of the orphans whenever we got a new orphan. We
+
+1:18:42.6 --> 1:18:49.5
+now look at who's been sending us the most data, are they dossing us, the node
+
+1:18:49.5 --> 1:18:53.9
+that is sending us the most stuff that is just sticking around and not getting
+
+1:18:53.9 --> 1:19:00.9
+processed those announcements are evicted first and that should make it
+
+1:19:00.9 --> 1:19:06.4
+more robust for this use case for one parent one child opportunistic package
+
+1:19:06.4 --> 1:19:15.1
+relay and yeah I think the overall limit goes up a little bit we'll use now I
+
+1:19:15.1 --> 1:19:25.8
+think up to, what was it, one megabyte or so per peer, but overall it just is a
+
+1:19:25.8 --> 1:19:29.9
+rework on how the orphanage works in order to make it more robust against
+
+1:19:29.9 --> 1:19:35.3
+this orphanage chaining attack. Makes a lot of sense, the orphanage is being used
+
+1:19:35.3 --> 1:19:41.6
+in more use cases now so it should be a little bit more robust and so adding
+
+1:19:41.6 --> 1:19:47.4
+these limits helps protect against attacks on that orphanage that are also more likely
+
+1:19:47.4 --> 1:19:51.1
+to happen given that the orphanage is being used more now.
+
+1:19:51.9 --> 1:19:59.0
+LDK 3801 adds to LDK's implementation of the attributable failures bolt feature.
+
+1:19:59.6 --> 1:20:05.2
+Previously LDK would log some information when an HTLC failed, for example, information
+
+1:20:05.2 --> 1:20:11.2
+about the failure, the different positions in the attempted route, as well as how long
+
+1:20:11.2 --> 1:20:18.2
+nodes held the HTLC. So that set of failure information was in line with
+
+1:20:18.2 --> 1:20:25.2
+Bolts 10.44 that specified and does specify the attribution data lightning
+
+1:20:25.2 --> 1:20:30.1
+protocol feature that we've talked about previously, but the PR this week adds
+
+1:20:30.7 --> 1:20:35.0
+those HTLC hold times not just to the failed payments that we discovered
+
+1:20:35.0 --> 1:20:37.9
+covered previously, but also to successful payments.
+
+1:20:38.6 --> 1:20:43.8
+And originally the idea of including this data in successful payments was a separate
+
+1:20:43.8 --> 1:20:49.3
+Bolts PR, but has since been combined with the original attribution data Bolt PR.
+
+1:20:50.4 --> 1:20:55.4
+And I think we've talked about this on the show, but the hold time information is represented
+
+1:20:55.4 --> 1:20:57.2
+in hundreds of milliseconds.
+
+1:20:57.9 --> 1:21:03.9
+So if the two in there would actually be 200 milliseconds, and we discussed, I think, with
+
+1:21:03.9 --> 1:21:08.5
+with some folks about why there is that sort of rounding and bucketing that goes on for
+
+1:21:08.5 --> 1:21:16.5
+potentially privacy purposes. LDK3842 is a PR titled Add Shared Input Support in Interactive
+
+1:21:17.0 --> 1:21:22.0
+Transaction Construction. It's a PR that's part of LDK support for splicing.
+
+1:21:22.8 --> 1:21:28.5
+One requirement of splicing is the ability to work with a channel peer to construct a transaction
+
+1:21:28.5 --> 1:21:33.2
+together and part of jointly constructing that transaction is the
+
+1:21:33.2 --> 1:21:37.9
+back-and-forth negotiation with the other party which is not included in
+
+1:21:37.9 --> 1:21:43.4
+this PR but what is included in this PR is the ability for LDK to handle the
+
+1:21:43.4 --> 1:21:49.3
+idea or notion of shared transaction inputs at all and so that's what this PR
+
+1:21:49.3 --> 1:21:54.2
+does it includes a bunch of plumbing work to support that in LDK's data
+
+1:21:54.2 --> 1:22:02.6
+structures in workflow. BIPs1890 updates the async pay join BIP, which is BIP77.
+
+1:22:03.5 --> 1:22:09.0
+Murch, I saw you commenting and reviewing in that PR to the BIPs repo. What are we
+
+1:22:09.0 --> 1:22:23.2
+changing here about async pay join? Right, so async pay join relies on a
+
+1:22:23.2 --> 1:22:32.6
+a bunch of data being exchanged through basically URLs unique research identifier libraries were treating a plus basically as a stand-in
+
+1:22:32.6 --> 1:22:40.4
+for spaces. And this was pointed out by some presumably people implementing BIP77. There
+
+1:22:40.4 --> 1:22:48.9
+have so far only been two full implementations of it, I think. So after conferring with the
+
+1:22:48.9 --> 1:22:55.0
+projects that had already implemented asynchronous page join, BIP77. This
+
+1:22:57.1 --> 1:23:04.5
+structuring of how the separate, sorry, the parameters in the URI's were
+
+1:23:04.5 --> 1:23:12.8
+separated and was changed from a plus to a minus so that this would be in line
+
+1:23:12.8 --> 1:23:21.1
+with the libraries that were treating it not spec conform but very commonly as a blank space.
+
+1:23:22.4 --> 1:23:31.6
+And yeah, so this is basically just a very natural and small improvement due to people
+
+1:23:31.6 --> 1:23:37.1
+starting to implement it a bit and finding out that there might be something that can be done
+
+1:23:37.1 --> 1:23:42.4
+differently and all of the parties that have been implementing it already have
+
+1:23:42.4 --> 1:23:47.8
+adopted this change. So if you're implementing BIP77, check the change
+
+1:23:47.8 --> 1:23:54.1
+log. There's a small change there but it shouldn't be hard to implement. Last
+
+1:23:54.1 --> 1:24:00.2
+year this week, Bolts 1232, which updates the Lightning spec to treat the option
+
+1:24:00.2 --> 1:24:07.9
+One channel type feature as assumed, so the channel type can, for example, be used to
+
+1:24:07.9 --> 1:24:12.2
+signal support for zero-conf channels, hey, we're going to do an anchor output, or other
+
+1:24:12.2 --> 1:24:17.3
+features, and so this is, well, maybe this quote from Tbas will help.
+
+1:24:17.6 --> 1:24:22.4
+This feature has become more and more useful as we've introduced various channel commitment
+
+1:24:22.4 --> 1:24:25.8
+formats and has been introduced more than three years ago.
+
+1:24:25.8 --> 1:24:32.2
+So it should be safe to assume that every implementation sets this TLV field."
+
+1:24:32.2 --> 1:24:35.0
+And so that was from the PR itself.
+
+1:24:35.4 --> 1:24:39.1
+Basically this has been around, basically all the implementations support it.
+
+1:24:39.6 --> 1:24:47.3
+So change it from basically optional to assumed, or I'll interpret that as required, although
+
+1:24:47.3 --> 1:24:49.7
+I assume there's a reason for it becoming assumed.
+
+1:24:50.7 --> 1:24:55.4
+So, that is an assumed thing now on the Lightning Network as of Boltz 1232.
+
+1:24:56.9 --> 1:25:00.1
+We want to thank our guests, Jesse and Matt, for joining us this week.
+
+1:25:00.6 --> 1:25:03.8
+Murch, I thank you for joining as a co-host and for everyone for listening.
+
+1:25:04.4 --> 1:25:04.9
+We'll hear you next week.
+
+1:25:05.7 --> 1:25:06.7
+Hear you next week.

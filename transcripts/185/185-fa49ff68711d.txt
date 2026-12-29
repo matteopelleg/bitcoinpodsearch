@@ -1,0 +1,2399 @@
+0:00:00.0 --> 0:00:04.1
+Welcome, everyone, to Bitcoin Optech newsletter number 351, RECAP.
+
+0:00:04.8 --> 0:00:08.4
+Today, we're going to be talking about aggregate signatures and DALIA scheme.
+
+0:00:09.2 --> 0:00:11.5
+We're going to talk about backups for wallet descriptors.
+
+0:00:11.7 --> 0:00:16.3
+We have nine questions from the Stack Exchange, and we have our usual releases and notable
+
+0:00:16.3 --> 0:00:17.5
+code segments as well.
+
+0:00:18.2 --> 0:00:22.7
+I'm Mike Schmidt, contributor at Optech and executive director at Brink, funding Bitcoin
+
+0:00:22.7 --> 0:00:23.8
+open source developers.
+
+0:00:24.5 --> 0:00:24.8
+Murch.
+
+0:00:25.4 --> 0:00:26.5
+Hey, I'm Murch.
+
+0:00:26.9 --> 0:00:28.8
+I work at localhost on Bitcoin stuff.
+
+0:00:28.8 --> 0:00:34.2
+Jonas? Hello everyone. I work on cryptographic research at Blockstream.
+
+0:00:35.1 --> 0:00:42.3
+Salvatore? Hi everyone. I work at Ledger on Bitcoin stuff. Well thank you both for
+
+0:00:42.3 --> 0:00:45.8
+joining us as special guests to represent your news items this week.
+
+0:00:46.0 --> 0:00:49.8
+We're gonna jump right into the news section. First news item titled
+
+0:00:49.8 --> 0:00:55.4
+Interactive Aggregate Signatures Compatible with SECP 256k1. Jonas, you,
+
+0:00:55.4 --> 0:01:01.5
+Tim and Yannick published a paper titled Thalleus, Discrete Logarithm-Based
+
+0:01:01.5 --> 0:01:06.5
+Interactive Aggregate Signatures, which is an aggregate signature scheme with
+
+0:01:06.5 --> 0:01:12.6
+constant sized signatures. Now on this show, Murch and I have spoken a bit
+
+0:01:12.6 --> 0:01:19.3
+about FROST, which would be threshold K of n threshold signatures and N of n
+
+0:01:19.3 --> 0:01:25.4
+using two multi signatures, but maybe you can help start the conversation by
+
+0:01:25.4 --> 0:01:31.7
+distinguishing those from this category of aggregate signatures that DALGAS is part of.
+
+0:01:32.2 --> 0:01:40.2
+Right. All right. So, DALGAS is a cryptographic protocol and more specifically an interactive
+
+0:01:40.2 --> 0:01:47.6
+aggregate signature scheme. And to get an idea for what this is, it may be helpful to look at
+
+0:01:47.6 --> 0:01:54.3
+the syntax of verification algorithms for various signature schemes. So, for example,
+
+0:01:54.3 --> 0:02:00.4
+you have a single, what we can call single-sig, one representative would be a
+
+0:02:00.4 --> 0:02:06.7
+Schnorr signature or the ECDSA scheme where the verification algorithm takes a
+
+0:02:06.7 --> 0:02:11.6
+single public key, a single message and a single signature and then outputs true
+
+0:02:11.6 --> 0:02:18.2
+or false depending on whether the signature actually was valid. In a
+
+0:02:18.2 --> 0:02:23.7
+multi-signature or threshold signature scheme, the verification algorithm takes
+
+0:02:23.7 --> 0:02:29.6
+multiple public keys, a single message, and one signature, and outputs true or
+
+0:02:29.6 --> 0:02:34.4
+false. And in an aggregate signature scheme, the verification algorithm takes
+
+0:02:34.4 --> 0:02:40.1
+multiple public keys, multiple message, one per public key, and a single signature,
+
+0:02:40.3 --> 0:02:44.4
+and outputs true or false. So the difference between a multi-signature
+
+0:02:44.4 --> 0:02:48.2
+or threshold signature and an aggregate signature is that the aggregate signature
+
+0:02:48.2 --> 0:02:56.1
+scheme. In the aggregate signature scheme, every signer signs their own message and to illustrate
+
+0:02:56.1 --> 0:03:03.2
+this idea, we can build a very simple aggregate signature scheme from a single signature scheme
+
+0:03:03.2 --> 0:03:08.7
+like Schnorr for example and we call this the trivial signature aggregation scheme.
+
+0:03:09.9 --> 0:03:16.7
+And to do that, we just define the aggregate signature in this trivial scheme to be the
+
+0:03:16.7 --> 0:03:22.1
+concatenation of the individual single signatures,
+
+0:03:22.3 --> 0:03:23.3
+the single Schnorr signatures.
+
+0:03:24.1 --> 0:03:26.1
+And then our verification algorithm
+
+0:03:26.1 --> 0:03:28.6
+for this trivial aggregate signature scheme
+
+0:03:28.6 --> 0:03:32.4
+would just iterate through all the individual signatures,
+
+0:03:32.4 --> 0:03:34.3
+checks that they're valid
+
+0:03:34.3 --> 0:03:36.7
+using the single signature verification scheme.
+
+0:03:37.1 --> 0:03:39.3
+And if they're all valid, it returns true.
+
+0:03:39.6 --> 0:03:42.9
+And if one of them is invalid, it returns false.
+
+0:03:42.9 --> 0:03:48.8
+And so what we are interested in then is an aggregate signature scheme that is
+
+0:03:48.8 --> 0:03:54.8
+more efficient than that. So in DALIAs the signatures they are constant size
+
+0:03:54.8 --> 0:04:01.3
+meaning that they are independent of the number of signers and moreover
+
+0:04:01.3 --> 0:04:07.5
+verification is twice as fast as the trivial aggregation scheme using batch
+
+0:04:07.5 --> 0:04:12.9
+verification. And one of the novel contributions of Dahlia's is that it
+
+0:04:12.9 --> 0:04:19.1
+works on the same curve as ECDSA and Shor signatures that we currently use in
+
+0:04:19.1 --> 0:04:25.5
+Bitcoin. And in that case, the public keys are also the same as an ECDSA and
+
+0:04:25.5 --> 0:04:33.9
+Shor 32 or 33 bytes. And a Dahlia signature is always 64 bytes. Also,
+
+0:04:33.9 --> 0:04:41.9
+Dahlia signing requires two communication rounds, similar to MuSig2, and it supports
+
+0:04:41.9 --> 0:04:46.4
+key tweaking, so in particular, taproot commitments and BIP32.
+
+0:04:47.4 --> 0:04:50.8
+That was a great walkthrough, even I understood it.
+
+0:04:51.8 --> 0:04:53.1
+Maybe you can help clue us in.
+
+0:04:53.8 --> 0:04:58.6
+It's interactive, you're aggregating the signatures, you're signing different messages.
+
+0:04:58.6 --> 0:05:02.3
+is, is this what we've heard maybe discussed previously,
+
+0:05:02.6 --> 0:05:04.3
+is like, this is full aggregation,
+
+0:05:04.6 --> 0:05:06.6
+this is not half aggregation, right?
+
+0:05:07.2 --> 0:05:10.4
+Yes, so there's an alternative scheme,
+
+0:05:11.1 --> 0:05:11.9
+aggregate signature scheme,
+
+0:05:11.9 --> 0:05:14.5
+that is known as half aggregation,
+
+0:05:15.0 --> 0:05:16.7
+which is non-interactive,
+
+0:05:17.5 --> 0:05:21.4
+meaning that there can exist some entity
+
+0:05:21.4 --> 0:05:25.8
+or some algorithm that just takes individual
+
+0:05:25.8 --> 0:05:32.7
+Schnoor signatures and outputs a half aggregate signature. The advantage of that is that it's not
+
+0:05:32.7 --> 0:05:37.0
+interactive. You can just do it, just grab the signatures, collect the signatures, output such
+
+0:05:37.0 --> 0:05:42.0
+a half aggregate signature. But the disadvantage is that those signatures, they are not constant
+
+0:05:42.0 --> 0:05:52.0
+size. They depend on the number of signers. And half aggregation, as the name suggests, means that
+
+0:05:52.0 --> 0:06:00.4
+But the signature that is output by this aggregation algorithm is about half the size as the trivial
+
+0:06:01.0 --> 0:06:03.8
+aggregate signature scheme that we discussed.
+
+0:06:04.7 --> 0:06:11.3
+And maybe you can talk a little bit about the relation of DALIUS to cross-input signature
+
+0:06:11.3 --> 0:06:12.3
+aggregation.
+
+0:06:12.6 --> 0:06:19.3
+Is this sort of breakthrough that folks have been kind of waiting for or what's the relation
+
+0:06:19.3 --> 0:06:19.6
+there?
+
+0:06:20.3 --> 0:06:20.5
+Right.
+
+0:06:20.5 --> 0:06:25.4
+So the main application we have in mind for this in the Bitcoin
+
+0:06:25.4 --> 0:06:31.0
+space is cross input signature aggregation, which would mean
+
+0:06:31.0 --> 0:06:36.3
+that a transaction would just have a single aggregate
+
+0:06:36.3 --> 0:06:41.9
+signature instead of having signatures for every input. And
+
+0:06:41.9 --> 0:06:46.7
+the advantage then, of course, is efficiency. Because like right
+
+0:06:46.7 --> 0:06:53.7
+Right now you need typically one signature per input, which takes space, so instead you
+
+0:06:53.7 --> 0:06:58.9
+could have one single aggregate signature for the entire transaction, and if it's invalid
+
+0:06:58.9 --> 0:07:04.6
+the transaction is invalid, and you could introduce that by a soft fork, but so far
+
+0:07:04.6 --> 0:07:12.2
+there does not exist a bib draft that would exactly specify how that would work, but it
+
+0:07:12.2 --> 0:07:15.5
+certainly seems doable with a soft fork.
+
+0:07:16.8 --> 0:07:17.4
+Go ahead.
+
+0:07:17.7 --> 0:07:22.8
+So the idea here is that each of the components
+
+0:07:22.8 --> 0:07:25.9
+or contributors of the signature signs their own input.
+
+0:07:26.4 --> 0:07:28.3
+And it all gets aggregated together
+
+0:07:28.3 --> 0:07:31.6
+into a single signature, which of course lends itself
+
+0:07:31.6 --> 0:07:34.6
+to the cross-input signature aggregation.
+
+0:07:36.1 --> 0:07:40.4
+I think one of the issues around cross-input signature
+
+0:07:40.4 --> 0:07:46.0
+aggregation was the interaction with key tweaking, or adapter
+
+0:07:46.0 --> 0:07:53.2
+signatures? Would it then here be the case that if you use this
+
+0:07:53.2 --> 0:07:58.1
+scheme to sign, you can't use adapter signatures at the same
+
+0:07:58.1 --> 0:08:01.0
+time, or at least not more than one across all the inputs?
+
+0:08:02.2 --> 0:08:06.9
+Yeah, so that is a good question. I don't think there's a
+
+0:08:06.9 --> 0:08:15.0
+definitive answer to that so half aggregation would break adapter
+
+0:08:15.0 --> 0:08:20.8
+signatures sort of at least if you would implement half aggregation at least if
+
+0:08:20.8 --> 0:08:26.1
+the adapter signature would require working on the key spend path and if we
+
+0:08:26.1 --> 0:08:30.0
+would only do half aggregation on the key spend path then sort of half
+
+0:08:30.0 --> 0:08:35.8
+aggregation wouldn't prevent adapter signatures and full aggregation like
+
+0:08:35.8 --> 0:08:43.7
+dahlias, as far as we know, does not prevent adapter signatures. But it's probably true
+
+0:08:43.7 --> 0:08:52.3
+that it would only work for one adapter signature across those inputs. That is probably true.
+
+0:08:52.6 --> 0:08:58.6
+But as I said, I don't think there's a definitive answer to that. It's a good question.
+
+0:08:58.6 --> 0:09:07.6
+A second follow-up question. You said that it could be soft forked in. Clearly we can
+
+0:09:07.6 --> 0:09:14.1
+create a new output type that is spendable with the Dahlia scheme. Is there any way to
+
+0:09:14.1 --> 0:09:20.5
+make existing outputs spendable with the Dahlia scheme so that it would become cheaper to
+
+0:09:20.5 --> 0:09:28.3
+spend existing UTXOs? Also a good question. I haven't thought about this in a while. I
+
+0:09:28.3 --> 0:09:34.8
+I believe there are some interactions with op-success that make this difficult.
+
+0:09:35.5 --> 0:09:41.3
+So I believe the current thinking is that it would require a new SegWit version.
+
+0:09:41.7 --> 0:09:44.7
+That's all my questions for the moment, Mike.
+
+0:09:44.9 --> 0:09:45.4
+Back to you.
+
+0:09:47.0 --> 0:09:48.7
+Jonas, what would the Softwerk entail?
+
+0:09:49.1 --> 0:09:56.1
+I think folks maybe are used to, hey, we got these Schnoor signatures, wow, there's a lot
+
+0:09:56.1 --> 0:10:01.3
+of work that you guys did on this, but we got MuSig2, and that, you know, it's a
+
+0:10:01.3 --> 0:10:06.6
+Schnoor signature and Frost, similarly, but it sounds like in this scheme, there's actually
+
+0:10:06.6 --> 0:10:12.9
+a new type of signature involved. So we can't just layer in cryptographic magic on top of
+
+0:10:12.9 --> 0:10:16.9
+what we have in the protocol now, is that right? And yeah, that's right. That is what
+
+0:10:16.9 --> 0:10:23.1
+needs to change. Yeah, that is because aggregate signatures, they just have a different, the
+
+0:10:23.1 --> 0:10:26.7
+different syntax than than single signatures. And also the
+
+0:10:26.7 --> 0:10:29.9
+verification algorithm then looks different to regular
+
+0:10:29.9 --> 0:10:30.9
+Schnorr signatures.
+
+0:10:31.9 --> 0:10:34.1
+And I think we mentioned in the newsletter, I don't have it right
+
+0:10:34.1 --> 0:10:38.1
+up in front of me, but something about the size and
+
+0:10:38.1 --> 0:10:41.8
+shape or something would be similar to Schnorr signatures,
+
+0:10:42.0 --> 0:10:43.0
+but it won't be as much.
+
+0:10:43.3 --> 0:10:48.3
+Yes, yes. So the shape is similar. I mean, 64 bytes, same
+
+0:10:48.3 --> 0:10:52.2
+as a Schnorr signature. And it also consists of a, like a group
+
+0:10:52.2 --> 0:10:57.2
+element and the scalars are very similar to the Schnoor-Bibb 340 Schnoor signatures and
+
+0:10:57.2 --> 0:11:01.9
+public keys are the same as we're using in Schnoor signatures right now.
+
+0:11:02.4 --> 0:11:09.1
+And so this is sort of the novel contribution because there have already existed aggregate
+
+0:11:09.1 --> 0:11:13.6
+signature schemes with constant size signatures.
+
+0:11:14.1 --> 0:11:22.0
+So very efficient, at least space wise, but they would require switching to a different
+
+0:11:22.0 --> 0:11:28.8
+curve, which of course it's not impossible. We can upgrade Bitcoin to do that, but it would be a much
+
+0:11:30.1 --> 0:11:36.3
+more complex upgrade to Bitcoin and therefore harder to get consensus on and build the libraries
+
+0:11:36.3 --> 0:11:42.1
+and wouldn't work with the existing tooling because you have these new types of public keys,
+
+0:11:42.2 --> 0:11:50.6
+new libraries, etc. Now some of the buzz recently has been around quantum resistant signature
+
+0:11:50.6 --> 0:11:57.7
+of schemes. Does the Dahlia's address that at all or is that just a completely
+
+0:11:57.7 --> 0:12:05.5
+separate consideration? No it's not completely separate so because Dahlia's
+
+0:12:05.5 --> 0:12:12.2
+works on the same curve as Schnorr and and ECDSA it also has the same
+
+0:12:12.8 --> 0:12:20.4
+vulnerabilities if practical quantum computers existed. So yes they are just
+
+0:12:20.4 --> 0:12:26.5
+as vulnerable to quantum computers as Schnorr and ECTS-A signatures because they depend
+
+0:12:26.5 --> 0:12:32.8
+on the discrete logarithm problem which as we know since 1994 I believe is not actually
+
+0:12:32.8 --> 0:12:37.6
+hard if you have this physical device that's a quantum computer.
+
+0:12:39.2 --> 0:12:47.7
+And in the paper you guys detail these aggregate signatures as this would be a building block
+
+0:12:47.7 --> 0:12:54.0
+for something like SISA, right, that you're not getting into, how would you pass around
+
+0:12:54.0 --> 0:12:57.6
+these messages on the Bitcoin network or some other network to actually aggregate these
+
+0:12:57.6 --> 0:12:58.3
+things together?
+
+0:12:58.5 --> 0:13:03.3
+You're just merely providing the primitive and that would be futurize, which is all right.
+
+0:13:03.6 --> 0:13:03.7
+Yes.
+
+0:13:03.9 --> 0:13:04.0
+Yeah.
+
+0:13:04.1 --> 0:13:10.3
+So this is, the paper is entirely focused almost on the cryptography and we have a little
+
+0:13:10.3 --> 0:13:15.7
+application section that kind of explains what this could mean for Bitcoin.
+
+0:13:15.7 --> 0:13:20.9
+in. But since it's interactive, we only imagine this to work on
+
+0:13:20.9 --> 0:13:25.4
+the transaction level and not the block level. So if you
+
+0:13:25.4 --> 0:13:29.0
+collaboratively produce a transaction, there's already
+
+0:13:29.0 --> 0:13:32.3
+some interaction involved because you need to pass the
+
+0:13:32.3 --> 0:13:37.6
+transaction around and then sign the transaction. So we imagine
+
+0:13:37.6 --> 0:13:42.2
+like this could be some some of these dahlias protocol messages
+
+0:13:42.2 --> 0:13:48.7
+could be added to to PSBT similar to how the how MuSig for MuSig2 protocol
+
+0:13:48.7 --> 0:13:53.7
+messages have been added. Salvatore or Murch, any other follow-up
+
+0:13:53.7 --> 0:13:58.8
+questions for you? Yes, a small question. So first of all thanks for doing all the
+
+0:13:58.8 --> 0:14:02.3
+hard work on the cryptography. I'm not a photographer myself but I
+
+0:14:02.3 --> 0:14:08.1
+implement at least one of your beeps which is beep 327 together with the other
+
+0:14:08.1 --> 0:14:13.4
+once it were elected to MuSig2 and in my experience it was it was probably the
+
+0:14:13.4 --> 0:14:18.5
+most enjoyable bib to implement because it ended up so implemented the the
+
+0:14:18.5 --> 0:14:22.6
+hardcore cryptography part ended up being one of the easiest and less time
+
+0:14:22.6 --> 0:14:27.7
+consuming for my work at Ledger so thanks for that. Thanks that's great to
+
+0:14:27.7 --> 0:14:33.1
+hear. Our bibs tend to be relatively low. Yeah but it's good, it means I don't have to
+
+0:14:33.1 --> 0:14:34.9
+to figure out too many things by myself, which is helpful.
+
+0:14:37.1 --> 0:14:39.6
+So related to that, the question I have is this.
+
+0:14:40.1 --> 0:14:42.2
+So for MuSig, too, you can easily
+
+0:14:42.2 --> 0:14:44.4
+define a new type of descriptor, which
+
+0:14:44.4 --> 0:14:45.5
+is how you aggregate the keys.
+
+0:14:46.9 --> 0:14:50.4
+How will that happen in an apodetical software
+
+0:14:50.4 --> 0:14:54.5
+to support this signature aggregation?
+
+0:14:55.5 --> 0:14:57.3
+Because at this point, now the aggregation
+
+0:14:57.3 --> 0:15:00.8
+is no longer at the key level, but it's at the signatures
+
+0:15:00.8 --> 0:15:01.2
+level.
+
+0:15:01.2 --> 0:15:03.9
+So you have an idea how that would look like?
+
+0:15:04.6 --> 0:15:11.0
+Well I guess if you have a descriptor you somehow need to know whether you are
+
+0:15:11.0 --> 0:15:17.8
+supposed to produce a regular Schnorr signature or a Dahlia's partial
+
+0:15:17.8 --> 0:15:22.5
+signature that will be aggregated. I think it's a good question but I haven't
+
+0:15:22.5 --> 0:15:25.2
+thought about that at all.
+
+0:15:26.4 --> 0:15:31.3
+Given that the output descriptor
+
+0:15:32.0 --> 0:15:38.0
+describes the output script. I think if we get a new output version for the
+
+0:15:38.0 --> 0:15:42.5
+Dalias outputs, I think that should be compatible with the output script
+
+0:15:42.5 --> 0:15:48.1
+descriptors. But yeah, my understanding there is that you would kind of have to
+
+0:15:48.1 --> 0:15:52.8
+label each key to say that this key is aggregated and if there are in a same
+
+0:15:52.8 --> 0:15:56.2
+transaction there could be potentially multiple groups of keys aggregated
+
+0:15:56.2 --> 0:16:01.3
+together in theory. So you will have to be able to somehow identify which key
+
+0:16:01.3 --> 0:16:07.0
+not going to get it together as well, right? So in Dahlia's keys are not really aggregated,
+
+0:16:07.0 --> 0:16:15.7
+there's no notion of key aggregation, really. So I don't see exactly where the problem would be.
+
+0:16:16.3 --> 0:16:24.5
+So if I may, the output script is a regular script, and then the aggregation only happens
+
+0:16:24.5 --> 0:16:30.6
+It's optionally on the side of the inputs, so if you have several inputs, the participants
+
+0:16:30.6 --> 0:16:36.7
+probably can but don't have to aggregate their signatures for their dahlias inputs.
+
+0:16:37.5 --> 0:16:44.6
+But the output script would just need to indicate that it's a dahlias output script, or that's
+
+0:16:44.6 --> 0:16:47.6
+how I have been puzzling it together so far.
+
+0:16:48.7 --> 0:16:49.9
+Yeah, that sounds reasonable.
+
+0:16:49.9 --> 0:16:54.7
+Although, I suppose when creating the output, depending on how the software works, right?
+
+0:16:55.9 --> 0:17:04.3
+If you still allow single signature spending, then yeah, at the time of output creation,
+
+0:17:04.6 --> 0:17:12.6
+you shouldn't have to decide whether you want to later spend it with an aggregate signature
+
+0:17:12.6 --> 0:17:14.2
+or just a single signature.
+
+0:17:14.5 --> 0:17:14.7
+Cool.
+
+0:17:15.1 --> 0:17:24.4
+Yoonas, we can wrap up that news item and we have you on talking about aggregated signatures
+
+0:17:24.4 --> 0:17:27.7
+and there actually was a question from the Stack Exchange on that.
+
+0:17:28.2 --> 0:17:32.0
+So I wanted to go a little bit out of order and ask that question.
+
+0:17:33.0 --> 0:17:40.1
+The question is practicality of half aggregated snore signatures and the person asking this
+
+0:17:40.1 --> 0:17:45.0
+question seems to be wondering if the usefulness of half-aggregated signatures in practice
+
+0:17:45.4 --> 0:17:52.0
+is negated, if all of the independent signatures are needed anyway to be sure that all the
+
+0:17:52.0 --> 0:17:58.5
+signatures are correct. Is that assumption correct? Maybe you can dig into the prerequisites
+
+0:17:58.5 --> 0:17:59.6
+of that question maybe.
+
+0:17:59.6 --> 0:18:10.8
+Yeah, so this is a rather technical note that we have in the BIP that the person who had
+
+0:18:10.8 --> 0:18:17.1
+this question read, but as the comments then later showed, they missed an important word
+
+0:18:17.6 --> 0:18:18.6
+which was valid.
+
+0:18:19.7 --> 0:18:27.6
+So what could happen in half aggregation is that you receive a bunch of signatures, you
+
+0:18:27.6 --> 0:18:35.0
+aggregate them and then you verify this aggregate and it's it verifies so the
+
+0:18:35.0 --> 0:18:40.6
+aggregate the verification algorithm returns true but that does not mean that
+
+0:18:41.0 --> 0:18:47.0
+the individual signatures would verify if you just pass them to Schnorr
+
+0:18:47.0 --> 0:18:57.5
+verification okay and this sounds like a problem right because an adversary may
+
+0:18:57.5 --> 0:19:03.0
+maybe not having the secret keys could maybe do that and then produce an aggregate signature.
+
+0:19:03.4 --> 0:19:07.8
+So the entire thing would be totally broken. There wouldn't be a point of having an aggregate
+
+0:19:07.8 --> 0:19:14.7
+signature scheme. So the reason why this is not a problem is that an adversary actually
+
+0:19:14.7 --> 0:19:22.4
+cannot do that without having first seen the valid signatures. So what could happen is
+
+0:19:22.4 --> 0:19:27.3
+that someone, so they are some valid, they are some honest, proper
+
+0:19:27.3 --> 0:19:29.8
+signers, they produce valid Schnorr signatures.
+
+0:19:30.4 --> 0:19:35.2
+And then an adversary somehow modifies them such that individually,
+
+0:19:35.9 --> 0:19:37.5
+they don't verify anymore.
+
+0:19:38.0 --> 0:19:42.6
+They would do that by adding and subtracting some values of these signatures.
+
+0:19:42.7 --> 0:19:48.2
+But when you aggregate them and verify them, then the signature would still verify.
+
+0:19:48.6 --> 0:19:51.4
+And this is not a problem because the signers were honest.
+
+0:19:51.4 --> 0:19:56.0
+they have signed the actual messages and produced those signatures, the
+
+0:19:56.0 --> 0:19:59.7
+adversary can only change these individual signatures but they cannot
+
+0:19:59.7 --> 0:20:06.3
+come up with such a signature on their own. There are some applications
+
+0:20:06.3 --> 0:20:13.8
+where this could be a problem, when you make this assumption that when you
+
+0:20:13.8 --> 0:20:18.3
+aggregate and then verify that the individual signatures would also verify.
+
+0:20:18.3 --> 0:20:26.4
+So there are some applications potentially even applying to a potential Bitcoin software fork,
+
+0:20:26.4 --> 0:20:34.2
+where this could be a problem. So it's important to consider, but it does not break the security
+
+0:20:34.2 --> 0:20:38.0
+of this aggregate signature scheme, at least the normal security.
+
+0:20:39.4 --> 0:20:45.6
+Excellent. Jonas, thanks for staying on. I neglected to give you an opportunity to
+
+0:20:45.6 --> 0:20:52.3
+provide a call to action on Dalias. I assume you're looking for feedback and
+
+0:20:52.3 --> 0:20:56.4
+review but maybe you can specify what you're looking for from the community.
+
+0:20:57.0 --> 0:21:01.2
+Right, if people want to read this, this would be great and if they have
+
+0:21:01.2 --> 0:21:07.1
+feedback and also if they want to work on an actual bib that would implement
+
+0:21:07.1 --> 0:21:12.5
+such a software. I mean, as I said, the bib doesn't exist yet, so there
+
+0:21:12.5 --> 0:21:19.8
+There would be some value in actually writing this, and this holds both for full aggregation
+
+0:21:19.8 --> 0:21:22.8
+like DALIUS, but also half aggregation.
+
+0:21:23.2 --> 0:21:24.3
+Well, thanks for jumping on, Jonas.
+
+0:21:24.5 --> 0:21:28.4
+We understand you're a busy man, and if you need to drop, we understand.
+
+0:21:28.8 --> 0:21:29.6
+All right.
+
+0:21:29.7 --> 0:21:30.0
+Thank you.
+
+0:21:30.2 --> 0:21:31.4
+I think I'm staying on.
+
+0:21:32.1 --> 0:21:32.3
+Great.
+
+0:21:34.0 --> 0:21:38.0
+Next news item titled Standardized Backup for Wallet Descriptors.
+
+0:21:39.0 --> 0:21:45.3
+Salvatore you post into delving Bitcoin a post titled a simple backup scheme for wallet accounts
+
+0:21:45.3 --> 0:21:51.8
+in it you speak about backing up wallet descriptors but maybe to tease out some
+
+0:21:51.8 --> 0:21:57.5
+of the motivation and some of the background that you put into that post I'll throw out a naive take
+
+0:21:58.5 --> 0:22:04.4
+Salvatore I thought we just needed to write down our 12 words or 24 seed words and we're all good
+
+0:22:04.4 --> 0:22:11.0
+maybe get into why that isn't true, and then the digital versions of backups that may additionally
+
+0:22:11.0 --> 0:22:11.8
+be required.
+
+0:22:12.5 --> 0:22:12.6
+Yeah.
+
+0:22:13.6 --> 0:22:14.0
+Good point.
+
+0:22:14.4 --> 0:22:18.6
+Some people think that if they remove the signature, like two out of three, all they
+
+0:22:18.6 --> 0:22:20.9
+need is two keys, and they're able to spend the policies.
+
+0:22:21.3 --> 0:22:25.9
+And sometimes the fact that this is not true ends up going viral, and people are surprised.
+
+0:22:27.0 --> 0:22:31.7
+And the reality is that, well, you need more because you need full knowledge of the script.
+
+0:22:31.7 --> 0:22:36.4
+that's true for something as simple as multisig and of course becomes even more
+
+0:22:36.4 --> 0:22:40.1
+true when you do more complicated stuff like what people are doing now with
+
+0:22:42.2 --> 0:22:46.2
+miniscript and all this time lock and combining multisig with time locks and all these kind of
+
+0:22:46.2 --> 0:22:52.8
+things. Because if you don't know the exact script that you need to spend a transaction,
+
+0:22:53.7 --> 0:22:58.3
+the exact script is only committed in the transaction but you need to kind of sign it.
+
+0:22:58.9 --> 0:23:01.6
+So you need to be able to reveal it on-chain when you spend a transaction.
+
+0:23:01.9 --> 0:23:06.0
+And so if you lost that knowledge, you still control the keys, but you are not able to
+
+0:23:06.0 --> 0:23:07.7
+produce a valid transaction spending it.
+
+0:23:08.6 --> 0:23:19.0
+And so this sometimes leads to these alarmist tweets about the fact that, oh, the multi-seagull
+
+0:23:19.0 --> 0:23:23.4
+miniscripts or completed policies are dangerous, which I've always been pushing back saying,
+
+0:23:23.4 --> 0:23:26.8
+like, well, backup is a much easier problem than storage of
+
+0:23:26.8 --> 0:23:31.6
+secrets like the seed and should be treated differently. And so I
+
+0:23:31.6 --> 0:23:35.3
+had many discussions with people over the years, where I see
+
+0:23:35.3 --> 0:23:39.7
+creative solutions like printing, for example, the
+
+0:23:39.7 --> 0:23:42.3
+descriptor on metal, the same way that they do for the seed,
+
+0:23:42.8 --> 0:23:45.6
+which is something that I always tell people, well, don't
+
+0:23:45.6 --> 0:23:48.8
+because you're applying techniques that were designed
+
+0:23:48.8 --> 0:23:55.7
+for objects that have different security requirements for just backups that are much
+
+0:23:55.7 --> 0:24:01.8
+different. And so the reason it's different is that I am motivated in the post that there is
+
+0:24:01.8 --> 0:24:09.0
+a distinction between secrecy and privacy. So while the seed is secret, because that's what
+
+0:24:09.0 --> 0:24:13.8
+allows you to spend the funds, and so it allows you to like, if you know the seed, basically,
+
+0:24:13.8 --> 0:24:15.0
+you're the owner of the funds.
+
+0:24:17.5 --> 0:24:19.3
+And so for some of these secrets like this,
+
+0:24:19.5 --> 0:24:21.4
+you don't want to do digital copies.
+
+0:24:21.8 --> 0:24:23.9
+So that's why we have hardware-signing devices
+
+0:24:23.9 --> 0:24:26.4
+so we can keep the keys separated
+
+0:24:26.4 --> 0:24:28.9
+from where you have the software wallet, for example.
+
+0:24:29.9 --> 0:24:33.3
+And having more copies of this seed, in a way,
+
+0:24:33.6 --> 0:24:34.9
+makes your backup more resilient,
+
+0:24:35.0 --> 0:24:36.3
+but it also makes it more dangerous
+
+0:24:36.3 --> 0:24:38.7
+because it means if you have multiple places where
+
+0:24:38.7 --> 0:24:40.5
+you're storing this, someone might find it,
+
+0:24:40.5 --> 0:24:48.2
+and now they're able to spend your funds. And he said the descriptor, like the XPUBs,
+
+0:24:49.7 --> 0:24:53.1
+even if you call it XPUB because it's a public key in terms of cryptography,
+
+0:24:53.8 --> 0:24:59.9
+it's still private information. So it's private in the sense that you don't want to tell it to
+
+0:24:59.9 --> 0:25:06.2
+everybody. So it's public in the sense that it describes what are the keys that are contained,
+
+0:25:06.2 --> 0:25:09.2
+chain, which are the ones that then you use to actually produce
+
+0:25:09.2 --> 0:25:13.2
+the signatures for, but still knowledge of the XPUBs or the
+
+0:25:13.2 --> 0:25:18.0
+descriptor allows people to kind of identify your UTXOs and your
+
+0:25:18.0 --> 0:25:22.8
+transactions on chain. So you basically lose your privacy. And
+
+0:25:22.8 --> 0:25:28.8
+so you want to keep it private. And here the requirements are
+
+0:25:28.8 --> 0:25:32.1
+different because now, of course, attackers might still be
+
+0:25:32.1 --> 0:25:35.7
+interested in trying to find your descriptor, but it's much
+
+0:25:35.7 --> 0:25:40.6
+less valuable than finding your seed because it only gives them some information about your funds
+
+0:25:40.6 --> 0:25:46.8
+but it's not the same as actually getting control of your funds. So the way you can defend something
+
+0:25:46.8 --> 0:25:52.8
+like that is not the same that you can apply when you are trying to defend the seed. And anyway for
+
+0:25:52.8 --> 0:25:58.0
+descriptors having digital copies is unavoidable because every time you interact with a software
+
+0:25:58.0 --> 0:26:02.6
+wallet you already have a digital copy on the computer which is an internet-connected device.
+
+0:26:02.6 --> 0:26:09.3
+So, having additional digital copies, of course, it can expose you to some more risk of having
+
+0:26:09.3 --> 0:26:13.3
+this information leaked, depending on how you store it, but it's not as catastrophic
+
+0:26:13.3 --> 0:26:14.7
+as losing your funds.
+
+0:26:15.9 --> 0:26:18.3
+So that was a bit like the motivation of the scheme.
+
+0:26:18.6 --> 0:26:18.8
+Okay.
+
+0:26:19.0 --> 0:26:20.4
+Yeah, that makes a lot of sense.
+
+0:26:21.3 --> 0:26:22.1
+I'm motivated.
+
+0:26:22.5 --> 0:26:23.4
+What do we do about it?
+
+0:26:24.5 --> 0:26:31.2
+So yeah, the core idea is that, well, in a descriptor, you have all the expanse of all
+
+0:26:31.2 --> 0:26:34.9
+participants in designing policies. So if it's a multisignature, three out of five, you have these
+
+0:26:34.9 --> 0:26:40.9
+five public keys. In a manuscript wallet, again, you might have multiple spending conditions,
+
+0:26:40.9 --> 0:26:45.7
+but each of them might have some public keys that are given by the participants. So you already have
+
+0:26:45.7 --> 0:26:52.0
+some public keys that are kind of, they are the public keys of the people who are interested in
+
+0:26:52.0 --> 0:26:58.4
+knowing the descriptor. And so if we are backing up the descriptor, those are exactly the people
+
+0:26:58.4 --> 0:27:02.0
+or you want to be able to decrypt this descriptor.
+
+0:27:02.8 --> 0:27:04.6
+And the reason you might want to encrypt the descriptor
+
+0:27:05.1 --> 0:27:08.2
+because once the descriptor or the wallet policy
+
+0:27:08.2 --> 0:27:10.5
+is encrypted, you can store it in places
+
+0:27:10.5 --> 0:27:13.5
+that are much less trusted, potentially even on the cloud
+
+0:27:13.5 --> 0:27:14.6
+or in a public place.
+
+0:27:15.6 --> 0:27:17.9
+You can make a tweak with an encrypted descriptor
+
+0:27:17.9 --> 0:27:19.4
+and that doesn't reveal anything, right?
+
+0:27:20.7 --> 0:27:25.6
+And so, of course, a lot of people have this interest
+
+0:27:25.6 --> 0:27:29.0
+in encrypting the descriptor, which has a comment.
+
+0:27:30.3 --> 0:27:36.5
+If you tweet the descriptor, encrypt it, and then later it
+
+0:27:36.5 --> 0:27:40.2
+gets spent and the public key is visible, one of them, wouldn't
+
+0:27:40.2 --> 0:27:44.8
+that allow any observer of your tweet to decrypt your output
+
+0:27:44.8 --> 0:27:47.6
+script descriptor and therefore see your entire wallet history?
+
+0:27:48.9 --> 0:27:53.0
+Yeah, so if someone gets the public key that is used to
+
+0:27:53.0 --> 0:27:57.6
+encrypt this descriptor, then yes, because now they become
+
+0:27:57.6 --> 0:28:02.9
+indistinguishable from one of the legitimate descriptors of
+
+0:28:02.9 --> 0:28:07.4
+this descriptor. But it's not the same public keys that go on
+
+0:28:07.4 --> 0:28:10.8
+chain, because in a, in a, in a wallet, you, you have a
+
+0:28:10.8 --> 0:28:13.9
+descriptor, you have the root expub from which all the public
+
+0:28:13.9 --> 0:28:21.2
+keys are actually derived. And so, in fact, so maybe I'll go
+
+0:28:21.2 --> 0:28:28.4
+into describing what is this game. So in the in the script, we have, as I said, all the XPUBs that
+
+0:28:28.4 --> 0:28:34.5
+are this root of all the keys that are derived from these XPUBs. And each XPUB kind of belongs
+
+0:28:34.5 --> 0:28:43.2
+typically to one of the parties that are in this world, in this account. And so the trivial idea
+
+0:28:43.2 --> 0:28:50.7
+will be like, well, that's a public key, you can just encrypt the descriptor with one of these
+
+0:28:50.7 --> 0:28:56.3
+entity will be able to decrypt the encryption descriptor. And now if you want everybody in the
+
+0:28:56.3 --> 0:29:02.2
+descriptor to be able to decrypt this, the trivial solution would be to just do that again for each
+
+0:29:02.2 --> 0:29:08.0
+of the public keys that you want to be able to decrypt. And networks will even potentially work
+
+0:29:08.0 --> 0:29:12.6
+reasonably well in practice because descriptors are not that big, so making five copies or ten copies
+
+0:29:13.2 --> 0:29:19.8
+is not a huge deal. But it's kind of like it feels redundant and computer scientists don't
+
+0:29:19.8 --> 0:29:23.1
+like random things. So you can see that there is room for
+
+0:29:23.1 --> 0:29:27.9
+optimization here. And so the next, the second iteration of
+
+0:29:27.9 --> 0:29:31.3
+this that is that, well, if you want all those public keys to be
+
+0:29:31.3 --> 0:29:36.1
+able to decrypt the descriptor, you can first generate a shared
+
+0:29:36.1 --> 0:29:41.3
+secret somehow can even be random, right. And then you
+
+0:29:41.3 --> 0:29:46.5
+encrypt this secret with each of the public keys. And so now
+
+0:29:46.5 --> 0:29:49.7
+each of the public keys is able to decrypt the secret. And now
+
+0:29:49.7 --> 0:29:54.5
+use this secret instead with normal symmetric encryption now to encrypt the rest of the descriptor.
+
+0:29:55.0 --> 0:30:00.1
+So in this way the only thing that you encrypt many times, so basically each of the public keys
+
+0:30:00.1 --> 0:30:06.5
+that are involved you will have to encrypt it and so you have n encrypted keys in the backup
+
+0:30:06.5 --> 0:30:07.2
+plus
+
+0:30:07.2 --> 0:30:13.3
+plus a single copy of the encrypted descriptor. So this already solves the duplication problem
+
+0:30:13.3 --> 0:30:20.7
+because an encryption of a public key is not very big, and that works. And so the final,
+
+0:30:20.7 --> 0:30:27.1
+I will say the final idea that is added to this is that, well, instead of using, so this could work,
+
+0:30:27.5 --> 0:30:32.9
+but another problem is that if you're encrypting this descriptor with the public keys that are
+
+0:30:32.9 --> 0:30:37.0
+in the descriptor, the private keys for these keys
+
+0:30:37.0 --> 0:30:38.4
+that are needed for the decryption
+
+0:30:38.4 --> 0:30:41.6
+could be in a hot wallet, could be in a hardware signing
+
+0:30:41.6 --> 0:30:42.1
+device.
+
+0:30:43.4 --> 0:30:45.0
+And so that means that you will need
+
+0:30:45.0 --> 0:30:48.2
+to implement the logic for decrypting
+
+0:30:48.2 --> 0:30:51.3
+wherever these private keys are stored.
+
+0:30:52.0 --> 0:30:56.2
+So that, I feel like, it could be a very big problem
+
+0:30:56.2 --> 0:30:58.5
+for adoption, because now it means that, well, before you
+
+0:30:58.5 --> 0:31:00.8
+can use these backups, you need hardware signing devices
+
+0:31:00.8 --> 0:31:05.2
+to be able to implement the decryption and you need each of them to do it so you need to define
+
+0:31:05.2 --> 0:31:10.8
+a standard and would be very difficult because like the usual chicken-like problem there is
+
+0:31:10.8 --> 0:31:16.6
+no demand until people start using a feature but you need people to actually implement the feature
+
+0:31:16.6 --> 0:31:24.5
+before you can use it and so the next idea is that well since what you want is that anybody who has
+
+0:31:24.5 --> 0:31:33.2
+the XPUB. So anybody who is a party in this descriptor should be able to encrypt the
+
+0:31:33.8 --> 0:31:41.0
+the encrypted backup. Instead of using the XPUBs as a public key in a cinematic cryptography,
+
+0:31:41.8 --> 0:31:48.2
+we just use the XPUBs as a source of entropy, as a source of randomness, and basically we can
+
+0:31:48.2 --> 0:31:53.7
+can just generate an absolute random key by hashing this public key.
+
+0:31:55.0 --> 0:32:00.1
+And so what we get is now a symmetric secret that anybody who knows the XPUB can generate.
+
+0:32:01.0 --> 0:32:06.5
+So if you know the XPUB, hopefully you shouldn't give the XPUB to everybody if you are part
+
+0:32:06.5 --> 0:32:07.0
+of the descriptor.
+
+0:32:08.9 --> 0:32:16.0
+But as long as you have the XPUB, now you will be able to decrypt this encrypted descriptor.
+
+0:32:16.0 --> 0:32:25.0
+Now, if you are, basically, once you do that, then you can even think of making this fully
+
+0:32:25.0 --> 0:32:25.8
+deterministic.
+
+0:32:26.2 --> 0:32:28.0
+Now, you don't even need randomness.
+
+0:32:28.2 --> 0:32:28.8
+And I commend this.
+
+0:32:28.9 --> 0:32:29.6
+So, there is Jonas here.
+
+0:32:29.6 --> 0:32:32.8
+So, I hope I don't get burned by the actual real crypto-rever.
+
+0:32:34.2 --> 0:32:41.0
+But because here there is only a single plaintext that will be encrypted with that secret, just
+
+0:32:41.0 --> 0:32:44.0
+having enough entropy should be enough for having reasonable security.
+
+0:32:44.0 --> 0:32:48.6
+So even if this violates the standard semantic security that is used typically in cryptography,
+
+0:32:48.8 --> 0:32:50.3
+that should be safe.
+
+0:32:52.2 --> 0:32:57.0
+And Jonas raises his hand, so I prepare to be roasted now.
+
+0:32:57.7 --> 0:33:09.3
+Just to be clear, so you're using public keys as inputs to derive some secrets, right, for
+
+0:33:09.3 --> 0:33:09.7
+the encryption?
+
+0:33:10.5 --> 0:33:15.5
+Yeah, so I use, in this scheme, to be honest, I actually never described the exact scheme.
+
+0:33:16.0 --> 0:33:21.3
+I use the combination of all the XPUBs in the descriptor to generate the shared secret.
+
+0:33:22.2 --> 0:33:24.8
+And then this is the shared secret that I use to encrypt the descriptor.
+
+0:33:25.5 --> 0:33:31.2
+And then this shared secret I encrypt with each of the individual keys that are derived
+
+0:33:31.2 --> 0:33:32.0
+from the XPUBs.
+
+0:33:32.0 --> 0:33:40.2
+And why don't you derive like a secret key and use that to encrypt the descriptor?
+
+0:33:40.8 --> 0:33:41.8
+You can derive the secret key, how?
+
+0:33:42.8 --> 0:33:46.1
+Like each signer could derive a secret key, right?
+
+0:33:46.4 --> 0:33:47.8
+And then encrypt it.
+
+0:33:48.1 --> 0:33:49.2
+Yeah, that could be an alternative.
+
+0:33:49.9 --> 0:33:56.0
+But again, we go to the problem where we need the sign-in devices or whatever you're using
+
+0:33:56.0 --> 0:34:02.7
+to produce signatures or something, like where you store the keys, to kind of implement this
+
+0:34:02.7 --> 0:34:09.2
+feature. By moving from the asymmetric pictography to the symmetric pictography, the main goal would
+
+0:34:09.2 --> 0:34:14.2
+be that basically this encryption scheme could become a node dependency, something the software
+
+0:34:14.2 --> 0:34:19.2
+members can implement without requiring any new feature from the funding devices, because
+
+0:34:19.2 --> 0:34:25.4
+they already have the feature of being able to export XPUBs. And in a way, I don't think
+
+0:34:25.4 --> 0:34:30.8
+that you're really losing any significant security properties because like the people who know the
+
+0:34:30.8 --> 0:34:36.8
+expubs are exactly the ones whom you want to be able to decrypt the descriptor. So I know that
+
+0:34:37.4 --> 0:34:41.0
+taking a public key and hashing it and using as a public key looks a bit dirty,
+
+0:34:42.0 --> 0:34:48.5
+but I think like it can be motivated in a reasonable way. Yeah, at least it sounds very
+
+0:34:48.5 --> 0:34:55.8
+simple. And yeah, the only thing you need is the descriptor, right, to encrypt at the X Pops.
+
+0:34:56.0 --> 0:35:00.2
+Yeah, exactly. It's, it's kind of like you can make it a pure function that gets a descriptor
+
+0:35:00.2 --> 0:35:10.6
+and gives you out the encrypted backup. And so, one thought I had was, like, the, the ciphertext
+
+0:35:10.6 --> 0:35:15.9
+may leak, depending on how you do it, may leak the length of the descriptor. So if you,
+
+0:35:15.9 --> 0:35:21.6
+So if you post your, the ciphertext of your huge descriptor on Twitter, and then later
+
+0:35:21.6 --> 0:35:26.3
+someone sees a huge descriptor on the blockchain, then that might be possible.
+
+0:35:26.9 --> 0:35:28.9
+Yeah, that's definitely true.
+
+0:35:30.6 --> 0:35:30.7
+Yeah.
+
+0:35:31.0 --> 0:35:33.6
+And anyway, this is not like a big proposal yet.
+
+0:35:33.8 --> 0:35:35.1
+This is more like a blueprint.
+
+0:35:35.9 --> 0:35:40.7
+I feel like my, my impression is that this is kind of on the right track, and there will
+
+0:35:40.7 --> 0:35:45.2
+be like, so the constructor will be like, okay, to people working on software, well,
+
+0:35:45.2 --> 0:35:48.5
+let's look, if that has the properties that you will want
+
+0:35:48.5 --> 0:35:52.7
+from a wallet backup, I will be very interested in working
+
+0:35:52.7 --> 0:35:56.5
+together to come up with an actual real bib. And
+
+0:35:56.5 --> 0:36:01.7
+photographers, please also review if I did any wrong
+
+0:36:01.7 --> 0:36:06.6
+assumption. There is definitely more work to do in actually
+
+0:36:06.6 --> 0:36:09.6
+making it a real bib. Also, you want like reference
+
+0:36:09.6 --> 0:36:13.5
+implementation, test vector and everything. And also would be
+
+0:36:13.5 --> 0:36:21.6
+nice to see if there are other features that people demand from this, but hopefully there
+
+0:36:21.6 --> 0:36:28.8
+are features, most features that would completely change the way this scheme works. That will
+
+0:36:28.8 --> 0:36:29.9
+be the hope.
+
+0:36:30.2 --> 0:36:34.2
+Now, there's a lot of potential stakeholders that would be interested in something like
+
+0:36:34.2 --> 0:36:42.4
+this. So I can imagine feedback or debate on some of this. How has the feedback been
+
+0:36:42.4 --> 0:36:42.9
+so far?
+
+0:36:43.9 --> 0:36:52.8
+Yeah, there have been a few replies on the post, like there was some reply from a guy
+
+0:36:53.4 --> 0:37:00.9
+named Josh on Delving that he worked on a somewhat related scheme, but that was only
+
+0:37:00.9 --> 0:37:04.6
+for multizync because it was based on basically Chamexico sharing.
+
+0:37:06.0 --> 0:37:10.2
+So in that sense, it's a little bit more complex, but not that much more complex, but the problem
+
+0:37:10.2 --> 0:37:16.2
+is that the moment you go towards Chama secret sharing, automatically it doesn't generalize to
+
+0:37:16.2 --> 0:37:21.9
+miniscrit where you have different spending policies. And so I don't think there is a common
+
+0:37:21.9 --> 0:37:28.4
+ground that works for both those two approaches, let's say. And then there were some comments from
+
+0:37:28.4 --> 0:37:35.7
+Kevin, from with yourself, the developers of Liana. And his concerns are more about adding
+
+0:37:37.4 --> 0:37:45.0
+some like error correction mechanism. Although my impression is that that's more out of scope in
+
+0:37:45.0 --> 0:37:51.4
+the sense that like error correction for me it's more a property of the storage like where you store
+
+0:37:51.4 --> 0:37:57.4
+this while the scheme is about how you do the like what is it that you're storing so not how you store
+
+0:37:57.4 --> 0:38:01.0
+it. So I think they have two separate things because for example if you store the scripts
+
+0:38:01.0 --> 0:38:03.6
+from the cloud, it's not your concern to do error correction.
+
+0:38:04.7 --> 0:38:08.6
+Cloud, the big up, either fails, or you have it, like, error correction is somewhere else
+
+0:38:08.6 --> 0:38:09.0
+in business.
+
+0:38:10.7 --> 0:38:12.9
+Merge, do you have any comments or questions?
+
+0:38:13.6 --> 0:38:13.7
+Okay.
+
+0:38:14.0 --> 0:38:21.2
+So I guess Salvatore, do you want to give a call to the audience of developers and hardware
+
+0:38:21.2 --> 0:38:22.5
+wallet folks?
+
+0:38:23.5 --> 0:38:23.9
+Yeah.
+
+0:38:24.1 --> 0:38:24.4
+I don't know.
+
+0:38:24.6 --> 0:38:30.8
+As I say, for construction, for software wallets, mostly we'll be looking to it if you're interested,
+
+0:38:30.8 --> 0:38:37.6
+if it works for you. Because so far, basically all software wallets have seen, typically they say,
+
+0:38:37.9 --> 0:38:43.8
+oh, this is your disk editor, don't lose it, copy, put it somewhere. And that's not a great UX,
+
+0:38:44.0 --> 0:38:49.9
+I think we can do a lot better. And like, once we have a good, simple mechanism for encryption
+
+0:38:49.9 --> 0:38:54.9
+to back up, things like starting it on your Google die, for example, could become an
+
+0:38:54.9 --> 0:38:58.6
+corresponds to people and I think it's a reasonable approach to take.
+
+0:38:59.6 --> 0:39:06.3
+Great Salvatore. Thank you for joining us. Jonas, we actually did get a question that
+
+0:39:06.3 --> 0:39:12.9
+came in during the descriptor backup discussion from Seared Salmon saying, what are the other
+
+0:39:12.9 --> 0:39:20.2
+curves mentioned that have SIG AG theory or implementation? If I recall, there was BLS
+
+0:39:20.2 --> 0:39:26.4
+and Schnoor EDDSA, not all curves ever, but previously mentioned in Bitcoin related research.
+
+0:39:27.1 --> 0:39:27.2
+Yeah.
+
+0:39:27.4 --> 0:39:36.2
+So I think the previous main candidate for signature aggregation, CISA in Bitcoin would
+
+0:39:36.2 --> 0:39:37.6
+have been BLS signatures.
+
+0:39:38.0 --> 0:39:39.8
+They have been around for a while.
+
+0:39:40.2 --> 0:39:48.2
+They would require a new curve, but they're also signature aggregation schemes that rely
+
+0:39:48.2 --> 0:39:53.8
+on different assumptions that don't really need even elliptic curves. For example, there are also
+
+0:39:53.8 --> 0:40:00.4
+signature aggregation schemes that have assumptions based on lattices or assumptions based on hashing,
+
+0:40:00.9 --> 0:40:10.1
+but they are typically not as concretely efficient as something like Dahlia's. So for example,
+
+0:40:10.2 --> 0:40:17.6
+a hash based scheme would be interesting. I think that is sort of future work because
+
+0:40:17.6 --> 0:40:21.2
+Because that would potentially be post quantum.
+
+0:40:21.9 --> 0:40:27.1
+So it would be not vulnerable against a quantum computer.
+
+0:40:28.2 --> 0:40:36.1
+And the assumptions they are relatively, we're already assuming that SHA-256 is collision
+
+0:40:36.1 --> 0:40:40.5
+resistant because otherwise Bitcoin doesn't really work, marketary doesn't work, etc.
+
+0:40:41.1 --> 0:40:46.8
+So questions, can we build an efficient, or at least a relatively efficient, aggregate
+
+0:40:46.8 --> 0:40:54.7
+signature scheme from that. But those schemes, they are quite complex or not very efficient.
+
+0:40:55.4 --> 0:41:00.5
+So that is going to be, I think it's a very interesting future work.
+
+0:41:01.8 --> 0:41:05.5
+All right. Well, Salvatore, thank you for joining. You're welcome to stick on as well.
+
+0:41:05.6 --> 0:41:09.9
+We have some Stack Exchange questions that might be interesting, but if you need a drop,
+
+0:41:10.0 --> 0:41:10.5
+we understand.
+
+0:41:11.6 --> 0:41:12.6
+I'll stick around in the chat.
+
+0:41:12.6 --> 0:41:18.8
+The second Stack Exchange question this week was, what's the largest size
+
+0:41:18.8 --> 0:41:26.3
+op return payload ever created? Timely question. And Vojtech links to a
+
+0:41:26.8 --> 0:41:36.1
+metadata protocol transaction ROOMS which had just over 79,000 bytes as the
+
+0:41:36.1 --> 0:41:42.0
+largest op return. Rich, I thought that there was a limit on the size of the
+
+0:41:42.0 --> 0:41:51.2
+Yeah, that's a misconception that comes up occasionally. There is a mempool policy limit,
+
+0:41:51.6 --> 0:41:59.8
+which also differs between different implementations of the Bitcoin protocol. The Bitcoin core
+
+0:41:59.8 --> 0:42:05.6
+limit is 83 bytes for the output script, which gives it, I think, a payload of exactly 80
+
+0:42:05.6 --> 0:42:16.9
+bytes, but the limit in other clients, I think not is 40 bytes. The limit was never there
+
+0:42:16.9 --> 0:42:24.2
+for the consensus rules. So because an op return output is already unspendable, the
+
+0:42:24.2 --> 0:42:30.8
+10,000 byte limit that makes a script unspendable doesn't really apply because the output is
+
+0:42:30.8 --> 0:42:39.4
+already unspendable. And yeah, so basically, I think the limit
+
+0:42:39.4 --> 0:42:43.7
+would be 30 megabytes or so, which is the network message,
+
+0:42:43.9 --> 0:42:48.4
+which is of course then limited by the transaction size, which
+
+0:42:48.4 --> 0:42:53.9
+is limited by the block size. So yeah, I guess you could make a
+
+0:42:53.9 --> 0:42:58.1
+block that is a whole one up return, unless I'm missing
+
+0:42:58.1 --> 0:43:05.2
+something which is quite possible. I did look into this transaction very briefly, and mempool.space
+
+0:43:05.2 --> 0:43:14.2
+reports that it is a runestone, and I looked up further by just googling the TXID. Apparently,
+
+0:43:14.2 --> 0:43:24.5
+it is the runestone for a rune called barrels of oil. Anyway, yeah, I saw that on mempool.space as
+
+0:43:24.5 --> 0:43:33.2
+well. All right. Next question from the Stack Exchange. Non-lightning explanation of pay-to-anchor.
+
+0:43:33.8 --> 0:43:38.6
+The person asking this is kind of saying, hey, pay-to-anchor is always entwined with
+
+0:43:38.6 --> 0:43:46.4
+lightning in the way anchors are structured for lightning. Can you give me an example
+
+0:43:46.4 --> 0:43:53.4
+of pay-to-anchor that's not lightning? And what's the rationale there? I don't know if
+
+0:43:53.4 --> 0:43:57.4
+want to get into all the rationale, but you detailed the the rationale and structure of
+
+0:43:57.4 --> 0:44:00.6
+pay to anchor output scripts. How would you summarize?
+
+0:44:01.3 --> 0:44:05.8
+I think I understood that question a little different. It just says don't use lightning
+
+0:44:05.8 --> 0:44:13.9
+lingo to explain it, but rather, what is it for? So pay to anchor is generally a keyless
+
+0:44:13.9 --> 0:44:19.9
+native say with v1 output with a two byte witness program, which means keyless says
+
+0:44:19.9 --> 0:44:24.6
+because you don't need a signature in order to spend it. In fact, anyone can spend it
+
+0:44:24.6 --> 0:44:31.6
+just by referencing the output. And we identify outputs uniquely by stating the TX ID and
+
+0:44:31.6 --> 0:44:40.3
+the V out, which we call an out point. And yeah, so it's native SegWit V1 because it
+
+0:44:40.3 --> 0:44:49.9
+follows the pattern with the witness program that all native SegWit output share. And this
+
+0:44:49.9 --> 0:44:55.9
+This one specifically starts with an op1 which indicates it's version 1 and that's permitted
+
+0:44:55.9 --> 0:45:03.4
+because Taproot, when it got introduced, only encumbered 32-byte witness programs in the
+
+0:45:03.4 --> 0:45:05.9
+sorry, in the version 1 space.
+
+0:45:06.3 --> 0:45:13.8
+Whereas when we introduced version zero, native SegWit outputs, we encumbered 20 and 32 bytes
+
+0:45:14.3 --> 0:45:21.2
+and everything else was declared invalid. When we got the taproot, we only encumbered the 32 bytes
+
+0:45:21.2 --> 0:45:29.9
+and we left everything else valid to be defined in the future. So yeah, basically the address
+
+0:45:29.9 --> 0:45:39.5
+shows up as fees or something because the two bytes just cause that address to
+
+0:45:39.5 --> 0:45:46.4
+be derived from the output script and it's a valid output because all native
+
+0:45:46.4 --> 0:45:53.7
+segment outputs are valid to any version of Bitcoin ever and it can now since 28.0
+
+0:45:53.7 --> 0:46:02.5
+be spent in standard, or Bitcoin Core considers it a standard transaction when an input is
+
+0:46:02.5 --> 0:46:23.6
+spent since 28.0. So the question was specifically, how does it fit together with ephemeral dust? Ephemeral dust is a new mempool policy in 29.0 which makes use of
+
+0:46:23.6 --> 0:46:29.8
+pay to anchor or not necessarily, actually pay to anchor. Ephemeral dust just states that you can have an output that is below
+
+0:46:29.8 --> 0:46:41.1
+the dust limit if the transaction itself is zero fee and that is standard for TRUC transactions.
+
+0:46:41.6 --> 0:46:47.2
+TRUC transactions can have a fee of zero and still be standard and they would only
+
+0:46:47.2 --> 0:46:52.3
+make it into the mempool if there's a second transaction that pays fees for them, that
+
+0:46:52.3 --> 0:46:59.4
+is a child transaction of the zero fee transaction. The last final rule for FML anchors is if
+
+0:46:59.4 --> 0:47:05.9
+there is a transaction that spends an output from the zero fee transaction that has the
+
+0:47:05.9 --> 0:47:13.6
+dust output, the dust output must be spent by that transaction. So you can spend only
+
+0:47:13.6 --> 0:47:18.7
+the dust output or more than one output of the transaction, but you must spend the dust
+
+0:47:18.7 --> 0:47:23.7
+and that makes it ephemeral because the transaction that creates the dust output
+
+0:47:23.7 --> 0:47:27.3
+does not pay fees so there's no incentive for any miner to ever include
+
+0:47:27.3 --> 0:47:33.9
+these unless someone pays them out of band and the fees are brought with the
+
+0:47:33.9 --> 0:47:39.1
+child transaction and the child transaction in order to be allowed in
+
+0:47:39.1 --> 0:47:47.0
+the same package must spend the dust output yeah so pay to anchor and ephemeral
+
+0:47:47.0 --> 0:47:55.2
+dust. They do play well together. You can make thermal dust transactions with the Pay
+
+0:47:55.2 --> 0:48:02.6
+to Anger output script using track transactions as well. And then you have a nice two transaction
+
+0:48:02.6 --> 0:48:04.5
+package that propagates well.
+
+0:48:05.8 --> 0:48:16.9
+Next question from the Stack Exchange. Up-to-date statistics about chain reorganizations. The person asking this is more asking about the statistics around chain
+
+0:48:16.9 --> 0:48:25.6
+reorgs, how common are two, three, and four block reorgs nowadays. They found some data sources but
+
+0:48:26.4 --> 0:48:31.8
+they weren't sure if there was an anomaly there because they weren't seeing any of the longer
+
+0:48:31.8 --> 0:48:41.6
+reorgs nowadays. Rich, you helped answer this along with b10c. b10c posted to the Bitcoin data
+
+0:48:41.6 --> 0:48:49.1
+slash stale blocks repository where he collects a bunch of stale blocks as much as he can find based
+
+0:48:49.1 --> 0:48:55.0
+on the nodes that he's running and the information that he receives. You also pointed out fork
+
+0:48:55.0 --> 0:49:03.7
+monitor dot info and fork dot observer. Fork monitor has a RSS feed of this sort of activity
+
+0:49:04.4 --> 0:49:09.9
+and fork observer has a visualization based on some of their recent history.
+
+0:49:09.9 --> 0:49:17.5
+do you want to elaborate on any of that? Sure. So, stale blocks have become fairly
+
+0:49:17.5 --> 0:49:23.2
+uncommon. They used to be much more common. We would have a stale block about once per
+
+0:49:23.2 --> 0:49:33.1
+day and then there were a few improvements on block propagation and from the rumors I've
+
+0:49:33.1 --> 0:49:42.0
+heard a bunch of mining pools updated their hardware that piloted their mining pool. Some
+
+0:49:42.0 --> 0:49:49.4
+of the mining pools apparently were running very low powered devices as controllers for
+
+0:49:49.4 --> 0:49:55.6
+their mining pools and that added additional latency because these Raspberry Pis and other
+
+0:49:55.6 --> 0:50:01.8
+microcomputers would take forever to validate the block and that cause then
+
+0:50:02.6 --> 0:50:07.3
+gave their mining pool more time to work on the old template and we had stale
+
+0:50:07.3 --> 0:50:17.1
+blocks more often. So in fact lately we have I think a one block reorg about
+
+0:50:17.1 --> 0:50:27.9
+about once every two weeks or so, roughly. So that's exceedingly uncommon now. And OXP10C
+
+0:50:27.9 --> 0:50:36.7
+writes here that there have been only two block reorgs since November 2020. One was
+
+0:50:36.7 --> 0:50:47.9
+at block height 788,686, which I think is, that would have been about April 2023 from
+
+0:50:47.9 --> 0:50:59.1
+the top of my head. And the other one was in November 2020. So those two are about two
+
+0:50:59.1 --> 0:51:05.6
+and a half, three years apart. So I don't remember when we last had a three block or
+
+0:51:05.6 --> 0:51:10.2
+for a block reorg. Anyway, that stuff doesn't have that much anymore.
+
+0:51:10.8 --> 0:51:15.2
+And if you're curious about some of the data yourself, jump into that Bitcoin data still
+
+0:51:15.2 --> 0:51:18.3
+blocks repo and you can run your own analysis on it. Go ahead, Murch.
+
+0:51:18.8 --> 0:51:24.8
+Oh, yeah. Also, if you're running a super old node, like if you started running a node
+
+0:51:24.8 --> 0:51:33.6
+in 2011 and still have the original blockchain that you processed, the block files, OXP10C
+
+0:51:33.6 --> 0:51:39.9
+has a tool that he publishes in this repository or I think or ask him for it
+
+0:51:39.9 --> 0:51:46.4
+but it writes out the stale blocks that your node has seen and that's how all
+
+0:51:46.4 --> 0:51:51.2
+the contributions of what he collects in the stale blocks repository have been
+
+0:51:51.2 --> 0:51:56.9
+collected because obviously his node didn't see all of the stale blocks and
+
+0:51:56.9 --> 0:52:03.4
+he's crowdsourcing more information so if you have a super old node and want to
+
+0:52:03.4 --> 0:52:10.8
+contribute to historic data, you could get in touch with OXP 10C in order to
+
+0:52:10.8 --> 0:52:15.9
+help collect your stale blocks. On the README for the stale blocks repository,
+
+0:52:16.0 --> 0:52:20.2
+there's a section for contributing full stale blocks and contributing stale
+
+0:52:20.2 --> 0:52:27.0
+block headers. There's some shell scripts that you can run and that I think would
+
+0:52:27.0 --> 0:52:32.5
+be very welcome. Good idea for call to action merge. Next question from the
+
+0:52:32.5 --> 0:52:39.1
+Stack Exchange. Our Lightning channels always pay to witness script hash. Paul Spinasa notes
+
+0:52:40.3 --> 0:52:46.5
+in his response the pay to taproot, simple taproot channels that are something that we've
+
+0:52:46.5 --> 0:52:53.2
+discussed on the show a few times, particularly around LND that supports pay to taproot on
+
+0:52:53.2 --> 0:52:59.8
+the Lightning network, specifically edging towards their taproot assets project which
+
+0:52:59.8 --> 0:53:06.9
+relies on Taproot and has the ability to have assets other than Bitcoin using the Lightning
+
+0:53:06.9 --> 0:53:17.0
+Network. Paul Espinasa also noted some support or lack of support from Core Lightning who
+
+0:53:17.0 --> 0:53:21.0
+doesn't support Taproot channels but does allow you to have a pay to Taproot address
+
+0:53:21.0 --> 0:53:26.8
+for On Chain and likewise Eclair that doesn't support Taproot channels yet but they do have
+
+0:53:26.8 --> 0:53:33.0
+Taproot in one of their products for their swap root swap protocol
+
+0:53:35.6 --> 0:53:39.2
+Next question from the Stack Exchange Murch you answered this one
+
+0:53:39.2 --> 0:53:45.2
+I thought this was kind of interesting child pays for parent as a defense against a double spend
+
+0:53:45.2 --> 0:53:52.0
+Do you want to I feel like you might do a better job of summarizing what the person is asking for here and how child
+
+0:53:52.0 --> 0:53:55.9
+Pays for parent comes into it. Yeah, basically they were
+
+0:53:55.9 --> 0:54:01.4
+looking at a transaction that had a single confirmation and they were
+
+0:54:01.4 --> 0:54:07.8
+starting to maybe ship out the product or if it's a digital good handed that
+
+0:54:07.8 --> 0:54:17.9
+over already and then the sender of the money would publish two blocks to reorg
+
+0:54:17.9 --> 0:54:23.4
+out this transaction and divert the money back to themselves and they are
+
+0:54:23.4 --> 0:54:32.8
+asking would it now be possible to offer a transaction that pays a humongous transaction
+
+0:54:32.8 --> 0:54:43.8
+fee in order to get their own shorter chain used to extend to a longer chain tip and basically
+
+0:54:43.8 --> 0:54:45.8
+reorg out the attacker again.
+
+0:54:48.0 --> 0:54:54.8
+So, in theory, this has been discussed quite a few times. I think AJ has a few write-ups
+
+0:54:54.8 --> 0:55:01.9
+on this sort of topic in delving. I haven't pulled them up yet, unfortunately. But the
+
+0:55:02.9 --> 0:55:09.1
+general idea here is that the transaction by itself would not propagate, of course,
+
+0:55:09.1 --> 0:55:15.7
+because in the chain tip or in the best chain from what all other nodes have
+
+0:55:15.7 --> 0:55:22.7
+seen, the input is spent already, right? You would need to use the money
+
+0:55:22.7 --> 0:55:28.5
+that was sent to you via this very big transaction, let's say 10,000 Bitcoin as
+
+0:55:28.5 --> 0:55:34.7
+in the question, and you send a hundred Bitcoin in fees on a child transaction
+
+0:55:34.7 --> 0:55:40.6
+from the payment that went to you on the now stale chain. In order to see that transaction
+
+0:55:40.6 --> 0:55:48.3
+with the 100 Bitcoin fee, they would have to even consider the stale chain tip as a
+
+0:55:48.3 --> 0:55:55.0
+potential alternative history. But once they've seen the better chain, the longer heavier chain,
+
+0:55:55.7 --> 0:56:00.4
+they wouldn't consider the transaction valid anymore. Nodes would not forward the transaction.
+
+0:56:00.4 --> 0:56:07.8
+So, in order for anyone to even consider this offer, this bribe, so to speak, they would
+
+0:56:07.8 --> 0:56:15.9
+have to run custom software that invalidates the last block or last few blocks in order
+
+0:56:15.9 --> 0:56:23.0
+to, whenever there is more than one chain tip they're aware of, in order to check whether
+
+0:56:23.0 --> 0:56:24.8
+there would be any such bribes.
+
+0:56:25.1 --> 0:56:30.1
+And at least at this point, I'm not aware of any mining pools running all this extra
+
+0:56:30.1 --> 0:56:37.4
+overhead in order to see whether anyone is trying to bribe them to build out a stale chain tip.
+
+0:56:38.4 --> 0:56:44.0
+The next problem with this approach is, once the attacker sees that you're trying to bribe
+
+0:56:44.0 --> 0:56:50.8
+the miners into double spending the attack, you can just, sorry, the attacker can just
+
+0:56:50.8 --> 0:56:56.7
+start to offer a bribe themselves for the miners to stay on their chain. And given the large amount,
+
+0:56:56.7 --> 0:57:03.5
+they and given that they're stealing and benefiting more already because they
+
+0:57:03.5 --> 0:57:08.6
+have both gotten their money back and the goods, they can probably outspend the
+
+0:57:08.6 --> 0:57:14.3
+defender and the victim of the attack because the victim of the attack needs
+
+0:57:14.3 --> 0:57:21.7
+to at least make back their losses while the attacker has already a 100% gain to
+
+0:57:21.7 --> 0:57:28.6
+start with. So they might be able to outspend. The attacker also is ahead already by one block,
+
+0:57:28.6 --> 0:57:33.6
+so it's much more likely for them to win, especially if they just offer that bribe
+
+0:57:33.6 --> 0:57:39.5
+for people to extend the already best chain tip, because that transaction does propagate.
+
+0:57:40.7 --> 0:57:45.5
+And yeah, finally, I don't think that miners should consider running the software,
+
+0:57:45.8 --> 0:57:51.3
+because miners benefit indirectly from the perceived stability of the Bitcoin network
+
+0:57:51.3 --> 0:57:59.6
+and the reliability of confirmations, if miners actually worked on subverting the reliability
+
+0:57:59.6 --> 0:58:06.6
+of confirmations, I could see that backfiring on the overall value of Bitcoin, and miners
+
+0:58:06.6 --> 0:58:10.6
+being huge holders of Bitcoin would shoot their own foot that way.
+
+0:58:11.1 --> 0:58:11.6
+Excellent.
+
+0:58:11.8 --> 0:58:12.9
+Walkthrough, Murch.
+
+0:58:13.6 --> 0:58:19.5
+Folks may listen to this scenario and also think of previous hacks that have occurred.
+
+0:58:19.5 --> 0:58:26.3
+I think there was something with finance at some point where they got hacked and then there was discussion of if there was going to be
+
+0:58:26.3 --> 0:58:27.2
+some sort of a
+
+0:58:28.7 --> 0:58:35.8
+reorg and the reason that this approach would not work there is because in in the approach outlined by Reggie and his question
+
+0:58:35.8 --> 0:58:40.0
+there was actually in an initial transaction that was
+
+0:58:40.7 --> 0:58:48.0
+that was valid that the person being double spent had in order to have then a way to
+
+0:58:48.0 --> 0:58:56.2
+to incentivize the reorg, whereas if the funds are just stolen and there's no way to incentivize
+
+0:58:56.2 --> 0:59:02.4
+that with CPFP, like in this example, that was never a discussion. This approach wasn't
+
+0:59:02.4 --> 0:59:03.9
+discussed back then.
+
+0:59:06.4 --> 0:59:14.4
+What values does check template verify hash? Average gray outline the fields that CTV commits
+
+0:59:14.4 --> 0:59:19.2
+to I actually I think he used maybe some different wording in his answer I
+
+0:59:19.2 --> 0:59:22.6
+actually went to the BIP and took the fields out which is end version and
+
+0:59:22.6 --> 0:59:29.1
+lock time input count sequences hash output count outputs hash input index and
+
+0:59:29.1 --> 0:59:35.4
+in some cases script sig hash why can't lightning nodes opt to reveal channel
+
+0:59:35.4 --> 0:59:40.3
+balances for better routing efficiency Renee Picard who we've had on the show a
+
+0:59:40.3 --> 0:59:43.5
+a few times before talking about routing efficiency,
+
+0:59:44.2 --> 0:59:45.6
+explained some of the concerns.
+
+0:59:46.1 --> 0:59:48.3
+He notes the stay on this,
+
+0:59:48.6 --> 0:59:50.4
+potential stay on this of the data
+
+0:59:50.4 --> 0:59:54.2
+that is being propagated through whatever means
+
+0:59:54.2 --> 0:59:55.8
+this would be propagated,
+
+0:59:56.3 --> 0:59:58.8
+the trustworthiness of the data.
+
+1:00:00.1 --> 1:00:01.1
+So the idea here is,
+
+1:00:01.3 --> 1:00:04.0
+can you say what the balances are between all the channels
+
+1:00:04.0 --> 1:00:07.7
+and have that as part of your gossip or network graph?
+
+1:00:07.7 --> 1:00:12.6
+And so the the staleness of the data the trustworthiness of that data and
+
+1:00:12.6 --> 1:00:16.2
+and then certain privacy implications as well. Yeah, go ahead, Marj.
+
+1:00:16.3 --> 1:00:24.1
+There's also the concern that if every node wants to update the whole network on basis of every
+
+1:00:24.1 --> 1:00:30.8
+payment, that the amount of data that would have to be sent around in the network, besides making
+
+1:00:30.8 --> 1:00:36.9
+all the payments transparent and losing all privacy, the amount of data would just be
+
+1:00:36.9 --> 1:00:44.2
+completely unsustainable. The channel announcements, just the existence of channels are something
+
+1:00:44.2 --> 1:00:51.0
+like 150 megabytes or even more. That might already be a compressed graph. Imagine if
+
+1:00:51.0 --> 1:00:59.8
+each of these were updating several times per hour, maybe several times per minute and
+
+1:00:59.8 --> 1:01:05.6
+And making new announcements all the time, that would probably incur quite the bandwidth
+
+1:01:06.5 --> 1:01:07.0
+cost.
+
+1:01:07.8 --> 1:01:08.6
+Yeah, indeed.
+
+1:01:08.7 --> 1:01:13.2
+You'd have a trade-off between the bandwidth and the staleness, I guess.
+
+1:01:13.9 --> 1:01:15.1
+You still have the trustworthiness.
+
+1:01:15.4 --> 1:01:20.2
+And then best cases, privacy is completely ruined because you could see every single
+
+1:01:20.2 --> 1:01:22.2
+payment if you saw this all real time, I guess.
+
+1:01:23.6 --> 1:01:27.1
+And then if you're curious about some previous discussion from this, I think it was actually
+
+1:01:27.1 --> 1:01:33.7
+René's own, was it René's own proposal? Yeah, from 2020 to the Boltz repository,
+
+1:01:33.8 --> 1:01:39.5
+which is actually still open, where he outlines this and there's a threat
+
+1:01:39.5 --> 1:01:45.4
+over the years of some discussion. To be clear, I think he only proposed that it
+
+1:01:45.4 --> 1:01:49.9
+would be shared two degrees, so to your friend and to your friend of a friend,
+
+1:01:50.0 --> 1:01:56.1
+which would of course make the amount of data that flows much smaller. Let's say
+
+1:01:56.1 --> 1:02:00.1
+if you have 10 peers and each of your 10 peers
+
+1:02:00.1 --> 1:02:03.4
+has nine additional other peers besides you,
+
+1:02:03.5 --> 1:02:07.4
+you would only have to reach about 100 other nodes
+
+1:02:07.4 --> 1:02:11.3
+or even less if they're interconnected.
+
+1:02:13.0 --> 1:02:17.0
+Whereas if you have to reach every other node
+
+1:02:17.0 --> 1:02:20.4
+in the network, which is, I believe, several thousands,
+
+1:02:21.9 --> 1:02:24.1
+that would, of course, be much more.
+
+1:02:25.1 --> 1:02:31.8
+Last question from the second shame, does post quantum require hard fork or soft fork? And
+
+1:02:31.8 --> 1:02:40.9
+Voitek answered this one, he outlined a vision that would involve post quantum signature scheme
+
+1:02:40.9 --> 1:02:47.8
+being done via a soft fork, and then folks migrating their funds to this post quantum scheme
+
+1:02:47.8 --> 1:02:53.5
+in time for the quantum threat to actually be materialized. And then he noted a separate
+
+1:02:53.5 --> 1:02:59.9
+question which is what do you do about coins that are vulnerable especially you
+
+1:02:59.9 --> 1:03:05.5
+know public key exposed and he outlines one option is to do nothing let them
+
+1:03:05.5 --> 1:03:10.4
+being stole by quantum attackers and another option is making those coins
+
+1:03:10.4 --> 1:03:16.6
+unspendable with a soft fork after a set deadline and he outlines yet another
+
+1:03:16.6 --> 1:03:23.5
+option which was making those coins unspendable I think he had one here
+
+1:03:23.5 --> 1:03:30.4
+via a that would be a hard fork okay no it's the only time that that we would
+
+1:03:30.4 --> 1:03:34.4
+need a half hard fork is if we first wanted to make the vulnerable coins
+
+1:03:34.4 --> 1:03:39.8
+completely unders unspendable with a soft fork and then lay later wanting to
+
+1:03:39.8 --> 1:03:43.6
+re-enable spending with a secure signature scheme so that would actually
+
+1:03:43.6 --> 1:03:47.9
+be a hard fork I butchered that a little bit Murch but maybe you can clean it up
+
+1:03:47.9 --> 1:03:52.9
+yeah you couldn't you could even do this with a soft fork you would just freeze
+
+1:03:52.9 --> 1:04:00.5
+them for a few years and you could update that if you need more time. But by the freeze
+
+1:04:00.5 --> 1:04:06.6
+only being time limited, you could soft fork it and then it would heal itself and become
+
+1:04:06.6 --> 1:04:16.3
+spendable without a hard fork. I was pretty surprised. This debate has also been ongoing
+
+1:04:16.3 --> 1:04:23.6
+going on the mailing list and on Stacker News and other places. And I'm very surprised by
+
+1:04:23.6 --> 1:04:32.2
+a huge number of people proposing or advocating for just let the attacker have the coins.
+
+1:04:32.6 --> 1:04:42.2
+We should never burn any other people's coins. We should never certainly shouldn't appropriate
+
+1:04:42.2 --> 1:04:53.8
+at them and not even burn them. I was just so surprised because among technical contributors,
+
+1:04:54.6 --> 1:05:01.8
+the overall tenor seems to be that people say, well, this is a systemic risk and we
+
+1:05:01.8 --> 1:05:07.1
+would need to burn it and there is absolutely no reason why Bitcoin should incentivize development
+
+1:05:07.1 --> 1:05:15.3
+of quantum computers. So to me personally, and a few other people, it seems strange that
+
+1:05:15.3 --> 1:05:21.2
+people are much more leaning towards, or at least in the discussions that I've read,
+
+1:05:21.3 --> 1:05:26.3
+a lot of people are leaning towards. It's the responsible of the key holder to keep their
+
+1:05:26.3 --> 1:05:32.8
+coins safe. And we should never touch any other people's coins. So let the attacker have it.
+
+1:05:32.8 --> 1:05:38.8
+because they know the key and at that point we can't tell whether it's the attacker or
+
+1:05:39.2 --> 1:05:46.0
+the original owner and if there's millions of coins going back into other hands, oh well,
+
+1:05:46.3 --> 1:05:53.1
+so be it and we'll just have to weather that, I don't know, tanking value or something.
+
+1:05:53.9 --> 1:06:02.7
+So yeah, interesting how out at least a big number of social media participants come down
+
+1:06:02.7 --> 1:06:09.3
+exactly different to me on that question. And it doesn't seem like from what I've seen either that
+
+1:06:09.3 --> 1:06:15.1
+there's people that are on the fence, it seems like there's like an initial gut reaction one
+
+1:06:15.1 --> 1:06:22.5
+way or the other and they're just on the extreme ends of it. Is your read when you're reading some
+
+1:06:22.5 --> 1:06:28.7
+of these discussions that people are like, hey, don't touch it, is that because, or let it be
+
+1:06:28.7 --> 1:06:37.4
+stolen, don't force people, don't lock people's coins involuntarily. Is what behind that in your
+
+1:06:37.4 --> 1:06:45.2
+opinion some principle or is it that, hey, this quantum thing is hyped and it's not actually
+
+1:06:45.2 --> 1:06:52.4
+ever going to happen, so therefore we don't want this precedent of speculatively locking people's
+
+1:06:52.4 --> 1:06:57.2
+funds because we think this quantum thing is going to happen? Yeah, I think that's all three.
+
+1:06:58.4 --> 1:07:05.1
+So there's people that are saying quantum's not going to happen anytime soon and we don't
+
+1:07:05.1 --> 1:07:05.9
+have to be worried.
+
+1:07:06.6 --> 1:07:16.4
+There are people that are saying we should never touch other people's coins in principle.
+
+1:07:16.9 --> 1:07:22.4
+You should be able to go away for 25 years and come back and your coins should be spendable.
+
+1:07:22.4 --> 1:07:34.0
+We should never plan for any sort of collaborative action on other people's coins and then some
+
+1:07:34.0 --> 1:07:35.2
+mix of thereof.
+
+1:07:35.8 --> 1:07:42.1
+Moving on to the releases and release candidates, we have LND 0.19.0 beta RC3.
+
+1:07:43.4 --> 1:07:45.9
+We've had some version of this RC on for a while.
+
+1:07:46.2 --> 1:07:51.4
+I believe it was 349 Murch where you gave a nice overview of this forthcoming release.
+
+1:07:51.4 --> 1:07:55.2
+So I'll point people there, and we won't jump into it today.
+
+1:07:56.7 --> 1:08:04.1
+Notable coding documentation changes, Bitcoin Core, 31,247, which implements serializing
+
+1:08:04.1 --> 1:08:06.8
+of MuSig2 PSBT fields.
+
+1:08:07.6 --> 1:08:11.8
+And maybe as a background, users who want to coordinate on creating a transaction can
+
+1:08:11.8 --> 1:08:16.8
+use the PSBT structured data format to pass around partial Bitcoin transactions.
+
+1:08:16.8 --> 1:08:24.2
+However, with the addition of MUSIC2, the old PSBT fields were insufficient and new
+
+1:08:24.2 --> 1:08:30.0
+fields were added to the PSBT in order to support the required MUSIC2 participants being
+
+1:08:30.0 --> 1:08:33.3
+able to exchange PSBT files with each other.
+
+1:08:34.3 --> 1:08:40.0
+And so, BIP373 specified what those MUSIC2 PSBT fields were.
+
+1:08:40.0 --> 1:08:49.0
+And now Bitcoin core is working towards supporting receiving and spending of inputs using MuSig2 aggregate keys in the wallet
+
+1:08:49.0 --> 1:08:53.5
+so this PR today that we're talking about is part of and
+
+1:08:54.0 --> 1:09:01.3
+Split off from a broader PR to achieve that functionality that PR is be able to receive and spend inputs
+
+1:09:01.3 --> 1:09:07.0
+Involving MuSig2 aggregate keys a little slice of that was carved off for this PR
+
+1:09:07.0 --> 1:09:13.5
+that works towards that goal by doing three things. One, it implements serialization and
+
+1:09:13.5 --> 1:09:21.6
+deserialization of the musig2.psbt fields that were specified in bib373. It also adds the musig2
+
+1:09:21.6 --> 1:09:29.5
+fields in the decode.psbt.rpc. And finally, it adds bib373 test vectors.
+
+1:09:29.5 --> 1:09:38.1
+Yeah. From my understanding, it still doesn't mean that, or maybe I'm wrong about that, but
+
+1:09:38.1 --> 1:09:45.1
+I don't think that it means that the Bitcoin Core wallet can participate in MuSig2 transactions
+
+1:09:45.1 --> 1:09:51.5
+yet with PSBT or otherwise. I believe we're still working on support for that.
+
+1:09:52.0 --> 1:09:59.4
+That's right. You can check out the, I don't want to call it a parent PR, but the one that
+
+1:09:59.4 --> 1:10:08.3
+this was, that this 31247 was split off from was 29675, which I think is the more comprehensive
+
+1:10:08.3 --> 1:10:10.5
+actual implementation emerges referencing.
+
+1:10:12.2 --> 1:10:20.5
+Last PR this week, LDK 3601, which changes the way that LDK handles error codes, specifically
+
+1:10:20.5 --> 1:10:27.9
+updating the handling of HTLC failure codes, error codes, and they want to now represent
+
+1:10:27.9 --> 1:10:30.2
+and all possible for error codes.
+
+1:10:30.5 --> 1:10:33.2
+It involved changing the representation of errors
+
+1:10:33.2 --> 1:10:37.2
+from integers in LDK to a named enumeration,
+
+1:10:38.0 --> 1:10:41.7
+and also adding previously unrepresented error codes.
+
+1:10:42.9 --> 1:10:45.0
+And there was a bunch of internal refactoring
+
+1:10:45.0 --> 1:10:48.4
+commits as part of this PR to facilitate those changes
+
+1:10:48.4 --> 1:10:49.9
+from the ints to the enum.
+
+1:10:50.9 --> 1:10:53.6
+There's also a separate open PR to LDK
+
+1:10:53.6 --> 1:10:57.0
+that reflects these failure reasons in the API,
+
+1:10:57.0 --> 1:11:02.2
+but that's a follow-up PR to this one. I didn't think, I didn't see anything else
+
+1:11:02.2 --> 1:11:08.4
+too notable there. Murch, you're good. Awesome. Salvatore, thanks for hanging on
+
+1:11:08.4 --> 1:11:13.0
+and thanks for joining us this week as a special guest. Thanks for having me.
+
+1:11:13.5 --> 1:11:19.7
+Jonas Dropp, but thanks to him for joining on the news and also some of the
+
+1:11:19.7 --> 1:11:25.1
+Stack Exchange discussion and thank you to Murch, as always, co-hosts and for you
+
+1:11:25.1 --> 1:11:28.8
+all for listening. Cheers! Cheers! Thanks for your time.
