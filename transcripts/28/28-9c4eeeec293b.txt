@@ -1,0 +1,764 @@
+0:00:00.0 --> 0:00:09.6
+The goal is that a taproot, a snore key, could itself represent a multi-sig or a threshold
+
+0:00:09.6 --> 0:00:14.7
+sig. When I started, I kind of had specifically the Lightning network in mind. You basically
+
+0:00:14.7 --> 0:00:20.2
+have this hot wallet with all of your funds on it and it would be great if you could somehow
+
+0:00:20.2 --> 0:00:27.4
+work towards thresholdizing that operation so that it's not just a single device somewhere,
+
+0:00:27.4 --> 0:00:29.6
+of having some secret information that you can use
+
+0:00:29.6 --> 0:00:31.1
+to take all of your funds,
+
+0:00:31.1 --> 0:00:34.1
+but rather split that across multiple devices,
+
+0:00:34.1 --> 0:00:42.7
+do other kinds of key management.
+
+0:00:42.7 --> 0:00:45.4
+Hello everybody, I'm Shinobi from Bitcoin Magazine,
+
+0:00:45.4 --> 0:00:49.0
+joined today by Nadav Cohen from Chaincode Labs.
+
+0:00:49.0 --> 0:00:53.1
+And we are gonna talk a little bit today about math.
+
+0:00:53.1 --> 0:00:58.1
+So, Nadav has been working on security proofs
+
+0:00:58.1 --> 0:01:03.1
+to show that you can nest a taproot, music,
+
+0:01:03.1 --> 0:01:11.1
+end of end, specifically just that kind of multi-sig inside of another one, and prove that this is
+
+0:01:12.0 --> 0:01:18.6
+safe, which is the real important thing when we're playing around with cryptography, isn't it?
+
+0:01:19.2 --> 0:01:24.6
+Generally, one doesn't want it to be possible for their money to be spent without their approval,
+
+0:01:25.7 --> 0:01:29.7
+which is kind of the goal that we want to guarantee.
+
+0:01:29.7 --> 0:01:39.7
+So I guess you want to tell us a little bit about like what kind of drew you into this and why you started working on this proof in the first place?
+
+0:01:39.7 --> 0:01:41.7
+For Nested Music?
+
+0:01:41.7 --> 0:01:52.7
+Yeah. So I mean, it kind of started by being interested in trying to nest something more like frost, which is a threshold signature.
+
+0:01:52.7 --> 0:02:00.6
+Let's you do the T of N, two of three, as opposed to just N of N, which is what Musig accomplishes,
+
+0:02:00.6 --> 0:02:08.1
+where everybody has to sign, and nesting a threshold inside of Musig.
+
+0:02:08.1 --> 0:02:14.0
+When I started, I kind of had specifically the Lightning Network in mind, where the Lightning
+
+0:02:14.0 --> 0:02:19.2
+Network is a two of two contracts between two channel counterparties, each side of the
+
+0:02:19.2 --> 0:02:28.8
+channel. They both have to sign in order for their channel funds to be spent, but it kind of
+
+0:02:28.8 --> 0:02:35.0
+lightning requires liveness and some other things. So you basically have this hot wallet with all
+
+0:02:35.0 --> 0:02:42.0
+of your funds on it. And it would be great if you could somehow work towards thresholdizing that
+
+0:02:42.0 --> 0:02:47.7
+operation so that it's not just a single device somewhere, having some secret information that
+
+0:02:47.7 --> 0:02:49.9
+that you can use to take all of your funds,
+
+0:02:49.9 --> 0:02:52.8
+but rather split that across multiple devices,
+
+0:02:52.8 --> 0:02:56.3
+do other kinds of key management in that setting.
+
+0:02:56.3 --> 0:02:58.3
+But this kind of applies more broadly.
+
+0:02:59.4 --> 0:03:03.4
+Most ways of contracting using Bitcoin involve,
+
+0:03:03.4 --> 0:03:06.2
+all parties involved, kind of pooling their funds
+
+0:03:06.2 --> 0:03:09.0
+into a transaction that requires all of them to sign,
+
+0:03:09.0 --> 0:03:12.7
+and they have some pre-signed transactions ahead of time
+
+0:03:13.8 --> 0:03:15.6
+that they've all signed before they put the money
+
+0:03:15.6 --> 0:03:20.2
+to this pool that kind of execute the contract.
+
+0:03:20.2 --> 0:03:23.0
+And all of these kind of have this multi-sig layer
+
+0:03:23.0 --> 0:03:26.7
+at the top, and then it would be nice in many of these instances
+
+0:03:26.7 --> 0:03:28.6
+if you could have some kind of threshold
+
+0:03:28.6 --> 0:03:31.2
+for individual participants.
+
+0:03:31.2 --> 0:03:34.6
+But you don't necessarily want to introduce all of that complexity
+
+0:03:34.6 --> 0:03:37.6
+into the actual protocols where they're
+
+0:03:37.6 --> 0:03:38.6
+going to be used.
+
+0:03:38.6 --> 0:03:41.8
+That is kind of just like a lot to deal with.
+
+0:03:41.8 --> 0:03:46.8
+And so kind of the goal is that a taproot, a snore key
+
+0:03:48.7 --> 0:03:53.7
+could itself represent a multi-sig or a threshold sig.
+
+0:03:54.0 --> 0:03:58.4
+And then like for example, lightning is moving towards
+
+0:03:58.4 --> 0:04:02.2
+using music instead of having a two of two on-chain script
+
+0:04:02.2 --> 0:04:04.3
+that has these two keys they both have to sign.
+
+0:04:04.3 --> 0:04:06.5
+We're moving towards just having a single key,
+
+0:04:06.5 --> 0:04:10.7
+which is the combination of the two keys in a special way.
+
+0:04:10.7 --> 0:04:17.2
+And basically, you can ask, well, each side of that channel,
+
+0:04:17.2 --> 0:04:19.8
+like a single participant in this music,
+
+0:04:19.8 --> 0:04:22.9
+generates partial signatures that then get added together.
+
+0:04:22.9 --> 0:04:26.8
+Could you do something similar, one layer down,
+
+0:04:26.8 --> 0:04:29.6
+where a bunch of nodes work together
+
+0:04:29.6 --> 0:04:31.7
+to generate a single partial signature?
+
+0:04:31.7 --> 0:04:33.8
+So kind of nesting inside of that.
+
+0:04:33.8 --> 0:04:36.1
+And the reason that I studied nesting music
+
+0:04:36.1 --> 0:04:38.8
+inside of music, it has a couple direct use cases
+
+0:04:38.8 --> 0:04:40.0
+if we want to talk about that.
+
+0:04:40.0 --> 0:04:43.9
+but kind of my focus has been more so
+
+0:04:43.9 --> 0:04:45.8
+as that being kind of a testing ground.
+
+0:04:45.8 --> 0:04:50.8
+to move towards doing thresholds inside of music.
+
+0:04:52.3 --> 0:04:54.2
+And there was kind of a specific idea
+
+0:04:54.2 --> 0:04:58.2
+that Tim Ruffing and Janak Surin kind of planted
+
+0:04:58.2 --> 0:05:02.2
+in my head of using replicated secret sharing
+
+0:05:02.2 --> 0:05:04.8
+on top of music in order to accomplish this,
+
+0:05:04.8 --> 0:05:07.4
+which is why I specifically spent so much time
+
+0:05:07.4 --> 0:05:08.7
+on nested music.
+
+0:05:09.5 --> 0:05:12.0
+Yeah, we could get into some of the direct use cases,
+
+0:05:12.0 --> 0:05:13.0
+if you want.
+
+0:05:13.0 --> 0:05:17.3
+Oh, okay, so nested new SIG without worrying about thresholds.
+
+0:05:17.3 --> 0:05:20.0
+There aren't that many, but there are a couple things.
+
+0:05:20.0 --> 0:05:24.6
+So one is, say that you're in a situation like ARK,
+
+0:05:24.6 --> 0:05:29.1
+where there's a multi-sig between the operator,
+
+0:05:29.1 --> 0:05:31.4
+kind of whatever the operation is,
+
+0:05:31.4 --> 0:05:33.7
+it might be multiple people, whatever,
+
+0:05:33.7 --> 0:05:37.3
+and the user, so operator and user.
+
+0:05:37.3 --> 0:05:40.2
+But in reality, the operator might be multiple people.
+
+0:05:40.2 --> 0:05:46.9
+user is for some like VTXO, which could itself maybe be like a discrete log contract or a
+
+0:05:46.9 --> 0:05:51.9
+lightning channel or something that is itself amusing. So we want it to be secure to nest
+
+0:05:51.9 --> 0:05:56.2
+amusing and amusing so that you don't have to program all of these conditions, all of
+
+0:05:56.2 --> 0:06:01.3
+these possibilities into something like ARK. But rather you can just be like, here's my key,
+
+0:06:01.3 --> 0:06:04.6
+and it's actually representing multiple people and you want that to be secure.
+
+0:06:04.6 --> 0:06:15.0
+And then another use case is in situations where, for example, in the lightning gossip,
+
+0:06:15.0 --> 0:06:21.6
+you kind of want to validate when like a channel is being announced.
+
+0:06:21.6 --> 0:06:29.5
+Some signatures linking the off-chain identities, like the node IDs, to the on-chain identity
+
+0:06:29.5 --> 0:06:32.4
+of the UTXOs somewhere.
+
+0:06:32.4 --> 0:06:39.1
+And if you say everyone has to have their lightning channel
+
+0:06:39.1 --> 0:06:41.9
+structured in this way, it's a 2 of 2 multi-sig,
+
+0:06:41.9 --> 0:06:45.2
+so on and so forth, you could just take these four keys
+
+0:06:45.2 --> 0:06:47.7
+and you know, you stick them together,
+
+0:06:47.7 --> 0:06:49.8
+or just separately generate signatures,
+
+0:06:49.8 --> 0:06:53.0
+although we're trying to get smaller messages in the gossip.
+
+0:06:53.0 --> 0:06:55.6
+Anyway, it's an optimization that you could actually
+
+0:06:55.6 --> 0:07:00.0
+just do a two of two music of these two of two musics.
+
+0:07:00.0 --> 0:07:02.5
+And this also makes it more programmable in the future.
+
+0:07:02.5 --> 0:07:04.2
+If you want to structure your lightning channel
+
+0:07:04.2 --> 0:07:06.7
+in a different way, it's just a single key
+
+0:07:06.7 --> 0:07:08.4
+producing a single signature.
+
+0:07:08.4 --> 0:07:11.5
+You know, it kind of allows for more flexibility
+
+0:07:11.5 --> 0:07:14.1
+when linking on-chain and off-chain identities.
+
+0:07:14.1 --> 0:07:16.1
+Yeah, so you're kind of future proofing.
+
+0:07:16.1 --> 0:07:19.2
+Yeah, in general, it's kind of like,
+
+0:07:19.2 --> 0:07:21.2
+it would be nice if the nice thing
+
+0:07:21.2 --> 0:07:23.7
+about this kind of cryptography is that since it's
+
+0:07:23.7 --> 0:07:26.4
+indistinguishable from normal activity, right?
+
+0:07:26.4 --> 0:07:28.9
+One of the, it's kind of one way to think about it
+
+0:07:28.9 --> 0:07:33.8
+as kind of a privacy oriented goal of, in the end,
+
+0:07:33.8 --> 0:07:36.7
+it looks like a single person producing a single signature
+
+0:07:36.7 --> 0:07:39.7
+or a single person producing a single partial signature
+
+0:07:39.7 --> 0:07:43.2
+when in fact it may be many people with some kind of policy.
+
+0:07:44.2 --> 0:07:45.5
+And this is good for privacy,
+
+0:07:45.5 --> 0:07:47.2
+but it's also good for programmability
+
+0:07:47.2 --> 0:07:49.2
+because you don't actually need that logic
+
+0:07:49.2 --> 0:07:51.0
+embedded at the top layer.
+
+0:07:51.0 --> 0:07:54.5
+you can just kind of put it in using the cryptography.
+
+0:07:54.5 --> 0:07:56.5
+The first thing I kind of think of
+
+0:07:56.5 --> 0:07:59.4
+looking at applications like that is
+
+0:07:59.4 --> 0:08:02.3
+primitive forms of things like those.
+
+0:08:02.3 --> 0:08:05.0
+You know, we've seen this concept deployed
+
+0:08:05.0 --> 0:08:07.4
+on other chains and networks multiple times
+
+0:08:07.4 --> 0:08:11.9
+where you just want some like collective community
+
+0:08:11.9 --> 0:08:14.2
+managed set of funds.
+
+0:08:14.2 --> 0:08:18.2
+And without the type of scripting flexibility
+
+0:08:18.2 --> 0:08:19.3
+on these other systems,
+
+0:08:19.3 --> 0:08:22.2
+like all we really have in Bitcoin is keys.
+
+0:08:22.2 --> 0:08:25.1
+But you might want to have like those more complicated
+
+0:08:25.1 --> 0:08:28.2
+structures of like, well, you have like three different
+
+0:08:28.2 --> 0:08:29.6
+groups of people.
+
+0:08:29.6 --> 0:08:33.6
+Maybe this group, 100% of them have to approve something.
+
+0:08:33.6 --> 0:08:36.6
+But over here, only like two thirds do.
+
+0:08:36.6 --> 0:08:38.6
+And then maybe some other group,
+
+0:08:38.6 --> 0:08:41.5
+you just have to have a single person like approve something
+
+0:08:41.5 --> 0:08:45.9
+and you want that type of like granular partition,
+
+0:08:45.9 --> 0:08:48.8
+approval process and what happens with those funds.
+
+0:08:48.8 --> 0:08:52.8
+Yeah, and this is kind of exactly one of the types of things
+
+0:08:52.8 --> 0:08:55.0
+that you can accomplish with something like replicated
+
+0:08:55.0 --> 0:08:58.4
+secret sharing, where you have some set of secrets,
+
+0:08:58.4 --> 0:09:01.5
+you music them together so that they all have to be involved.
+
+0:09:01.5 --> 0:09:03.4
+But then each secret is individually
+
+0:09:03.4 --> 0:09:07.0
+known to multiple people, hence replicated.
+
+0:09:07.0 --> 0:09:09.9
+And it's distributed in such a way that it
+
+0:09:09.9 --> 0:09:13.3
+enforces some more complicated policy that isn't necessarily
+
+0:09:13.3 --> 0:09:15.0
+just a threshold.
+
+0:09:15.0 --> 0:09:17.4
+That's exactly kind of the,
+
+0:09:17.4 --> 0:09:20.4
+the one of the main reasons for my interest
+
+0:09:20.4 --> 0:09:22.7
+and specifically nesting music inside of music
+
+0:09:22.7 --> 0:09:24.5
+is what if that lower level music
+
+0:09:24.5 --> 0:09:26.6
+wasn't individual participant keys,
+
+0:09:26.6 --> 0:09:28.9
+but rather just a long list of secrets
+
+0:09:28.9 --> 0:09:31.5
+that I then distribute amongst multiple people
+
+0:09:31.5 --> 0:09:35.0
+in a strategic way to enforce something like a threshold.
+
+0:09:35.0 --> 0:09:37.6
+So like the simplest example I always give
+
+0:09:37.6 --> 0:09:39.7
+is if I have Alice, Bob, and Carol,
+
+0:09:39.7 --> 0:09:41.7
+and they wanna do a two of three,
+
+0:09:41.7 --> 0:09:43.9
+then we generate three secrets.
+
+0:09:44.0 --> 0:09:50.4
+And then we tell Alice, there's one secret that she shouldn't know.
+
+0:09:50.4 --> 0:09:52.9
+So we tell Bob and Carol the Alice secret.
+
+0:09:52.9 --> 0:09:55.2
+And then we tell Alice and Carol the Bob secret.
+
+0:09:55.2 --> 0:09:57.7
+And we tell Alice and Bob the Carol secret.
+
+0:09:57.7 --> 0:10:02.7
+Now each of them is missing a secret, but any two of them together,
+
+0:10:02.7 --> 0:10:05.7
+the secret that they're missing, everyone else knows.
+
+0:10:05.7 --> 0:10:10.4
+So any two of them together now know all three secrets.
+
+0:10:10.4 --> 0:10:14.9
+So if you think about doing a music with those three secrets,
+
+0:10:14.9 --> 0:10:18.1
+then that's kind of a pathway towards having a mechanism
+
+0:10:18.1 --> 0:10:23.1
+to embed thresholds inside of music.
+
+0:10:23.4 --> 0:10:25.2
+It's not the only way, but it's kind of the way
+
+0:10:25.2 --> 0:10:28.8
+I've become most interested in for technical reasons.
+
+0:10:30.0 --> 0:10:33.4
+And now that you're like proof for this
+
+0:10:33.4 --> 0:10:37.0
+is actually finished, I know you've officially moved on
+
+0:10:37.0 --> 0:10:39.4
+to doing a frost nested inside of music
+
+0:10:39.4 --> 0:10:41.3
+or thresholds similar to Frost.
+
+0:10:41.3 --> 0:10:44.2
+Oh, you mean the musics inside of music stuff is done?
+
+0:10:44.2 --> 0:10:45.0
+Is that what you mean?
+
+0:10:45.0 --> 0:10:45.5
+Yeah.
+
+0:10:45.5 --> 0:10:46.0
+Yeah, yeah, yeah.
+
+0:10:46.0 --> 0:10:47.1
+So I've been moving on.
+
+0:10:47.1 --> 0:10:51.2
+I should have preprints out in the coming months
+
+0:10:51.2 --> 0:10:58.4
+for schemes that nest thresholds inside of music.
+
+0:10:58.4 --> 0:10:59.1
+Yeah.
+
+0:10:59.1 --> 0:11:03.6
+That's a joint work I'm working on right now.
+
+0:11:03.6 --> 0:11:04.1
+Yeah.
+
+0:11:04.1 --> 0:11:06.7
+So keep your eyes peeled.
+
+0:11:06.7 --> 0:11:08.0
+It'll be out soon.
+
+0:11:08.0 --> 0:11:13.0
+we're gonna call it iceberg, to stick with the theme of,
+
+0:11:13.6 --> 0:11:17.1
+there's frost, there's arctic, there's iceberg
+
+0:11:17.1 --> 0:11:20.0
+as just the tip of the, it's a bunch of stuff
+
+0:11:20.0 --> 0:11:21.3
+underneath you don't see.
+
+0:11:22.5 --> 0:11:24.2
+Very well chosen pun.
+
+0:11:24.2 --> 0:11:25.0
+Thanks.
+
+0:11:25.0 --> 0:11:28.7
+Yeah, this is the kind of stuff
+
+0:11:28.7 --> 0:11:32.4
+that's absolutely necessary moving forward.
+
+0:11:32.4 --> 0:11:37.3
+I feel like when we activated taproot and shnoir signatures,
+
+0:11:37.3 --> 0:11:43.3
+a lot of the communicated or reasons for that were these types of fancy, like threshold,
+
+0:11:43.3 --> 0:11:45.9
+interactive multi-sig schemes we can do.
+
+0:11:45.9 --> 0:11:46.9
+Yeah.
+
+0:11:46.9 --> 0:11:51.0
+But- And at the time, music too wasn't even out yet, I don't think.
+
+0:11:51.0 --> 0:11:55.3
+And yeah, now we have all those things we wanted.
+
+0:11:55.3 --> 0:11:56.7
+All those.
+
+0:11:56.7 --> 0:12:04.3
+It's just, it kind of shows like, just because you can do something with cryptography, like
+
+0:12:04.3 --> 0:12:05.7
+doesn't mean it's safe.
+
+0:12:05.7 --> 0:12:06.7
+Yeah.
+
+0:12:06.7 --> 0:12:12.6
+want to continue extending or evolving or improving the cryptography in this
+
+0:12:12.6 --> 0:12:17.2
+system that can't be something that just happens at like a lightning.
+
+0:12:17.2 --> 0:12:21.2
+Totally. Like for example if listeners heard me give my example they might think
+
+0:12:21.2 --> 0:12:24.2
+well it sounds like we already have a way of doing a two of three threshold
+
+0:12:24.2 --> 0:12:29.2
+inside of music but that's not the case because if we did this to generate
+
+0:12:29.2 --> 0:12:33.5
+nuances this kind of replicated setting where we combine three secrets where
+
+0:12:33.5 --> 0:12:36.8
+every person knows two secrets and is missing one.
+
+0:12:36.8 --> 0:12:40.3
+Then say Carol is malicious.
+
+0:12:40.3 --> 0:12:43.1
+She can go to Alice and be like, okay, we've done our setup.
+
+0:12:43.1 --> 0:12:45.5
+We have our nauns, let's sign this message.
+
+0:12:45.5 --> 0:12:46.9
+She goes to Bob, she's like,
+
+0:12:46.9 --> 0:12:48.8
+let's sign this different message.
+
+0:12:48.8 --> 0:12:51.6
+And since Alice and Bob are using replicated secrets
+
+0:12:51.6 --> 0:12:53.7
+that causes a naun through use,
+
+0:12:53.7 --> 0:12:56.0
+which looks bad things.
+
+0:12:56.0 --> 0:12:57.9
+Like bad things happen when you have a non-through use,
+
+0:12:57.9 --> 0:12:59.0
+it's not secure.
+
+0:12:59.0 --> 0:13:02.1
+So what I've described is not literally like
+
+0:13:02.1 --> 0:13:03.1
+the full mechanism.
+
+0:13:03.1 --> 0:13:04.3
+There's more to it.
+
+0:13:04.3 --> 0:13:05.8
+That's just an intuition of like the whole thing.
+
+0:13:05.8 --> 0:13:06.6
+Yeah, yeah, that's kind of like,
+
+0:13:06.6 --> 0:13:11.6
+that's the direction that this research is going for me anyway.
+
+0:13:12.7 --> 0:13:15.0
+I guess, before we wrap it up,
+
+0:13:15.0 --> 0:13:18.0
+are there any kind of final thoughts on your work here
+
+0:13:18.0 --> 0:13:20.0
+just in general you wanna leave people with?
+
+0:13:20.0 --> 0:13:22.8
+Yeah, I'm just looking forward to like,
+
+0:13:22.8 --> 0:13:25.2
+having all of these things that like,
+
+0:13:25.2 --> 0:13:27.9
+I remember five years ago before I went back to grad school,
+
+0:13:27.9 --> 0:13:29.2
+before I was doing cryptography,
+
+0:13:29.2 --> 0:13:31.0
+I was like, it's gonna be so cool.
+
+0:13:31.0 --> 0:13:32.4
+We're gonna get taproot.
+
+0:13:32.4 --> 0:13:35.0
+we're gonna have all of these things we can do.
+
+0:13:35.0 --> 0:13:40.0
+Any key could be any policy was the dream.
+
+0:13:40.1 --> 0:13:45.1
+And then it's like, great, I'll be back in four or five years.
+
+0:13:45.5 --> 0:13:49.0
+It'll be here when I get back and then I got back and I'm like,
+
+0:13:49.0 --> 0:13:51.8
+oh, I guess I'll work on that.
+
+0:13:51.8 --> 0:13:56.5
+But I think that partially,
+
+0:13:56.5 --> 0:13:59.2
+I think it just speaks to like,
+
+0:13:59.2 --> 0:14:03.1
+We only have so many people around doing this kind of work.
+
+0:14:03.1 --> 0:14:08.0
+I have interests in seeing what I can do to try and expand that a little bit, make it more accessible.
+
+0:14:08.0 --> 0:14:17.9
+But yeah, I think that we're not too far from a world where we have most of those things that we said we wanted five years ago.
+
+0:14:17.9 --> 0:14:21.1
+And yeah, it's been going well.
+
+0:14:21.1 --> 0:14:22.1
+Yeah.
+
+0:14:22.1 --> 0:14:27.5
+Well, I hope people watching have an idea now of some of the advancements in multi-sig
+
+0:14:27.5 --> 0:14:31.6
+technology for Bitcoin. We're going to see coming down the pipeline. And I want to say
+
+0:14:31.6 --> 0:14:33.4
+thank you for taking the time to talk to me.
+
+0:14:33.4 --> 0:14:35.0
+Yeah. Thank you.
+
+0:14:35.0 --> 0:14:36.0
+Take care, everybody.
