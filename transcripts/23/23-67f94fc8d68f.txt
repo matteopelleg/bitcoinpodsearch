@@ -1,0 +1,1275 @@
+0:00:00.3 --> 0:00:16.4
+John Law's Timeout Trees is a very concrete and specific proposal for a channel factory design that actually attempts to address the real issues of use and implementation instead of a half-defined and vague concept.
+
+0:00:16.4 --> 0:00:23.0
+That is a massive progress in terms of addressing Lightning's long-term scaling limitations.
+
+0:00:24.0 --> 0:00:27.0
+The best in Bitcoin made audible.
+
+0:00:27.5 --> 0:00:31.3
+I am Guy Swan and this is Bitcoin Audible.
+
+0:00:47.7 --> 0:00:49.0
+What is up guys?
+
+0:00:49.2 --> 0:00:51.4
+Welcome back to Bitcoin Audible.
+
+0:00:51.6 --> 0:00:56.5
+I am Guy Swan, the guy who has read more about Bitcoin than anybody else you know.
+
+0:01:14.3 --> 0:01:24.4
+So how do you scale lightning network LSPs so that you have...
+
+0:01:25.4 --> 0:01:33.2
+You knock a zero off the on-chain footprint even for LSPs and all of the subsequent users for LSPs.
+
+0:01:33.4 --> 0:01:38.5
+It's a really fascinating and really simple design created by John Law.
+
+0:01:39.0 --> 0:01:42.4
+And so Shinobi breaks it down in this article and then we will talk about it.
+
+0:01:42.5 --> 0:01:47.9
+I'll try to give my analogies and try to make sense of it afterward if there's any confusion.
+
+0:01:47.9 --> 0:02:01.6
+And I really want to talk about the kind of dynamic, like how this changes the social power hierarchy, so to speak, when it comes to providing services and scaling ownership of the Bitcoin system.
+
+0:02:01.9 --> 0:02:09.2
+Now, I also will have an episode of this intro is being done well after the episode and guys take were recorded.
+
+0:02:09.4 --> 0:02:11.8
+So I don't have the bug.
+
+0:02:12.0 --> 0:02:14.8
+The recent lightning bug had not actually occurred yet.
+
+0:02:14.8 --> 0:02:19.3
+So I'm going to be doing a deep dive on that probably next episode.
+
+0:02:19.5 --> 0:02:25.0
+But very soon, regardless, I'm going through a lot of different material and the proposed solutions and all of these things.
+
+0:02:25.2 --> 0:02:26.4
+And what's funny is it's not.
+
+0:02:26.7 --> 0:02:27.9
+I mean, it is a bug.
+
+0:02:28.0 --> 0:02:29.2
+It's more of an exploit.
+
+0:02:29.2 --> 0:02:33.1
+It's not like an off by one, like somebody screwed up the code bug.
+
+0:02:33.3 --> 0:02:41.9
+It's more of a how is the system designed such that you enforce the rightful owner in an HTLC.
+
+0:02:42.2 --> 0:02:54.9
+And that's why it seemed pretty scary at first and kind of is pretty scary because it's kind of fundamental to the way we secure ownership or we enforce who the rightful owner is in a payment that is routed through the Lightning Network.
+
+0:02:55.2 --> 0:03:02.8
+It's actually a really fascinating thing and it informs a lot about how the mempool works and why mempool policy is actually really important.
+
+0:03:03.1 --> 0:03:04.4
+So we will dig into it.
+
+0:03:04.6 --> 0:03:10.5
+Like I said, I have a lot of links and stuff that I've collected on it and we will be covering it in the next couple of episodes.
+
+0:03:10.7 --> 0:03:15.8
+However, we won't be covering it today because all of this stuff was recorded before that happened.
+
+0:03:16.0 --> 0:03:22.0
+But this episode is a really, really cool article about a lightning scaling solution.
+
+0:03:22.6 --> 0:03:32.1
+And also, I will mention this again at the end, but anybody who knows me knows that or listen to the show for a minute and a half knows that I am an avid reader.
+
+0:03:32.5 --> 0:03:34.6
+And so I'm going to start recommending.
+
+0:03:35.4 --> 0:03:38.6
+In fact, I did this for a while and I just kind of forgot about it.
+
+0:03:38.7 --> 0:03:48.1
+I guess there wasn't really an incentive to do so if I wasn't particularly on the topic of recommending books and the things that I read and the stuff that I find like super, super valuable.
+
+0:03:48.5 --> 0:03:51.0
+And I hope to get my Bitcoiners.
+
+0:03:51.2 --> 0:03:53.2
+required reading list back online.
+
+0:03:53.4 --> 0:03:59.1
+But there's a really cool service, which I'll talk about again at the very end of the episode, called Prodcast.
+
+0:03:59.4 --> 0:04:01.6
+It's Prodcast.io.
+
+0:04:02.6 --> 0:04:06.2
+So P-R-O-D cast dot I-O.
+
+0:04:06.4 --> 0:04:11.3
+And whenever I recommend a book, it should automatically show up there, which is really, really neat.
+
+0:04:11.3 --> 0:04:13.9
+I'll explain it a little bit at the very end of the show.
+
+0:04:14.1 --> 0:04:17.1
+But the one that I just finished, I just finished the audiobook like...
+
+0:04:17.2 --> 0:04:26.5
+the night before last while I was putting Rad to sleep but it's really good in fact I might actually listen to this one again because internalizing this is probably going to be
+
+0:04:27.4 --> 0:04:27.9
+Absolutely.
+
+0:04:28.2 --> 0:04:29.7
+Like just worth absolute gold.
+
+0:04:29.9 --> 0:04:31.9
+But it's a book called Atomic Habits.
+
+0:04:32.0 --> 0:04:45.2
+But it's breaking down a very practical approach to controlling your habits rather than letting your habits control you and to think about why it is that your habits develop and how they essentially kind of come to dominate things.
+
+0:04:45.4 --> 0:04:48.0
+But it's just a really, really cool mental model.
+
+0:04:48.2 --> 0:04:49.5
+So anyway, check that one out.
+
+0:04:49.8 --> 0:04:54.2
+This show is brought to you by the Fold Debit Card and Fold app.
+
+0:04:54.4 --> 0:05:03.7
+This is the fiat banking app that literally pays you sats every single day on every single thing that you buy in fiat on a debit card.
+
+0:05:03.8 --> 0:05:05.1
+A debit card, not a credit card.
+
+0:05:05.3 --> 0:05:08.4
+A debit card that pays you sats back on everything.
+
+0:05:08.4 --> 0:05:12.8
+It is the best way that I know how to passively and consistently
+
+0:05:13.6 --> 0:05:18.0
+stack sats without having to actively manage the fact that you're buying it constantly.
+
+0:05:18.0 --> 0:05:21.6
+Just using fiat, your stack just keeps growing.
+
+0:05:21.8 --> 0:05:28.9
+And if you want 100,000 free sats just for checking it out, the free version, mind you, go to BitcoinAudible.com slash fold.
+
+0:05:29.1 --> 0:05:33.9
+And then when you get that 100,000 sats, you move it to your cold card because you want to own it.
+
+0:05:34.0 --> 0:05:38.5
+You want it to be safe and because the cold card is just a freaking awesome hardware wallet.
+
+0:05:38.7 --> 0:05:41.2
+And you can get 9% off with code Bitcoin Audible.
+
+0:05:41.6 --> 0:05:45.7
+Which, by the way, that reminds me, I need to check on that because somebody said that it was only 5% recently.
+
+0:05:45.9 --> 0:05:47.2
+But it should be 9%.
+
+0:05:47.2 --> 0:05:52.2
+I will send an email as soon as I get this published to make sure that that's the case.
+
+0:05:52.4 --> 0:05:57.2
+Also, thanks to, I can't remember the username, but thanks to them for hitting me up and letting me know.
+
+0:05:57.5 --> 0:06:01.1
+And then lastly, this show is also brought to you by nodeless.io.
+
+0:06:01.5 --> 0:06:08.9
+The easiest way to accept Bitcoin payments online, no channel management, except lightning and Bitcoin on chain.
+
+0:06:09.4 --> 0:06:11.7
+No subscription, no KYC.
+
+0:06:11.9 --> 0:06:17.5
+Just punch in your email address, create an account, and you can plug it into WooCommerce, a donation page, anything.
+
+0:06:17.8 --> 0:06:20.2
+It is such an easy and versatile service.
+
+0:06:20.3 --> 0:06:21.4
+You have got to check them out.
+
+0:06:21.5 --> 0:06:23.2
+And if you create your donation page,
+
+0:06:23.8 --> 0:06:27.2
+post it on social, and then tag me, I will send you 10,000 sats.
+
+0:06:27.5 --> 0:06:32.5
+There are like 150 people who can vouch for that because I've been doing it for a while and I've sent a lot of sats.
+
+0:06:32.7 --> 0:06:33.7
+So get your free sats.
+
+0:06:33.8 --> 0:06:38.7
+My link, nodeless.io slash guy or bitcoinaudible.com slash nodeless.
+
+0:06:38.9 --> 0:06:39.7
+It's all in the show notes.
+
+0:06:40.3 --> 0:06:48.6
+Alright guys, let's get into today's read on a new practical solution to the scaling of the Lightning Network.
+
+0:06:49.3 --> 0:06:53.5
+And it's titled, Time Out Trees.
+
+0:06:54.0 --> 0:07:08.8
+A solution to scaling Lightning Network LSPs John Law's Time Out Tree proposal is one of the first concrete designs for a channel factory to address Lightning's scaling limitations.
+
+0:07:09.9 --> 0:07:22.9
+Written by Shinobi One of the biggest inherent limitations to the Lightning Network is the limited number of channels that can be opened or closed per block, given the block size limit.
+
+0:07:23.3 --> 0:07:34.2
+Regardless of how many transactions can occur off-chain how cheaply, this is a fundamental bottleneck restricting how many people could actually realistically use the Lightning Network.
+
+0:07:34.5 --> 0:07:52.3
+Even the Lightning Network white paper went through in the conclusion that in a scenario where the entire world's population of 7 billion was using Lightning, with only two on-chain transactions a year per person, Bitcoin would require 133 megabyte blocks for Lightning to work.
+
+0:07:52.7 --> 0:07:56.8
+This isn't some out-of-left-field problem or unpredictable issue.
+
+0:07:56.8 --> 0:08:01.8
+It was a limitation of the protocol design fully understood from day one.
+
+0:08:02.8 --> 0:08:08.4
+Part of the plan to address this issue has always been the idea of channel factories, i.e.
+
+0:08:08.4 --> 0:08:12.1
+a type of channel that more than two users participated in.
+
+0:08:12.3 --> 0:08:19.0
+This was always the direction things would have to go in order to scale Lightning and Bitcoin without a block size increase.
+
+0:08:19.2 --> 0:08:25.7
+But the issue is that solving the problem of on-chain footprints introduces a whole host of other problems.
+
+0:08:26.3 --> 0:08:34.1
+First of all, nothing fundamental changes about the requirement to enforce intermediate states if a counterparty becomes non-responsive.
+
+0:08:34.2 --> 0:08:36.4
+This has implications for the value add.
+
+0:08:36.7 --> 0:08:48.2
+The entire point of a channel factory is that, for example, 20 people can share one UTXO and rearrange the liquidity inside with the other 20 people however they want.
+
+0:08:48.7 --> 0:08:55.7
+Once someone closes out on-chain, non-cooperatively, this starts to interfere with that goal.
+
+0:08:56.1 --> 0:09:03.7
+If I close out my channel inside a channel factory, I drag a bunch of people with me out of the factory.
+
+0:09:04.2 --> 0:09:06.3
+Think of a factory like a Merkle tree.
+
+0:09:06.6 --> 0:09:15.3
+There's one UTXO at the top, and that splits in half off-chain, and those split in half, etc., until we get to everyone's individual channels.
+
+0:09:15.8 --> 0:09:25.7
+Once I peel my channel out of the factory, everyone on my side of each split that goes on-chain is now cut off from everyone else in the factory.
+
+0:09:26.0 --> 0:09:31.6
+They can no longer reorganize their liquidity into that part of the group if everyone cooperates.
+
+0:09:32.4 --> 0:09:38.2
+Another big issue is that even to start one, you need to have everyone online at the beginning to pre-sign all the transactions.
+
+0:09:38.6 --> 0:09:43.6
+If you want 20 people in a factory, everyone needs to be online to start it.
+
+0:09:43.6 --> 0:09:48.5
+If you want 1,000 people, 1,000 people need to be online, etc.
+
+0:09:49.0 --> 0:09:54.2
+This makes Channel Factories a big design space full of lots of problems to solve.
+
+0:09:54.4 --> 0:09:59.1
+So we solve an existing problem for Lightning, but make a bunch of new ones.
+
+0:09:59.4 --> 0:10:01.0
+Sounds like engineering to me.
+
+0:10:01.9 --> 0:10:13.4
+Time Out Trees John Law's recent proposal, Time Out Trees, attempts to offer a solution to the one core issue of channel factories.
+
+0:10:13.9 --> 0:10:32.4
+I wouldn't quite call a timeout tree a channel factory, more of a proto-factory, but it offers a potential solution to the issue of opening and closing massive amounts of channels without introducing the problem of non-cooperative closes ruining the use of the factory for other users.
+
+0:10:32.7 --> 0:10:41.6
+It requires Check Template Verify, or CTV, and a Lightning Service Provider, an LSP, in order to work functionally.
+
+0:10:42.4 --> 0:10:53.8
+A timeout tree is essentially a channel factory guaranteed by covenants, with no ability to change how the liquidity is reorganized off-chain after it is made, with a special escape clause.
+
+0:10:54.2 --> 0:11:01.0
+An LSP, we'll call them Bob, plays the role of bridging casual users into the wider Lightning Network.
+
+0:11:01.4 --> 0:11:13.0
+Bob can take coins that he controls and creates a CTV tree that creates a single UTXO unfurling to open channels to any arbitrary number of users of his LSP service.
+
+0:11:13.5 --> 0:11:20.4
+The nice thing about CTV is it enables this to be done without everyone being online at the same time.
+
+0:11:21.0 --> 0:11:34.3
+Bob can simply get everyone to sign their initial channel state one at a time and hold on to them until everyone has set up the channel, and just spend the funds into the CTV tree when he has channels set up with every user.
+
+0:11:35.0 --> 0:11:43.3
+This addresses the problem of everyone having to be online at the same time in order to set up the, quote, factory and start using Lightning.
+
+0:11:43.8 --> 0:11:51.9
+Because of CTV, once Bob spins coins into the tree setting up everyone's lightning channels, there is no way for him to back out and take the coins yet.
+
+0:11:52.3 --> 0:12:02.3
+With that first UTXO in the CTV confirmed on-chain, everyone can treat their channels as open, and there is no risk of them being double-spent.
+
+0:12:02.8 --> 0:12:05.7
+Now the last part, closing the channels.
+
+0:12:06.3 --> 0:12:19.6
+Even though opening them only requires a single UTXO on-chain because of CTV, closing them would still require the entire CTV tree to unfurl on-chain, so everyone can submit their channel states, right?
+
+0:12:20.1 --> 0:12:20.7
+Wrong.
+
+0:12:21.1 --> 0:12:23.9
+This is the timeout part of timeout trees.
+
+0:12:24.4 --> 0:12:32.1
+Every branch in the timeout tree has a script branch where Bob can sweep all of the funds after the time lock.
+
+0:12:32.8 --> 0:12:35.1
+Now, I'm sure you're thinking, what?
+
+0:12:35.7 --> 0:12:45.7
+This is the real genius of how this proposal works, because Bob can sweep the on-chain UTXOs himself without anyone else after the time lock.
+
+0:12:46.0 --> 0:12:55.9
+These channels all have an expiration date unless users actually unfurl the whole tree and confirm the real channel funding on-chain.
+
+0:12:56.3 --> 0:12:59.2
+This allows Bob to do something neat.
+
+0:12:59.7 --> 0:13:20.0
+When that time lock is coming up, he can open a brand new timeout tree with all of the users of the current one, and have them move all of their funds from the expiring tree into the new one entirely off-chain on Lightning, and then sweep the single on-chain UTXO of the last tree.
+
+0:13:20.5 --> 0:13:26.0
+This allows for efficient closing of all these channels on-chain.
+
+0:13:26.4 --> 0:13:33.1
+The only problem left now is enforcing an HTLC on-chain if the other party stops cooperating.
+
+0:13:33.6 --> 0:13:38.4
+Well, that isn't really an issue in this case, or rather, it's an all-or-nothing issue.
+
+0:13:38.6 --> 0:13:45.8
+The reason channels have to be closed to enforce an HTLC is if the other party of the channel stops responding in the middle of routing it.
+
+0:13:46.1 --> 0:13:50.2
+In a timeout tree, every single user's counterpart is Bob.
+
+0:13:50.5 --> 0:14:00.8
+So if Bob, as long as he is being honest, is not responding to update a failed or successful HTLC for one user, he's not responding for any other user either.
+
+0:14:01.2 --> 0:14:09.1
+In that case, everyone can still close out their channels on-chain before the timeout and stop using Bob's LSP.
+
+0:14:10.4 --> 0:14:11.4
+Wrapping up.
+
+0:14:12.8 --> 0:14:16.4
+Users will still have to pay fees for on-chain transactions.
+
+0:14:16.6 --> 0:14:18.0
+There is no way around that.
+
+0:14:18.3 --> 0:14:25.8
+And an entire timeout tree closing out on-chain non-cooperatively would be a large and expensive on-chain footprint.
+
+0:14:26.1 --> 0:14:31.2
+But this is ultimately an issue any multi-party channel system will have to address.
+
+0:14:31.9 --> 0:14:46.9
+Time Out Trees, however, does have compelling solutions to the cooperative case of both opening and closing a massive multi-party channel without degrading the trust model of the system to something custodial.
+
+0:14:47.3 --> 0:15:02.0
+John has, even in his most recent version of the paper, proposed a scheme where users could be penalized for non-cooperative closures enough to cover Bob's cost for eventually sweeping a bunch of fragmented tree UTXOs after the timeout.
+
+0:15:02.3 --> 0:15:11.1
+Potentially there are ways to do the reverse if Bob's inactivity or dishonesty is the cause for users having to non-cooperatively close their part of the tree.
+
+0:15:11.8 --> 0:15:27.7
+At the end of the day though, this is a very concrete and specific proposal for a channel factory design that actually attempts to address the real issues of use and implementation instead of a half-defined and vague concept.
+
+0:15:27.8 --> 0:15:34.1
+That is massive progress in terms of addressing Lightning's long-term scaling limitations.
+
+0:15:35.4 --> 0:15:38.6
+This episode is brought to you by The Fold Card.
+
+0:15:39.1 --> 0:15:47.6
+Did you know that you could get 100,000 sats for free just for opening a free account and trying out the free debit card in Fold?
+
+0:15:47.9 --> 0:15:48.9
+Well, you can.
+
+0:15:49.1 --> 0:15:53.6
+And all you have to do is use my link, BitcoinAudible.com slash Fold.
+
+0:15:54.2 --> 0:16:00.5
+Replace your crappy debit card that you get nothing out of with a debit card that pays you sats back.
+
+0:16:00.6 --> 0:16:06.8
+And you can still even use your credit card if you get some sort of points or cash back with your credit card.
+
+0:16:07.2 --> 0:16:13.4
+use it, then use PayPal Bill Pay to pay that off with your full debit card and still get sats on top of it.
+
+0:16:13.5 --> 0:16:15.4
+I literally do this with my Apple card.
+
+0:16:15.6 --> 0:16:21.5
+I'm telling you, there's no way to just kind of passively and consistently get sats all of the time.
+
+0:16:21.8 --> 0:16:26.3
+I do gift cards on Uber, on DoorDash, on Amazon.
+
+0:16:26.3 --> 0:16:30.6
+I get 2.5% back in sats on Amazon every single time.
+
+0:16:31.0 --> 0:16:32.9
+And you just get a daily spin.
+
+0:16:33.2 --> 0:16:34.4
+They just have a faucet.
+
+0:16:34.6 --> 0:16:38.0
+where every single day you get a spin on the spin wheel and you get sats.
+
+0:16:38.4 --> 0:16:42.4
+Check them out at bitcoinaudible.com slash fold.
+
+0:16:43.9 --> 0:17:00.7
+Alright, so as soon as this article landed, I know we literally just did another one with Shinobi on a different development that came out recently, but this is a big deal just because, you know, what Shinobi said.
+
+0:17:01.1 --> 0:17:07.5
+is we've talked about all of these payment pools and all of these things that CTV could do.
+
+0:17:08.1 --> 0:17:15.7
+Check template verify, which is the soft fork that, you know, it's like loosely proposed and debated, hotly debated like a year or two ago.
+
+0:17:16.6 --> 0:17:22.4
+And something that we talked about quite a bit on this show because I was trying to sort out.
+
+0:17:22.7 --> 0:17:34.6
+how exactly it worked and where trying to sort out the noise, just the nonsense on Twitter and the drama from the actual truth of how this thing worked and what it was good for.
+
+0:17:34.8 --> 0:17:45.1
+And I was shockingly surprised how little focus or how poorly it was explained the benefits of it.
+
+0:17:45.5 --> 0:17:51.1
+And I think it was more that it was kind of the technical side and the relationship that it enabled.
+
+0:17:51.7 --> 0:18:03.2
+was the primary focus rather than really digging into the depth of the amount of application, the ways that we could use this as a user, what it was going to be able to do.
+
+0:18:03.4 --> 0:18:06.3
+But after I read at length the...
+
+0:18:06.6 --> 0:18:13.8
+Payment pool concept and the congestion control transactions.
+
+0:18:14.1 --> 0:18:20.8
+And then after we discussed ARK, ARK is another great example of some of the ways that you can utilize this technology.
+
+0:18:20.8 --> 0:18:33.6
+You can utilize this means of committing to an explicit transaction after you move it to a UTXO so that nothing else can happen to it.
+
+0:18:34.0 --> 0:18:42.4
+And the real key that Shinobi hits, or I think makes clear in this article, but that I want to reiterate, is the fact that it is non-interactive.
+
+0:18:42.5 --> 0:19:01.1
+You can just give your information, you can just give the signed address, like where you want it to go, the transaction that you want it to pay out to, to an LSP, to a transaction compression service, to a pool or community of...
+
+0:19:01.4 --> 0:19:22.7
+users and funds that are trying to aggregate these transactions and then they can slowly pull all of these things together before they can then broadcast the transaction, broadcast the UTXO that commits to exactly this output and balance that you have already previously agreed to and you don't have to be there.
+
+0:19:23.1 --> 0:19:25.5
+Not everybody has to be there all at once.
+
+0:19:25.7 --> 0:19:31.6
+And I love in this one, what it is, is essentially it's leaving a branch.
+
+0:19:32.1 --> 0:19:56.8
+in this setup so that the entire thing can be recycled so that if no one forcibly exits from the agreement no one takes their unilateral path out well then the entire thing can be rolled over into another UTXO with all new commitments and so and maybe this wasn't entirely clear but just so I can make it very
+
+0:19:56.8 --> 0:19:57.2
+clear
+
+0:19:57.6 --> 0:20:21.7
+what is happening is the UTXO, what's being committed to, so we're talking about one address and one balance from an LSP, from somebody who is providing a lightning liquidity service and opening channels with people, that one address basically has a tree of script, of committed data hidden behind it, so to speak, that only this, without this information,
+
+0:20:21.9 --> 0:20:24.2
+without these legitimate transactions,
+
+0:20:24.8 --> 0:20:45.2
+with these balances that have been committed to you can't spend that utxo so that utxo has to go to address a with 0.1 bitcoin address b with 0.2 bitcoin address c with 2.1 bitcoin etc etc even though the utxo the one address on the chain
+
+0:20:45.8 --> 0:20:49.9
+just has one signature and, you know, a balance of 10 Bitcoin.
+
+0:20:50.1 --> 0:21:05.3
+You can't see that all of this other information, all of these other transactions that now have to take place in order to leave that UTXO, to leave that address, all of them must take place if you want to send from that UTXO.
+
+0:21:05.6 --> 0:21:12.1
+So instead of simply committing to, you know, just paying out a balance to an address,
+
+0:21:12.7 --> 0:21:19.5
+What happens is that the LSP in this situation is committing to opening channels with everyone.
+
+0:21:19.7 --> 0:21:25.0
+So when you use an LSP, when you're connecting to Breeze or Async in the Phoenix wallet or...
+
+0:21:26.3 --> 0:21:31.8
+Bitkit and the Synonym, I forget what their LSP is called, or the Blix wallet.
+
+0:21:31.9 --> 0:21:33.1
+There's just a ton of wallets, right?
+
+0:21:33.4 --> 0:21:40.2
+And the LSP has slowly become the dominant model for ease of use and to make this just work.
+
+0:21:40.4 --> 0:21:47.8
+But what they do is, currently, they open up a channel every time you don't have the liquidity to receive a payment.
+
+0:21:48.0 --> 0:21:49.3
+And they just do it automatically.
+
+0:21:49.3 --> 0:21:50.9
+So it's a new address.
+
+0:21:51.3 --> 0:21:52.3
+a new channel online.
+
+0:21:52.5 --> 0:21:58.1
+So a great example is, let me actually just open up my Phoenix wallet right now, and I'll see how many channels I have.
+
+0:21:58.2 --> 0:21:59.4
+I haven't even checked in a little while.
+
+0:22:00.0 --> 0:22:03.5
+So, all right, we're in settings here, payment channels.
+
+0:22:04.0 --> 0:22:06.0
+I have 13 channels.
+
+0:22:06.5 --> 0:22:12.4
+So I have slowly built up channels over time, 13 times, roughly.
+
+0:22:12.8 --> 0:22:17.6
+I have, I'm sure at some point, some of them have closed and then reopened, but...
+
+0:22:18.0 --> 0:22:32.5
+that at certain subsets of time they had to open up entirely new channels because I received a payment that was slightly too large and so a new channel with new liquidity had to be paid or had to be created with my node or with my wallet.
+
+0:22:32.8 --> 0:22:36.0
+It's all being managed behind the scenes and I don't even have to know.
+
+0:22:36.1 --> 0:22:42.8
+Like if I didn't know that that was even there and that I could check it or that I could actually do anything with those individual channels, it wouldn't matter.
+
+0:22:42.8 --> 0:22:45.5
+I don't think about it when I'm using it.
+
+0:22:45.8 --> 0:22:56.6
+Now, there is also splicing, which is slowly being implemented in a pretty big way, which is really, really exciting to see that come about.
+
+0:22:56.6 --> 0:22:59.6
+And I think the new Phoenix is going to be very, very soon.
+
+0:22:59.8 --> 0:23:04.3
+And what that does is that actually just constantly updates a single channel.
+
+0:23:04.4 --> 0:23:11.1
+And this actually saves a ton of signature space and UTXO space, like address space, because...
+
+0:23:12.0 --> 0:23:16.8
+you can actually close and reopen the new channel with splicing.
+
+0:23:17.1 --> 0:23:18.7
+And I think it takes like...
+
+0:23:19.6 --> 0:23:35.7
+like a third of the amount of data if I'm not mistaken and that's just in the normal transaction that's aside from the fact that you don't end up with a second channel so it's a huge data cost and it just ends up making it so that essentially every user only has one channel which is going to be
+
+0:23:35.7 --> 0:23:46.7
+a whole lot easier to deal with as well now what this does this does basically an order of magnitude improvement to that so the idea of a timeout tree is that you send
+
+0:23:47.1 --> 0:24:05.2
+the total amount of Bitcoin for, let's say, a hundred different people's channels into a single UTXO and you commit to the fact that the only thing you can do with that UTXO is then open up all of those channels.
+
+0:24:05.8 --> 0:24:11.7
+So just in the same way that when you're doing lightning payments, you open up a channel and then you do a bunch of payments.
+
+0:24:11.8 --> 0:24:19.9
+And essentially, because you have the ability to go to chain with every individual payment, you don't then ever need to go to the chain.
+
+0:24:20.2 --> 0:24:28.1
+Because the very fact that you have that capability is what enforces the fact that you can just keep updating it between your channel partner.
+
+0:24:28.3 --> 0:24:30.5
+And you just know that neither one of you can cheat.
+
+0:24:30.6 --> 0:24:32.0
+You take it.
+
+0:24:32.2 --> 0:24:33.7
+You make the assumption.
+
+0:24:34.4 --> 0:24:39.1
+that it is already yours, that ownership has already been transferred because that's the only thing that you can do with it.
+
+0:24:39.2 --> 0:24:43.7
+And if they try to challenge it, well, then you're just going to steal their Bitcoin because that's, you know, the lightning contract.
+
+0:24:44.1 --> 0:24:49.8
+So even though it's not on-chain in an address yet, it is assumed owned by the user.
+
+0:24:50.1 --> 0:24:58.6
+Well, this is the same thing, except it's assumed that the channel is opened and owned, but you never actually have to open the channel on-chain.
+
+0:24:59.0 --> 0:25:05.6
+What you do is you commit to the fact that the only thing you can do with this UTXO is open the channel.
+
+0:25:06.0 --> 0:25:13.1
+So it's like a giant batch of channels compressed into a single address and balance.
+
+0:25:13.4 --> 0:25:14.5
+But here's the thing.
+
+0:25:14.7 --> 0:25:31.8
+Because it expires, you can open the channels and do a bunch of transactions and participate in the Lightning Network as if that channel is already on chain because there is a transaction on chain that says the only thing that can happen is that you have this channel with this balance.
+
+0:25:32.3 --> 0:25:34.5
+But the whole thing expires.
+
+0:25:35.0 --> 0:25:42.4
+And the LSP, the service provider that you're using with, if they never cheat, well, then now they can sweep the entire thing again.
+
+0:25:42.5 --> 0:25:45.8
+And what you do is you give them the updated.
+
+0:25:45.8 --> 0:25:48.2
+Maybe you don't want as much liquidity in your channel now.
+
+0:25:48.4 --> 0:25:51.7
+Maybe you want to take some of it out, like just like you would with splicing.
+
+0:25:51.7 --> 0:25:58.8
+You want more liquidity at some point because you need to receive more payments or you want less liquidity because you want to send some to your.
+
+0:25:59.3 --> 0:26:12.5
+cold storage you want to toss some over to your cold card just so that it's not you don't need the liquidity anymore maybe the bitcoin price doubled and now you got way too much in your lightning wallet bro whatever doesn't matter now the entire thing can just be
+
+0:26:13.6 --> 0:26:18.8
+rolled over into another one without ever having to open the channel.
+
+0:26:19.0 --> 0:26:39.1
+The cooperative close is that 100 channels that never had to touch on-chain now get rolled over into 100 new channels with whatever new liquidity is needed, whatever adjustments are desired by all of the separate users, and simply over time they just have to initiate the information, the UTXO and the balances and everything, and send over the
+
+0:26:39.1 --> 0:26:41.0
+new signed stuff for the new CTV.
+
+0:26:41.5 --> 0:26:46.9
+And best of all, it's non-interactive, so they can just kind of do it in an ongoing process.
+
+0:26:47.5 --> 0:27:01.0
+That's really one of the best things about CTV, in my opinion, is the granular control over who controls or who owns what balance, because you can always exit to the chain with that amount.
+
+0:27:01.5 --> 0:27:03.8
+You've basically got the right to do that.
+
+0:27:03.9 --> 0:27:06.2
+And then the fact that it is non-interactive.
+
+0:27:06.4 --> 0:27:09.1
+You don't have to be there actively signing with other people.
+
+0:27:09.2 --> 0:27:11.4
+You just give them the relevant information.
+
+0:27:11.4 --> 0:27:15.5
+You have your interaction with them, and then they can take it and they can combine it.
+
+0:27:15.8 --> 0:27:32.1
+with other people's with with a larger pool of funds and you don't have to be there or care about all of the other people in in the pool in fact with the entire tree like the tree could have thousands of people in it and you don't even necessarily know or care just as long as you have your
+
+0:27:32.1 --> 0:27:43.5
+piece the branch that you are a part of so that you can always take it to the chain and what's really cool about this is that the ctv itself can also be a toward a fediment
+
+0:27:43.9 --> 0:28:03.8
+or toward another payment pool toward another lightning timeout tree um so that you can basically nest these things again this is all just within a utxo so here's kind of the brilliant piece of it especially when we're talking about sediment because like one of the brilliant things about how i believe this will continue to scale
+
+0:28:04.7 --> 0:28:07.3
+is that we will scale trust.
+
+0:28:07.4 --> 0:28:22.8
+The really fascinating thing that we'll be able to accomplish in the kind of the ongoing future of this protocol and this layered stack is that we will remove the need to have permissioned regulatory custodians.
+
+0:28:22.8 --> 0:28:29.5
+We will be able to get back to permissionless local trust and organization.
+
+0:28:29.8 --> 0:28:31.4
+So what I mean by that
+
+0:28:31.8 --> 0:28:49.3
+is uh and especially there's there's something i actually spoke with my brother just the other day because uh we were talking about pair credit which is built on top of the keet the protocol that keet is built on top of um hypercore granted it doesn't exist yet it's it's a well that's not entirely true uh it exists
+
+0:28:49.3 --> 0:28:53.1
+kind of behind the scenes they're they're working out all the kinks uh and it
+
+0:28:53.9 --> 0:28:58.9
+appears that all of the pieces are going to work but it doesn't exist in practice like you can't go download it and play with it.
+
+0:28:59.4 --> 0:29:09.9
+But essentially it's a means of having quote unquote credit tokens without actually a blockchain and a consensus mechanism because a credit token necessarily has an issuer, right?
+
+0:29:10.1 --> 0:29:16.8
+But there's something really interesting about being able to do that when you start looking at tools like BitVM.
+
+0:29:17.3 --> 0:29:27.9
+is what if you can actually designate sub-ownership of a UTXO with this sort of a key management system inside of a BitVM?
+
+0:29:28.2 --> 0:29:46.3
+When we start talking about, going back to that previous episode and conceptualizing, trying to think about what you can do when you can actually execute arbitrary code for the ownership of a UTXO or within a tree of script, so much stuff becomes possible and you can layer it with some of these broader things like the
+
+0:29:46.7 --> 0:29:56.7
+the timeout tree but aside from that let's just call it a fediment let's call it a a payment pool whatever you want to do you could just have a timeout tree within a timeout tree but uh just as an example
+
+0:29:57.2 --> 0:30:00.2
+is that I could be a banking and payment service provider.
+
+0:30:00.4 --> 0:30:07.1
+So I know the tools vastly better than anybody in my peer group, like my friends and family.
+
+0:30:07.4 --> 0:30:10.8
+And I manage the keys really well.
+
+0:30:10.9 --> 0:30:15.9
+I have systems for this and I think about and I know the attack surface and the vectors.
+
+0:30:16.1 --> 0:30:19.2
+And I could also easily partner with other people.
+
+0:30:19.6 --> 0:30:29.8
+in our group to have a sort of multi-sig where we could divide up the risk and the exposure in the case of someone, myself, or anybody being hacked in the group.
+
+0:30:30.0 --> 0:30:37.1
+But by doing that, I could actually do this within a timeout tree of like the Breeze LSP.
+
+0:30:37.4 --> 0:30:40.7
+You know, because essentially it's quote-unquote my UTXO.
+
+0:30:41.2 --> 0:30:45.6
+And they don't have to know or care what's happening inside my UTXO.
+
+0:30:45.7 --> 0:30:52.8
+They just know that this goes to me if this particular balance goes to me if anything goes wrong.
+
+0:30:52.9 --> 0:30:55.7
+But what I am able to do is take an even more local.
+
+0:30:55.8 --> 0:30:58.6
+So the LSP is a little bit like business oriented, right?
+
+0:30:58.6 --> 0:31:00.9
+They're a little bit, they're further distant from me.
+
+0:31:02.3 --> 0:31:05.5
+You know, it's a company, you know, wherever the jurisdiction is, it doesn't really matter.
+
+0:31:05.5 --> 0:31:07.1
+I can just connect to anybody in the world.
+
+0:31:07.6 --> 0:31:12.3
+But it is, it's not somebody that I can generally call on the phone, right?
+
+0:31:12.4 --> 0:31:20.3
+It's a service out there on the lightning network that I am, I might Google them and, you know, find the Breeze SDK and be like, all right, well, I'll just use them for my app.
+
+0:31:20.8 --> 0:31:28.9
+Whereas in the other scenario, when we take another layer down and we're talking about my community group, this is all people who know each other.
+
+0:31:29.1 --> 0:31:32.2
+This is all people who are friends and family who get together on the holidays.
+
+0:31:32.4 --> 0:31:42.6
+This is far more akin to the kind of late 1800s financial fraternities that existed and the family trust model where, and I don't mean that in trust in like, oh, we trust each other.
+
+0:31:42.8 --> 0:31:49.2
+I mean it trust in like the legal institution, the financial, the funds that were kind of like a
+
+0:31:50.0 --> 0:31:53.3
+locally controlled or dealt with estate sort of thing.
+
+0:31:53.5 --> 0:31:59.4
+But just think about the level of barrier that is being removed.
+
+0:31:59.7 --> 0:32:06.1
+Like how the scope of provision, the ability to provide and localize a service.
+
+0:32:06.7 --> 0:32:08.6
+Like it's night and day.
+
+0:32:08.9 --> 0:32:13.4
+It's literally from completely shifting from top down to bottom up.
+
+0:32:13.8 --> 0:32:26.0
+There is nobody on planet Earth that can stop me and my family and my local community from having this relationship and splitting any apparent fees for the ownership of that UTXO.
+
+0:32:26.1 --> 0:32:38.8
+So if it takes $100 every time we want to update this UTXO and change ownership or do our own little local LSP, well, what if we have 100 people in our extended family that we are doing this with?
+
+0:32:38.9 --> 0:32:42.5
+Well, then it only costs a dollar any time we're making any change.
+
+0:32:42.9 --> 0:32:56.2
+And even better, if we're doing this within a timeout tree of an LSP, well then we're only splitting it with a dollar of one out of a thousand that's in this timeout tree, which we only ever need if something goes wrong.
+
+0:32:56.2 --> 0:33:07.5
+Which means that we as a community can go to the chain to enforce our ownership from a provider, from a banking lightning network and...
+
+0:33:07.3 --> 0:33:13.2
+global payment network service provider from any jurisdiction in the world for like a dollar a pop.
+
+0:33:13.4 --> 0:33:22.8
+We can basically go to the global monetary Supreme Court and get incontestable ownership of our funds without anybody else's permission.
+
+0:33:23.0 --> 0:33:24.5
+And think about the shift.
+
+0:33:24.7 --> 0:33:34.4
+You know, one of the big things about why I believe society is kind of breaking down and something that you see very commonly when you look in history and particularly in the democratic socialist.
+
+0:33:35.5 --> 0:33:56.7
+kind of in the last like 100 150 years where this idea of the majority rule and this idea of the state being your parent like we really messed up like just corrupted this odd relationship and what ends up happening is the breakdown of the family is you get more and more management more and more micro control and
+
+0:33:56.7 --> 0:33:59.4
+kind of totalitarian systems that are
+
+0:33:59.7 --> 0:34:03.5
+further and further distant from the people that they actually govern.
+
+0:34:03.7 --> 0:34:24.3
+You know, you don't have the slightest bit of control, a slightest bit of genuine knowledge as to who the hell the people are that are 3,000 miles away determining how to spend $6 trillion in some bullshit bill that's 6,000 pages long and not one asshole in that giant
+
+0:34:24.6 --> 0:34:29.8
+room of just corrupt sacks of shit even read the thing, could even read it.
+
+0:34:30.0 --> 0:34:31.5
+The feedback mechanism.
+
+0:34:32.0 --> 0:34:40.1
+For anything going wrong, for the corruption, for the level of waste that is in that system is practically impotent.
+
+0:34:40.2 --> 0:34:55.1
+It's no wonder society ends up breaking down the further and further we go into that structure as being the dominant mode of organization and the dominant arena by which we believe we should be settling social issues.
+
+0:34:55.2 --> 0:34:59.2
+But it's very deeply connected to the breakdown of the family.
+
+0:34:59.6 --> 0:35:06.7
+and the family's power the power of the family to actually set up their own systems and to basically
+
+0:35:07.5 --> 0:35:16.5
+create their own sovereignty, their own little bubble of the structures and the systems and the monetary security that they need amongst themselves.
+
+0:35:16.8 --> 0:35:24.9
+And their ability to communicate, to get that connection to the broader network has just been completely eliminated.
+
+0:35:25.3 --> 0:35:32.3
+Like it's just, we've just kind of been, the family has genuinely been removed from the stack and relegated entirely to the social sphere.
+
+0:35:32.8 --> 0:35:44.5
+But that is actually aggressively shifting back because of the permissionless and the censorship resistant nature of Bitcoin and the fact that we can provide these services.
+
+0:35:44.5 --> 0:35:45.8
+We can provide privacy.
+
+0:35:45.8 --> 0:35:48.5
+We can provide, quote unquote, compression services.
+
+0:35:48.5 --> 0:35:55.8
+We can provide payment and connections into the global payment networks and smart contracts and even the asset management.
+
+0:35:56.0 --> 0:36:00.2
+We can create a great example is pair credit is that everybody in our family.
+
+0:36:00.6 --> 0:36:04.8
+should be able to easily manage credit amongst each other.
+
+0:36:04.9 --> 0:36:07.0
+That's the whole reason credit actually worked.
+
+0:36:07.2 --> 0:36:16.2
+This is one of the things, actually, in monetary history, is a lot of people talk about how barter was the original form of trade, and that's actually not really true.
+
+0:36:16.8 --> 0:36:25.0
+Barter was only used in very rare cases because, and it was specifically between societies, it was between tribes, it was between...
+
+0:36:25.2 --> 0:36:27.8
+You know, when the British came to North America, they would barter.
+
+0:36:27.9 --> 0:36:41.2
+But very, very quickly, you would actually have kind of dominant goods like leather, guns, very fundamental and critical goods would become the dominant form of trade extremely quickly.
+
+0:36:41.2 --> 0:36:49.4
+And it's for exactly the reason that the monetary history is explained as to why a money emerges to begin with is because barter is so inefficient.
+
+0:36:49.9 --> 0:37:01.0
+At scale, when you're talking about trying to barter between 100, 200, 300, 1,000 people between different societies, it's so unbelievably inefficient that it almost never emerges.
+
+0:37:01.3 --> 0:37:16.1
+So we kind of have this thing as we have to solve the problem of barter, but we don't really have to solve the problem of barter because barter is so shitty that it literally just doesn't really ever manifest at scale by itself because that's just how bad it is.
+
+0:37:16.5 --> 0:37:19.9
+we always end up with some sort of monetary good.
+
+0:37:20.1 --> 0:37:34.3
+However, when we're talking about communities, when we're talking about smaller communities within the Dunbar's number, within that 150 people that you can actually mentally hold kind of the series of connections and relationships between each other because...
+
+0:37:34.3 --> 0:37:49.8
+you know it's n squared right is the number of every time you add one new person to a group of 100 people well then you now have 100 relationships to understand and then when it's 101 you have 101 new relationships to add every single time even though you're only adding one person because you don't have to just
+
+0:37:49.8 --> 0:38:02.2
+understand your relationship to them you have to understand their relationship to your spouse and to your best friend and to your parents and then your parents relationship with each other etc etc like you just the number of relationships and social
+
+0:38:03.6 --> 0:38:26.8
+intricacies and complications and conflicts that have to be understood and dealt with just grows exponentially every single time you add just one more person to the group that's why you have Dunbar's number tribes stay in 100 150 200 people and it's specifically because it just doesn't scale well after you get to a thousand people without like extremely
+
+0:38:26.8 --> 0:38:32.0
+strict like kind of traditions and you know religious and values
+
+0:38:32.5 --> 0:38:50.1
+value rule sets to begin to keep the community together because you have something external to the social relationships to to kind of create a barrier to create a structure so that i mean that's what these things are religions are scaling technologies
+
+0:38:51.3 --> 0:38:59.0
+Traditions are scaling technologies for communities that can't actually understand the totality of the relationships between each other.
+
+0:38:59.2 --> 0:39:05.6
+Money is the quintessential scaling technology of economic systems of civilization.
+
+0:39:06.2 --> 0:39:23.8
+Because it can bridge across traditions, it can bridge across religions, if you can trust the money independently, you can have people who speak different languages, have different values, have different traditions, and if the money continues to do its job, you can still engage in efficient and vastly, like broadly cooperative trade.
+
+0:39:24.2 --> 0:39:26.2
+Society doesn't exist without money.
+
+0:39:26.5 --> 0:39:35.5
+But again, going back to the Dunbar's number, going back to the community, the first money wasn't barter, or the first means of trade wasn't barter, it was social credit.
+
+0:39:35.9 --> 0:39:39.7
+It was the ability to trade with the person, a person that you know.
+
+0:39:40.0 --> 0:39:47.3
+You know, if you and your friend are, you know, you do something for your friend, you just kind of have this natural tally in your mind.
+
+0:39:47.4 --> 0:39:49.2
+I scratch your back, you scratch mine.
+
+0:39:49.6 --> 0:39:57.7
+The first money always was and has been a form of social credit, but that only works to the degree that social interactions scale.
+
+0:39:57.9 --> 0:40:00.3
+It just stops at 100, 150 people.
+
+0:40:00.5 --> 0:40:01.3
+It breaks down.
+
+0:40:01.5 --> 0:40:03.0
+But within that zone,
+
+0:40:03.4 --> 0:40:05.6
+It's actually a really important mechanism.
+
+0:40:05.9 --> 0:40:20.8
+And the crazy thing about having this totem, this global, integrated, decentralized, canonical truth of economic rules and proof of economic ownership.
+
+0:40:21.3 --> 0:40:38.0
+you can actually scale all the way back down to where the community and the family, the local community and the family, take precedence as the dominant power, as the dominant mode of organization and control of the actual capital of society.
+
+0:40:38.3 --> 0:40:43.9
+Now, a transition like that is going to take two generations, three generations to actually play out.
+
+0:40:44.3 --> 0:40:49.5
+But it's just crazy to think because the world just looks fundamentally different on the other side of this.
+
+0:40:49.7 --> 0:40:59.0
+Because this kind of toxic bigness where everything is just huge and everything's corporations and everything's, you know, the nation state is actually an anomaly in history.
+
+0:40:59.2 --> 0:41:02.1
+When you go back to the 1700s, it was the family.
+
+0:41:02.3 --> 0:41:03.8
+It was these local communities.
+
+0:41:04.1 --> 0:41:11.3
+And unlike some distant, faceless, I don't know anything about them and nobody is even responsive to me.
+
+0:41:12.5 --> 0:41:17.8
+government apparatus that's 3,000 miles away and you've never even met any of the people in it.
+
+0:41:17.9 --> 0:41:30.1
+The feedback, the ability to actually get what you want or to push back against inconsistencies, corruption, and these things at that scale is almost non-existent.
+
+0:41:30.2 --> 0:41:32.3
+Your participation might as well be meaningless.
+
+0:41:32.8 --> 0:41:40.6
+And in fact, so much of the entire political apparatus is trying to convince you that your complete lack of power is actually meaningful.
+
+0:41:40.6 --> 0:41:49.0
+And when you go out and vote and you beg for someone else to do what you want the government to do, it's to make you feel empowered.
+
+0:41:49.1 --> 0:41:52.3
+When your politician comes in, you won the day.
+
+0:41:52.5 --> 0:41:54.0
+You're the one who succeeded.
+
+0:41:54.3 --> 0:42:01.0
+You're a part of something bigger than yourself, when in reality we've done absolutely nothing and we have no meaningful effect whatsoever.
+
+0:42:01.3 --> 0:42:07.4
+We have orders of magnitude more effect simply by voting with our feet and voting with where we put our money.
+
+0:42:07.6 --> 0:42:18.1
+And the political apparatus is the dominant means by which those two things are restricted, where your money is taken from you and given to big corporation A, B, and C, even though you despise them.
+
+0:42:18.4 --> 0:42:28.1
+Where your money, your capital, and your resources that you produce in the world get flooded and sucked up by the banking system that you believe is corrupt and is cheating you six ways from sideways.
+
+0:42:28.5 --> 0:42:32.6
+And literally locks down your ability to even exit from the system.
+
+0:42:32.7 --> 0:42:34.7
+It is the exact opposite of empowerment.
+
+0:42:34.7 --> 0:42:36.0
+It is enslavement.
+
+0:42:36.6 --> 0:42:47.5
+Now, imagine a world where you can actually scale a bottom-up system of financial, payment, and ownership security.
+
+0:42:48.2 --> 0:42:48.9
+Provision.
+
+0:42:49.4 --> 0:43:14.6
+Services, whose entire trust model is built locally with your community and people that you know and you work with and you do business with and that you trust, but remains connected to every other individual and community in the entire world without a central authority or any permissioned exchange or even possible
+
+0:43:14.6 --> 0:43:17.8
+censorship as soon as you scale outside.
+
+0:43:18.3 --> 0:43:43.5
+of your local community and family today all of the trust flows up to the top of the system it is all reliant on this distant central bank on these distant political institutions in the reverse all of the trust would be entirely local and you could completely avoid trusting anything outside of the scale of 200 or 300
+
+0:43:43.5 --> 0:43:44.0
+people
+
+0:43:45.1 --> 0:43:58.5
+Anyway, just an interesting way to think about how the dynamic completely shifts because of the bottom-up potentiality or the potential of the bottom-up scaling of all of these technologies.
+
+0:43:59.0 --> 0:44:01.9
+I mean, obviously, reality is going to be a giant mix of all of it, right?
+
+0:44:02.1 --> 0:44:03.7
+It's just that we've never really had the...
+
+0:44:04.6 --> 0:44:12.1
+The bottom up, the local first scaling and global connectedness dynamic has just never even been there.
+
+0:44:12.3 --> 0:44:15.4
+It's not been a part of the equation for like 200 years.
+
+0:44:15.6 --> 0:44:26.7
+And that will be an insanely powerful force for keeping giant corporations, giant routing nodes, giant city states and nation states in check.
+
+0:44:26.8 --> 0:44:30.7
+Because families and local communities can simply exit.
+
+0:44:30.9 --> 0:44:32.3
+They can exit in place.
+
+0:44:32.8 --> 0:44:37.2
+And I don't see how that is anything but aggressively revolutionary.
+
+0:44:37.6 --> 0:44:39.8
+Like, revolutionary in an insane sense.
+
+0:44:40.2 --> 0:44:42.3
+But anyway, got a little sidetracked.
+
+0:44:43.0 --> 0:44:53.3
+Timeout trees are a fascinating and rather simple, concrete conception of how you can use CTV to produce...
+
+0:44:54.2 --> 0:45:02.8
+essentially an entirely new layer of operating with Lightning and operating with these alternative secondary, like second and third layer sort of payment networks.
+
+0:45:03.0 --> 0:45:11.8
+And it's really exciting to see work being done on it, and I'm really excited to see CTV come to actually, I really think CTV is critical.
+
+0:45:11.9 --> 0:45:19.2
+I mean, obviously, it's just covenants in general, and it seems pretty clear that at some point, the next soft fork is going to include this.
+
+0:45:19.3 --> 0:45:22.6
+I think it makes no sense at all to even go with another soft fork.
+
+0:45:22.9 --> 0:45:39.2
+unless this is a part of it, because this is such a critical piece of the puzzle when it comes to breaking down UTXO ownership, a single UTXO and a single balance, breaking it down for granular ownership of individual amounts to tons and tons of different people.
+
+0:45:39.4 --> 0:45:49.7
+But this is such a perfect example of just a very, very concrete way that this can be used to get another order of magnitude scaling on top of the Lightning Network.
+
+0:45:50.1 --> 0:45:58.8
+So another thank you to Shinobi for almost always being the first one out with an explanation and a Bitcoin Magazine article on this one.
+
+0:45:59.0 --> 0:46:04.8
+A big thank you to Bitcoin Magazine for being a really reliable resource.
+
+0:46:04.9 --> 0:46:17.6
+There's a reason why I have the emails and notifications come in because inevitably, even before I manage to get to something, when I learn about it, it seems like Shinobi and or anybody on Bitcoin Magazine
+
+0:46:18.0 --> 0:46:20.6
+There seems to be an article out for it, somebody breaking it down.
+
+0:46:20.8 --> 0:46:29.7
+And I, as an avid reader, really, really appreciate that because it helps me make sense of things and hopefully that helps you make sense of things.
+
+0:46:30.0 --> 0:46:31.7
+So thank you guys so much.
+
+0:46:31.9 --> 0:46:35.5
+Do not forget to check out CoinKite and the cold card hardware wallet.
+
+0:46:36.0 --> 0:46:39.9
+Nodeless, the easiest way to get set up to accept Bitcoin payments online.
+
+0:46:40.2 --> 0:46:46.9
+And Fold and the Fold app, the fiat banking that pays you sats for literally everything that you do.
+
+0:46:47.2 --> 0:46:51.3
+goodies and special links for all of that right there in the show notes.
+
+0:46:51.7 --> 0:46:53.7
+Don't forget to check out Atomic Habits.
+
+0:46:53.9 --> 0:46:55.5
+It's a really, really good book.
+
+0:46:55.5 --> 0:46:56.7
+I just finished it.
+
+0:46:56.8 --> 0:47:09.6
+It's just such a good book for building a mental model about your habits and how to structure things to make your habits what you want them to be rather than having your habits control you and what you do.
+
+0:47:09.7 --> 0:47:10.8
+Just a really good book.
+
+0:47:10.9 --> 0:47:19.7
+But if you check it out on Prodcast, that's Prodcast.com, also a link I will have in the show notes, you can actually find...
+
+0:47:19.7 --> 0:47:23.7
+all of the books that I have mentioned, the stuff that I recommend reading.
+
+0:47:24.0 --> 0:47:36.0
+This is a really cool service that is actually a, it's actually a way to support the show by purchasing my recommendations, the things that I recommend on the show through the broadcast website.
+
+0:47:36.3 --> 0:47:40.6
+This thing is actually built by a fellow Bitcoiner and a really good friend of mine.
+
+0:47:40.7 --> 0:47:46.8
+And it is such a cool idea is that, you know, I recommend reading material and stuff all the time.
+
+0:47:47.1 --> 0:47:54.1
+I listen to an audiobook every week or two, maybe, depending on how much time I have available to me.
+
+0:47:54.2 --> 0:48:07.0
+But the service basically listens to my episode with just a speech recognition AI, catches any products or books or anything that I recommend, and then lists them on this website.
+
+0:48:07.0 --> 0:48:09.7
+So I don't have to keep the links.
+
+0:48:09.9 --> 0:48:13.1
+I don't have to remember what it is that I was recommending.
+
+0:48:13.6 --> 0:48:18.9
+And like I said, it's a way to help support the show because when you purchase through it, it's not the cheapest place to purchase it, by the way.
+
+0:48:19.0 --> 0:48:25.8
+It specifically adds a couple of bucks to the actual purchase explicitly as a means to support the podcast.
+
+0:48:26.2 --> 0:48:28.0
+But it's just such a neat idea.
+
+0:48:28.1 --> 0:48:34.1
+And we kind of like I went back and forth with Daniel Hinton, who's actually also with the UTX Oracle.
+
+0:48:34.4 --> 0:48:38.3
+He and Steve have been working on that project, but he has also been doing broadcast.
+
+0:48:38.9 --> 0:48:40.1
+And we kind of talk back.
+
+0:48:40.3 --> 0:48:45.7
+talk back and forth and like went over a bunch of ideas and it's just such a neat concept and I want to try it out.
+
+0:48:45.9 --> 0:49:00.0
+So I'll have the podcast.io by the way, the podcast.io link in the show notes for if you ever hear me recommend anything, I'll try to make sure it shows up there and hopefully the AI does its job and catches them all.
+
+0:49:00.1 --> 0:49:06.2
+But if not, it's something that we can manually add and obviously there will need to be tweaks and improvements as things go on.
+
+0:49:06.3 --> 0:49:07.0
+But check it out.
+
+0:49:08.8 --> 0:49:09.7
+slash Bitcoin Audible.
+
+0:49:09.9 --> 0:49:13.6
+But if you see, it's like actually right on the front page right now, but I'll have the link to it right in the show notes.
+
+0:49:14.0 --> 0:49:15.8
+Again, thank you guys so much for listening.
+
+0:49:16.0 --> 0:49:17.0
+Don't forget to subscribe.
+
+0:49:17.4 --> 0:49:18.8
+Check out our amazing sponsors.
+
+0:49:19.4 --> 0:49:22.4
+I am Guy Swan, and I will catch you on the next episode.
+
+0:49:22.8 --> 0:49:24.4
+Until then, take it easy, guys.
+
+0:49:40.8 --> 0:49:44.8
+To believe in something and not to live it is dishonest.
+
+0:49:46.1 --> 0:49:46.7
+Mahatma Gandhi.
+
