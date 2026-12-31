@@ -1,0 +1,1746 @@
+0:00:00.3 --> 0:00:11.2
+If you hadn't heard, there is a new exploit in the Lightning Protocol, referred to as the replacement cycling attack, and it enables a cheater to steal funds from a channel.
+
+0:00:11.5 --> 0:00:14.9
+Today we dive into what it is, how it works, and what it means.
+
+0:00:15.2 --> 0:00:22.8
+And another concern making the rounds again is that technically, Lightning is completely trusted below the fee threshold.
+
+0:00:23.1 --> 0:00:29.3
+If it costs 3,000 sats to settle a payment on-chain, then is 1,000-sat payment on Lightning?
+
+0:00:29.6 --> 0:00:30.4
+Even real?
+
+0:00:30.8 --> 0:00:33.8
+I think it's time for another Guy's Take episode.
+
+0:00:34.2 --> 0:00:35.7
+Lightning is dead.
+
+0:00:36.2 --> 0:00:37.5
+Long live lightning.
+
+0:00:38.3 --> 0:00:41.1
+The best in Bitcoin made audible.
+
+0:00:42.0 --> 0:00:45.4
+I am Guy Swan and this is Bitcoin Audible.
+
+0:01:01.4 --> 0:01:02.6
+What is up guys?
+
+0:01:02.6 --> 0:01:05.3
+Welcome back to Bitcoin Audible.
+
+0:01:05.6 --> 0:01:10.4
+I am Guy Swan, the guy who has read more about Bitcoin than anybody else you know.
+
+0:01:10.9 --> 0:01:26.2
+And now that the dust has settled a little bit on the recent exploit that was announced with Lightning and the crypto bros have beat their chest and claimed that Lightning is dead and never going to work and, you know, all of this stuff.
+
+0:01:26.4 --> 0:01:32.5
+Despite the fact that I have continued to use it without error for this entire time, the exploit is actually a thing.
+
+0:01:32.6 --> 0:01:36.8
+And I think it's very prudent to understand how and why it works.
+
+0:01:36.9 --> 0:01:39.4
+And most importantly, what the potential...
+
+0:01:39.5 --> 0:01:44.1
+level of risk is and who specifically is at risk.
+
+0:01:44.5 --> 0:01:53.9
+And then because I guess it became immediately popular to just drum up all of the things about lightning and I realized this one is something that I hadn't really addressed before on the show.
+
+0:01:54.0 --> 0:01:59.6
+At least I've talked about it but not in a let's break down the economics of this sense.
+
+0:02:00.2 --> 0:02:24.1
+The idea that all payments below the Bitcoin, the on-chain fee threshold, so if the fees right now are $2.36, they're like 7,000 sats, 9,000 sats, whatever it is, for a Bitcoin transaction to confirm, well then how could you possibly send a 1 cent payment over Lightning if it's inside of an HTLC that's going
+
+0:02:24.1 --> 0:02:26.7
+to, an HTLC which is just a...
+
+0:02:26.6 --> 0:02:38.4
+a temporary hash-locked payment that's going through your channel that can only be secure, that the only reason you know it's yours is because you can take it to the Bitcoin network and settle it.
+
+0:02:38.5 --> 0:02:41.4
+It's a pre-signed transaction that's ready to go.
+
+0:02:41.5 --> 0:02:47.6
+And so you want to settle it off-chain because you don't want to go back on-chain, but you have that provenance.
+
+0:02:47.6 --> 0:02:50.7
+You have that guarantee that you can take it on-chain.
+
+0:02:50.8 --> 0:02:55.8
+But if it's a one-cent payment and it costs $2 to settle it, well, then that means it's not...
+
+0:02:55.8 --> 0:02:56.6
+worth anything.
+
+0:02:56.6 --> 0:02:58.2
+That means you can't secure it.
+
+0:02:58.3 --> 0:02:59.3
+That means it's not yours.
+
+0:02:59.3 --> 0:03:01.5
+That means it's totally trusted.
+
+0:03:01.8 --> 0:03:02.3
+Right?
+
+0:03:02.7 --> 0:03:05.4
+That means it's custodial, in a sense.
+
+0:03:05.9 --> 0:03:08.0
+People keep bringing up this argument.
+
+0:03:08.2 --> 0:03:14.2
+And I think there's one really, really big issue that everyone keeps ignoring.
+
+0:03:14.6 --> 0:03:27.9
+So I felt like it was worth digging a little bit deeper into that and explaining why we have and continue to make hundreds of thousands, millions of these 21 sat, thousand sat, a hundred sat.
+
+0:03:28.6 --> 0:03:50.6
+2000 sat payments on lightning and it does work and that's a really big key when somebody says in theory something is broken can't possibly work and it's never going to succeed but then you see in practice that it's being widely used and we're seeing and every single day thousands upon thousands upon thousands of nostrils apps in a
+
+0:03:50.6 --> 0:03:56.2
+sub thousand sat uh payments are going through and that we're aggregating it and that
+
+0:03:56.5 --> 0:04:08.7
+After a week or so of the streaming sats that I get on Fountain, the zaps that I get on Nostra, I have another few hundred thousand sats that I then zap back out to people or I make to use somewhere.
+
+0:04:08.8 --> 0:04:14.6
+Because we are aggregating all of these payments and there are tons of real economic payments going through at this level.
+
+0:04:14.7 --> 0:04:15.7
+Why does it work?
+
+0:04:15.8 --> 0:04:19.6
+How could it possibly work if what they say is true?
+
+0:04:19.8 --> 0:04:20.9
+And does it mean that we're just...
+
+0:04:21.1 --> 0:04:38.7
+completely trusting each other and in fact if anybody joins into this mix and just decides they want to start stealing all of these payments they can because there's nothing we can do we can't actually settle them on chain is it the only reason this works is because everybody is a good guy and there's nothing at all keeping
+
+0:04:38.7 --> 0:04:48.2
+anyone from just jumping in and just mass thieving all of these tens of thousands hundreds of thousands of tiny sat payments
+
+0:04:48.7 --> 0:04:50.1
+Because that's the implication, right?
+
+0:04:50.2 --> 0:04:55.4
+Is that if it's not real economic activity in Lightning Network, the Lightning Network can't actually secure it.
+
+0:04:55.6 --> 0:05:00.5
+Well, then it's a suggestion that somebody is just, the ability to steal it is just easy.
+
+0:05:00.5 --> 0:05:06.0
+And it's only that no one has tried that this massive theft hasn't occurred.
+
+0:05:06.5 --> 0:05:17.7
+Because if that isn't true, if there isn't a really easy way to steal all of this, well, then that kind of defeats the very premise of saying that they're all trusted payments that aren't real economic activity and don't mean anything.
+
+0:05:18.4 --> 0:05:20.8
+So we're going to dive into that a little bit too.
+
+0:05:21.7 --> 0:05:29.0
+This episode is brought to you by Fold, the Fold debit card that gets you sats back on everything in your life.
+
+0:05:29.2 --> 0:05:33.9
+So the fam here has decided that we are going to finally remodel the front bathroom.
+
+0:05:34.1 --> 0:05:45.7
+And I gotta tell you, when you can buy a lot of these things on Amazon and you can buy it all with the Fold debit card, getting the spins and the sats back on those large purchases just feels like magic.
+
+0:05:46.0 --> 0:05:49.8
+I can't imagine using fiat without getting sats.
+
+0:05:50.1 --> 0:05:52.1
+all of the time from everything that I do.
+
+0:05:52.2 --> 0:05:54.7
+If you aren't doing this yet, you have got to.
+
+0:05:55.0 --> 0:06:00.0
+Check them out at my link, bitcoinaudible.com slash fold and you'll get a ton of free sats.
+
+0:06:00.1 --> 0:06:04.0
+I think it's 100,000 sats right now just for checking it out.
+
+0:06:04.1 --> 0:06:09.8
+Then you're going to put all of those sats that you stack and the free sats that you get onto your cold card.
+
+0:06:10.2 --> 0:06:10.6
+Why?
+
+0:06:10.9 --> 0:06:14.5
+Because you want to keep it secure and you want to know that it's yours.
+
+0:06:14.5 --> 0:06:15.4
+You want to be able to sleep.
+
+0:06:15.7 --> 0:06:21.1
+Cozy, warm, comfortable, and stress-free at night knowing that your SATs are safe.
+
+0:06:21.3 --> 0:06:23.8
+That is why you get a cold card.
+
+0:06:24.1 --> 0:06:30.4
+And you can get a discount with my code, BitcoinAudible, all one word, which is right there in the show notes.
+
+0:06:30.9 --> 0:06:39.5
+And then lastly, something else you're going to send to your cold card, which is going to make your online life so much better if you can just accept Bitcoin and Lightning.
+
+0:06:39.9 --> 0:06:46.3
+easily with almost no setup, no node, no channel management, nothing like that, no KYC even.
+
+0:06:46.6 --> 0:06:49.5
+Go to nodeless.io slash guy.
+
+0:06:49.9 --> 0:06:57.7
+Nodeless is the easiest way to start accepting Bitcoin payments with absolutely the least amount of hassle possible.
+
+0:06:58.0 --> 0:06:59.1
+Simple matters.
+
+0:06:59.1 --> 0:07:05.9
+And if you want simple and you want it to be quick and you just want it to work, that is why you use Nodeless.
+
+0:07:06.3 --> 0:07:13.7
+And it never hurts when you have a no KYC, no subscription option that you can just go check out with absolutely no obligation.
+
+0:07:14.0 --> 0:07:15.1
+Just try it.
+
+0:07:15.3 --> 0:07:20.4
+Use my link, bitcoinaudible.com slash nodeless, which you will find right in the show notes.
+
+0:07:21.4 --> 0:07:25.1
+Alright, so let's dive into the exploit first.
+
+0:07:25.4 --> 0:07:27.9
+What happened with Lightning recently?
+
+0:07:28.5 --> 0:07:31.1
+And why did Antony quit?
+
+0:07:31.4 --> 0:07:35.7
+Said he's not working on Lightning anymore and he's moving over to Bitcoin Core.
+
+0:07:36.0 --> 0:07:45.4
+And honestly, I think the fact that that announcement came with the announcement of the Lightning exploit is really what just made all the crypto bros just cream their pants.
+
+0:07:45.6 --> 0:07:49.0
+You know, they just love the idea that Lightning would fail.
+
+0:07:50.3 --> 0:07:52.9
+All of this would blow up in the Bitcoiners' faces.
+
+0:07:53.2 --> 0:08:00.0
+But of course, as I went digging into it, I could not find any of them who could explain anything, which is often the case.
+
+0:08:00.2 --> 0:08:05.2
+Everybody just calls victory without even being able to make sense of what the hell went wrong.
+
+0:08:05.4 --> 0:08:07.4
+And so that's why we want to dig into it on the show.
+
+0:08:07.6 --> 0:08:10.6
+And it is actually a pretty clever and pretty fascinating thing.
+
+0:08:10.8 --> 0:08:13.7
+And I also want to delineate.
+
+0:08:14.1 --> 0:08:17.7
+Make sure we talk about the difference between a bug and an exploit.
+
+0:08:18.1 --> 0:08:35.8
+And maybe this is just my thinking of it because this isn't classified in kind of the realm of, oh, we have like a buffer overflow bug in Bitcoin and now somebody can print like a billion Bitcoin that was not intended by the protocol.
+
+0:08:36.1 --> 0:08:41.8
+This is more of an exploit in the context of how the mempool works.
+
+0:08:42.1 --> 0:08:44.0
+how Bitcoin works and how Lightning works.
+
+0:08:44.2 --> 0:08:57.6
+It's more about the fundamental model of it, which you could actually argue could be potentially more severe because it means that the very architecture of Lightning may be at greater risk than we think.
+
+0:08:57.6 --> 0:08:59.6
+It's not as secure as we think it is.
+
+0:09:00.1 --> 0:09:10.1
+And because it's exploiting kind of the economic reality of, you know, the mempool and how the fundamental Bitcoin network works, that it could very well be a serious issue.
+
+0:09:10.2 --> 0:09:26.1
+But it's also not a, and that's why I refer to it specifically as an exploit, because it's exploiting the way the economics and the settlement work on the main chain, the kind of that arbitrage between how lightning settles and how Bitcoin settles.
+
+0:09:26.5 --> 0:09:30.6
+Whereas when I think of bug, I think specifically of...
+
+0:09:30.9 --> 0:09:48.4
+oh somebody punched in something wrong and it broke a bunch of lightning channels and now we have to like emergency update because the whole thing is like somebody can steal something because a key was used wrong or there was a bad random number generator etc etc it was something that I think of as more explicitly the code
+
+0:09:48.4 --> 0:09:56.3
+was broken or the code is wrong rather than someone figured out a way to exploit the architecture of
+
+0:09:56.7 --> 0:10:03.5
+how the thing secures a ownership of some amount of sats as payments flow through lightning network.
+
+0:10:04.2 --> 0:10:10.5
+So in trying to distinguish that, I'm referring to this specifically as an exploit and not a bug.
+
+0:10:10.8 --> 0:10:13.8
+And when I make that distinction, that's what I'm referring to.
+
+0:10:14.1 --> 0:10:16.2
+So this was posted by...
+
+0:10:16.4 --> 0:10:18.3
+Either Antony or Antoine.
+
+0:10:18.5 --> 0:10:20.0
+I honestly don't know.
+
+0:10:20.2 --> 0:10:23.9
+And depending on what corner of the world they are from, it could be either.
+
+0:10:24.1 --> 0:10:28.1
+But it got published on the mailing list from an Antony or Antoine Riard.
+
+0:10:28.5 --> 0:10:30.4
+And it starts with this.
+
+0:10:31.0 --> 0:10:46.3
+Hi, end of last year, December 2022, amid technical discussions on L2 payment channels and incentives compatibility of the mempool anti-DOS rules, a new transaction relay jamming attack affecting lightning channels was discovered.
+
+0:10:46.6 --> 0:11:06.5
+After careful analysis, it turns out that this attack is practical and immediately exposed lightning routing hops carrying HTLC traffic to loss of funds security risks, both legacy and anchor output channels, a potential exploitation plausibly happening even without network mempool's congestion.
+
+0:11:07.1 --> 0:11:13.3
+Mitigations have been designed, implemented, and deployed by all major lightning implementations during the last months.
+
+0:11:13.8 --> 0:11:19.2
+I skip a little bit here because I just want to hit another important piece or framing that he gets into.
+
+0:11:19.3 --> 0:11:19.7
+It says...
+
+0:11:20.0 --> 0:11:38.0
+While neither replacement cycling attacks have been observed or reported in the wild since the last 10 months or experimented in real-world conditions on Bitcoin mainnet, functional test is available exercising the affected lightning channel against Bitcoin Core mempool at the 26.0 release cycle.
+
+0:11:38.1 --> 0:11:46.3
+It is understood that a simple replacement cycling attack does not demand privileged capabilities from an attacker, for example, no low hash rate power.
+
+0:11:46.7 --> 0:11:50.2
+and only access to basic Bitcoin and Lightning software.
+
+0:11:50.5 --> 0:11:57.6
+Yet I still think executing such an attack successfully requests a fair amount of Bitcoin technical know-how and decent preparation.
+
+0:11:58.2 --> 0:12:15.5
+From my understanding of those issues, it is yet to be determined if the mitigations deployed are robust enough in face of advanced replacement cycling attackers, especially ones able to combine different classes of transaction relay jamming, such as pinnings, or vetted with more privileged capabilities.
+
+0:12:16.2 --> 0:12:19.3
+Alright, so what does that all mean and what is this attack?
+
+0:12:19.9 --> 0:12:25.0
+He links to, or at least refers back to, the flood and loot attack.
+
+0:12:25.3 --> 0:12:32.7
+So this is the idea of being able to crowd out the mempool such that if you want to be able to get your transaction...
+
+0:12:32.7 --> 0:12:37.4
+Alright, let's take a step back and think about HTLCs.
+
+0:12:37.5 --> 0:12:40.5
+So the way an HTLC works...
+
+0:12:40.7 --> 0:12:47.9
+And by HTLC, all I mean is a payment that is going through my node towards another node.
+
+0:12:47.9 --> 0:12:52.8
+So it's a routed payment that's locked up with a quote-unquote HTLC.
+
+0:12:53.1 --> 0:12:54.9
+So we're trying to make one of these payments.
+
+0:12:55.0 --> 0:12:58.0
+We're trying to route payments through a series of nodes and channels.
+
+0:12:58.6 --> 0:13:05.4
+So in this example, I have a channel with you, you have a channel with Apple, and Apple has a channel with Starbucks.
+
+0:13:05.6 --> 0:13:07.6
+And I want to pay Starbucks.
+
+0:13:07.7 --> 0:13:11.1
+So I pay you, you pay Apple, Apple pays Starbucks.
+
+0:13:11.3 --> 0:13:14.1
+We've routed through all of our individual channels.
+
+0:13:14.3 --> 0:13:16.5
+So let's say that payment is $10 worth.
+
+0:13:16.8 --> 0:13:26.5
+The way we make that payment is we hash and lock the payment to a secret key that no one in the middle has.
+
+0:13:26.8 --> 0:13:31.5
+It's shared only between myself and Starbucks, who I am paying to.
+
+0:13:31.9 --> 0:13:34.6
+But in updating my channel with you,
+
+0:13:35.0 --> 0:13:50.8
+I lock, we basically create a new branch to our little multi-sig that just says, here's an explicit amount, it's $10 worth, that would go to a completely different address with a completely different time lock and a completely different key, and it's locked with this secret key.
+
+0:13:51.0 --> 0:13:53.3
+But you don't know the secret key.
+
+0:13:53.4 --> 0:13:57.9
+You can simply see that there's some other piece of information which locks this up.
+
+0:13:58.2 --> 0:14:13.7
+and it's locked for, let's say, 150 blocks, then you make your update with Apple, also making this exact same payment, less some sort of fee that we've agreed to, and you lock it up for 130 blocks.
+
+0:14:14.0 --> 0:14:22.9
+And again, neither you nor Apple has the key to unlock this, so it might be temporary and it might work, or we might just be deleting it if the payment doesn't go through.
+
+0:14:23.2 --> 0:14:25.6
+It's just an extra branch that can be settled.
+
+0:14:26.0 --> 0:14:35.0
+If the secret key to unlock the payment makes its way back through this channel route, then of course Apple does the exact same thing again with Starbucks.
+
+0:14:35.5 --> 0:14:43.7
+Now, I locked the original payment, and all of these locks were made based on a secret key that only Starbucks has.
+
+0:14:44.0 --> 0:14:51.6
+So it's Starbucks who received the payment because it was their key that I locked everything with, or the hash of their key that everything was locked with.
+
+0:14:52.0 --> 0:14:56.8
+And also another important note is that the time lock was shorter again between Apple and Starbucks.
+
+0:14:57.0 --> 0:14:58.4
+And this is really important.
+
+0:14:58.7 --> 0:15:05.0
+So it's like the first channel is 150, the second one is 130, and then the one between Apple and Starbucks is 110 blocks.
+
+0:15:05.3 --> 0:15:12.5
+And what that means is that each subsequent channel in the route will settle before the previous channel.
+
+0:15:12.7 --> 0:15:16.3
+So nobody can take the payment before the person it was...
+
+0:15:16.8 --> 0:15:30.7
+intended to be sent to has the ability to get their payment first but again this is all locked to Starbucks secret key so what happens is Starbucks unlocks it with their key
+
+0:15:31.1 --> 0:15:37.5
+And then that key is given to Apple who can then unlock the one in your channel to take the payment.
+
+0:15:37.8 --> 0:15:44.4
+And then that key then comes back to me, which we unlock in my channel with you to you.
+
+0:15:44.5 --> 0:15:45.7
+So the payment went for me.
+
+0:15:45.9 --> 0:15:51.9
+It left me, got locked up all the way to Starbucks and then unlocked all the way from Starbucks back to me.
+
+0:15:52.5 --> 0:15:54.7
+Now, technically, we actually didn't do any unlocking.
+
+0:15:55.1 --> 0:16:01.2
+What happened is that because we exchanged the secret key that could unlock it, remember the unlocking only happens on chain.
+
+0:16:01.5 --> 0:16:08.8
+So it's if this gets sent, that $10 gets sent to the UTXO, then the UTXO can only be unlocked with that secret key.
+
+0:16:09.0 --> 0:16:16.5
+So technically we just kind of exchange the secret key and then update the other channel and remove the HTLC.
+
+0:16:16.7 --> 0:16:20.0
+So nobody ever actually uses it or does anything with it.
+
+0:16:20.1 --> 0:16:23.7
+It's just there as a temporary measure to if something goes wrong,
+
+0:16:23.9 --> 0:16:25.7
+I am owed this payment.
+
+0:16:26.1 --> 0:16:27.4
+Okay, nothing went wrong.
+
+0:16:27.6 --> 0:16:36.7
+Well, then let's just delete it, update our main channels, and then continue to update new payments, do new HTLCs, and continue to update our channels.
+
+0:16:37.0 --> 0:16:44.3
+So in other words, because we know that everybody has the information needed to settle it on chain, nobody needs to settle it on chain.
+
+0:16:45.0 --> 0:16:49.6
+Now the reason for the cascading time locks is really important.
+
+0:16:49.6 --> 0:16:57.9
+It's because you need for the payment, because it comes, it settles, it gets unlocked from Starbucks.
+
+0:16:57.9 --> 0:17:00.3
+It gets locked up from me to Starbucks.
+
+0:17:00.3 --> 0:17:02.6
+Me to you to you to Apple to Apple to Starbucks.
+
+0:17:03.0 --> 0:17:05.1
+But it gets unlocked in reverse.
+
+0:17:05.4 --> 0:17:08.5
+So the time lock needs to favor the...
+
+0:17:08.5 --> 0:17:12.2
+the person who forwards the payment before they receive their redemption.
+
+0:17:12.8 --> 0:17:25.8
+So Apple forwards the payment to Starbucks or technically Starbucks claims the payment from Apple and then Apple needs to be able to claim it from you before you can claim it from me.
+
+0:17:26.0 --> 0:17:37.5
+So one of the other kind of known attacks in this system or in this setup is let's say Apple and I conspire to keep you from getting the payment.
+
+0:17:37.9 --> 0:17:48.2
+Or better yet, maybe I am posing as Apple somehow and so you think you have a channel with Apple, but really it's you have a channel with me on the one hand and then another channel with me on the other side.
+
+0:17:48.3 --> 0:17:52.6
+And when you think you're routing the payment, you're actually talking to me with both channels.
+
+0:17:53.0 --> 0:18:03.0
+Well, that means that I can get the secret that unlocks this payment from Starbucks and rather than give it to you in the middle, I can just...
+
+0:18:03.4 --> 0:18:07.3
+keep it for myself and redeem it from both of my channels.
+
+0:18:07.5 --> 0:18:19.6
+To make it easier to picture, let's assume we're different, Apple, it's Apple and me, is Apple can, you know, go on to Telegram or Noster or something and send me the secret key without telling the secret key to you.
+
+0:18:19.8 --> 0:18:28.2
+And so I can settle and Apple can settle with both of the channels with you, but we don't actually give you the secret key to unlock anything.
+
+0:18:28.2 --> 0:18:29.8
+We just went around you.
+
+0:18:30.0 --> 0:18:32.2
+And so we're trying to pull the same payment.
+
+0:18:32.5 --> 0:18:35.7
+from both directions, which would just leave you high and dry.
+
+0:18:36.0 --> 0:18:39.6
+You forwarded the payment and I didn't forward it to you.
+
+0:18:39.8 --> 0:18:43.3
+This is when you would need to go on chain.
+
+0:18:43.7 --> 0:18:53.5
+But here's the thing is you technically, you wouldn't actually forward the payment to Apple because the only way that you would automatically do that is if they gave you the secret key.
+
+0:18:53.8 --> 0:18:59.7
+So the only way for them to take it by not giving you the secret key is by publishing it to the chain.
+
+0:19:00.0 --> 0:19:07.5
+But then just by needing to do that, because it's a hash lock, it reveals the secret key by publishing it on chain.
+
+0:19:07.8 --> 0:19:12.6
+And with the secret key, all of this is immediately valid.
+
+0:19:12.8 --> 0:19:16.6
+Without the secret key, that's when you have the time lock.
+
+0:19:16.8 --> 0:19:26.3
+So if their time lock is shorter than yours, if their time lock is, you know, 110 blocks and yours is 130.
+
+0:19:27.0 --> 0:19:35.6
+Well, then that means you have 20 blocks between the time that they submit their refund in order for you to submit and confirm your refund.
+
+0:19:35.9 --> 0:19:49.2
+So it just ensures that in the case of something going wrong, the refund, the order of operations, the time lock of each of the refunds is such that the payment still goes to the proper person.
+
+0:19:49.7 --> 0:19:56.4
+And so it can't be refunded earlier in the route before the parties later in the route can get their funds.
+
+0:19:56.7 --> 0:20:11.6
+And in the case of a successful transaction where the secret is actually revealed, well, then you also want that time lock to make sure that the person, like, let's say I am trying to do a refund from you, but you actually have the secret and you sent it to me.
+
+0:20:11.8 --> 0:20:15.1
+But I just decided to be a butthole and pretend that you didn't.
+
+0:20:15.4 --> 0:20:23.4
+Well, as long as you have the secret key, as long as you got it from Apple, well, then the secret key actually makes that transaction valid instantly.
+
+0:20:23.6 --> 0:20:27.9
+Because essentially that secret key is what allows you to avoid the time lock.
+
+0:20:28.0 --> 0:20:30.3
+But then broadcasting it reveals it.
+
+0:20:30.4 --> 0:20:38.3
+So the next party in the line can just watch for any broadcast from your channel, from whatever address you are using for your lightning channel.
+
+0:20:38.4 --> 0:20:42.8
+And when they see the secret revealed in order to, you know, send the payment.
+
+0:20:43.1 --> 0:21:00.6
+to when you see the secret revealed in Apple's attempt to take the payment well you can go ahead and apply that same secret to our channel and submit it and get those funds immediately so a lot of these attacks that occur with this are like flood and loot attacks and pinning attacks a lot of these things rely
+
+0:21:00.6 --> 0:21:10.6
+on flooding the mempool with traffic so that it's really really hard to get a transaction broadcasted or published in time
+
+0:21:10.9 --> 0:21:27.2
+because if it's only 20 blocks and blocks are like super full and you know transactions and fees are like really really high well then someone may be able to especially if they're coordinating with a miner they have like a lot of hash power themselves or something so in this situation there may be a way for me to
+
+0:21:27.2 --> 0:21:37.5
+keep your transaction out of a block or make it very very difficult for you to confirm your transaction and then i can maybe work with a miner or whatever so that the second mine is valid
+
+0:21:37.9 --> 0:21:40.7
+I get into the next block as fast as possible.
+
+0:21:41.0 --> 0:21:44.0
+And then technically I can beat you on that redemption.
+
+0:21:44.0 --> 0:21:55.4
+And there's like a handful of various like economic attacks and mempool attacks and things that attempt to take advantage of this sort of congestion arbitrage, if you will.
+
+0:21:55.7 --> 0:22:03.2
+But most of them require sending an enormous amount of information on-chain, which is costly.
+
+0:22:03.2 --> 0:22:06.9
+It requires paying very high fees, which is costly.
+
+0:22:07.1 --> 0:22:15.3
+And it requires either collusion or multiple channels with the counterparty that you're trying to steal from.
+
+0:22:15.4 --> 0:22:22.9
+Or to just have an attack, like a DDoS attack, to the entire network where you just flood it with all sorts of HTLCs.
+
+0:22:23.2 --> 0:22:39.6
+that are never actually going to get settled, and you try to just lock it up at both the send and receive, like let's say you're doing like a, I'm doing the attack or whatever, and I'm trying to do like looped payments, is I could do a payment to you, to Apple, to Starbucks, to Breeze, and then back
+
+0:22:39.6 --> 0:22:45.7
+to me on a completely different node or channel, and then I can just give myself, I mean, I don't give myself anything.
+
+0:22:46.7 --> 0:22:50.0
+both of my nodes can freely share information with each other.
+
+0:22:50.2 --> 0:22:53.1
+And so I have the secret key and I just don't give it to anybody in the route.
+
+0:22:53.2 --> 0:22:54.8
+And then I just keep doing that over and over again.
+
+0:22:54.8 --> 0:22:58.4
+I just lock up as many payments and as many channels as I possibly can.
+
+0:22:58.8 --> 0:23:11.3
+However, there's also a lot of mitigations for trying to make sure that there's just not blanket traffic like that and you're not letting a whole bunch of HTLCs lock up and you time them out quicker.
+
+0:23:11.5 --> 0:23:24.2
+And in addition, pretty much all of this still requires the attacker to go on chain in order to get the funds unless, of course, they're just trying to cause disruption and they're just trying to crowd out.
+
+0:23:24.5 --> 0:23:28.8
+the sort of data bandwidth and the payment bandwidth for each of the individual nodes.
+
+0:23:29.0 --> 0:23:48.3
+If they're trying to steal funds, they eventually have to go on-chain, and then you have that 20 block, or actually the default I think is 34, but the 34 block delta, the difference between the payment through each subsequent channel, and then it all lands with just a ton of data on-chain from all of the different
+
+0:23:48.3 --> 0:23:52.5
+parties and channel partners and all that good stuff.
+
+0:23:52.8 --> 0:24:11.0
+So what specifically in this mix is the replacement cycling attack and what makes it special among the other kind of various exploits that we've sort of known about and, you know, are risky in certain situations or certain conditions.
+
+0:24:11.3 --> 0:24:17.6
+So with that as our context, what is the replacement cycling attack?
+
+0:24:18.3 --> 0:24:25.8
+And just to frame this again, that our key thing that we want is, you know, we've got all the different refund transactions in each of the channels between
+
+0:24:26.4 --> 0:24:29.2
+Me and you, you and Apple, Apple and Starbucks.
+
+0:24:29.6 --> 0:24:31.8
+And then we've got the success transaction.
+
+0:24:32.0 --> 0:24:39.5
+And we've got these two branches locked up and waiting to see what happens every time we start to route a payment through all of these nodes.
+
+0:24:39.9 --> 0:24:53.4
+And what we don't want is for someone to be able to redeem the success transaction from, like in your case, you have Apple downstream in the payment and then you have me sending the payment to you.
+
+0:24:53.8 --> 0:25:08.6
+What we don't want is for Apple to be able to redeem their success transaction and for me to be able to successfully submit my refund transaction because that means you lost the balance in the channel with Apple forwarding it to Starbucks.
+
+0:25:08.9 --> 0:25:10.2
+Starbucks got the payment.
+
+0:25:10.4 --> 0:25:20.4
+Everything appeared as if, you know, I made the payment successfully to Starbucks and I got my coffee, I got my goods, they got their money, but...
+
+0:25:20.2 --> 0:25:27.2
+I somehow successfully redeemed my refund transaction to you, making it seem as if the payment didn't go through.
+
+0:25:27.4 --> 0:25:33.9
+So Starbucks got their money, Apple got their money, I got my money back, and you got left holding the bag.
+
+0:25:34.0 --> 0:25:34.6
+You got screwed.
+
+0:25:35.0 --> 0:25:43.3
+That's why in the case of the refund, you have that difference in, you know, how many blocks there are between confirming the refund transaction.
+
+0:25:43.6 --> 0:25:46.4
+So that's the bad scenario that we want to avoid.
+
+0:25:46.6 --> 0:25:49.1
+How does the replacement cycling attack
+
+0:25:49.4 --> 0:25:50.6
+make that possible.
+
+0:25:50.9 --> 0:26:06.6
+Well, it's actually possible because, or it's, quote-unquote, easier, in a sense, because of a few things that were made in order to kind of make it easier to submit and resubmit Lightning transactions with higher fees.
+
+0:26:06.9 --> 0:26:07.5
+So...
+
+0:26:07.8 --> 0:26:19.5
+This is actually not unrelated to the full mempool RBF, the replace by fee, so that you could just keep bumping the fee and evicting all the other transactions with smaller fees.
+
+0:26:19.7 --> 0:26:22.9
+This is actually related to helping this attack go through.
+
+0:26:23.1 --> 0:26:28.9
+But at the exact same time, a lot of those things are actually part of making sure that lightning channels don't get stuck.
+
+0:26:29.2 --> 0:26:31.9
+So let's say I submit one with a really small...
+
+0:26:32.2 --> 0:26:34.4
+with like exactly the fee for the next block.
+
+0:26:34.6 --> 0:26:40.2
+But then in the next two minutes, a big flood of transactions come in and the transaction fee actually doubles.
+
+0:26:40.5 --> 0:26:42.8
+And then for 20 blocks, mine just never goes through.
+
+0:26:43.0 --> 0:26:45.5
+I need to be able to resubmit it to make a bigger fee, right?
+
+0:26:45.8 --> 0:26:58.7
+So it's important that I can get my transaction through quickly to ensure that me as the rightful owner can confirm before someone who is trying to take money out of that channel from me.
+
+0:26:59.0 --> 0:27:03.2
+And with that, we have a lot of different things where, you know, we have child pays for parent.
+
+0:27:03.4 --> 0:27:04.9
+We have replaced by fee.
+
+0:27:05.1 --> 0:27:10.8
+We have a lot of these different mechanisms for trying to replace transactions in the mempool with another one.
+
+0:27:11.0 --> 0:27:17.6
+So like another way that child pays for parent is a cool one and one that I've actually used.
+
+0:27:17.7 --> 0:27:19.1
+I think I used it in Nunchuck.
+
+0:27:19.1 --> 0:27:22.1
+I think Nunchuck has this option available.
+
+0:27:22.7 --> 0:27:24.1
+Or no, maybe it was a different wallet.
+
+0:27:24.3 --> 0:27:24.8
+I don't know.
+
+0:27:24.9 --> 0:27:25.6
+I can't remember exactly.
+
+0:27:25.8 --> 0:27:27.6
+But child pays for parent means that
+
+0:27:28.0 --> 0:27:34.6
+So let's say you send a transaction to me, to like my green wallet or something, but it's not getting confirmed.
+
+0:27:34.8 --> 0:27:35.7
+Your fee was too low.
+
+0:27:35.8 --> 0:27:36.6
+It was like just right.
+
+0:27:36.8 --> 0:27:45.4
+But then, you know, a whole bunch of shit coiners and ordinal inscription people just flooded the market all of a sudden, flooded the Bitcoin network with transactions.
+
+0:27:45.5 --> 0:27:48.5
+And now it's stuck waiting for the fees to drop.
+
+0:27:48.7 --> 0:27:56.4
+Well, what I can actually do to speed that up is I can actually submit a transaction from the address that you were sending to.
+
+0:27:56.7 --> 0:28:01.3
+So you send it, you're sending it to my address and it's not confirmed.
+
+0:28:01.4 --> 0:28:14.0
+Well, if I send a transaction from that address as if I already have those Bitcoin with a really big fee, well, what happens is that my transaction isn't valid unless your transaction gets confirmed.
+
+0:28:14.2 --> 0:28:16.7
+So what happens is they basically get attached.
+
+0:28:16.9 --> 0:28:24.0
+The child, the payment, the secondary payment, which I can't, I technically can't send it until you give it to me, right?
+
+0:28:24.2 --> 0:28:25.4
+I need to own the Bitcoin.
+
+0:28:25.8 --> 0:28:46.6
+so that needs to be confirmed well they get attached together because well in order to get my big fee they're going to have to submit your and confirm your smaller fee so essentially they can think of these two transactions as just having a joint fee your small fee and my big one and thus it's actually economical to
+
+0:28:46.6 --> 0:28:52.5
+put the small fee transaction in the most the latest block as quickly as possible because they're trying to get the big fee
+
+0:28:53.0 --> 0:28:55.5
+So how does this attack work?
+
+0:28:56.0 --> 0:29:05.4
+It's actually really clever and it takes advantage of a lot of this replaced by fee dynamic so that they can evict transactions from the mempool.
+
+0:29:05.6 --> 0:29:18.8
+And this is ultimately the trick is how can we make sure that you, you're trying to get your refund transaction and Apple and I are trying to prevent that refund transaction.
+
+0:29:19.1 --> 0:29:24.5
+Is there some sort of a clever way in which we can make sure that your refund transaction
+
+0:29:25.0 --> 0:29:28.2
+keeps getting kicked out of the Bitcoin network.
+
+0:29:28.5 --> 0:29:44.6
+And can we keep that up long enough so that I can get my refund confirmed, we can cross that delta between the block, the delays, and Apple can get their success transaction with the secret key confirmed as well.
+
+0:29:45.2 --> 0:29:45.7
+All right.
+
+0:29:46.1 --> 0:29:47.3
+So pay attention very closely.
+
+0:29:47.6 --> 0:29:58.1
+I'm going to, I'm going to go through this slowly because it's really clever and it's kind of neat to think about these dynamics, but it is a little bit difficult to explain.
+
+0:29:58.3 --> 0:30:00.5
+It took me a bit to wrap my head around it as well.
+
+0:30:00.7 --> 0:30:13.0
+So one of the key things is that because we want to be able to keep increasing the fee, we don't commit to everything, commit as in like, we don't have like this locked guarantee as to exactly what's in the transaction.
+
+0:30:13.4 --> 0:30:20.3
+which means that I can put other stuff in the transaction with it so that if I wanted to batch, well, I could batch it with some other channel.
+
+0:30:20.5 --> 0:30:24.4
+Like let's say I wanted to get my HTLC out and it's only a thousand sats.
+
+0:30:24.7 --> 0:30:31.1
+Well, I don't want to spend, you know, $2 in transaction fees to get 23 cent or 30 cent.
+
+0:30:31.6 --> 0:30:48.6
+However, if I'm also batching a bunch of other transactions, I have some other cold card transaction that I need to settle and I have some sort of payout from Fountain or my podcasting app and from my Breeze wallet or something else.
+
+0:30:48.6 --> 0:30:52.2
+I have these other wallets that I want to confirm transactions with.
+
+0:30:52.2 --> 0:30:56.0
+Well, I can put them in at the same time and I can make it more worth my while.
+
+0:30:56.4 --> 0:31:02.3
+So not only do I have the output from the channel that we have, that I'm trying to confirm, but I can put in a bunch of other stuff.
+
+0:31:02.8 --> 0:31:07.4
+In order to make it more cost effective for me, I can batch this transaction with other things.
+
+0:31:07.6 --> 0:31:17.2
+So we haven't committed to only having just this one HTLC, this one routed payment to being the only thing that I can put in the transaction.
+
+0:31:17.4 --> 0:31:20.8
+We've allowed ourselves to change the fee later if we want.
+
+0:31:20.9 --> 0:31:28.2
+We've allowed ourselves to add in additional outputs and transaction data so that we can batch a lot of stuff together.
+
+0:31:28.4 --> 0:31:29.5
+Now that's good.
+
+0:31:30.0 --> 0:31:43.4
+in a sense right we want to be able to keep bumping the fee to make sure that the payment goes through so let's go back to our situation i pay to you and you pay to uh apple now apple's success transaction that reveals the secret key
+
+0:31:43.9 --> 0:31:57.6
+and your refund transaction both pay from the same address because they are both paying out from the channel that you have together, which means that they conflict within the mempool.
+
+0:31:57.8 --> 0:32:10.2
+If you submit your refund transaction and then Apple submits the payment success transaction with a slightly higher fee, your refund transaction gets removed because you're both trying to double spend from the same address.
+
+0:32:10.5 --> 0:32:11.1
+However,
+
+0:32:12.1 --> 0:32:16.9
+you know, this is normal lightning operation, that secret key is revealed in doing so.
+
+0:32:16.9 --> 0:32:21.5
+So you don't care that that gets replaced because now you just submit the success.
+
+0:32:21.7 --> 0:32:24.1
+You now have the secret key to submit the other one.
+
+0:32:24.2 --> 0:32:29.3
+You don't want, you ignore your refund transaction altogether because now you just want to redeem the money.
+
+0:32:29.5 --> 0:32:31.1
+So that's normal operation.
+
+0:32:31.4 --> 0:32:36.9
+And Apple, the success transaction can always replace the refund transaction.
+
+0:32:37.6 --> 0:32:39.2
+Here's where the trick comes in.
+
+0:32:39.7 --> 0:32:42.1
+You submit your refund transaction.
+
+0:32:42.6 --> 0:32:49.7
+And Apple submits the success transaction into the mempool with a higher fee to get yours bumped out.
+
+0:32:49.9 --> 0:33:01.3
+However, because they can do whatever they want in addition to the transaction, Apple goes ahead and tosses in a completely unrelated amount of Bitcoin in a different address going to a different payment.
+
+0:33:01.4 --> 0:33:11.7
+So they basically do a tiny batch where some payment that has nothing to do with any of this is also tacked onto the success transaction that reveals the secret key to you.
+
+0:33:12.0 --> 0:33:13.9
+But they don't want you to see the secret key.
+
+0:33:14.1 --> 0:33:18.9
+So what they do is they immediately resubmit that random...
+
+0:33:19.2 --> 0:33:40.8
+address transaction to another place with a higher fee still and immediately evict their transaction with the secret key so it doesn't get confirmed they don't want anything to get confirmed and in fact they don't want it to even reach your mempool that's part of the problem is they're trying to keep this from propagating at all but they
+
+0:33:40.8 --> 0:33:47.8
+still have to submit it with a higher fee to make sure that yours gets kicked out your refund get transaction gets kicked out
+
+0:33:48.1 --> 0:33:59.3
+But then they resubmit this unrelated address with a new transaction, with a different one with a higher fee, so that they then kick their own transaction out and it never gets confirmed.
+
+0:33:59.6 --> 0:34:09.5
+So they've successfully kicked you out of the mempool for your refund and successfully kicked their own transaction out that would be confirmed, that would reveal the secret to you.
+
+0:34:09.7 --> 0:34:14.8
+And every single time you resubmit the refund, they keep doing this over and over again.
+
+0:34:15.1 --> 0:34:19.2
+Their success transaction never gets confirmed because it keeps getting booted.
+
+0:34:19.4 --> 0:34:24.9
+And your refund transaction can't get confirmed because it keeps getting booted by their success transaction.
+
+0:34:25.2 --> 0:34:31.6
+While at the same time, I am submitting my refund transaction, which isn't getting booted.
+
+0:34:31.7 --> 0:34:43.1
+So if they can keep this up for 20 blocks or 30, the default I said earlier, the 34 blocks between valid channel closures or valid refund transactions.
+
+0:34:43.5 --> 0:35:00.6
+then we can stretch it across that time such that I can get my refund transaction confirmed and then Apple at any time can just submit their success transaction and that will reveal the secret key to you, but you won't be able to use it anymore because I already submitted the output.
+
+0:35:00.7 --> 0:35:04.5
+I already got the money back and that's the output that you're trying to spend from.
+
+0:35:04.6 --> 0:35:09.0
+Now you're double spending with the secret key because my refund transaction already got put through.
+
+0:35:09.4 --> 0:35:18.1
+And apparently this succeeded in the testnet or signet, whatever it is, they ran an experiment with this and they could actually pull it off.
+
+0:35:18.3 --> 0:35:19.6
+Now here's the thing.
+
+0:35:20.1 --> 0:35:33.9
+This is difficult to pull off, and it requires very explicit and very kind of meticulous attempts at controlling the mempool and controlling how information propagates.
+
+0:35:33.9 --> 0:35:46.5
+Because they have to be able to ensure that your mempool, that you never actually receive the pending transaction that has the secret key, or you can go ahead and get your funds.
+
+0:35:46.7 --> 0:35:49.3
+So it's not as if this is the easiest thing in the world.
+
+0:35:49.8 --> 0:36:00.9
+Now, there's another element to this, and this is something that we've talked about before, is that largely lightning channels are, in a sense, trusted relationships.
+
+0:36:01.3 --> 0:36:03.8
+And I don't mean it in the sense that they're custodial.
+
+0:36:03.9 --> 0:36:13.2
+I mean it in the sense that reputation, uptime, liquidity, responsiveness of the nodes, all of these things matter.
+
+0:36:13.7 --> 0:36:16.7
+In a non-custodial situation.
+
+0:36:17.0 --> 0:36:20.0
+Because it is also a live payment network.
+
+0:36:20.3 --> 0:36:24.9
+So it's trusted in the sense that you just don't want to open up random channels with each other.
+
+0:36:25.0 --> 0:36:29.0
+It's not trusted in the sense that you have a custodial relationship with somebody.
+
+0:36:29.2 --> 0:36:41.0
+It's trusted in the sense of the time and the fees and the on-chain data and the reliability of having a network connection into this protocol or into the Lightning Network.
+
+0:36:41.5 --> 0:36:47.9
+And for a long time, we've already entered this space where you just don't indiscriminately open channels with everybody.
+
+0:36:48.2 --> 0:36:58.5
+In fact, a lot of the major nodes are extremely picky about who they open channels with, and this attack specifically requires opening two channels with the person you are attacking.
+
+0:36:58.8 --> 0:37:01.8
+So first off, if you're not a routing node,
+
+0:37:02.2 --> 0:37:03.8
+then you have nothing to worry about.
+
+0:37:04.0 --> 0:37:16.7
+If you only open channels with people or nodes that you already know or trust, like I have a channel with Async, I have a channel with Fold, I have a channel with a couple of my pleb friends in the plebnet.
+
+0:37:17.2 --> 0:37:19.6
+I'm not worried about any of them trying to make that attack.
+
+0:37:19.6 --> 0:37:32.2
+And I also know for the people that I've interacted with, I mean, somebody could be running like a really long con on me and posing as two different people in our chats and conversations, but I just have channels with people that I know.
+
+0:37:32.3 --> 0:37:38.5
+And I also know that I don't have two different channels with them that I am under the impression that they are separate.
+
+0:37:38.7 --> 0:37:40.8
+Like I have a channel with BTC Sessions.
+
+0:37:41.2 --> 0:37:44.5
+I'm not worried about him submitting this attack against me.
+
+0:37:44.7 --> 0:37:46.8
+We do not have a custodial relationship.
+
+0:37:47.0 --> 0:38:01.2
+I just know that I'm most likely not going to have to unilaterally close the channel and pay some on-chain fees when I don't want to because he has a good note, it's got great uptime, and I can message him.
+
+0:38:01.3 --> 0:38:07.5
+I can contact him in a completely different avenue and make sure that things are okay if there is ever anything that goes wrong.
+
+0:38:07.7 --> 0:38:12.1
+So this is already hard to pull off just from that context.
+
+0:38:12.5 --> 0:38:17.0
+Not a lot of nodes are opening channels with just anybody arbitrarily.
+
+0:38:17.2 --> 0:38:33.4
+But the beauty is that you can bridge trusted relationships so you can have trusted channels, so that you can have an untrusted network or a trustless network combined or in aggregate from a bunch of trusted connections.
+
+0:38:33.7 --> 0:38:35.5
+I can trust BTC Sessions.
+
+0:38:35.7 --> 0:38:38.5
+BTC Sessions can know who you are and trust you.
+
+0:38:38.7 --> 0:38:40.1
+You can trust Apple.
+
+0:38:40.3 --> 0:38:41.3
+Apple can trust Starbucks.
+
+0:38:41.8 --> 0:38:48.7
+And then because of that, I don't have to trust Apple or Starbucks because I know that BTC Sessions isn't going to attack me.
+
+0:38:48.9 --> 0:38:50.7
+So we have, even though I am...
+
+0:38:50.9 --> 0:39:10.3
+totally untrustworthy of apple and starbucks or maybe you're totally untrustworthy of me like you just don't like me well that's not a problem because we bridge it through someone we do trust so that right there we we just don't have this environment where we're opening a whole bunch of random channels with anybody so really i think the
+
+0:39:10.3 --> 0:39:12.9
+biggest person the the
+
+0:39:13.2 --> 0:39:17.0
+The biggest vulnerability to this, I mean, that doesn't negate it completely.
+
+0:39:17.0 --> 0:39:18.7
+Obviously, people can fake things.
+
+0:39:18.9 --> 0:39:22.8
+You can just open channels with somebody because they have the appearance of being big.
+
+0:39:22.8 --> 0:39:27.4
+And maybe it's the NSA trying to establish themselves with a whole bunch of nodes and a whole bunch of channels.
+
+0:39:27.6 --> 0:39:30.8
+And they do want to do a long con and they want to attack the network.
+
+0:39:31.0 --> 0:39:34.2
+So it's not as if this is some sort of fail safe.
+
+0:39:34.4 --> 0:39:40.0
+But I'm just saying that the conditions are not ripe for this to be easily exploited.
+
+0:39:40.6 --> 0:39:57.2
+In addition, is that the node of the person being attacked has to be specifically targeted to make sure at all times that the success transaction with the secret key never makes it to that node.
+
+0:39:57.6 --> 0:40:00.4
+Because as soon as you get the secret key, the gig is up.
+
+0:40:00.7 --> 0:40:01.9
+Now there's another element here.
+
+0:40:02.0 --> 0:40:12.6
+Remember each time these things are getting replaced, we're replacing, Apple's replacing your refund transaction with their success transaction and then replacing that themselves with a different one.
+
+0:40:12.9 --> 0:40:18.0
+Well, if that last replacement transaction gets confirmed, well, then they pay a fee and they pay a fee.
+
+0:40:18.6 --> 0:40:35.2
+purely for the sake of attacking you and for no other reason and now they need a different input to attach in this transaction and do this again so apple might accidentally just in booting a higher fee in order to get the transaction
+
+0:40:36.2 --> 0:40:49.8
+continuously booted from the mempool, your refund continuously booted, they might like accidentally confirm like 20 arbitrary transactions that they're just making out of nowhere and pay like 50 bucks in fees just trying to keep this up.
+
+0:40:49.9 --> 0:40:52.0
+So it's not as if this is costless.
+
+0:40:52.2 --> 0:41:04.1
+And the better view that you have of the network, that your node is connected and everything, well then the more aggressively you keep rebroadcasting your refund transaction, the more difficult and...
+
+0:41:04.2 --> 0:41:09.1
+potentially more costly it's going to be for Apple to keep yours out of the mempool.
+
+0:41:09.4 --> 0:41:16.7
+So in short, this is a really clever attack, and it's really kind of neat how the adding that extra...
+
+0:41:17.2 --> 0:41:28.7
+address into the transaction that's unrelated allows them to boot their success transaction while still using their success transaction to boot the refund transaction of you.
+
+0:41:28.9 --> 0:41:37.3
+That's a really clever way to use the kind of economic dynamics of the mempool and the fact that the mempool has no hard structure, right?
+
+0:41:37.4 --> 0:41:45.2
+It's just this kind of ethereal thing where everybody's just trying to get, miners specifically, are just trying to get the highest fee transaction.
+
+0:41:45.8 --> 0:41:47.2
+to go in the block.
+
+0:41:47.6 --> 0:42:02.0
+So essentially the longer that delta is between confirmation of the refund and the validity of the success transaction, most likely the higher that transaction fee is going to keep getting bumped in an effort to keep this battle going.
+
+0:42:02.3 --> 0:42:14.4
+So the payment that gets routed needs to be pretty big for this to even be viable, which is related to our other issue that we're going to hit in a minute of why small fee transactions are in fact
+
+0:42:14.6 --> 0:42:21.3
+still quote-unquote trustless or trust minimized in the conditions when we're talking about the Lightning Network.
+
+0:42:22.0 --> 0:42:25.2
+This episode is brought to you by the Fold Card.
+
+0:42:25.5 --> 0:42:32.6
+This is the debit card that I use for everything, and it is how I get sats back on literally everything that I do.
+
+0:42:32.7 --> 0:42:40.4
+And I'm a big fan of the in-app gift cards they have for major merchants, specifically the Amazon gift cards with 2.5% back.
+
+0:42:40.7 --> 0:42:47.1
+I do a lot of shopping and a lot of different, like all the computer stuff that I have for my AI machine.
+
+0:42:47.6 --> 0:42:50.8
+and a lot of the ducting and stuff that I did for my home mining setup.
+
+0:42:50.8 --> 0:42:52.5
+I just got my stuff off of Amazon.
+
+0:42:52.6 --> 0:42:55.7
+I got 2.5% back in sats on all of it.
+
+0:42:56.0 --> 0:43:05.1
+This is a phenomenal cheat code to be regularly stacking sats just by using fiat the normal way that you use fiat.
+
+0:43:05.4 --> 0:43:11.6
+Check it out and get a ton of free sats just for signing up with, and that means the free version.
+
+0:43:11.7 --> 0:43:13.0
+You can just check out the free version.
+
+0:43:13.2 --> 0:43:17.3
+You don't have to pay for anything by going to bitcoinaudible.com slash fold.
+
+0:43:17.5 --> 0:43:19.6
+And that link will be right in the show notes.
+
+0:43:20.3 --> 0:43:32.2
+So there's actually a number of mitigations against this and some of the basic mitigations, which he specifically says he's not 100% sure if these are actually going to.
+
+0:43:33.2 --> 0:43:55.8
+confidently so to speak that maybe this is still possible even with some of the mitigations because a lot of them are kind of abstract or they're not abstract they still just kind of depend on giving enough time in order to make sure that the proper transaction gets put through and so the basic the basic mitigations are lengthening
+
+0:43:55.8 --> 0:43:57.0
+the difference between
+
+0:43:57.8 --> 0:44:06.8
+the time lock on refund transactions, and then aggressively rebroadcasting the transaction to make sure it's not getting bumped from the mempool.
+
+0:44:07.2 --> 0:44:20.4
+But then there are also tricks that you can do like, and I think Shinobi mentions this specifically in one of the articles, the article that he wrote on Bitcoin Magazine about this, is the SIG hash all flag.
+
+0:44:20.5 --> 0:44:24.3
+But basically what he's saying is that you can commit to the inputs.
+
+0:44:24.4 --> 0:44:33.2
+You can basically just sign it such that the party that you're in a channel with can't add that extra random address into it.
+
+0:44:35.0 --> 0:44:46.2
+you've signed explicitly which addresses are going to be in this transaction so that they can't then bump their own transaction with the secret key that you need to redeem yours.
+
+0:44:46.7 --> 0:44:58.0
+So essentially everybody's locked into only submitting the HTLC, that routed payment, by itself so that there's a more explicit battleground.
+
+0:44:58.5 --> 0:45:01.1
+in which the competing transactions are going through.
+
+0:45:01.4 --> 0:45:08.4
+And that actually mitigates the thing entirely because they can't bump their own transaction.
+
+0:45:08.7 --> 0:45:14.0
+They can't replace it without a valid transaction, which means they have to reveal the key.
+
+0:45:14.2 --> 0:45:19.6
+And so this isn't even an issue if you're not leaving the whole thing open to...
+
+0:45:20.2 --> 0:45:22.5
+adding a bunch of different random inputs.
+
+0:45:22.6 --> 0:45:30.4
+But you might still want that to be the case, especially, you know, further down the line, you want to be able to add in, you want to make these economical to submit.
+
+0:45:30.7 --> 0:45:35.6
+And a lot of that might mean batching with a bunch of other addresses and transactions and that sort of thing.
+
+0:45:36.3 --> 0:45:41.9
+But therein lies something that the defender can actually do as well.
+
+0:45:42.3 --> 0:45:50.8
+Like let's say this is being like the prime people I think to attack in this regard would be somebody like Breeze.
+
+0:45:50.9 --> 0:45:52.2
+It would be an LSP.
+
+0:45:52.6 --> 0:45:58.1
+Somebody who's doing a lot of routing and doing a lot of opening of channels with random people.
+
+0:45:58.5 --> 0:46:05.4
+Now these are also the people, the nodes and the institutions that would be most prepared.
+
+0:46:06.1 --> 0:46:23.5
+to defend against something like this because everything that they do is about actively managing and understanding what's going on with the mempool and their lightning channels etc but one thing they can do is that same trick that Apple is trying to do to evict the transaction by adding a ton of other inputs and a ton of other
+
+0:46:23.5 --> 0:46:33.5
+transactions so yes let's say my mitigation transaction your refund transaction is going in with a dollar fee and then Apple tries to evict that
+
+0:46:33.9 --> 0:46:36.5
+by cheating you with a dollar and 10 cent fee.
+
+0:46:36.8 --> 0:46:44.2
+Well, what if you're an LSP and you're also submitting 200 other transactions at the exact same time?
+
+0:46:44.4 --> 0:47:01.0
+Well, you can do the same thing they do is add it in with all of those other random outputs, those addresses and transactions and then stick a, you know, $200 fee on it, a $300 fee on it because you're batching all of this stuff together.
+
+0:47:01.6 --> 0:47:15.4
+Now it's actually economical for you to, you know, submit that payment and have a really, really big fee that is going to upset Apple and their attempt to evict that transaction because they don't have to evict your small transaction with a $1 fee.
+
+0:47:15.4 --> 0:47:25.3
+They have to evict this giant transaction that you're settling with all of these other, that the LSP in this situation is settling with a ton of other addresses and balances and all sorts of stuff.
+
+0:47:25.4 --> 0:47:28.2
+Like a coin join, you know, could be involved in this.
+
+0:47:28.4 --> 0:47:30.5
+So something like that is also possible.
+
+0:47:30.8 --> 0:47:48.3
+And I've always thought that there could be, you know, kind of batching services and, you know, on-chain settlement insurance sort of companies that aren't quote-unquote insurance companies, but they are literally, you know, they're selling block space at a discounted rate at some point in the future.
+
+0:47:48.6 --> 0:47:54.8
+And what they do is just basically make sure that you have a way to batch a transaction if anything ever goes wrong.
+
+0:47:54.8 --> 0:47:56.5
+So I talked about this a lot.
+
+0:47:56.6 --> 0:48:05.9
+I think this is going to be a big deal in the context of like really big channel pools or really big arc, you know, setups, these things where you just have tons and tons of people.
+
+0:48:06.1 --> 0:48:21.2
+Well, within that, you can have a batch transaction service where you sign with them and just you hold off on the side a way to submit that transaction where, I mean, if individual on-chain fees end up being like $50.
+
+0:48:22.1 --> 0:48:31.9
+Well, you don't want to submit any sort of small payment like that with a $50 fee in order to guarantee your payment or guarantee your ownership of it.
+
+0:48:32.0 --> 0:48:43.0
+But you could batch with a really, really big group doing it all together and pay a really big fee for that transaction in aggregate and then your little share of it is only like 50 cent.
+
+0:48:43.5 --> 0:48:45.7
+So this is not...
+
+0:48:45.6 --> 0:48:46.4
+the end of the world.
+
+0:48:46.5 --> 0:48:48.0
+This is not the death of lightning.
+
+0:48:48.3 --> 0:48:49.6
+Far from it, in fact.
+
+0:48:49.8 --> 0:49:12.9
+It's just another hurdle and another potential negative that I think will just continue to improve and have us think very, very strongly about and adversarially about the ability to filter and limit what types of transactions go through and who we do transactions with, who we make channels with.
+
+0:49:13.4 --> 0:49:17.6
+And I think it's not unlike the, like if you talked about the DDoS problem on the internet.
+
+0:49:18.3 --> 0:49:28.0
+and how bad distributed denial of service attacks can be, well, you could easily claim that the internet will never ever work because it's always vulnerable to this.
+
+0:49:28.1 --> 0:49:36.0
+And yet we have firewalls, we have cloudfare, we have like all of these services and things that specifically mitigate these things and they have policies.
+
+0:49:36.0 --> 0:49:38.6
+It's not mitigated in the protocol at all.
+
+0:49:38.6 --> 0:49:46.5
+But we have all of these policies and all of these devices and traffic analyzers that do exactly that and mitigate the problem such that...
+
+0:49:46.5 --> 0:49:51.4
+eh, it shows up and you have some random denial of service attack from time to time.
+
+0:49:51.7 --> 0:49:54.7
+But for the most part, the internet does just work.
+
+0:49:54.8 --> 0:49:58.1
+It doesn't mean that we shut down everything and we say, oh, we give up.
+
+0:49:58.3 --> 0:50:00.0
+It does work in practice.
+
+0:50:00.3 --> 0:50:14.9
+And I think this is kind of along those sorts of lines where maybe additional upgrades to the mempool policy and the way, and I think John Carvalho made a point, it's like, this is kind of the failure of RBF here because
+
+0:50:15.6 --> 0:50:31.4
+This does kind of help his argument, but I don't think it's so clear or so white and black saying that it's definitely good in this direction or definitely not good in this direction because, you know, part of the very mitigation of this is rebroadcasting with a slightly higher fee.
+
+0:50:31.8 --> 0:50:41.0
+But then there are other, you know, like SighashAll and these things, like means to commit more to explicitly what is in the transaction.
+
+0:50:41.3 --> 0:50:49.7
+And then I'm also curious how other things like L2 and a lot of these other signature schemes and commitment types, how they change this dynamic.
+
+0:50:50.1 --> 0:50:53.5
+But long story short, is this the end of the world?
+
+0:50:53.8 --> 0:50:54.4
+No.
+
+0:50:54.8 --> 0:50:56.1
+Does this kill lightning?
+
+0:50:56.6 --> 0:50:57.2
+No.
+
+0:50:57.4 --> 0:50:58.9
+Are there mitigations to this?
+
+0:50:59.0 --> 0:51:12.4
+Yes, there's a handful and they will work in varying different conditions and honestly the simplest mitigation is just the process of constantly rebroadcasting and bumping the fee a little bit higher.
+
+0:51:12.6 --> 0:51:25.0
+And of course having a very well connected node and or having numerous well connected nodes that you connect directly to to ensure that you get a full map, you get a full picture of what's going on with the mempool.
+
+0:51:25.4 --> 0:51:32.4
+And even better with the fact that we have these pre-signed transaction schemes, and now we have BitVM.
+
+0:51:33.0 --> 0:51:55.1
+Like maybe there's actually a really simple way to create a pre-signed transaction to actually replace the HTLC with something unique that utilizes a very small and simple BitVM architecture that just lets you do things that have nothing to do with Bitcoin script such that that transaction can actually be, the risk of that transaction can be mitigated
+
+0:51:55.1 --> 0:51:56.2
+in a totally different way.
+
+0:51:56.6 --> 0:52:00.9
+Like the scope of being able to solve this problem is pretty huge now.
+
+0:52:01.3 --> 0:52:27.0
+And I think just understanding the dynamics of the mempool, of the fee structure, and the economic conditions that lend itself to this sort of data replacement and things in the mempool and in the node network specifically, I think just understanding, recognizing, and continuing to find these exploits is just going to really cement down how we establish insanely
+
+0:52:27.0 --> 0:52:28.5
+robust security.
+
+0:52:29.1 --> 0:52:38.4
+in the conditions where we have explicit time locks and we need to make sure that some data gets in during a specific amount of time.
+
+0:52:38.6 --> 0:52:42.2
+Because that is a sort of ephemeral security model, right?
+
+0:52:42.4 --> 0:52:49.1
+Is that, well, we just have this gap in which we can ensure or we can prove that we are the rightful owner.
+
+0:52:49.2 --> 0:52:57.4
+So there may be a better way to actually pull that off, especially when we start talking about things like BitVM just having this kind of agnostic
+
+0:52:58.2 --> 0:53:21.8
+means of agnostic computation to actually be reliant on the transaction or for the transaction to be reliant on and then also there's an interesting this would require a consensus change but there's an interesting proposal by Peter Todd on rather than making transactions valid after a certain time it actually does the opposite it creates an invalidity it makes
+
+0:53:21.8 --> 0:53:25.6
+it invalid after some certain block of time so that's interesting I don't think it
+
+0:53:25.9 --> 0:53:30.1
+It's a little bit extreme, and I think Shinobi, I believe, said it in his article, too.
+
+0:53:30.1 --> 0:53:36.9
+I think he mentioned that one and said it's a little bit extreme and probably not necessary because it doesn't...
+
+0:53:36.9 --> 0:53:50.5
+Basically, there's too many low-hanging fruit means of largely making this not a concern, especially not enough to have a serious conversation about consensus changes.
+
+0:53:51.0 --> 0:53:57.8
+So that is the lightning bug, the replacement cycling attack.
+
+0:53:58.0 --> 0:54:02.4
+And hopefully that made a little bit of sense and you can kind of picture what's going on there.
+
+0:54:02.8 --> 0:54:08.4
+Now the other thing I wanted to talk about was the idea that small value transactions on lightning are not real.
+
+0:54:08.6 --> 0:54:11.0
+And I think the really, really big...
+
+0:54:11.7 --> 0:54:32.8
+thing being ignored is that they work and there's a very simple reason why they are not this is also why opening up a channel with someone is not totally trustless there's an element of uptime there's an element of being able to forward payments there's an element of
+
+0:54:33.2 --> 0:54:36.5
+having reliable responsiveness and reliable liquidity.
+
+0:54:36.8 --> 0:54:43.3
+That is a trusted relationship, but it's not a trusted relationship in the sense of custody.
+
+0:54:43.5 --> 0:54:48.0
+It's a trusted relationship in the sense of uptime.
+
+0:54:48.2 --> 0:54:49.5
+It's like kind of having...
+
+0:54:49.8 --> 0:54:58.2
+It's a little bit vaguely like having a fully encrypted drive that a host can't get to.
+
+0:54:58.3 --> 0:55:03.8
+They can't see anything inside your drive, but they host a backup of it for you so that you can get it.
+
+0:55:04.4 --> 0:55:09.5
+It's a semi-trusted relationship, but it's not trusted in the sense that they can see your information.
+
+0:55:09.8 --> 0:55:13.4
+It's trusted in the sense that that information is available when you need it.
+
+0:55:13.6 --> 0:55:18.1
+And I think this whole thing is just constantly conflating those two things.
+
+0:55:18.5 --> 0:55:27.6
+Because the fact that you're depending on them for one area or for one particular service or thing that they're offering, well, then immediately it's like, oh, well, this isn't sovereign.
+
+0:55:27.8 --> 0:55:28.9
+Well, this is custodial.
+
+0:55:29.0 --> 0:55:30.2
+You might as well just use a bank.
+
+0:55:30.3 --> 0:55:38.8
+And just misses all of the important elements of the actual dynamic, of the reason why it can actually work in practice.
+
+0:55:39.0 --> 0:55:47.3
+And another reason specifically is that if it's not enough value to, quote unquote, settle on chain,
+
+0:55:48.8 --> 0:55:53.1
+because the fee threshold is higher, well, then it's also a value that can't be stolen.
+
+0:55:53.6 --> 0:55:55.7
+I mean, how do you steal that amount?
+
+0:55:55.8 --> 0:55:57.0
+How do you try to contest it?
+
+0:55:57.2 --> 0:55:58.3
+You try to take it on chain.
+
+0:55:58.5 --> 0:56:05.1
+You try to get the refund transaction to go through and nobody's going to do that if it's less than the amount of fee that they have to pay to even try.
+
+0:56:05.3 --> 0:56:15.2
+So it's not secure because the rightful owner can be unilaterally determined by the Bitcoin on chain transaction by settling that UTXO.
+
+0:56:15.6 --> 0:56:18.1
+It's secure because it's mutually assured destruction.
+
+0:56:18.4 --> 0:56:22.8
+Nobody's going to get that value if anybody allows it to end up in a conflict.
+
+0:56:23.2 --> 0:56:34.2
+It's like if you and I are both holding a dollar and that the only way for anything to, you know, any way to contest who owns the dollar is that it just rips in half.
+
+0:56:34.4 --> 0:56:36.6
+Well, then we have every benefit.
+
+0:56:36.7 --> 0:56:43.9
+Like that's actually a model that was specifically created for like the dark net markets is that if there is no agreed.
+
+0:56:44.2 --> 0:57:01.8
+outcome with multi-sig then you literally just have mutually assured destruction both parties lose the money this is sort of an informal way in which that actually happens now the the caveat is that if you want to take it on chain because your counterparty is not online or they go offline and they don't come back or they
+
+0:57:01.8 --> 0:57:12.2
+lose their keys or something well that's just the uptime problem again you're specifically trusting that they're going to be online to settle those sorts of small payments which means that in aggregate
+
+0:57:12.6 --> 0:57:25.1
+is the only thing, it's when you get the commitment transaction for the new balance of the entire channel, where the entire balance can be paid for with the fee, in which you actually have that unilateral ownership.
+
+0:57:25.3 --> 0:57:34.4
+Because in the HTLC case, when it's still in limbo, you might just want to send that to a, anyone can spend it, like treat that like a fee.
+
+0:57:34.6 --> 0:57:40.7
+But I don't see how this is really unique in the context of trusting your channel partner.
+
+0:57:41.1 --> 0:57:48.1
+It's for the exact same reason that you don't want to get attacked by your channel partner, that you don't want someone who's going to go offline.
+
+0:57:48.3 --> 0:57:54.8
+You don't want someone who has crappy routing or has just a really bad node who can't even figure out the routes for you.
+
+0:57:55.0 --> 0:57:58.4
+You want a reliable connection into the Lightning Network.
+
+0:57:58.6 --> 0:58:04.6
+So when you establish those, you do it with people or nodes that have some sort of a reputation.
+
+0:58:04.9 --> 0:58:07.8
+And thus the entire network can be bridged.
+
+0:58:08.1 --> 0:58:19.8
+through individual trusted relationships and have an entire untrusted, a trust minimized network on a global scale that can bridge and route payments through.
+
+0:58:20.3 --> 0:58:38.0
+An endless number of counterparties and from people using six degrees of separation, you can be connected to everybody in the world and nothing can ever move from anything other than a channel relationship that you actually have high reliability in, that you know the reputation of your counterparty and you know and expect them to be online.
+
+0:58:38.2 --> 0:58:46.2
+And then in aggregate, when you get streamed thousands of these payments and you get a lot of zaps on Noster and everything, well, that updated channel balance.
+
+0:58:46.5 --> 0:58:53.1
+is secured by whatever fee and whatever the channel party that you have that you can always unilaterally close and take that with you.
+
+0:58:53.5 --> 0:59:01.1
+So anyway, I just wanted to bring that up because I saw that point come up like a number of different times and I'm just like, it's just one of those things.
+
+0:59:01.3 --> 0:59:13.0
+It reminds me of Eric Weinstein talking about how like Bitcoin won't work or whatever because, you know, you need to have a quantum...
+
+0:59:13.7 --> 0:59:26.8
+entropy feel like I can't even remember exactly what he said he just goes off on all of this like ridiculous stuff about how you know proof of work isn't complete or something god Jesus Christ it was such a
+
+0:59:27.5 --> 0:59:43.6
+you know intellectual masturbation I can't even remember the words it's like one of those things it's not it wasn't quantum I cannot remember what he referred to it as but like all I could think when I was listening to it is he mentioned it on Joe Rogan one time that he was on and all I could think
+
+0:59:43.6 --> 0:59:49.3
+was like okay build that shit and I'm just like you're saying that something won't work that does work
+
+0:59:49.6 --> 0:59:56.3
+And you're saying that the solution is this completely like Star Trek thing that you've imagined out of your ass.
+
+0:59:56.4 --> 1:00:08.0
+And it's just like, one of these things exists and one of these doesn't, you know, like at some point you're just screaming at reality and you're saying it's not going to work as you watch it work.
+
+1:00:08.4 --> 1:00:12.5
+So with that, I'm going to go zap a few people on Noster, a thousand sats.
+
+1:00:12.9 --> 1:00:16.0
+In fact, I might even lower my zap amount just for fun.
+
+1:00:16.6 --> 1:00:17.6
+No, that's not nice.
+
+1:00:17.7 --> 1:00:19.2
+I'm going to keep it a thousand sats for a long time.
+
+1:00:19.4 --> 1:00:22.9
+And I'm going to keep using Lightning because that's how I use Bitcoin now.
+
+1:00:23.2 --> 1:00:27.4
+It's practically all my payments happen over Lightning except for maybe one or two a month.
+
+1:00:27.6 --> 1:00:30.0
+And I'm going to keep using it because it keeps working.
+
+1:00:30.5 --> 1:00:31.3
+Works like a charm.
+
+1:00:32.0 --> 1:00:34.0
+So with that, let's close out today's episode.
+
+1:00:34.7 --> 1:00:35.8
+This is a fun one.
+
+1:00:35.9 --> 1:00:39.7
+I really think this is a fascinating attack exploit on Lightning.
+
+1:00:40.0 --> 1:00:53.0
+And it really lends itself to really clever usage of the mempool and replacement of fee replacement and transaction replacement and that trick of using a different input.
+
+1:00:53.3 --> 1:00:57.9
+It'll be really interesting how we think about these things going forward and new dynamics.
+
+1:00:59.3 --> 1:01:13.4
+proposals to make it more secure at kind of another layer as we as we kind of pinpoint all of the time lock security limitations because we cannot know or have a concrete
+
+1:01:14.4 --> 1:01:20.5
+proof of what is going to be in the mempool because that's such a open market square.
+
+1:01:20.7 --> 1:01:23.8
+It's just kind of like this global broadcast network, right?
+
+1:01:23.9 --> 1:01:25.6
+And it's all just kind of best guess.
+
+1:01:26.0 --> 1:01:32.0
+In fact, that's probably a really good one to link to is the open, what is it?
+
+1:01:32.2 --> 1:01:35.5
+Bitcoin's open square or the mempool's open square.
+
+1:01:36.1 --> 1:01:36.5
+Crap.
+
+1:01:36.7 --> 1:01:40.9
+I can't remember the name of it, but it's a really great old article that we haven't covered in a really long time.
+
+1:01:41.2 --> 1:01:44.7
+And I'll try to find that episode and have the link in the show notes for you.
+
+1:01:44.9 --> 1:01:52.4
+It's really fun when it's just talking about conceptually what the mempool is and how to think about this open...
+
+1:01:52.6 --> 1:02:10.1
+network where everybody just kind of screams their transaction and then individually all of the nodes and all of the instances on the network just try to collect as much as they possibly can and confirm and batch and hash these things into the canonical chain.
+
+1:02:10.4 --> 1:02:13.4
+Just a really fun article and if you haven't heard it I definitely recommend it.
+
+1:02:13.5 --> 1:02:21.4
+And also keep an eye out we have Lynn Alden's Broken Money the audiobook is
+
+1:02:22.0 --> 1:02:22.8
+roughly done.
+
+1:02:23.1 --> 1:02:26.1
+We are in the rough draft and I'm listening through it as we speak.
+
+1:02:26.1 --> 1:02:39.1
+I listened to it earlier this morning and I will be continuing to to make sure we get all the errors out and I get final versions up and it usually takes a couple of weeks two to three weeks maybe to get Audible to approve it.
+
+1:02:39.3 --> 1:02:45.3
+So hopefully in the next couple of days we'll have it uploaded and you guys can get to hear it in your ears.
+
+1:02:46.0 --> 1:02:48.8
+And if you want a copy of the physical book
+
+1:02:49.5 --> 1:02:54.8
+or the audiobook, check out prodcast.io.
+
+1:02:54.8 --> 1:03:00.2
+That's P-R-O-D-C-A-S-T dot I-O.
+
+1:03:00.4 --> 1:03:06.1
+It will automatically grab any of the suggestions or book recommendations or anything and just have it in that list.
+
+1:03:06.5 --> 1:03:10.0
+So it should be there pretty quick after I release this episode.
+
+1:03:10.1 --> 1:03:17.3
+It's a really cool project built by a cool Bitcoiner and it's also a pretty neat way to support this show.
+
+1:03:17.6 --> 1:03:18.3
+So check it out.
+
+1:03:18.6 --> 1:03:29.7
+And a huge thank you to a lot of the people who helped make sense of this to Antony or Antoine Riard, whatever that, however you pronounce that name, I'm sorry.
+
+1:03:30.9 --> 1:03:32.9
+Shinobi, Matt Corallo.
+
+1:03:34.0 --> 1:03:34.8
+Let's see.
+
+1:03:35.1 --> 1:03:36.8
+There's a number of posts.
+
+1:03:37.0 --> 1:03:38.9
+John Carvalho had a couple of posts about this.
+
+1:03:39.1 --> 1:03:41.0
+I read through a bunch of stuff on the mailing list.
+
+1:03:41.2 --> 1:03:45.2
+Everybody who has been talking and fighting and yelling about this problem.
+
+1:03:45.6 --> 1:03:50.2
+Thank you because I was slowly getting piece by piece by piece how this thing worked.
+
+1:03:50.2 --> 1:03:52.1
+And it took me a long time to wrap my head around it.
+
+1:03:52.2 --> 1:03:58.4
+So I really appreciated everybody who is angrily or happily trying to explain it because it helps.
+
+1:03:58.8 --> 1:04:01.0
+And final shout out to the Audionauts.
+
+1:04:01.1 --> 1:04:10.6
+Thank you guys for supporting the show and our amazing sponsors Fold, Nodeless, and Coldcard or CoinKite, the makers of the Coldcard.
+
+1:04:10.8 --> 1:04:14.7
+You should be using and checking out every one of these services and their products.
+
+1:04:14.9 --> 1:04:21.5
+They are literally at the center of having a fully integrated and secure Bitcoin life.
+
+1:04:21.7 --> 1:04:23.2
+Highly, highly recommended.
+
+1:04:23.7 --> 1:04:28.6
+And with that, thank you guys so much for listening and I will catch you on the next episode of Bitcoin Audible.
+
+1:04:28.8 --> 1:04:30.9
+And until then, take it easy, guys.
+
+1:04:48.2 --> 1:04:53.2
+It is better to be hated for what you are than to be loved for what you are not.
+
+1:04:54.0 --> 1:04:54.9
+Andre Guide.
+
