@@ -1,0 +1,911 @@
+0:00:06.7 --> 0:00:10.9
+Hello everybody. I am Shinobi technical editor at Bitcoin magazine
+
+0:00:11.4 --> 0:00:12.6
+joined by
+
+0:00:12.6 --> 0:00:13.8
+sedited
+
+0:00:13.8 --> 0:00:15.8
+Bitcoin core developer
+
+0:00:15.8 --> 0:00:19.0
+contributing to the kernel project so sedited
+
+0:00:20.3 --> 0:00:25.4
+There's a little bit of a long tangled history to the kernel project years ago
+
+0:00:25.4 --> 0:00:28.9
+There was the lib consensus project
+
+0:00:29.4 --> 0:00:31.7
+so attempting to actually take
+
+0:00:31.7 --> 0:00:37.6
+all of the consensus rules and move them to a totally external library that could
+
+0:00:37.6 --> 0:00:43.5
+just be called used independently on its own, like any other software library.
+
+0:00:43.5 --> 0:00:50.5
+And that project kind of got sunsetted in favor of the kernel project, which as
+
+0:00:50.5 --> 0:00:56.5
+opposed to trying to become a full library is looking at just isolating
+
+0:00:56.5 --> 0:01:02.8
+kind of the consensus logic in the Bitcoin daemon so that you can call it independently
+
+0:01:03.6 --> 0:01:10.4
+or like granularly bit by bit from that program running rather than having to go through the whole
+
+0:01:10.4 --> 0:01:18.0
+validation flow as it's implemented in core. You kind of want to talk a little bit about why
+
+0:01:18.0 --> 0:01:25.0
+all the efforts switched from the Lib consensus project to kernel and kind of the logic and the
+
+0:01:25.0 --> 0:01:37.5
+reasoning for that? Yeah, sure. So when it started out, the initial goal was to just isolate a very
+
+0:01:37.5 --> 0:01:47.0
+small subset of the entire consensus logic. And specifically, was only the script interpreter
+
+0:01:47.0 --> 0:01:53.0
+that was surfaced through the original consensus library.
+
+0:01:53.0 --> 0:02:01.0
+And some projects did integrate this,
+
+0:02:01.0 --> 0:02:05.0
+but the traction it got was pretty limited.
+
+0:02:05.0 --> 0:02:09.0
+And this had a multitude of reasons,
+
+0:02:09.0 --> 0:02:16.0
+but I think the main one was that it just didn't give enough leverage
+
+0:02:16.0 --> 0:02:19.3
+to the programmers using the library.
+
+0:02:20.3 --> 0:02:23.5
+And its feature set was also pretty limited.
+
+0:02:25.1 --> 0:02:30.1
+And the main problem with expanding the scope
+
+0:02:31.3 --> 0:02:35.1
+of the original library was that the code
+
+0:02:35.1 --> 0:02:39.6
+within Bitcoin Core just wasn't suitable
+
+0:02:39.6 --> 0:02:41.4
+for that at the time.
+
+0:02:41.4 --> 0:02:46.6
+So because everything was so very tightly coupled
+
+0:02:46.6 --> 0:02:49.5
+with completely unrelated functionality,
+
+0:02:49.5 --> 0:02:52.3
+like the GUI or the wallet,
+
+0:02:53.3 --> 0:02:58.3
+was basically impossible to surface more validation logic
+
+0:02:58.9 --> 0:03:01.2
+that just did one thing at a time.
+
+0:03:02.3 --> 0:03:06.9
+And yeah, it just took a lot of time
+
+0:03:06.9 --> 0:03:11.9
+since that original Lipid Coin Consensus release
+
+0:03:12.4 --> 0:03:15.5
+to get the internal code into a state
+
+0:03:15.5 --> 0:03:20.5
+where we can now finally add a bit more,
+
+0:03:22.5 --> 0:03:27.5
+let's say flexibility for the developers using the library
+
+0:03:27.5 --> 0:03:32.5
+and features beyond just verifying scripts.
+
+0:03:32.5 --> 0:03:37.5
+And you were specifically asking before,
+
+0:03:38.2 --> 0:03:42.9
+where like the cuts between the Bitcoin consensus
+
+0:03:42.9 --> 0:03:45.6
+and the new Bitcoin kernel happens.
+
+0:03:45.6 --> 0:03:50.2
+And the main difference there is that the
+
+0:03:50.2 --> 0:03:54.6
+the Bitcoin kernel functions are stateful.
+
+0:03:54.6 --> 0:03:59.4
+So they maintain system resources that are allocated
+
+0:03:59.4 --> 0:04:00.8
+on the hardware itself.
+
+0:04:02.5 --> 0:04:08.8
+It has all the database functionality that a typical BitCoin node would have.
+
+0:04:08.8 --> 0:04:14.1
+Um, surfacing all of that through the original
+
+0:04:14.1 --> 0:04:18.4
+Lip Bitcoin consensus architecture was basically impossible.
+
+0:04:18.4 --> 0:04:23.3
+Um, yeah, that's why the step had to be taken to deprecated.
+
+0:04:23.3 --> 0:04:26.0
+Yeah. So it's just, you know,
+
+0:04:26.0 --> 0:04:31.3
+because consensus and tangle so many things outside of script,
+
+0:04:31.3 --> 0:04:36.3
+is just like unpredictability in terms of how
+
+0:04:36.3 --> 0:04:39.6
+trying to apply that library, interacting with
+
+0:04:39.6 --> 0:04:41.6
+alternate implementations of
+
+0:04:41.8 --> 0:04:47.4
+consensus critical things like the UTXO set or a block database like that, that kind of issue.
+
+0:04:47.4 --> 0:04:54.2
+Like you can isolate the script rules, but you can't actually guarantee that the rest of everything
+
+0:04:54.2 --> 0:04:58.2
+that needs to be touched in the consensus process will behave properly.
+
+0:04:58.2 --> 0:05:08.4
+Yeah, exactly. So I guess it would have theoretically worked if you would have been very, very careful
+
+0:05:08.4 --> 0:05:17.0
+to like patch out all the unrelated functionality with like, stop functions that you manually
+
+0:05:17.0 --> 0:05:25.4
+copy in. But once you're doing that, yeah, it's too much of a hassle to release, right?
+
+0:05:26.4 --> 0:05:31.2
+You could just take the current code wholesale if that's what you're doing anyway.
+
+0:05:31.2 --> 0:05:39.7
+So at that point, you're not achieving the goal of having a known, consistent, reproducible
+
+0:05:39.7 --> 0:05:43.0
+consensus rule sets or implementation that you can use.
+
+0:05:43.0 --> 0:05:44.0
+Exactly.
+
+0:05:44.0 --> 0:05:49.2
+The entire point is that you don't have to artificially interfere with the code every
+
+0:05:49.2 --> 0:05:52.8
+time you want to just verify a block, right?
+
+0:05:52.8 --> 0:05:58.0
+We just want to give this one function that does the logic correctly and everybody can
+
+0:05:58.0 --> 0:06:03.4
+just call it in exactly the same way and get a reproducible result.
+
+0:06:03.4 --> 0:06:11.6
+So what was the original impetus for Lib consensus and now the kernel project?
+
+0:06:11.6 --> 0:06:17.5
+I mean, Bitcoin Core is unquestionably the dominant client on the network.
+
+0:06:18.1 --> 0:06:26.2
+Any serious miner is either running Core or running something very tightly related to Core
+
+0:06:26.2 --> 0:06:29.9
+in terms of custom behavior or code-based changes.
+
+0:06:29.9 --> 0:06:33.7
+All the major businesses, exchanges are running core.
+
+0:06:34.1 --> 0:06:41.1
+Like, why put so much time and effort into trying to strip out and isolate the consensus rule
+
+0:06:41.1 --> 0:06:47.1
+so they can be used somewhere else as opposed to just continuing to focus on core as an implementation?
+
+0:06:48.3 --> 0:06:55.5
+Yeah, so I think initially the impetus was purely on a philosophical level.
+
+0:06:56.2 --> 0:07:11.2
+where we don't just want Bitcoin core to dictate everything to the entire ecosystem and kind of prohibit other node implementations from ever receiving the same trust level,
+
+0:07:11.2 --> 0:07:15.2
+just because they kind of gate keep the validation logic.
+
+0:07:15.2 --> 0:07:20.2
+But even beyond that, the kernel has significant benefits
+
+0:07:20.3 --> 0:07:25.3
+to the project because it really clearly demarcates
+
+0:07:25.5 --> 0:07:29.0
+what actually is validation codes and what isn't.
+
+0:07:30.7 --> 0:07:34.3
+Yeah, making things nice to use from the outside
+
+0:07:34.3 --> 0:07:39.3
+will automatically also make it nicer to use for our own codes
+
+0:07:39.6 --> 0:07:44.4
+and allow us to also experiment more freely with it.
+
+0:07:45.2 --> 0:07:48.4
+write our own tools and utilities with it.
+
+0:07:48.4 --> 0:07:54.0
+Yeah, so it gives us a whole lot more flexibility and also confidence with
+
+0:07:54.0 --> 0:08:01.9
+reading the codes during reviews of sometimes pretty complex validation changes.
+
+0:08:01.9 --> 0:08:11.4
+So how has implemented kernel impacted or affected the work towards multiprocess separation?
+
+0:08:11.4 --> 0:08:16.4
+Like, that's something, you know, for a similarly long time.
+
+0:08:16.5 --> 0:08:21.0
+Core as a project has kind of been trying to clean up
+
+0:08:21.0 --> 0:08:25.4
+the code base so that things are nicely isolated,
+
+0:08:25.4 --> 0:08:29.0
+could potentially in future actually be separated
+
+0:08:29.0 --> 0:08:31.1
+into completely separate programs
+
+0:08:31.1 --> 0:08:34.2
+that talk to each other as opposed to, you know,
+
+0:08:34.2 --> 0:08:35.8
+one singular code base.
+
+0:08:35.8 --> 0:08:40.4
+But it's been a long road, I think, a lot longer
+
+0:08:40.4 --> 0:08:50.0
+then LibCon Census and the kernel project going from the giant file that Satoshi left everybody
+
+0:08:50.0 --> 0:08:54.2
+to the much more modular clean code base that we have today.
+
+0:08:54.2 --> 0:09:03.0
+Yeah, definitely. I would say the time spent on either probably more time or spent on
+
+0:09:03.0 --> 0:09:05.2
+on the multi-process project,
+
+0:09:05.2 --> 0:09:07.6
+cumulatively so far.
+
+0:09:07.6 --> 0:09:11.7
+Initially, the efforts that went into
+
+0:09:12.0 --> 0:09:15.4
+separating the code for multiprocess,
+
+0:09:15.4 --> 0:09:18.2
+we're also really useful for the kernel.
+
+0:09:18.2 --> 0:09:23.8
+But by and large, that split is kind of done now.
+
+0:09:23.8 --> 0:09:28.5
+Like there are a few errors where we definitely still need to
+
+0:09:28.5 --> 0:09:30.4
+separate a bit more cleanly.
+
+0:09:30.4 --> 0:09:33.7
+For example, for the indexing code.
+
+0:09:33.7 --> 0:09:36.9
+But that doesn't really directly affect the kernel anymore.
+
+0:09:36.9 --> 0:09:40.9
+So the kernel is already like one sub-component
+
+0:09:40.9 --> 0:09:44.5
+of the innermost multiprocess binary,
+
+0:09:44.5 --> 0:09:49.1
+or like the bits-coin nodes multiprocess binary.
+
+0:09:49.1 --> 0:09:55.8
+Most of the organization that takes place now in the kernel project is within that
+
+0:09:55.8 --> 0:09:58.7
+bits-coin nodes multiprocess program already.
+
+0:09:58.7 --> 0:10:03.7
+So there's not really much of a symbiosis between the two.
+
+0:10:03.7 --> 0:10:08.6
+They're just on separate tracks and don't really interfere with each other.
+
+0:10:08.6 --> 0:10:13.3
+Yeah, just kind of a little work overlap, I guess, in the early phases of kernel.
+
+0:10:13.9 --> 0:10:24.2
+Okay. I think kind of the original goal of Lib Consensus of kernel project was to kind of enable
+
+0:10:25.2 --> 0:10:32.4
+other implementations to just take core's consensus logic and then build out all the rest of an
+
+0:10:32.4 --> 0:10:39.9
+implementation themselves knowing that the core thing that matters is going to be interoperable
+
+0:10:39.9 --> 0:10:47.4
+with the rest of the network. Practically speaking, how far from that stage is development for
+
+0:10:47.4 --> 0:10:53.2
+the project? Do you think that would be a safe thing to do now, or is there still some
+
+0:10:53.2 --> 0:10:56.6
+more groundwork to be laid before we're really at that point?
+
+0:10:56.6 --> 0:10:59.6
+I think it's a fairly safe thing to do now.
+
+0:10:59.6 --> 0:11:03.3
+We are at the point where there's, I think,
+
+0:11:03.3 --> 0:11:07.2
+two or three projects, which are now trying to build out
+
+0:11:07.2 --> 0:11:10.9
+the complete full nodes around the kernel library.
+
+0:11:10.9 --> 0:11:15.2
+My main hesitation still with that is the split.
+
+0:11:16.3 --> 0:11:19.9
+The interfaces for that are still pretty immature.
+
+0:11:19.9 --> 0:11:24.0
+Like, we probably wanna wait a few more release cycles
+
+0:11:24.0 --> 0:11:28.3
+before we say, okay, we now officially released this.
+
+0:11:28.3 --> 0:11:31.4
+It has been used successfully by, I don't know,
+
+0:11:31.4 --> 0:11:34.7
+maybe 10, 20 other projects.
+
+0:11:34.7 --> 0:11:38.4
+No major bugs have been reported in like half a year.
+
+0:11:38.4 --> 0:11:41.6
+Because obviously we really can't mess this up
+
+0:11:41.6 --> 0:11:43.7
+once it hits production.
+
+0:11:43.7 --> 0:11:48.6
+So yeah, we definitely have to be very careful with that.
+
+0:11:48.6 --> 0:11:51.8
+So most recently, I think two weeks ago,
+
+0:11:51.8 --> 0:11:59.7
+For Esther, one of the UTxO implementations integrates with the kernel, or this upset off
+
+0:11:59.7 --> 0:12:00.7
+the kernel library.
+
+0:12:00.7 --> 0:12:05.8
+Yeah, that's the project Vintiums, something in Brazil, right?
+
+0:12:05.8 --> 0:12:06.8
+Yeah.
+
+0:12:06.8 --> 0:12:10.2
+So they're running it now, which is pretty cool.
+
+0:12:10.2 --> 0:12:16.5
+They've also committed to working with us a bit and giving good feedback.
+
+0:12:16.5 --> 0:12:22.4
+We also try to upstream changes that we're planning to roll out of Bitcoin core soon to
+
+0:12:22.4 --> 0:12:23.4
+them.
+
+0:12:23.4 --> 0:12:25.4
+Yeah, that's been a good symbiosis.
+
+0:12:25.4 --> 0:12:30.3
+Hey everyone, it's Shinobi and I'm here in front of the Chicago Fed to talk to you about
+
+0:12:30.3 --> 0:12:32.4
+the core issue with Bitcoin.
+
+0:12:32.4 --> 0:12:37.3
+The last few years have been a bit of a communication breakdown between developers and people using
+
+0:12:37.3 --> 0:12:38.5
+Bitcoin.
+
+0:12:38.5 --> 0:12:43.0
+Bitcoin exists to be an alternative to this institution, but to do that it needs people
+
+0:12:43.0 --> 0:12:44.6
+to actively maintain it.
+
+0:12:44.6 --> 0:12:47.2
+If you actually want to hear from developers themselves,
+
+0:12:47.2 --> 0:12:50.2
+how they approach their work and what they choose to work on,
+
+0:12:50.2 --> 0:13:28.0
+go to Bitcoin Magazine.com and get yourself a copy of the Quarters.
+
+0:13:28.0 --> 0:13:34.9
+All right, Nagas, you should probably try to keep this higher level.
+
+0:13:34.9 --> 0:13:39.3
+But I guess for some of the curious viewers out there,
+
+0:13:39.3 --> 0:13:43.8
+you think you can kind of walk through the different validation
+
+0:13:43.8 --> 0:13:50.0
+steps that were in the code base and isolated in the kernel now.
+
+0:13:50.0 --> 0:13:54.6
+I don't know, maybe kind of talk a little bit about which of those
+
+0:13:54.6 --> 0:13:58.9
+was maybe the toughest to kind of isolate or was sprawled
+
+0:13:58.9 --> 0:14:01.9
+the most across different sections of the code base.
+
+0:14:01.9 --> 0:14:03.1
+Yeah, I can try to do that.
+
+0:14:03.1 --> 0:14:07.9
+So on a high level, you get a block from the network.
+
+0:14:08.2 --> 0:14:10.5
+and then you pass that to
+
+0:14:10.5 --> 0:14:14.1
+various functions in the kernel library.
+
+0:14:14.1 --> 0:14:17.6
+Those functions then validate the block header.
+
+0:14:17.6 --> 0:14:19.3
+So check the proof work,
+
+0:14:19.3 --> 0:14:21.6
+check the timestamp, the previous block,
+
+0:14:21.6 --> 0:14:24.4
+that the Merkle root is actually calculated correctly
+
+0:14:24.4 --> 0:14:26.5
+with all the transactions in the block.
+
+0:14:26.5 --> 0:14:28.2
+Yeah, once that is done,
+
+0:14:28.2 --> 0:14:32.0
+it commits it to disk or writes it to disk rather.
+
+0:14:32.0 --> 0:14:34.0
+Once that is done,
+
+0:14:34.0 --> 0:14:39.4
+it validates all the transactions and all the scripts from the transactions.
+
+0:14:39.4 --> 0:14:45.8
+So it checks the signatures of every single spent output in the transaction.
+
+0:14:45.8 --> 0:14:51.8
+So that's basically like the high level overview of what the logic actually does.
+
+0:14:51.8 --> 0:14:57.7
+In terms of what was most challenging was probably the step between
+
+0:14:57.7 --> 0:15:01.8
+writing a block to disk and doing the actual validation.
+
+0:15:01.8 --> 0:15:07.6
+There were like a couple of callback hooks back into the GUI and some extra functions
+
+0:15:07.6 --> 0:15:10.1
+that called out to the wallet unnecessarily.
+
+0:15:11.4 --> 0:15:15.5
+It's not really too complicated stuff, but that I had to deal with personally.
+
+0:15:16.0 --> 0:15:21.2
+But also I have to say at that point that when I took the project over three years ago now,
+
+0:15:21.4 --> 0:15:24.5
+it already was in the fairly mature state.
+
+0:15:25.2 --> 0:15:31.3
+And that preceded, yeah, all the multi-process work before it, that cleaned that up.
+
+0:15:31.3 --> 0:15:34.8
+some of the work that Corey Fields did on the old
+
+0:15:34.8 --> 0:15:37.3
+Lip Bitcoin consensus originally,
+
+0:15:37.3 --> 0:15:39.6
+some of the work that called on nerds.
+
+0:15:39.6 --> 0:15:44.6
+Yeah, so it's really been this long process over,
+
+0:15:44.6 --> 0:15:46.6
+yeah, probably more than the decades
+
+0:15:46.6 --> 0:15:48.3
+to get through this point.
+
+0:15:48.3 --> 0:15:51.9
+Yeah, you know, it's kind of hard for me
+
+0:15:51.9 --> 0:15:55.8
+to reconcile looking at how much work
+
+0:15:55.8 --> 0:15:58.9
+has gone into things like this in core,
+
+0:15:58.9 --> 0:16:06.5
+you know, like Lib consensus, the kernel after that, multi-process. Like all of these things that
+
+0:16:06.5 --> 0:16:13.9
+are decade-long projects at this point with the explicit goal of opening the project,
+
+0:16:13.9 --> 0:16:21.6
+of making it easier for more people to do different things with it, or to integrate it into something
+
+0:16:21.6 --> 0:16:27.1
+in different ways, or even, you know, with kernel itself to explicitly build something from scratch
+
+0:16:27.1 --> 0:16:32.9
+entirely around that core consensus logic that is really what matters.
+
+0:16:32.9 --> 0:16:42.0
+You know, with this attitude nowadays that core developers are like some ivory tower group from
+
+0:16:42.0 --> 0:16:49.9
+above just trying to force their will on the network or retain like some position of power
+
+0:16:49.9 --> 0:16:57.0
+influence when the work I see is things like this trying to do the exact opposite, like
+
+0:16:57.0 --> 0:17:02.1
+actually trying to give away some of that power and influence that they have and make
+
+0:17:02.1 --> 0:17:06.9
+it as easy as possible for other people to pick that up and actually do something with it.
+
+0:17:08.3 --> 0:17:12.9
+What's it like working on something like this in that environment?
+
+0:17:12.9 --> 0:17:22.4
+Yeah, I mean honestly, I don't really get that criticism.
+
+0:17:22.4 --> 0:17:30.0
+So one of the things I've heard repeatedly is that it might actually centralize power further
+
+0:17:30.0 --> 0:17:34.9
+around call because now we're extending our control into other projects.
+
+0:17:34.9 --> 0:17:40.6
+Well, I think that's even further from the truth because the only thing that we're really
+
+0:17:40.6 --> 0:17:48.1
+establishing here is an interface, and everybody can tinker with the actual validation code as
+
+0:17:48.1 --> 0:17:57.6
+much as they want to. The cool thing to see over the past year of development on it was
+
+0:17:57.6 --> 0:18:04.6
+that a few people actually showed up and did exactly that. So they only wanted this interface
+
+0:18:04.6 --> 0:18:08.8
+that they can rely on and reuse for their own projects.
+
+0:18:08.8 --> 0:18:13.3
+And they ended up implementing some of the new opcodes,
+
+0:18:13.3 --> 0:18:16.4
+some weird tap script stuff.
+
+0:18:16.4 --> 0:18:21.6
+So yeah, this is, I mean, it gives me a very good feeling,
+
+0:18:21.6 --> 0:18:25.3
+and it makes me very hopeful for Bitcoin as a whole,
+
+0:18:25.3 --> 0:18:28.4
+if we can get this project out there
+
+0:18:28.4 --> 0:18:32.7
+and just allow people to do whatever they want with it,
+
+0:18:32.7 --> 0:18:37.2
+with the confidence that they have this interface,
+
+0:18:37.2 --> 0:18:38.9
+yeah, they can think with it
+
+0:18:38.9 --> 0:18:41.3
+and probably have a bit of risk doing that,
+
+0:18:41.3 --> 0:18:44.0
+but all in all, they can build on
+
+0:18:44.0 --> 0:18:47.7
+this one and a half decades strong foundation.
+
+0:18:47.7 --> 0:18:50.0
+So, yeah, that's pretty cool.
+
+0:18:50.0 --> 0:18:51.8
+That's kind of...
+
+0:18:52.1 --> 0:19:00.8
+And just confusing logic to me that something like kernel would give more power to core.
+
+0:19:00.8 --> 0:19:10.0
+Because the underlying dynamic here is to do something completely from scratch, unrelated
+
+0:19:10.0 --> 0:19:14.8
+to core is the risk of consensus and compatibility.
+
+0:19:14.8 --> 0:19:19.5
+And that's only a risk because of how big core is.
+
+0:19:19.5 --> 0:19:22.6
+And you know, they're the dominant implementation on the network.
+
+0:19:22.6 --> 0:19:26.4
+Almost everybody economically relevant is running that.
+
+0:19:26.4 --> 0:19:32.5
+And when you open the door like this to build entirely new things, knowing they're compatible
+
+0:19:32.5 --> 0:19:38.5
+with Core, you're opening the door for anything to come in and compete and gain network share
+
+0:19:38.5 --> 0:19:42.7
+without that risk of a consensus split.
+
+0:19:42.7 --> 0:19:48.7
+And at that point, if it comes down to it, if something else using the kernel were to actually,
+
+0:19:48.7 --> 0:19:52.8
+gain adoption, become a majority of the network.
+
+0:19:52.8 --> 0:19:57.2
+At that point, it's just another repository.
+
+0:19:57.2 --> 0:20:01.7
+Those other projects can simply fork it and do whatever they want with it.
+
+0:20:01.7 --> 0:20:06.7
+Core has no power just because they originally implemented that code base.
+
+0:20:06.7 --> 0:20:09.0
+It just clicked fork.
+
+0:20:09.0 --> 0:20:12.1
+If everybody's running some other thing built around it,
+
+0:20:12.1 --> 0:20:14.2
+instead of core itself,
+
+0:20:14.2 --> 0:20:18.5
+core literally voluntarily opsilated itself in that scenario.
+
+0:20:18.5 --> 0:20:24.5
+So I just don't get the argument that that's entrenching core more.
+
+0:20:24.5 --> 0:20:28.7
+Yeah, I don't buy it either for the same reason.
+
+0:20:28.7 --> 0:20:32.6
+One thing that I can see playing out maybe is
+
+0:20:32.6 --> 0:20:37.4
+that people will just stick with us
+
+0:20:37.4 --> 0:20:41.4
+because we have all this tradition that we're building on top of.
+
+0:20:41.4 --> 0:20:45.1
+Well, I mean, as long as that is well-earned,
+
+0:20:45.1 --> 0:20:48.1
+and it can be switched away from easily,
+
+0:20:48.1 --> 0:20:52.7
+which definitely can if we deploy this common interface
+
+0:20:52.7 --> 0:20:54.8
+that everybody just uses anyway,
+
+0:20:56.0 --> 0:21:00.1
+then yeah, this is just a pure wind in my eyes.
+
+0:21:00.1 --> 0:21:01.0
+Wait a minute.
+
+0:21:02.1 --> 0:21:07.1
+Yeah, I mean, it's definitely an important project.
+
+0:21:07.1 --> 0:21:24.5
+I think to kind of like go back to the lineage of like Lib consensus and then kernel and kind of project out to the future, the next ideal step would be a formal specification.
+
+0:21:24.5 --> 0:21:35.5
+Like an actual bit for bit, this is how the protocol should operate, this is how it should evaluate data, this is the result that should be output in whatever conditions.
+
+0:21:35.5 --> 0:21:45.5
+to provide the same degree of guarantee that the kernel is aiming to without any actual code dependency.
+
+0:21:45.5 --> 0:21:53.5
+That is a really sticky topic in this space in terms of the practicality of that,
+
+0:21:53.5 --> 0:22:00.5
+whether that's a worthy effort, whether that's something that's even potentially possible.
+
+0:22:00.5 --> 0:22:07.5
+like, what are your thoughts on just the issue of a formal specification for your consensus?
+
+0:22:07.5 --> 0:22:13.4
+Yeah, you'd definitely write that it is a sticky topic. I think it was one of the first topics
+
+0:22:13.4 --> 0:22:21.1
+that were discussed in Bitcoin's history from the very beginning. So we have been going a bit in
+
+0:22:21.1 --> 0:22:30.3
+circles around, is it better to have a specification or is it better to just have the code be
+
+0:22:30.3 --> 0:22:39.0
+the reference. You have to re-implement it bug for bug if you want to, and that's going
+
+0:22:39.0 --> 0:22:48.8
+to be very hard because the code is difficult to read, and it's pretty complicated. Looking
+
+0:22:48.8 --> 0:22:56.0
+out into the future, I think I would like to see a specification of Bitcoin eventually.
+
+0:22:56.0 --> 0:23:03.3
+I'm kind of hoping that the kernel can be a tool to make that easier so that we can break
+
+0:23:03.3 --> 0:23:10.5
+all the validation logic into like separate calls to the kernel library itself and have
+
+0:23:10.5 --> 0:23:19.3
+these calls be super, super granular where you just do a single check per validation function.
+
+0:23:19.3 --> 0:23:24.6
+And then you just let the interface for each of that validation function.
+
+0:23:24.6 --> 0:23:29.6
+What it exactly does be the specification for Bitcoin?
+
+0:23:29.6 --> 0:23:38.9
+I think that is probably the cleanest way to achieve any kind of formal description of Bitcoin.
+
+0:23:38.9 --> 0:23:46.9
+Just because you have this guarantee that you don't introduce a bug when you translate from the reference clients to...
+
+0:23:49.4 --> 0:23:54.4
+Yeah, it's really...
+
+0:23:54.4 --> 0:23:59.4
+It would have been hard enough as just a distributed system,
+
+0:23:59.4 --> 0:24:04.4
+but with the mess that the codebase was beginning,
+
+0:24:04.4 --> 0:24:10.4
+it's even worse problem to go backwards rather than having started with a spec
+
+0:24:10.4 --> 0:24:15.4
+and move towards an implementation, which is the norm,
+
+0:24:15.4 --> 0:24:17.4
+when you really look at things.
+
+0:24:17.4 --> 0:24:19.4
+But that's not what we have, right?
+
+0:24:19.4 --> 0:24:20.4
+Yeah.
+
+0:24:20.4 --> 0:24:22.4
+We have what Satoshi gave us.
+
+0:24:22.4 --> 0:24:23.4
+Yes.
+
+0:24:23.4 --> 0:24:24.4
+All right.
+
+0:24:24.4 --> 0:24:31.4
+Well, I guess, uh, any, you know, last thoughts on the project or your work over the last few years, uh, you want a voice?
+
+0:24:31.4 --> 0:24:38.4
+Yeah, I'm, I'm pretty hopeful on what it will enable for the ecosystem at large.
+
+0:24:38.4 --> 0:24:46.4
+Like, I was hesitant, so I think a year ago or so, we have the feeling that it didn't really get traction.
+
+0:24:46.4 --> 0:24:51.2
+But now we have like three, four bigger projects,
+
+0:24:51.2 --> 0:24:53.5
+completely external to Bitcoin Core,
+
+0:24:53.5 --> 0:24:58.0
+actually using it, actually integrating it into this tax.
+
+0:24:58.0 --> 0:25:01.7
+Second, one of the Arc implementations now uses it in
+
+0:25:01.7 --> 0:25:03.5
+their test framework.
+
+0:25:03.5 --> 0:25:07.6
+I can't see a future where the lightning implementations will
+
+0:25:07.6 --> 0:25:13.1
+use it to either check their scripts for their transactions
+
+0:25:13.1 --> 0:25:20.2
+or do some pre-validation that their transactions that they create actually pass the policy rules.
+
+0:25:22.1 --> 0:25:28.7
+Yeah, there's just so much that can be built with this. And I think just putting it out there,
+
+0:25:29.9 --> 0:25:36.9
+ensuring that it is as easy to use for developers as possible, that's going to take a lot of work
+
+0:25:36.9 --> 0:25:44.7
+still but I think it'll be very worthwhile. I couldn't agree more. Thanks for sitting
+
+0:25:44.7 --> 0:25:50.1
+down and talking Saturday and I hope you all enjoyed. Thank you.

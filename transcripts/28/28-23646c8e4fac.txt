@@ -1,0 +1,1187 @@
+0:00:00.0 --> 0:00:06.8
+If you're using object multi-sick, then it doesn't just delete the single signature.
+
+0:00:06.8 --> 0:00:10.6
+It deletes all of the signatures that you're verifying with object multi-sick.
+
+0:00:10.6 --> 0:00:16.2
+You choose any subset of let's say 10, and the choice of your subset is going to affect the sick
+
+0:00:16.2 --> 0:00:21.0
+hash. That is on the order of like let's say 40 to 50 bits of entropy. And now if you're doing
+
+0:00:21.0 --> 0:00:26.6
+this trick twice, like two rounds of it, you get on the order of 80 bits of entropy and that's
+
+0:00:26.6 --> 0:00:31.0
+getting to a territory where it starts to become more secure-ish.
+
+0:00:38.0 --> 0:00:44.1
+Hello everybody, I'm Shinobi from Bitcoin Magazine joined today by Robin Linus, creator of BitVM.
+
+0:00:44.8 --> 0:00:51.2
+And we are here today to talk about the latest piece of research to drop a final hash.
+
+0:00:52.4 --> 0:01:02.4
+So before we get into all of the deeper details, the general idea behind this proposal is for a BitVM
+
+0:01:02.7 --> 0:01:10.8
+based bridge or peg to function, you need to actually feed some proof of a transaction occurring
+
+0:01:11.4 --> 0:01:18.5
+correctly or not correctly on the main chain. And prior to this, that necessitated a whole
+
+0:01:18.5 --> 0:01:25.5
+like light client or client and proof for the whole chain. Whereas the idea behind Bino-Hashier is
+
+0:01:25.5 --> 0:01:32.4
+By creating this weird Frankenstein transaction script structure,
+
+0:01:32.4 --> 0:01:34.7
+you can effectively just feed
+
+0:01:34.7 --> 0:01:38.7
+a proof of that single transaction into the BitVM machine
+
+0:01:38.7 --> 0:01:40.6
+and provide the same guarantees and
+
+0:01:40.6 --> 0:01:43.2
+assurances that a proof of the whole chain would.
+
+0:01:43.2 --> 0:01:47.2
+So that said, you want to
+
+0:01:47.2 --> 0:01:51.4
+start and try and pull us through the script structure here,
+
+0:01:51.4 --> 0:01:53.0
+the primitives involved,
+
+0:01:53.0 --> 0:01:56.1
+like how this whole system works.
+
+0:01:56.1 --> 0:01:57.1
+Mm-hmm.
+
+0:01:57.1 --> 0:02:02.1
+So the high level idea is that we want to do transaction introspection,
+
+0:02:02.1 --> 0:02:07.0
+and that means like to learn about the structure of the transaction.
+
+0:02:07.0 --> 0:02:11.6
+And ideally we would have some opcode for that.
+
+0:02:11.6 --> 0:02:17.0
+Maybe opctv, optx, introspection opcodes as in liquid.
+
+0:02:17.0 --> 0:02:19.8
+But of course none of that exists right now,
+
+0:02:19.8 --> 0:02:24.3
+So people have been thinking about how to hack it into Bitcoin,
+
+0:02:24.3 --> 0:02:28.7
+how to use existing functionality and bend it in a way
+
+0:02:28.7 --> 0:02:33.6
+that gives you some proxy for some sort of transaction hash.
+
+0:02:33.6 --> 0:02:38.2
+And the big problem that we actually have
+
+0:02:38.2 --> 0:02:42.5
+is this big script versus small script problem.
+
+0:02:42.5 --> 0:02:47.4
+We have big stack items, like long byte strings,
+
+0:02:47.4 --> 0:02:52.7
+32 bytes strings and stuff like that.
+
+0:02:52.7 --> 0:02:55.8
+And that is like the inputs to the crypto functions,
+
+0:02:55.8 --> 0:02:58.8
+like hash functions and hash functions also.
+
+0:02:58.8 --> 0:03:03.2
+Output long byte strings, signature verification,
+
+0:03:03.2 --> 0:03:07.1
+and all these things, they work on big strings, big byte strings.
+
+0:03:07.1 --> 0:03:09.8
+And then on the other hand, there are these arithmetic upcodes,
+
+0:03:09.8 --> 0:03:14.6
+like addition, subtraction, comparison, and all these things.
+
+0:03:14.6 --> 0:03:16.4
+And they work on small byte strings.
+
+0:03:16.4 --> 0:03:21.4
+And if we could just somehow transfer elements
+
+0:03:21.5 --> 0:03:23.6
+from like a big script to a small script
+
+0:03:23.6 --> 0:03:26.0
+or the other way around, everything would become easy.
+
+0:03:26.0 --> 0:03:29.7
+For example, there's Andrew Poldstra's op-cat hack
+
+0:03:29.7 --> 0:03:32.4
+where he shows how to use like Schnorr signatures
+
+0:03:32.4 --> 0:03:34.4
+in a way such that you can essentially
+
+0:03:34.4 --> 0:03:35.8
+get covenants from that.
+
+0:03:35.8 --> 0:03:40.1
+Yeah, you effectively use the generator point
+
+0:03:40.1 --> 0:03:43.6
+to make the signature more or less the transaction ID.
+
+0:03:43.6 --> 0:03:44.5
+Exactly, yeah.
+
+0:03:44.5 --> 0:03:49.0
+Because the signature commits to the transaction hash.
+
+0:03:49.0 --> 0:03:53.2
+Then you can craft a specific form of signature,
+
+0:03:53.2 --> 0:03:57.7
+such that you essentially can read the transaction hash from the signature.
+
+0:03:57.7 --> 0:04:02.0
+But yeah, Andrew's hack requires of cat and of cat is
+
+0:04:02.0 --> 0:04:06.1
+actually that bridge between small script and big script.
+
+0:04:06.1 --> 0:04:11.4
+So that's the fundamental problem that we are trying to solve,
+
+0:04:11.4 --> 0:04:17.2
+how to do it without this kind of way to convert from small script to big script.
+
+0:04:17.2 --> 0:04:22.8
+And a lot of people have thought about that.
+
+0:04:22.8 --> 0:04:28.3
+I think, I should mention Ethan Hyman.
+
+0:04:28.3 --> 0:04:35.6
+He started like a mailing list thread where he proposed his ideas and other people, Jim
+
+0:04:35.6 --> 0:04:37.6
+and post other ideas.
+
+0:04:40.3 --> 0:04:44.1
+Their key idea was to use signature puzzles.
+
+0:04:44.1 --> 0:04:48.1
+Like essentially, since ECDSA is quite quirky,
+
+0:04:48.1 --> 0:04:51.9
+like it encodes the signatures in a way that essentially
+
+0:04:51.9 --> 0:04:54.0
+does variable length encoding.
+
+0:04:54.0 --> 0:04:56.8
+That means you can have shorter signatures.
+
+0:04:56.8 --> 0:04:59.1
+If you grind the signatures in a specific way,
+
+0:04:59.1 --> 0:05:01.5
+they become shorter than regular signatures.
+
+0:05:01.5 --> 0:05:03.5
+And there is an opcode called Op Size,
+
+0:05:03.5 --> 0:05:08.4
+which allows you to get the size of a byte string on the stack.
+
+0:05:08.4 --> 0:05:12.7
+And that essentially allows you to do like signature proof
+
+0:05:12.7 --> 0:05:14.4
+of work puzzles.
+
+0:05:14.4 --> 0:05:17.1
+That means you can check the size of a signature
+
+0:05:17.1 --> 0:05:20.8
+and that proves to you that someone did work
+
+0:05:20.8 --> 0:05:22.8
+to grind a small signature.
+
+0:05:24.4 --> 0:05:28.9
+And that is like the first like foothold for us
+
+0:05:28.9 --> 0:05:31.9
+to like get something about the transaction hash.
+
+0:05:31.9 --> 0:05:34.3
+Like at least we know somebody spend work
+
+0:05:34.3 --> 0:05:36.6
+to do something with transaction hash.
+
+0:05:36.6 --> 0:05:38.1
+It doesn't give you the transaction hash
+
+0:05:38.1 --> 0:05:40.7
+but it gives you some sort of proxy.
+
+0:05:41.7 --> 0:05:45.3
+And then people thought about like,
+
+0:05:45.3 --> 0:05:47.5
+well, if we had some sort of norms,
+
+0:05:47.5 --> 0:05:50.7
+like which is pretty similar to how block hashes work,
+
+0:05:50.7 --> 0:05:53.1
+or like how mining works in Bitcoin,
+
+0:05:53.1 --> 0:05:54.8
+like in Bitcoin mining works,
+
+0:05:54.8 --> 0:05:56.5
+such that you have data,
+
+0:05:56.5 --> 0:05:59.0
+which commits like to the transaction data in the block,
+
+0:05:59.0 --> 0:06:00.9
+and then you add a nonce,
+
+0:06:00.9 --> 0:06:03.1
+and you grind through that nonce
+
+0:06:03.1 --> 0:06:05.3
+until the entire package,
+
+0:06:05.3 --> 0:06:08.1
+hashed is smaller than some target.
+
+0:06:08.1 --> 0:06:11.0
+That is how Proof of Work works in general.
+
+0:06:11.0 --> 0:06:14.1
+And the key inside is that this nonce
+
+0:06:14.1 --> 0:06:18.1
+is somewhat of like a fingerprint of the data
+
+0:06:18.1 --> 0:06:21.6
+because if you have two different pieces of data,
+
+0:06:21.6 --> 0:06:24.6
+it's hard to solve the Proof of Work puzzle
+
+0:06:24.6 --> 0:06:26.0
+with the same nonce.
+
+0:06:29.1 --> 0:06:31.9
+One piece of data could be solvable for 23
+
+0:06:31.9 --> 0:06:33.1
+and the other one for 42,
+
+0:06:33.1 --> 0:06:35.0
+but it's hard to make both solve for,
+
+0:06:35.0 --> 0:06:36.7
+like the non-23.
+
+0:06:36.7 --> 0:06:39.1
+Yeah, you're increasing the difficulty
+
+0:06:39.1 --> 0:06:41.5
+because rather than just find the one value,
+
+0:06:41.5 --> 0:06:44.6
+now you have to find that one value twice collide.
+
+0:06:44.6 --> 0:06:46.2
+Right.
+
+0:06:46.2 --> 0:06:49.1
+And this creates that nice asymmetry
+
+0:06:49.1 --> 0:06:53.4
+that makes the non-actually a fingerprint.
+
+0:06:53.4 --> 0:06:56.0
+So it kind of says something about the data.
+
+0:06:56.0 --> 0:06:57.8
+It kind of commits to the data,
+
+0:06:57.8 --> 0:07:00.3
+the specific non-stetsolves the puzzle.
+
+0:07:00.3 --> 0:07:06.6
+And so that is the key idea behind many different approaches
+
+0:07:06.6 --> 0:07:11.0
+that people have tried that, like, if you had such a nonce,
+
+0:07:11.0 --> 0:07:14.8
+then you could read that nonce hopefully in small script
+
+0:07:14.8 --> 0:07:17.8
+and that would give you like some proxy for what
+
+0:07:17.8 --> 0:07:20.5
+the transaction hash actually is.
+
+0:07:20.5 --> 0:07:26.0
+And the fundamental barrier that people experience
+
+0:07:26.0 --> 0:07:27.8
+is like there are a few barriers.
+
+0:07:27.8 --> 0:07:29.5
+The first thing is like the opcode limit.
+
+0:07:29.5 --> 0:07:32.5
+You only have 201 non-push upcodes,
+
+0:07:32.5 --> 0:07:34.1
+so that's extremely limiting.
+
+0:07:34.1 --> 0:07:37.9
+It's very hard to come up with something that makes sense
+
+0:07:37.9 --> 0:07:40.6
+and solves the problem with only 201 upcodes.
+
+0:07:42.6 --> 0:07:47.6
+And the other thing is you need lots of entropy.
+
+0:07:48.8 --> 0:07:52.0
+The space of possible nuances needs to be big enough
+
+0:07:52.0 --> 0:07:54.2
+to actually be able to solve the puzzle.
+
+0:07:55.4 --> 0:07:58.1
+If my puzzle is, for example, five bytes hard,
+
+0:07:58.1 --> 0:08:00.2
+but I only have like one byte of entropy,
+
+0:08:00.2 --> 0:08:02.5
+then I'm most likely not gonna find a solution.
+
+0:08:02.5 --> 0:08:03.5
+Yeah.
+
+0:08:03.5 --> 0:08:05.5
+I need roughly five bytes of entropy
+
+0:08:05.5 --> 0:08:07.3
+to solve a five byte hard problem.
+
+0:08:09.1 --> 0:08:12.1
+That's also interestingly relevant to block hashes
+
+0:08:12.1 --> 0:08:14.9
+and block hashes, the norms is only four bytes.
+
+0:08:14.9 --> 0:08:16.3
+And because the norms is only four bytes,
+
+0:08:16.3 --> 0:08:18.1
+people have to use like the extra norms
+
+0:08:18.1 --> 0:08:19.9
+in the coin based transaction
+
+0:08:19.9 --> 0:08:24.1
+to get enough entropy to be able to mine a block at all.
+
+0:08:24.1 --> 0:08:28.1
+And we have a similar problem in like this,
+
+0:08:28.1 --> 0:08:33.1
+the script with a tree that it was hard to have like
+
+0:08:33.1 --> 0:08:35.1
+a large enough known space.
+
+0:08:35.1 --> 0:08:38.1
+So I wanted how to get a large unknown space.
+
+0:08:38.1 --> 0:08:41.1
+And yeah, I read through the interpreter code
+
+0:08:41.1 --> 0:08:45.1
+and tried to find like quirks that maybe
+
+0:08:45.1 --> 0:08:48.1
+allow you to generate more entropy.
+
+0:08:48.1 --> 0:08:51.1
+And then I found find in the lead.
+
+0:08:51.1 --> 0:08:59.5
+And when in the lead is like a very crazy artifact from, I think, how Bitcoin script was before Bitcoin was launched.
+
+0:08:59.5 --> 0:09:05.0
+I'm not entirely sure about the history. I'm still trying to find someone who can explain the actual history to me.
+
+0:09:05.0 --> 0:09:09.7
+But as far as I know, it was that Satoshi came up with like a first version of the interpreter,
+
+0:09:09.7 --> 0:09:14.4
+and he showed it to like people like, Helphini or something, and they told him,
+
+0:09:14.4 --> 0:09:18.4
+and while this is convoluted, simplified better.
+
+0:09:18.4 --> 0:09:21.0
+And then he simplified it, but he kept in a few
+
+0:09:21.0 --> 0:09:23.9
+functionalities that he needed for the first version.
+
+0:09:23.9 --> 0:09:26.9
+But they don't make any sense anymore in the current version.
+
+0:09:28.3 --> 0:09:29.2
+And...
+
+0:09:29.6 --> 0:09:32.3
+One of these functionalities is fine and elite.
+
+0:09:32.3 --> 0:09:34.3
+It actually got deactivated for
+
+0:09:34.3 --> 0:09:37.0
+like newer transaction types like in
+
+0:09:37.0 --> 0:09:40.2
+seguit and so on, it's not enabled anymore.
+
+0:09:40.2 --> 0:09:43.9
+But in bare script and like the most legacy script type,
+
+0:09:43.9 --> 0:09:45.9
+you can still use it.
+
+0:09:45.9 --> 0:09:48.8
+And it does something very weird.
+
+0:09:48.8 --> 0:09:56.8
+It's run when you're verifying your signature and it looks at,
+
+0:09:56.8 --> 0:10:00.8
+essentially the locking script and deletes any occurrences
+
+0:10:00.8 --> 0:10:03.0
+of your signature from the locking script.
+
+0:10:04.0 --> 0:10:06.6
+This is like super strange because your signature.
+
+0:10:06.6 --> 0:10:10.1
+The actual receiving address that somebody sends to.
+
+0:10:10.1 --> 0:10:14.5
+That's pushed into a value rate against.
+
+0:10:14.5 --> 0:10:18.0
+So like a user sends the coins to the receiving script
+
+0:10:18.0 --> 0:10:19.6
+and then when that person spends it,
+
+0:10:19.6 --> 0:10:23.5
+like that exact script is fed in plus the unlocking conditions.
+
+0:10:23.5 --> 0:10:28.0
+So find and delete is like going through the whole combination.
+
+0:10:28.0 --> 0:10:29.6
+No, that's the funny thing.
+
+0:10:29.6 --> 0:10:31.4
+That's how it used to be.
+
+0:10:31.4 --> 0:10:34.3
+It used to be that this so-called script code
+
+0:10:34.3 --> 0:10:36.4
+is the concatenation of the locking script
+
+0:10:36.4 --> 0:10:38.6
+and the unlocking script.
+
+0:10:38.6 --> 0:10:42.0
+And then it made sense to delete the signature
+
+0:10:42.0 --> 0:10:45.0
+from this entire thing because the unlocking script
+
+0:10:45.0 --> 0:10:46.2
+contains the signature.
+
+0:10:47.2 --> 0:10:49.2
+But it was changed.
+
+0:10:49.2 --> 0:10:51.4
+It's now not the unlocking script,
+
+0:10:51.4 --> 0:10:53.4
+it's only the locking script.
+
+0:10:53.4 --> 0:10:55.1
+And the signature should just never occur
+
+0:10:55.1 --> 0:10:56.2
+in the locking script.
+
+0:10:56.2 --> 0:10:57.4
+It's extremely weird.
+
+0:10:57.4 --> 0:11:00.4
+It contains a public key, but it doesn't contain a signature.
+
+0:11:00.4 --> 0:11:07.4
+It makes no sense whatsoever to assume that there could be a signature in the locking strip.
+
+0:11:07.4 --> 0:11:13.4
+But for some reason, FNA delete just deletes the signature from the locking strip.
+
+0:11:13.4 --> 0:11:15.4
+So it usually never does anything.
+
+0:11:15.4 --> 0:11:20.4
+And it was believed to just be a strange artifact that just doesn't do anything.
+
+0:11:20.4 --> 0:11:22.4
+And we could actually delete it.
+
+0:11:22.4 --> 0:11:26.4
+But because of backwards compatibility and we don't want to hard-fork Bitcoin for no reason,
+
+0:11:26.4 --> 0:11:28.5
+and for no reason we just left it in there.
+
+0:11:30.1 --> 0:11:31.2
+Yeah, but it's still doing that.
+
+0:11:31.2 --> 0:11:34.5
+And it turns out you can actually abuse ECDSA
+
+0:11:34.5 --> 0:11:36.6
+in a way that it becomes possible
+
+0:11:36.6 --> 0:11:39.1
+to put a signature into the locking script.
+
+0:11:39.1 --> 0:11:43.7
+It's like very quirky and it's like not really useful,
+
+0:11:43.7 --> 0:11:45.6
+but you can do it.
+
+0:11:45.6 --> 0:11:47.9
+And that means you can actually trigger finally
+
+0:11:47.9 --> 0:11:49.5
+that it does something.
+
+0:11:49.5 --> 0:11:53.6
+And now back to like the non-space,
+
+0:11:53.6 --> 0:11:55.7
+it turns out you can actually use that
+
+0:11:55.7 --> 0:11:57.6
+to generate more entropy in the script.
+
+0:11:57.6 --> 0:12:01.1
+And the way we're doing it is because there's a next level
+
+0:12:01.1 --> 0:12:03.3
+to this finite-elite quirk.
+
+0:12:03.3 --> 0:12:06.8
+If you're using object-matisick,
+
+0:12:06.8 --> 0:12:10.1
+then it doesn't just delete the single signature.
+
+0:12:10.1 --> 0:12:11.8
+It deletes all of the signatures
+
+0:12:11.8 --> 0:12:14.4
+that you are verifying with object-matisick.
+
+0:12:14.4 --> 0:12:17.8
+So if your object-matisick verifies 10 signatures,
+
+0:12:17.8 --> 0:12:20.6
+then finite-elite will delete all of these 10-signature
+
+0:12:20.6 --> 0:12:24.4
+before it validates any of the signatures.
+
+0:12:25.7 --> 0:12:28.7
+So for each individual signature, all of these signatures
+
+0:12:28.7 --> 0:12:32.2
+that you're currently validating with object multi-sick
+
+0:12:32.2 --> 0:12:34.2
+are deleted from the script code.
+
+0:12:35.1 --> 0:12:37.7
+And that is an interesting feature
+
+0:12:37.7 --> 0:12:41.9
+because you can use that in combination
+
+0:12:41.9 --> 0:12:46.4
+with this trick that I said
+
+0:12:46.4 --> 0:12:49.2
+that you can put signatures in the locking script
+
+0:12:49.2 --> 0:12:51.6
+and you just put a lot of signatures
+
+0:12:51.6 --> 0:12:54.3
+in the locking script like 150 or something.
+
+0:12:54.3 --> 0:12:57.9
+And now you choose any subset of let's say 10.
+
+0:12:59.4 --> 0:13:03.6
+And then you validate this subset in check multi-sick
+
+0:13:03.6 --> 0:13:06.8
+and the choice of your subset is gonna affect the sick hash.
+
+0:13:08.0 --> 0:13:10.2
+Because exactly these 10 are gonna be deleted
+
+0:13:10.2 --> 0:13:13.0
+from the locking script before computing the sick hash.
+
+0:13:14.5 --> 0:13:16.8
+And this gives you lots of entropy
+
+0:13:16.8 --> 0:13:19.3
+because 150 choose 10,
+
+0:13:19.3 --> 0:13:22.8
+or like I think in the paper we're using 150 choose eight-ish
+
+0:13:22.8 --> 0:13:25.0
+or something, that is on the order of like, let's say,
+
+0:13:25.0 --> 0:13:27.6
+40 to 50 bits of entropy.
+
+0:13:27.6 --> 0:13:32.6
+And that's already like far more entropy
+
+0:13:32.6 --> 0:13:34.1
+than anyone else had before.
+
+0:13:34.1 --> 0:13:36.2
+Like in all these previous approaches,
+
+0:13:36.2 --> 0:13:38.9
+people got to like a byte of entropy,
+
+0:13:38.9 --> 0:13:41.0
+like eight bits of entropy or something.
+
+0:13:41.0 --> 0:13:43.9
+And this trick gives you already like,
+
+0:13:43.9 --> 0:13:46.7
+yeah, on the order of like 40 bits of entropy.
+
+0:13:46.7 --> 0:13:48.4
+And now if you're doing this trick twice,
+
+0:13:48.4 --> 0:13:49.8
+like two rounds of it,
+
+0:13:49.8 --> 0:13:52.2
+you get on the order of 80 bits of entropy.
+
+0:13:52.2 --> 0:13:55.9
+and that's getting to a territory where it starts
+
+0:13:55.9 --> 0:13:58.6
+to become more secure-ish.
+
+0:13:58.6 --> 0:14:01.3
+I don't want to oversell it, 80 bits of entropy is not that much.
+
+0:14:01.3 --> 0:14:03.3
+I think the Bitcoin network does 80 bits of entropy,
+
+0:14:03.3 --> 0:14:06.4
+or grinds 80 bits of entropy every 10 minutes.
+
+0:14:06.4 --> 0:14:10.0
+So it's not great, but it's already expensive.
+
+0:14:10.0 --> 0:14:13.6
+It costs you like on the order of $300,000 to do that.
+
+0:14:13.6 --> 0:14:14.4
+Yeah.
+
+0:14:14.8 --> 0:14:19.9
+And there are a few tricks that you can do to get it like to roughly like 90-ish bits,
+
+0:14:19.9 --> 0:14:25.8
+which would already be like on the order of like three million dollars roughly,
+
+0:14:25.8 --> 0:14:30.7
+maybe even more because it's not quite Bitcoin running and you don't have Asics and blah, blah, blah.
+
+0:14:30.7 --> 0:14:34.4
+Of course, all these arguments are ugly.
+
+0:14:34.4 --> 0:14:36.4
+Like actually you just want to have security.
+
+0:14:36.4 --> 0:14:40.3
+Like you could turn the entire universe into a computer and you still kind of break it.
+
+0:14:40.3 --> 0:14:41.9
+That's how security works.
+
+0:14:41.9 --> 0:14:50.9
+And here you have like these, yeah, it's expensive and people will probably not do it because there's no incentive to spend that much from...
+
+0:14:50.9 --> 0:15:01.9
+It's not great, but we are making progress. We are having like a way larger entropy space that allows us to do these signature puzzles in like a way larger space
+
+0:15:01.9 --> 0:15:06.0
+and give us like nuances that have way more entropy.
+
+0:15:06.0 --> 0:15:08.9
+So the fingerprint that we are getting
+
+0:15:08.9 --> 0:15:12.3
+of the transaction becomes much larger and more secure.
+
+0:15:12.3 --> 0:15:16.1
+And that's kind of like the key idea behind BinoHass.
+
+0:15:16.1 --> 0:15:18.2
+So you're using fine and delete for this like
+
+0:15:18.2 --> 0:15:20.5
+subset choices and the choice of the subset
+
+0:15:20.5 --> 0:15:24.1
+becomes the nonce to solve the signature puzzle.
+
+0:15:24.1 --> 0:15:26.9
+Welcome to predict.
+
+0:15:26.9 --> 0:15:30.4
+The world is a market.
+
+0:15:30.4 --> 0:15:39.6
+is a market, get a 100% cashback up to $100 on your first predict bet if it loses.
+
+0:15:39.6 --> 0:15:59.9
+So, just to kind of again, recontextualize like back to what I said when we started,
+
+0:15:59.9 --> 0:16:07.1
+this is ultimately to produce information that you can feed into a BitVM machine and
+
+0:16:07.1 --> 0:16:12.6
+not have it be possible or cost effective for somebody to create a fraudulent proof.
+
+0:16:12.6 --> 0:16:17.6
+So like you want the reaction that is triggered
+
+0:16:19.7 --> 0:16:23.7
+when BitVM validates that to be honest.
+
+0:16:23.7 --> 0:16:26.0
+If this transaction is appropriate,
+
+0:16:26.0 --> 0:16:27.4
+the operator is being honest,
+
+0:16:27.4 --> 0:16:29.9
+okay, give him his money, we're done.
+
+0:16:29.9 --> 0:16:34.0
+If he's dishonest, we can trigger the ejection protocol
+
+0:16:34.0 --> 0:16:37.3
+and he's removed from ability to access those funds.
+
+0:16:37.3 --> 0:16:40.9
+And this is just about reducing the amount of data
+
+0:16:40.9 --> 0:16:43.6
+you have to put in there.
+
+0:16:43.6 --> 0:16:45.3
+It's not just about reducing the amount of data,
+
+0:16:45.3 --> 0:16:51.6
+it's also to make like BitVM fully permissionless.
+
+0:16:56.2 --> 0:16:58.4
+The challenging process is already permissionless.
+
+0:16:58.4 --> 0:17:01.1
+Like anyone can challenge the BitVM assertion.
+
+0:17:01.1 --> 0:17:02.8
+Like do you have like these operators
+
+0:17:02.8 --> 0:17:05.6
+and the operator claims, hey, this is a valid packout.
+
+0:17:05.6 --> 0:17:07.2
+And then you can look at his claim
+
+0:17:07.2 --> 0:17:10.4
+and if it's incorrect, then you can slash them.
+
+0:17:10.4 --> 0:17:12.8
+However, there's another level to it,
+
+0:17:12.8 --> 0:17:14.8
+which is the data availability.
+
+0:17:14.8 --> 0:17:16.5
+Like usually we have these roll-ups,
+
+0:17:16.5 --> 0:17:18.7
+or even if it's a side-chain or something,
+
+0:17:18.7 --> 0:17:21.5
+you usually need to make commitments into Bitcoin.
+
+0:17:21.5 --> 0:17:26.0
+And now you need to prove to BitVM the state of Bitcoin
+
+0:17:26.0 --> 0:17:28.0
+to read these commitments,
+
+0:17:28.0 --> 0:17:30.4
+or to read this data from Bitcoin.
+
+0:17:30.4 --> 0:17:33.6
+And for that, we used to have these light clients,
+
+0:17:33.6 --> 0:17:37.4
+and we didn't have a resilient light client scheme,
+
+0:17:37.4 --> 0:17:38.9
+like all the light client schemes that we have,
+
+0:17:38.9 --> 0:17:41.6
+where on the one hand fragile, complex,
+
+0:17:41.6 --> 0:17:46.6
+and not resilient against more than, I think,
+
+0:17:47.1 --> 0:17:50.1
+30-ish percent adversarial hash power.
+
+0:17:50.1 --> 0:17:53.7
+So it's actually like a bounty to mine malicious chains.
+
+0:17:53.7 --> 0:17:56.5
+And that is, of course, 30-bird.
+
+0:17:56.5 --> 0:17:57.7
+Yeah, that's not good.
+
+0:17:59.6 --> 0:18:01.0
+And now we get rid of all of that
+
+0:18:01.0 --> 0:18:02.5
+by using BinoHash instead.
+
+0:18:02.5 --> 0:18:04.4
+Like BinoHash essentially becomes a proxy
+
+0:18:04.4 --> 0:18:08.6
+for like reading the state of Bitcoin in Bitvian.
+
+0:18:09.4 --> 0:18:12.6
+And the general idea of like how to integrate this
+
+0:18:12.6 --> 0:18:17.2
+is like this is essentially staging the Bino hash script
+
+0:18:17.2 --> 0:18:21.0
+in the kickoff transaction for the PyG write.
+
+0:18:21.0 --> 0:18:24.1
+And the logic behind that is that
+
+0:18:24.1 --> 0:18:28.8
+if this kickoff transaction is actually confirmed on chain
+
+0:18:28.8 --> 0:18:33.4
+and the Bino hash proof is produced,
+
+0:18:33.4 --> 0:18:37.2
+then you don't have to verify,
+
+0:18:37.2 --> 0:18:39.7
+you just feed it into the BitVM machine.
+
+0:18:39.7 --> 0:18:42.5
+And if that isn't actually confirmed,
+
+0:18:42.5 --> 0:18:46.8
+then the idea is, well, no funds are even encumbered to this.
+
+0:18:46.8 --> 0:18:49.6
+So even somebody producing something fraudulent,
+
+0:18:49.6 --> 0:18:51.9
+it's like there's no money locked into anything.
+
+0:18:51.9 --> 0:18:53.8
+Like you're just creating data
+
+0:18:53.8 --> 0:18:56.6
+and feeding it through a BitVM that you compiled
+
+0:18:56.6 --> 0:18:59.2
+that isn't actually locking funds on chain.
+
+0:18:59.2 --> 0:19:00.8
+So you just sidestep,
+
+0:19:00.8 --> 0:19:03.0
+like having to verify the state of Bitcoin.
+
+0:19:03.0 --> 0:19:07.9
+Yeah, like this kickoff transaction is essentially saying the operator says
+
+0:19:08.4 --> 0:19:15.2
+I'm going to take money off out of the bridge now if you cannot disprove me within the period within the challenging period and
+
+0:19:17.9 --> 0:19:21.9
+Yeah, he needs to do that kickoff transaction to start that period and
+
+0:19:23.7 --> 0:19:28.6
+Now we also have like a vinyl hash output and he needs to spend that vinyl hash output
+
+0:19:28.6 --> 0:19:33.4
+if he doesn't spend that BinoHash output within like a day or something, then you can immediately
+
+0:19:33.4 --> 0:19:38.9
+slash him. You can immediately cancel the withdrawal. So he needs to spend the BinoHash
+
+0:19:38.9 --> 0:19:43.6
+output and to spend the BinoHash output, he needs to create a BinoHash. He cannot spend
+
+0:19:43.6 --> 0:19:49.1
+the BinoHash output without creating a hash. And then you can definitely feed that hash
+
+0:19:49.1 --> 0:19:57.9
+into BitVM and validate it in there or like introspect the transaction in there. And the
+
+0:19:57.9 --> 0:20:03.5
+The critical security property is that for the operator, it is hard to find a different
+
+0:20:03.5 --> 0:20:08.5
+transaction that hashes to the same binary hash.
+
+0:20:08.5 --> 0:20:13.7
+So they effectively just because of the difficulty in the puzzle grinding, they wouldn't have
+
+0:20:13.7 --> 0:20:19.7
+enough time to generate one to confirm on chain, but then a conflicting thing that would be
+
+0:20:19.7 --> 0:20:21.5
+verified differently in BitVM.
+
+0:20:21.5 --> 0:20:23.5
+Yeah, it would be just too expensive.
+
+0:20:23.5 --> 0:20:29.3
+If the deposit is like, I don't know, let's say one Bitcoin and it costs him $3 million
+
+0:20:29.3 --> 0:20:34.1
+to find a collision, then he's heavily disincentivized to do it.
+
+0:20:34.1 --> 0:20:39.5
+Yeah, that's like 10 or 100 times more than the value.
+
+0:20:39.5 --> 0:20:43.8
+10 to like 30x.
+
+0:20:43.8 --> 0:20:49.7
+So yeah, I mean, this seems like a very significant jump forward.
+
+0:20:49.7 --> 0:20:54.7
+Am I going to see you at any point without having a new piece of research to talk about?
+
+0:20:54.7 --> 0:21:05.2
+My secret plan is actually to make this soul painful to watch for Peter Varela.
+
+0:21:05.2 --> 0:21:10.0
+That he just thinks it's less painful to champion a soft talk for simplicity.
+
+0:21:10.0 --> 0:21:14.9
+I think I'm getting there.
+
+0:21:14.9 --> 0:21:16.9
+It's an audacious plan.
+
+0:21:16.9 --> 0:21:19.5
+Yeah, I mean.
+
+0:21:19.5 --> 0:21:23.9
+Now that I'm inspiring other people to also do this kind of craziness and abuse, fight
+
+0:21:23.9 --> 0:21:30.9
+and delete and the script interpreter and the most weird ways, it's like, it's intensifying
+
+0:21:30.9 --> 0:21:33.5
+for Peter to watch this craziness, I think.
+
+0:21:33.5 --> 0:21:37.4
+I mean, I think it's just an important thing to do in general.
+
+0:21:37.4 --> 0:21:44.6
+If we want to discuss upgrades to a system or changes to a system, we really should know
+
+0:21:44.6 --> 0:21:48.0
+like what is this capable of now when push to its extremes?
+
+0:21:49.5 --> 0:21:51.8
+Yeah, well, to be honest, actually it's quite,
+
+0:21:51.8 --> 0:21:54.6
+it's showing like both things at once,
+
+0:21:54.6 --> 0:21:56.5
+like it's arguments for soft forks
+
+0:21:56.5 --> 0:21:58.3
+and arguments against soft forks.
+
+0:21:58.3 --> 0:21:59.5
+On the one hand, you can say,
+
+0:21:59.5 --> 0:22:01.8
+well, we can do this crazy hack.
+
+0:22:01.8 --> 0:22:04.5
+So we are not really introducing new functionality
+
+0:22:04.5 --> 0:22:07.5
+if we would activate a covenant soft fork.
+
+0:22:07.5 --> 0:22:08.5
+But on the other hand,
+
+0:22:08.5 --> 0:22:12.7
+it shows like that you can essentially abuse every feature
+
+0:22:12.7 --> 0:22:15.5
+in the weirdest ways that nobody has thought about.
+
+0:22:15.5 --> 0:22:19.3
+And given enough time, people will come up with crazy ways
+
+0:22:19.3 --> 0:22:25.7
+to use it in ways that might be malicious maybe.
+
+0:22:25.7 --> 0:22:29.1
+So it's kind of an argument for both sides.
+
+0:22:29.1 --> 0:22:34.3
+But I think we don't really have an option.
+
+0:22:34.3 --> 0:22:38.2
+Like it would just get more crazy from here
+
+0:22:38.2 --> 0:22:40.7
+if we don't activate any software.
+
+0:22:40.7 --> 0:22:43.5
+I mean, it has all kinds of downsides like these.
+
+0:22:43.5 --> 0:22:48.5
+You take those are large and we don't want people to use these odd features and like,
+
+0:22:48.5 --> 0:22:54.8
+it's just weird to have these incentives to use all this craziness instead of like a clean solution.
+
+0:22:54.8 --> 0:23:03.7
+I mean, personally I agree, but we'll see where everybody running the network plans in the end I guess together.
+
+0:23:03.7 --> 0:23:08.7
+Well, as I said, we need a supply chain fix.
+
+0:23:08.7 --> 0:23:13.1
+We need to find a zero day in the compiler,
+
+0:23:13.1 --> 0:23:14.3
+instead of the compiler,
+
+0:23:14.3 --> 0:23:16.9
+we just compile the software
+
+0:23:16.9 --> 0:23:19.9
+into Bitcoin without anyone noticing.
+
+0:23:19.9 --> 0:23:22.9
+All right. Viewer, you didn't hear that.
+
+0:23:22.9 --> 0:23:27.7
+But hopefully you found some interesting things to think about
+
+0:23:27.7 --> 0:23:30.3
+and weigh in your head and thank you.
+
+0:23:30.3 --> 0:23:31.3
+I'm a good one.
+
+0:23:31.3 --> 0:23:32.3
+I'm a good one.
+
+0:23:32.3 --> 0:23:33.3
+I'm a good one.
+
+0:23:33.3 --> 0:23:35.3
+Thanks for taking the time to sit down here.
+
+0:23:35.3 --> 0:23:36.3
+Thanks for having me.
+
+0:23:36.3 --> 0:23:37.8
+Take care, everybody.

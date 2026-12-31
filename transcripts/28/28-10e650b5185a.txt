@@ -1,0 +1,1139 @@
+0:00:06.6 --> 0:00:13.4
+Well everybody I'm shinobi technical editor at Bitcoin magazine joined by Peter Woola of chain code labs
+
+0:00:14.3 --> 0:00:20.8
+So we are here to discuss your latest obsession over the last few years
+
+0:00:21.5 --> 0:00:23.5
+cluster mempool. Yep. I
+
+0:00:24.9 --> 0:00:27.1
+This is definitely not not
+
+0:00:28.9 --> 0:00:31.2
+First time I've talked about this
+
+0:00:31.2 --> 0:00:39.9
+I hope it's among the last times I need to talk about it now that the changes have actually
+
+0:00:39.9 --> 0:00:48.1
+been merged in Bitcoin Core with Plan to be in the 31.0 release later this year.
+
+0:00:48.1 --> 0:00:53.9
+I can imagine that's a familiar feeling with you at this point.
+
+0:00:53.9 --> 0:00:55.1
+It's been a long project.
+
+0:00:55.1 --> 0:01:06.6
+I mean, I've had many big projects over the past three years, but I mean, it's still a big one that it's good to have off my plate.
+
+0:01:08.1 --> 0:01:16.2
+So, you and Suha staff tour are kind of like conceptualized this, I think, three years ago now roughly?
+
+0:01:16.2 --> 0:01:33.7
+Yeah, I think it was a discussion we had in the office here in February 2023, where we're thinking about all the problems that the current memple has.
+
+0:01:33.7 --> 0:01:39.3
+And in fact, I think this was inspired by a talk
+
+0:01:39.3 --> 0:01:42.5
+Suez gave to us here internally just talking
+
+0:01:42.5 --> 0:01:44.9
+about the problems the MIMPL has.
+
+0:01:44.9 --> 0:01:49.1
+And among them, it's not the only one,
+
+0:01:49.1 --> 0:01:54.5
+but I think it's sort of a nice demonstration
+
+0:01:54.5 --> 0:01:57.8
+of how things are broken.
+
+0:01:57.8 --> 0:02:00.1
+And that's really the difference
+
+0:02:00.1 --> 0:02:05.1
+between how in the current mining algorithm,
+
+0:02:05.5 --> 0:02:07.4
+we use one ordering,
+
+0:02:07.4 --> 0:02:11.0
+and when deciding what transactions to remove
+
+0:02:11.0 --> 0:02:12.5
+from the mempool when it fills up,
+
+0:02:12.5 --> 0:02:15.0
+and you don't have enough memory anymore,
+
+0:02:15.0 --> 0:02:17.3
+we use a different ordering.
+
+0:02:17.3 --> 0:02:22.0
+And this was necessitated by the design of the code
+
+0:02:22.0 --> 0:02:25.2
+at a time, but it was still surprising.
+
+0:02:25.2 --> 0:02:27.7
+So in a bit more detail,
+
+0:02:27.7 --> 0:02:31.3
+when jumping ahead, the real problem
+
+0:02:31.3 --> 0:02:36.7
+is that you would hope that the mining algorithm picks
+
+0:02:36.7 --> 0:02:41.1
+the transaction in some order, going from higher fee rate
+
+0:02:41.1 --> 0:02:44.7
+to lower fee rate order, but respecting topology,
+
+0:02:44.7 --> 0:02:46.8
+because of course we can in the mempool
+
+0:02:46.8 --> 0:02:50.3
+have dependent transactions where you have,
+
+0:02:50.3 --> 0:02:54.0
+I pay you in an unconfirmed transaction,
+
+0:02:54.0 --> 0:02:56.7
+and then you use those coins and spend them
+
+0:02:56.7 --> 0:02:59.0
+further to pay for something.
+
+0:02:59.0 --> 0:03:02.3
+So now we have child transaction.
+
+0:03:02.3 --> 0:03:07.6
+And there's logic in there so that if your transaction pays
+
+0:03:07.6 --> 0:03:11.7
+a higher fee rate, these two will be considered together.
+
+0:03:11.7 --> 0:03:19.7
+And we'll have, that's the child base for parents concept.
+
+0:03:21.2 --> 0:03:26.0
+So all of that block mining algorithm in Bitcoin Core today.
+
+0:03:26.0 --> 0:03:30.9
+And as it has been since 2015, has taken all of this into account.
+
+0:03:30.9 --> 0:03:33.9
+So it roughly comes up with a good ordering.
+
+0:03:33.9 --> 0:03:34.7
+Not perfect.
+
+0:03:34.7 --> 0:03:36.0
+We'll get into that later.
+
+0:03:36.0 --> 0:03:41.9
+But fairly good going from higher fee rate to lower fee rate
+
+0:03:41.9 --> 0:03:44.5
+with parents always before their children.
+
+0:03:47.3 --> 0:03:52.0
+And you would hope that when memory runs out,
+
+0:03:52.0 --> 0:03:55.6
+you start evicting transactions
+
+0:03:55.6 --> 0:03:59.9
+that would be considered last by this order.
+
+0:03:59.9 --> 0:04:02.7
+The very last, the first thing you want to evict
+
+0:04:02.7 --> 0:04:05.3
+is the last thing you would want to mind.
+
+0:04:05.3 --> 0:04:06.5
+This makes sense.
+
+0:04:06.5 --> 0:04:10.4
+And that's true in most cases,
+
+0:04:10.4 --> 0:04:13.9
+but you can construct pathological examples
+
+0:04:13.9 --> 0:04:17.5
+of constellations of transactions within a mempool
+
+0:04:17.5 --> 0:04:19.1
+where this is not the case.
+
+0:04:19.1 --> 0:04:24.2
+And in very extreme cases, in fact, it appeared to be possible.
+
+0:04:24.2 --> 0:04:30.6
+who has discovered is that the very first thing you evoked is the last thing, is the first thing you
+
+0:04:30.6 --> 0:04:38.5
+would you would mind, which is obviously bonkers. That's not what we want to throw away. And
+
+0:04:39.5 --> 0:04:47.5
+I don't say that this is the only problem or even the most important one.
+
+0:04:47.5 --> 0:05:04.5
+It just is a nice way of showing that what we really want inside is a well-defined single ordering on all transactions.
+
+0:05:04.5 --> 0:05:05.7
+You want to predict the ability.
+
+0:05:05.7 --> 0:05:08.6
+You want to know this is going to always happen
+
+0:05:08.6 --> 0:05:09.6
+in these conditions.
+
+0:05:09.6 --> 0:05:10.4
+Right.
+
+0:05:10.4 --> 0:05:13.6
+And the real problem,
+
+0:05:13.6 --> 0:05:17.1
+why are these orderings different?
+
+0:05:17.1 --> 0:05:20.0
+Well, the reason is roughly that
+
+0:05:20.0 --> 0:05:23.7
+in order to decide what you'd want to mine last,
+
+0:05:23.7 --> 0:05:26.8
+you basically need to run the mining algorithm
+
+0:05:26.8 --> 0:05:31.8
+for a mempool minus epsilon sized block
+
+0:05:32.0 --> 0:05:34.4
+and then see what you didn't mine.
+
+0:05:34.4 --> 0:05:37.5
+and well, if it that, that would work.
+
+0:05:37.5 --> 0:05:39.9
+But sadly, this is computationally
+
+0:05:39.9 --> 0:05:42.7
+infeasible with all the transactions in there.
+
+0:05:42.7 --> 0:05:47.7
+So, and so, well, what happens if you're faced with a problem?
+
+0:05:49.2 --> 0:05:50.8
+Well, we need a fixed ordering,
+
+0:05:50.8 --> 0:05:54.6
+but it is too computationally expensive to do.
+
+0:05:54.6 --> 0:05:57.2
+Well, what if we could pre-compute things?
+
+0:05:57.2 --> 0:06:01.7
+What if instead of just running the mining algorithm
+
+0:06:01.7 --> 0:06:04.9
+at the time a book template is built,
+
+0:06:04.9 --> 0:06:07.6
+and that's only what a miner would do.
+
+0:06:08.9 --> 0:06:11.3
+We in fact do it ahead of time.
+
+0:06:12.8 --> 0:06:15.4
+Whenever a change is made to a Dmempo,
+
+0:06:15.4 --> 0:06:19.8
+we in fact keep a total ordering on all transactions
+
+0:06:19.8 --> 0:06:22.2
+in the Dmempo at all times.
+
+0:06:22.2 --> 0:06:24.2
+And if we have this pre-computed,
+
+0:06:24.2 --> 0:06:26.4
+well, then block building is easy.
+
+0:06:26.4 --> 0:06:27.7
+You pick from the front,
+
+0:06:27.7 --> 0:06:29.1
+eviction is,
+
+0:06:29.1 --> 0:06:30.5
+the victim from the end.
+
+0:06:30.5 --> 0:06:39.1
+But there are many more examples of parts of the Bitcoin core code base that in one way or another,
+
+0:06:39.1 --> 0:06:46.5
+try to assess with a heuristic that's often incorrect and often inconsistent,
+
+0:06:47.5 --> 0:06:50.1
+is this transaction better than this one?
+
+0:06:51.0 --> 0:06:55.4
+Say there is a flood of transaction that come into your node,
+
+0:06:55.4 --> 0:07:01.2
+As we've seen a year or two ago, there have been such floods.
+
+0:07:01.2 --> 0:07:06.9
+There's a rate limiting process that will prevent that flood from being propagated to
+
+0:07:06.9 --> 0:07:10.9
+all your peers and having them over be overwhelmed too.
+
+0:07:10.9 --> 0:07:15.5
+So you need to make a decision which transactions are you gonna send firsts.
+
+0:07:15.5 --> 0:07:19.7
+Well, obviously the better one you want to send first.
+
+0:07:19.7 --> 0:07:26.7
+it doesn't know that because we can't certainly at that time don't have computationally the
+
+0:07:26.7 --> 0:07:34.7
+time to go determine what things are. But there are even more examples like for fee rate estimation
+
+0:07:34.7 --> 0:07:41.1
+would be nice if fee rate estimation could take CPFP into account. It can't do that because
+
+0:07:41.1 --> 0:07:47.5
+it would need this information of adjusted goodness or effective
+
+0:07:47.5 --> 0:07:50.5
+e-rate, as we call it, of transactions.
+
+0:07:50.5 --> 0:07:55.9
+And so all these problems we realized, in fact,
+
+0:07:55.9 --> 0:07:59.0
+there's a whole bunch of ways that we're
+
+0:07:59.0 --> 0:08:02.4
+trying to compare quality of transactions with each other
+
+0:08:02.4 --> 0:08:05.5
+inside the code base in many different ways,
+
+0:08:05.5 --> 0:08:09.9
+all heuristically and all done independently.
+
+0:08:09.9 --> 0:08:14.1
+Another one is when fee bumping transactions in wallets.
+
+0:08:14.1 --> 0:08:17.4
+There's similar logic there.
+
+0:08:17.4 --> 0:08:21.7
+And we really need to come up with a way
+
+0:08:21.7 --> 0:08:24.1
+to pre-compute this total ordering.
+
+0:08:24.1 --> 0:08:26.4
+And if we have that, then all these problems
+
+0:08:26.4 --> 0:08:29.5
+become so much simpler.
+
+0:08:29.5 --> 0:08:33.6
+Oh, the biggest one of all, replaced by fee.
+
+0:08:33.6 --> 0:08:36.4
+If you have a transaction that comes in,
+
+0:08:36.4 --> 0:08:37.8
+the replace is another one.
+
+0:08:37.8 --> 0:08:40.9
+you need to know whether taking this new transaction
+
+0:08:40.9 --> 0:08:43.3
+and evicting all the things it conflicts with
+
+0:08:43.3 --> 0:08:44.9
+is actually an improvement.
+
+0:08:45.7 --> 0:08:50.7
+There's a bit 125 rules, which are sort of followed still,
+
+0:08:51.1 --> 0:08:56.1
+but they are heuristics and they are imperfect in many ways.
+
+0:08:56.3 --> 0:09:01.3
+There are ways today that you can replace a transaction
+
+0:09:02.1 --> 0:09:04.8
+with one that is just unambiguously worse
+
+0:09:04.8 --> 0:09:06.3
+and gets accepted.
+
+0:09:06.3 --> 0:09:12.6
+And similarly, many ways that you can have an unambiguously better transaction come in
+
+0:09:12.6 --> 0:09:15.1
+and will reject it for arbitrary reasons.
+
+0:09:15.1 --> 0:09:20.9
+Yeah, just difference between like absolute fee and fee rates looking at size and how that's computed.
+
+0:09:21.0 --> 0:09:24.0
+So that's orthogonal.
+
+0:09:24.0 --> 0:09:28.3
+So the replacement rules, if we're going into that,
+
+0:09:28.3 --> 0:09:31.8
+sort of boil down into two categories.
+
+0:09:31.8 --> 0:09:35.0
+One is incentive compatibility in the sense of,
+
+0:09:35.0 --> 0:09:38.2
+does taking this transaction make things better
+
+0:09:38.2 --> 0:09:43.2
+for the mempool, the miner, in terms of fee income?
+
+0:09:43.5 --> 0:09:46.4
+And there's another set of rules which are about
+
+0:09:46.4 --> 0:09:48.2
+denial of service protection.
+
+0:09:48.2 --> 0:09:53.2
+So we want when a transaction replaces another one,
+
+0:09:53.2 --> 0:09:57.2
+we sort of charge the new transaction a fee
+
+0:09:57.2 --> 0:10:02.2
+for the cost of having relayed the old transaction,
+
+0:10:03.2 --> 0:10:06.2
+which will now not, as we expected,
+
+0:10:06.2 --> 0:10:09.2
+won't end up in a block anymore.
+
+0:10:09.2 --> 0:10:13.2
+And so there's an absolute fee increase requirements
+
+0:10:13.2 --> 0:10:15.2
+that comes from there.
+
+0:10:15.2 --> 0:10:24.1
+just looking at bandwidth cost. This is just to prevent enabling avenues for an attacker to use
+
+0:10:24.1 --> 0:10:30.7
+the Bitcoin peer-to-peer network as a free relay mechanism. You're effectively at least imposing as
+
+0:10:30.7 --> 0:10:36.4
+much cost on them as relaying nodes is going to pay. The nodes aren't being compensated,
+
+0:10:36.4 --> 0:10:44.5
+but they're still bearing the cost. Ideally, we'd have the transaction relayers
+
+0:10:44.5 --> 0:10:50.4
+receive the income that for relaying transactions. But that really does...
+
+0:10:50.4 --> 0:10:53.2
+Figure that out. Let me know. We can finally replace Bitcoin.
+
+0:10:55.2 --> 0:10:59.6
+I do believe there was a very early research paper,
+
+0:10:59.6 --> 0:11:06.2
+the red-balloons paper, that tried to do this. I don't recall how it worked.
+
+0:11:06.2 --> 0:11:13.1
+In any case, it's just not a practical problem. Or rather, even if you have a solution for it,
+
+0:11:13.1 --> 0:11:19.3
+It's not a desirable outcome because it just means you will try to bypass the relay network
+
+0:11:19.3 --> 0:11:25.3
+that charges you a fee to relay and send it to miners directly, which is very opposite of what we
+
+0:11:25.3 --> 0:11:31.5
+want to achieve. So, replaced by fee rules, you have the incentive compatibility ones and you have
+
+0:11:31.5 --> 0:11:36.9
+the denial of service ones. We're not touching the denial of service protection rules, but the
+
+0:11:36.9 --> 0:11:42.5
+The incentive compatibility ones today are wrong in both ways.
+
+0:11:42.5 --> 0:11:48.6
+They will accept things that are worse and they will reject many things that are better.
+
+0:11:48.6 --> 0:11:55.7
+With a framework of reasoning properly about how good transactions are with respect to each
+
+0:11:55.7 --> 0:11:59.7
+other, this involves a bit more than just ordering them.
+
+0:11:59.7 --> 0:12:09.3
+It sort of boils down to drawing a diagram of how the phi increases with the size and comparing those diagrams.
+
+0:12:09.3 --> 0:12:16.9
+But still, the cluster-mempo framework in the end is a solution to all these problems at the same time.
+
+0:12:16.9 --> 0:12:25.6
+And so, all right, we want to impose a total ordering that we can pre-compute.
+
+0:12:25.6 --> 0:12:41.2
+But sadly, we can't just run a mental-sized version of the block building algorithm to determine the full ordering of everything at all times.
+
+0:12:41.2 --> 0:12:46.2
+And sadly, as things stand today,
+
+0:12:47.3 --> 0:12:51.9
+it's in theory possible to relay a single transaction
+
+0:12:51.9 --> 0:12:55.1
+and completely change the optimal ordering
+
+0:12:55.1 --> 0:12:57.3
+of every transaction in a memo.
+
+0:12:57.3 --> 0:13:00.4
+Like, completely reverse it, for example.
+
+0:13:00.4 --> 0:13:01.5
+We have an example.
+
+0:13:02.5 --> 0:13:04.9
+Like, given this chain of transactions,
+
+0:13:04.9 --> 0:13:08.5
+sideways, like parent child, parent child, parent child.
+
+0:13:08.5 --> 0:13:11.2
+And the ordering is like, you first
+
+0:13:11.2 --> 0:13:13.1
+mind this, then this, then this, then.
+
+0:13:13.1 --> 0:13:16.4
+And now you add one very high fee rate transaction
+
+0:13:16.4 --> 0:13:20.0
+to the end, and suddenly it's this, this, this, this, this.
+
+0:13:20.0 --> 0:13:22.4
+So that's a problem, because that
+
+0:13:22.4 --> 0:13:25.8
+means we need to deal with a case that the single transaction
+
+0:13:25.8 --> 0:13:27.6
+is being relayed to you, and you
+
+0:13:27.6 --> 0:13:31.0
+need to recompute the ordering of everything in your mempool.
+
+0:13:31.0 --> 0:13:35.0
+However big it is, maybe hundreds of megabytes.
+
+0:13:35.0 --> 0:13:37.6
+And the solution to this is, well,
+
+0:13:37.6 --> 0:13:45.1
+what if we can just restrict how many transactions can be affected by any given new transaction coming in?
+
+0:13:45.1 --> 0:13:47.8
+And that's where the term cluster comes from.
+
+0:13:47.8 --> 0:13:54.7
+So we partition the ideas to partition the mempool into groups of related transactions.
+
+0:13:54.7 --> 0:14:03.0
+And this includes parents, children, ancestors, descendants, but also descendants of your ancestors,
+
+0:14:03.0 --> 0:14:07.0
+and their ancestors, and their descendants, and so forth.
+
+0:14:07.0 --> 0:14:10.0
+So anything that can be reached.
+
+0:14:09.9 --> 0:14:16.0
+or any two transactions that are related by an arbitrary combination of parent,
+
+0:14:16.0 --> 0:14:20.3
+of child, of steps, they are considered to be in the same.
+
+0:14:20.3 --> 0:14:23.0
+It's just like a family tree, like visually.
+
+0:14:23.0 --> 0:14:31.8
+Yeah, like, there's even the slightest relation between them that you think of them as the same.
+
+0:14:31.8 --> 0:14:36.1
+So it's your parents, your grandparents, your children, your grandchildren,
+
+0:14:36.1 --> 0:14:41.1
+but also your uncles, your nieces, your cousins, your everything.
+
+0:14:43.2 --> 0:14:46.3
+And the idea is simple, instead,
+
+0:14:46.3 --> 0:14:51.3
+so the previous mempool had some resource limitation rules,
+
+0:14:52.1 --> 0:14:54.5
+the default was that we would impose,
+
+0:14:54.5 --> 0:14:58.6
+among other things, at most 25 ancestors,
+
+0:14:58.6 --> 0:15:00.8
+including the transactions itself,
+
+0:15:00.8 --> 0:15:04.8
+and at most 25 descendants, including the transaction itself.
+
+0:15:04.8 --> 0:15:11.4
+and this is related directly to the computational cost of the mining algorithm and the eviction algorithm,
+
+0:15:11.4 --> 0:15:16.2
+which needed to operate on these sets of ancestors and set of descendants.
+
+0:15:16.2 --> 0:15:23.7
+I won't go into the details here, but anyway, so with this new approach, we're replacing them,
+
+0:15:23.7 --> 0:15:31.0
+those rules go away completely, and they are replaced instead with a rule that clusters can be at most
+
+0:15:31.0 --> 0:15:38.7
+64 transactions. The number is a bit bigger, so it does mean that you can build longer chains of
+
+0:15:38.7 --> 0:15:49.4
+transactions than 25. But of course, it now works both ways. And so it's not...
+
+0:15:49.4 --> 0:15:52.4
+It's not directionally bound, it's just total size.
+
+0:15:52.4 --> 0:16:00.1
+Yes, and your family can be at most 64 transactions rather than just your ancestors or just your
+
+0:16:00.1 --> 0:16:07.7
+descendants. Based, we've done analysis on historical data of the mempool, it doesn't appear that many
+
+0:16:07.7 --> 0:16:15.4
+transactions would be affected by this new rule and of course it will possibly enable new use cases
+
+0:16:15.4 --> 0:16:25.1
+that weren't possible before. And so with that, our solution is really partition the mempool into
+
+0:16:25.1 --> 0:16:31.5
+these clusters of at most 64, we impose a policy rule, you can't go above that if you
+
+0:16:31.5 --> 0:16:40.1
+try to go above, we'll just reject the transaction. And whenever such a cluster is changed, the new
+
+0:16:40.1 --> 0:16:47.0
+transaction is added to it, some part of it is mined, there's a reorg that conflicts some part out,
+
+0:16:47.0 --> 0:16:53.2
+There's a replacement that conflicts with some parts.
+
+0:16:53.2 --> 0:16:56.5
+Any change that's made to a cluster,
+
+0:16:56.5 --> 0:17:00.5
+we run effectively the block mining algorithm again,
+
+0:17:00.5 --> 0:17:04.6
+but just on that little cluster of at most 64 transactions.
+
+0:17:04.6 --> 0:17:08.0
+Because it's so small, this is fast.
+
+0:17:08.0 --> 0:17:12.2
+It turns out that really all you need is
+
+0:17:12.2 --> 0:17:16.4
+this ordering within sets of related transactions.
+
+0:17:16.4 --> 0:17:25.8
+The overall ordering of the mempool is sort of a very simple merge sort of all your clusters.
+
+0:17:25.8 --> 0:17:31.0
+And this we can do at runtime whenever needed.
+
+0:17:31.0 --> 0:17:41.0
+But the hard part, the computationally hard part is now restricted to just these groups of 64 transactions.
+
+0:17:41.0 --> 0:17:46.0
+Whenever a change is made, we just rerun a mining algorithm on it.
+
+0:17:46.0 --> 0:17:47.6
+It's not a mining algorithm anymore.
+
+0:17:47.6 --> 0:17:51.1
+It's really just an algorithm for deciding the order
+
+0:17:51.1 --> 0:17:52.9
+of the transactions within it.
+
+0:17:54.5 --> 0:17:54.8
+Yeah.
+
+0:17:54.8 --> 0:18:02.8
+And of course, once we had that, and we now actually do have that,
+
+0:18:04.2 --> 0:18:09.1
+there's an obvious follow-up question, because as I mentioned earlier,
+
+0:18:09.6 --> 0:18:15.9
+the existing logic for deciding transactions at block building time
+
+0:18:16.0 --> 0:18:20.1
+is sub-optimal in many ways.
+
+0:18:20.1 --> 0:18:22.2
+This isn't necessarily a problem,
+
+0:18:23.4 --> 0:18:25.8
+but it's nice if we can do better.
+
+0:18:25.8 --> 0:18:29.2
+And given that we're only gonna be running this algorithm
+
+0:18:29.2 --> 0:18:32.4
+anymore on groups of 64 transactions,
+
+0:18:32.4 --> 0:18:37.4
+we may have the ability to do something far better than
+
+0:18:37.8 --> 0:18:39.6
+and what is done today.
+
+0:18:39.6 --> 0:18:44.6
+As an example, so today you have child-based repair,
+
+0:18:46.0 --> 0:18:52.5
+which works. So you can have a single child that pays for a parent and they will be
+
+0:18:52.5 --> 0:18:57.8
+aggregated and seen as a group, which is what you want. But what doesn't work is
+
+0:18:57.8 --> 0:19:03.9
+children pays for parents or children pay for parents, grammar. So if you have two
+
+0:19:03.9 --> 0:19:10.0
+children that both have a higher fee rate than a parent, it...
+
+0:19:08.6 --> 0:19:16.8
+Only the one with the most effects will be considered alone rather than the combination of the two
+
+0:19:17.9 --> 0:19:20.9
+Both bumping the parents. That's the other problem
+
+0:19:22.0 --> 0:19:27.4
+I wouldn't say it's a problem because what's it's a big blind spot. Yeah, it's just I
+
+0:19:28.3 --> 0:19:30.6
+Don't think it matters much in practice today
+
+0:19:31.1 --> 0:19:38.1
+Because of course people aren't relying on use cases that need children pay for parent because it just doesn't work
+
+0:19:38.6 --> 0:19:50.3
+But, so this has been my focus for, I guess, most of the past two years on and off, some
+
+0:19:50.3 --> 0:19:51.8
+other things too.
+
+0:19:51.8 --> 0:20:00.8
+But it's tried to come up with good algorithms for deciding, I have a group of Admo 64 transactions,
+
+0:20:00.8 --> 0:20:04.7
+what's the best ordering to mine them in.
+
+0:20:04.7 --> 0:20:06.8
+Hey everyone, it's Shinobi.
+
+0:20:06.8 --> 0:20:10.4
+And I'm here in front of the Chicago Fed to talk to you about the core issue at Bitcoin
+
+0:20:10.4 --> 0:20:11.4
+Med.
+
+0:20:11.4 --> 0:20:16.3
+The last few years have been a bit of a communication breakdown between developers and people using
+
+0:20:16.3 --> 0:20:17.5
+Bitcoin.
+
+0:20:17.5 --> 0:20:20.5
+Bitcoin exists to be an alternative to this institution.
+
+0:20:20.5 --> 0:20:23.1
+But to do that, it needs people to actively maintain.
+
+0:20:23.1 --> 0:20:27.5
+If you actually want to hear from developers themselves how they approach their work and
+
+0:20:27.5 --> 0:20:32.1
+what they choose to work on, go to Bitcoin Magazine dot com and get yourself a copy of
+
+0:20:32.1 --> 0:20:33.1
+the core issue.
+
+0:20:33.1 --> 0:21:12.7
+So it's pretty much like you have this whole abstract architecture and new way of ordering
+
+0:21:12.7 --> 0:21:14.7
+things and managing the mempool.
+
+0:21:14.7 --> 0:21:18.6
+And now it's just, well, now what's the math of how we're going to manage.
+
+0:21:18.6 --> 0:21:21.2
+Yeah, it's just a drop-in replacement, right?
+
+0:21:21.2 --> 0:21:26.2
+When we start this idea of cluster mempool, the idea was just to run the existing block
+
+0:21:26.2 --> 0:21:33.6
+mining algorithm on these now groups of 64 transactions ahead of time, as opposed to do
+
+0:21:33.6 --> 0:21:36.6
+it on the whole mempool at block building time.
+
+0:21:36.6 --> 0:21:41.5
+But given that we'll only be running it on groups of 64,
+
+0:21:41.5 --> 0:21:45.4
+maybe we can just do something better or specialize it.
+
+0:21:45.4 --> 0:21:52.6
+In practice, we can basically find the optimal ordering always, which is neat.
+
+0:21:52.6 --> 0:21:54.4
+That's a little more than neat.
+
+0:21:54.4 --> 0:21:56.6
+I think that's the very good thing,
+
+0:21:56.6 --> 0:22:00.0
+long-term for the network to have an optimal,
+
+0:22:00.0 --> 0:22:02.8
+like most profitable algorithm like that to be open.
+
+0:22:02.8 --> 0:22:04.6
+Like anyone has access to it.
+
+0:22:04.6 --> 0:22:05.7
+Exactly.
+
+0:22:05.7 --> 0:22:09.8
+Because it, before optimal,
+
+0:22:09.8 --> 0:22:14.4
+our goal would be to be sufficient to cover all the things
+
+0:22:14.4 --> 0:22:17.3
+that people do on the network, practically.
+
+0:22:17.3 --> 0:22:21.9
+If all the people do is single transaction, CPFP,
+
+0:22:21.9 --> 0:22:25.0
+bumping, then all you need is an algorithm
+
+0:22:25.0 --> 0:22:26.9
+that can deal well with that.
+
+0:22:26.9 --> 0:22:34.5
+But what if some use case, who knows what crazy, interesting or dumb things people come
+
+0:22:34.5 --> 0:22:43.9
+up with in the future, that creates a strong economic incentive to pay for weird things
+
+0:22:43.9 --> 0:22:44.9
+in transactions?
+
+0:22:44.9 --> 0:22:48.1
+Well, if it's optimal, it's optimal.
+
+0:22:48.1 --> 0:22:54.8
+There's nothing people can come up with as long as it's restricted to 64 transactions and
+
+0:22:54.8 --> 0:22:59.2
+is still subject to the denial of service protection rules and so on.
+
+0:22:59.2 --> 0:23:03.7
+But in terms of topologies of related transaction,
+
+0:23:03.7 --> 0:23:09.9
+it doesn't matter what people come up with will always order it the right way.
+
+0:23:09.9 --> 0:23:16.4
+So it's essentially future-proof so that you can continue optimizing it based on
+
+0:23:16.4 --> 0:23:20.6
+new second layers built, new network behaviors or
+
+0:23:20.6 --> 0:23:25.8
+matter protocols or whatever people can come up with whatever use case and the
+
+0:23:25.8 --> 0:23:31.8
+algorithm or the behavior of no just becomes well if it's better I'll take it
+
+0:23:31.8 --> 0:23:41.4
+if it's not better I won't take it and it can discern betterness in any topology
+
+0:23:41.4 --> 0:23:49.0
+of up to 64 transactions. I mean that that sounds like a huge deal especially
+
+0:23:49.0 --> 0:23:53.8
+for layer twos and just kind of...
+
+0:23:52.3 --> 0:23:57.0
+giving more predictability or certainty
+
+0:23:57.0 --> 0:23:59.6
+as far as what people are building on top of,
+
+0:23:59.6 --> 0:24:02.2
+especially for reactive layer twos,
+
+0:24:02.2 --> 0:24:03.7
+like lightning or arc,
+
+0:24:03.7 --> 0:24:06.0
+where you might have to respond
+
+0:24:06.0 --> 0:24:08.0
+to another party's transactions.
+
+0:24:08.0 --> 0:24:10.1
+And you need that guarantee,
+
+0:24:10.1 --> 0:24:11.5
+you need to know,
+
+0:24:11.5 --> 0:24:14.0
+like if I submit this transaction,
+
+0:24:14.0 --> 0:24:16.9
+like is this going to out-compete something
+
+0:24:16.9 --> 0:24:18.4
+or replace something?
+
+0:24:18.4 --> 0:24:20.3
+It's true, but it's...
+
+0:24:20.3 --> 0:24:28.5
+I wouldn't say it becomes more predictable, because it's predictable in the sense that
+
+0:24:28.5 --> 0:24:36.0
+it's at a very high level, super easy to give you what you need to do.
+
+0:24:36.0 --> 0:24:44.5
+You need to make it worth whatever you're doing, needs to result in increasing fee income.
+
+0:24:44.5 --> 0:24:46.8
+And if you can do that, it will take it.
+
+0:24:46.8 --> 0:24:57.4
+But how does this decide that sort of a very high level black box kind of thing, where before
+
+0:24:57.4 --> 0:25:03.9
+we had the big 125 rules, which were not perfect and deviated from in several ways, but they
+
+0:25:03.9 --> 0:25:09.1
+gave you a list of conditions like if you satisfy this rule, this rule, this rule, this
+
+0:25:09.1 --> 0:25:11.6
+rule, this rule, the replacement will go through.
+
+0:25:11.6 --> 0:25:12.9
+That's no longer the case.
+
+0:25:12.9 --> 0:25:15.6
+the rule is it needs to be better.
+
+0:25:15.6 --> 0:25:16.9
+Figure it out.
+
+0:25:16.9 --> 0:25:19.9
+I don't think this is an issue in practice
+
+0:25:19.9 --> 0:25:22.9
+because people really,
+
+0:25:25.0 --> 0:25:28.4
+if you're talking about groups of transactions
+
+0:25:28.4 --> 0:25:31.6
+where you or your protocol lightning
+
+0:25:31.6 --> 0:25:36.6
+or whatever layer to have control over all related transactions
+
+0:25:37.0 --> 0:25:39.6
+that there is no issue because you can of course
+
+0:25:39.6 --> 0:25:41.2
+just run the algorithm on it
+
+0:25:41.2 --> 0:25:44.2
+and see if there will be accepted.
+
+0:25:44.2 --> 0:25:49.2
+As soon as you interact with potentially griefing parties,
+
+0:25:49.2 --> 0:25:54.2
+they might try to attach to your group of transactions.
+
+0:25:54.2 --> 0:25:59.2
+Like I make an unconfirmed output to a third party.
+
+0:25:59.2 --> 0:26:04.2
+Now they can attach arbitrary other things to that.
+
+0:26:04.2 --> 0:26:10.2
+And what I might need to do to bump a fee here
+
+0:26:10.2 --> 0:26:14.1
+becomes now dependent on what they're doing.
+
+0:26:14.1 --> 0:26:16.9
+So it does become, I think,
+
+0:26:16.9 --> 0:26:18.5
+harder to reason about,
+
+0:26:18.5 --> 0:26:20.9
+but it's a far cleaner,
+
+0:26:20.9 --> 0:26:24.1
+and it actually aligns with
+
+0:26:24.1 --> 0:26:26.7
+the incentive compatibility in the network,
+
+0:26:26.7 --> 0:26:30.2
+where before we had arbitrary rules
+
+0:26:30.2 --> 0:26:33.1
+that weren't actually always the best ones,
+
+0:26:33.1 --> 0:26:36.9
+and we shouldn't expect that going forward,
+
+0:26:36.9 --> 0:26:40.3
+those rules would be ones that miners keep following,
+
+0:26:41.6 --> 0:26:44.3
+while they hopefully will.
+
+0:26:45.3 --> 0:26:47.1
+I mean, I feel like, you know,
+
+0:26:47.1 --> 0:26:49.6
+at least from my perspective,
+
+0:26:49.6 --> 0:26:52.9
+it feels kind of like the latest point
+
+0:26:52.9 --> 0:26:55.7
+in like a progression of kind of cleaning up
+
+0:26:55.7 --> 0:26:58.9
+or removing incompatible things in the mempool.
+
+0:26:58.9 --> 0:27:02.1
+Like the original first scene safe rule.
+
+0:27:02.1 --> 0:27:04.7
+And then when we first implemented RBF,
+
+0:27:04.7 --> 0:27:11.7
+It was opt in, you had to flag it, but miners were still mining on flag transactions anyway.
+
+0:27:11.7 --> 0:27:16.2
+It's kind of been, at least the entire time I've been in this space, people have been
+
+0:27:16.2 --> 0:27:20.2
+slowly cleaning up those things that people just did.
+
+0:27:20.2 --> 0:27:22.5
+Do you remember priority?
+
+0:27:22.5 --> 0:27:23.9
+I don't know how long you were.
+
+0:27:23.9 --> 0:27:28.8
+Where you had the percentage of the blocks set aside for zero fee transactions if they
+
+0:27:28.8 --> 0:27:29.8
+were old enough?
+
+0:27:29.8 --> 0:27:35.7
+if they had sufficiently high bitcoins they destroyed per byte.
+
+0:27:37.5 --> 0:27:46.2
+Which I just made sense in very early days because that was a useful prioritization mechanism.
+
+0:27:46.7 --> 0:27:50.1
+Of course, that's just not maintainable.
+
+0:27:51.5 --> 0:27:55.8
+Yeah, well, once there was real value in people competing for block space,
+
+0:27:55.8 --> 0:27:58.0
+no rational miner would run that.
+
+0:27:58.0 --> 0:27:59.5
+Yeah, exactly.
+
+0:27:59.8 --> 0:28:06.8
+So, yeah, there's been a long sequence of steps in that direction, I think.
+
+0:28:06.8 --> 0:28:09.6
+I mean, it's a necessary thing in the long term.
+
+0:28:09.6 --> 0:28:14.8
+Like if we're going to use a system that depends on the incentives of these profit-moded
+
+0:28:14.8 --> 0:28:19.9
+players, like we should be aligned with their incentives, or how do you think this is going
+
+0:28:19.9 --> 0:28:20.9
+to work?
+
+0:28:20.9 --> 0:28:21.9
+Exactly.
+
+0:28:21.9 --> 0:28:27.5
+Well, you know, I think you give a super-stuller breakdown, and I think most people watching
+
+0:28:27.5 --> 0:28:32.3
+might actually walk away understanding it. So I want to thank you all after that, Peter.
+
+0:28:32.3 --> 0:28:37.4
+Yes, Peter. And I hope you guys all learned something. Bye.

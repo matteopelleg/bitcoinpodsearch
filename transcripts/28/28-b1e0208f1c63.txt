@@ -1,0 +1,1628 @@
+0:00:06.2 --> 0:00:13.1
+Well everybody I'm shinobi the technical editor from Bitcoin magazines. Yeah, my name is Antoine Pozzo
+
+0:00:14.1 --> 0:00:19.3
+I work at check on the labs on Bitcoin stuff on Bitcoin core, but also on
+
+0:00:19.8 --> 0:00:22.2
+Barader Bitcoin protocol development
+
+0:00:23.2 --> 0:00:30.0
+So we are here today to talk about the great consensus cleanup BIP 54
+
+0:00:30.7 --> 0:00:34.2
+Yeah, so there are four identified
+
+0:00:34.2 --> 0:00:43.2
+consensus vulnerabilities that have been known about for close to 10 years, I think, in most of their cases.
+
+0:00:43.2 --> 0:00:50.2
+And it's, they're not something where Bitcoin is going to implode tomorrow.
+
+0:00:50.2 --> 0:00:53.2
+It's not an existential threat, not this today.
+
+0:00:53.2 --> 0:00:59.2
+But it does take existing threat vectors and make them worse.
+
+0:00:59.2 --> 0:01:02.0
+Like for instance, with the Time Warp attack,
+
+0:01:02.0 --> 0:01:05.2
+I would say the biggest of these bugs,
+
+0:01:05.2 --> 0:01:09.8
+it takes a 51% attack that could previously only
+
+0:01:09.8 --> 0:01:12.6
+delay transactions from being confirmed
+
+0:01:12.6 --> 0:01:14.6
+as long as it can persist
+
+0:01:14.6 --> 0:01:16.8
+and turns it into something that can actually
+
+0:01:16.8 --> 0:01:18.8
+permanently damage the chain
+
+0:01:18.8 --> 0:01:21.8
+and the ability for nodes to sync and verify it.
+
+0:01:21.8 --> 0:01:26.8
+Yes, that and accelerate the Sub-CD emission schedule
+
+0:01:26.8 --> 0:01:31.5
+schedule and also provides an incentive for miners to
+
+0:01:33.5 --> 0:01:37.6
+fuck with it as their subsidy is exponentially decreasing.
+
+0:01:39.6 --> 0:01:46.5
+They are going to be incentivized to be, we could call this playing more games or just we could
+
+0:01:46.5 --> 0:01:53.6
+call this optimizing for revenues and their current protocol allows them to optimize for
+
+0:01:53.6 --> 0:02:00.6
+our revenues in ways that are absolutely deteriorating the network.
+
+0:02:00.6 --> 0:02:05.6
+So it needs to be prevented at the 30T level.
+
+0:02:05.6 --> 0:02:11.8
+I guess given that the time warp issue is the most serious of all the bugs,
+
+0:02:11.8 --> 0:02:14.2
+the 54-Aims to clean up,
+
+0:02:14.2 --> 0:02:19.5
+you want to give people a high-level view of how the issue works,
+
+0:02:19.5 --> 0:02:26.0
+what it allows miners to do, like why that's problematic for node runners and the network at large?
+
+0:02:26.0 --> 0:02:31.2
+Sure. I don't know that it's necessarily the worst because I think the long-blog
+
+0:02:31.2 --> 0:02:38.7
+variation times I would put the same, the two on the same scale in terms of severity.
+
+0:02:38.7 --> 0:02:48.6
+Severeity, thank you. The time warp attack is an attack that allows miners by playing with time
+
+0:02:48.6 --> 0:02:54.6
+systems in a way that is not intended. We often describe the Bitcoin difficulty adjustment
+
+0:02:54.6 --> 0:03:01.8
+mechanism as the difficulty adjusts every 2016 blocks. So every two weeks, and it's
+
+0:03:01.8 --> 0:03:07.0
+compared to the time that it took for two weeks to be found by miners. If it took longer than
+
+0:03:07.0 --> 0:03:12.1
+two weeks, then the difficulty is lowered to make it such as the rate of blocks is going
+
+0:03:12.1 --> 0:03:18.1
+to be increased. If it took less, then the difficulty is increased in order to keep two
+
+0:03:18.1 --> 0:03:28.0
+weeks target for the 2016 blog intervals. Turns out it's, there is an off-by-one bug in the
+
+0:03:28.0 --> 0:03:33.0
+implementation of the mining algorithm. It's like an off-by-one bug for those that are
+
+0:03:33.0 --> 0:03:40.8
+net programmers. It's just a very common programming mistake. And it happens here where the implementation
+
+0:03:40.8 --> 0:03:51.0
+of Satoshi Nakamoto does not count 2016 block intervals, it counts 2016 blocks.
+
+0:03:51.0 --> 0:03:55.6
+Which is, if you have three blocks, you have two intervals, if you have four blocks, you
+
+0:03:55.6 --> 0:04:00.0
+have three intervals, you always have n-1 intervals between n blocks.
+
+0:04:00.0 --> 0:04:06.6
+And so because it counts 2016 blocks, there is, it only counts 2015 block intervals.
+
+0:04:06.6 --> 0:04:10.2
+So first of all, it does not do current algorithm,
+
+0:04:10.2 --> 0:04:12.1
+the actual implemented algorithm,
+
+0:04:12.1 --> 0:04:15.4
+not the intended one does not actually targets to two weeks,
+
+0:04:15.4 --> 0:04:19.2
+but more importantly, it means that by being off by one,
+
+0:04:20.2 --> 0:04:23.3
+the last block of a period is not the first block
+
+0:04:23.3 --> 0:04:25.4
+of the next difficulty adjustment period.
+
+0:04:25.4 --> 0:04:27.6
+And the fact that this difficulty adjustment period
+
+0:04:27.6 --> 0:04:30.2
+do not overlap, although it's minor,
+
+0:04:30.2 --> 0:04:34.9
+to set the timestamp of the blocks at the boundaries
+
+0:04:34.9 --> 0:04:39.9
+between the difficulty adjustment periods strategically
+
+0:04:39.9 --> 0:04:43.1
+and based strategically, it means that they want to set
+
+0:04:43.1 --> 0:04:44.6
+the timestamp of the last block of a period
+
+0:04:44.6 --> 0:04:46.4
+as far into future as possible.
+
+0:04:46.4 --> 0:04:48.7
+And then the timestamp of the first period
+
+0:04:48.7 --> 0:04:51.0
+can be as far back as possible.
+
+0:04:51.0 --> 0:04:52.6
+And that's obviously an issue,
+
+0:04:52.6 --> 0:04:54.3
+that's why it's called time work,
+
+0:04:54.3 --> 0:04:57.3
+because the difficulty adjustment appear to be
+
+0:04:57.3 --> 0:04:58.3
+Ahh.
+
+0:04:59.5 --> 0:05:02.3
+making a jump back in the past.
+
+0:05:02.3 --> 0:05:05.3
+And as it goes,
+
+0:05:05.3 --> 0:05:09.0
+as the first block of the difficulty adjustment
+
+0:05:09.0 --> 0:05:12.5
+of periods going forward is always pushed back and back.
+
+0:05:12.5 --> 0:05:14.2
+And times goes forward.
+
+0:05:15.5 --> 0:05:20.5
+There appears to the network that the rate of blocks
+
+0:05:22.3 --> 0:05:24.9
+is taking is way too slow.
+
+0:05:24.9 --> 0:05:29.2
+And so two weeks later, the difficulty is going to be,
+
+0:05:29.2 --> 0:05:30.4
+to be decreased.
+
+0:05:30.4 --> 0:05:32.5
+And then we go still in the past,
+
+0:05:32.5 --> 0:05:34.7
+and it's decreased further and further.
+
+0:05:34.7 --> 0:05:37.8
+The more it's decreased, the faster it is for an attacker
+
+0:05:37.8 --> 0:05:39.3
+to decrease it further.
+
+0:05:39.3 --> 0:05:43.8
+So it's really, the stack is slow to set up.
+
+0:05:43.8 --> 0:05:47.2
+So it would be like something like four weeks to set up,
+
+0:05:47.2 --> 0:05:49.7
+and once after four weeks, it's just...
+
+0:05:49.7 --> 0:05:52.4
+Yeah, it's an exponential compounding.
+
+0:05:52.4 --> 0:05:54.7
+Exactly, it's compounding, yeah.
+
+0:05:54.7 --> 0:05:56.0
+Yeah, let's see that.
+
+0:05:56.0 --> 0:05:59.6
+That's something that really worries me
+
+0:05:59.6 --> 0:06:03.8
+because the threat of a 51% attack,
+
+0:06:03.8 --> 0:06:07.3
+it's always at least, from my perspective,
+
+0:06:07.3 --> 0:06:11.2
+bend something you can kind of try to outlast
+
+0:06:11.2 --> 0:06:13.0
+or kind of survive.
+
+0:06:13.0 --> 0:06:17.7
+Where in that attacker is only able to delay transactions
+
+0:06:17.7 --> 0:06:19.9
+as long as they can keep that majority.
+
+0:06:19.9 --> 0:06:23.1
+And if you can outlast the attacker, like you're fine.
+
+0:06:23.1 --> 0:06:24.5
+Everything goes back to normal.
+
+0:06:24.5 --> 0:06:28.2
+If honest miners are able to accumulate more hash rate
+
+0:06:28.2 --> 0:06:30.3
+and overpower the attacker, like it's okay,
+
+0:06:30.3 --> 0:06:32.2
+everything's back to normal.
+
+0:06:32.2 --> 0:06:36.3
+But when you take into account the timestamp issue
+
+0:06:36.3 --> 0:06:39.0
+and being able to jack the difficulty down,
+
+0:06:39.0 --> 0:06:42.0
+like you could have the blockchain bloat
+
+0:06:42.0 --> 0:06:46.4
+as much as it would grow in like 10 years in a month or two.
+
+0:06:46.4 --> 0:06:49.6
+And that doesn't just go back to normal
+
+0:06:49.6 --> 0:06:53.0
+after the attacker is overpowered or loses their advantage.
+
+0:06:53.0 --> 0:06:58.8
+the network has to bear that extra 10 years of validation cost forever.
+
+0:06:59.0 --> 0:07:01.0
+And it just happened in a month or two.
+
+0:07:01.4 --> 0:07:02.4
+Yes, exactly.
+
+0:07:02.6 --> 0:07:07.8
+So, there was a technical description of how the attacks performed,
+
+0:07:08.0 --> 0:07:12.4
+but the consequences are that the block rates,
+
+0:07:12.6 --> 0:07:16.0
+let's say it would be an externally motivated attacker
+
+0:07:16.2 --> 0:07:18.0
+that just wants to hurt the network,
+
+0:07:18.2 --> 0:07:21.0
+but necessarily for an internal profit.
+
+0:07:21.0 --> 0:07:25.5
+In this case, they can just write the entire network in one month.
+
+0:07:25.5 --> 0:07:27.4
+Because at this point,
+
+0:07:27.4 --> 0:07:30.4
+they bring down the difficulty down back to one,
+
+0:07:30.4 --> 0:07:34.9
+which is the starting difficulty of the network that was at the Genes block.
+
+0:07:34.9 --> 0:07:39.1
+There is gasoline of different chains.
+
+0:07:39.1 --> 0:07:42.7
+It's very hard for nodes to converge at all.
+
+0:07:42.7 --> 0:07:46.8
+Of course, all the resource limitations go out the window.
+
+0:07:46.8 --> 0:07:51.8
+Because all the resource usage of your full nodes
+
+0:07:53.1 --> 0:07:55.7
+is limited by consensus roles.
+
+0:07:55.7 --> 0:07:58.4
+And the block size specifically.
+
+0:07:58.4 --> 0:08:01.8
+The block size plus the block rate.
+
+0:08:02.7 --> 0:08:06.2
+So you limit the block size per 10 minutes.
+
+0:08:06.2 --> 0:08:09.5
+But now it's like six blocks per second.
+
+0:08:10.8 --> 0:08:11.6
+Yeah.
+
+0:08:11.6 --> 0:08:21.7
+It's essentially a kind of a soft fork block size increase through making the rate faster
+
+0:08:21.7 --> 0:08:24.0
+in a way no one can opt out of.
+
+0:08:24.0 --> 0:08:28.5
+There is no way to go, I'm not upgrading so this doesn't affect me.
+
+0:08:28.5 --> 0:08:31.3
+You are forced into bearing these costs.
+
+0:08:31.3 --> 0:08:33.3
+Absolutely.
+
+0:08:33.3 --> 0:08:39.5
+If we consider now not an external image-v to the attacker, but an internally-mercivated
+
+0:08:39.5 --> 0:08:46.1
+one would be more likely that, let's say, four years from now,
+
+0:08:46.1 --> 0:08:50.9
+sub-series is so small that miners starts to co-ordinate,
+
+0:08:50.9 --> 0:08:55.3
+form a cartel in order to say, we don't co-ordinate as a mining
+
+0:08:55.3 --> 0:08:57.7
+voluntarily, but we just agree to set timestamps
+
+0:08:57.7 --> 0:09:00.1
+on the Verilas block specifically and strategically
+
+0:09:00.1 --> 0:09:06.1
+and pull back all the other timestamps.
+
+0:09:06.1 --> 0:09:14.7
+So the consequences here would be that one, it affects all your time locks, because for instance,
+
+0:09:14.7 --> 0:09:18.5
+they could say, oh, we are going to just twice the block rate or...
+
+0:09:18.5 --> 0:09:24.5
+Yeah, any block height based time lock, it can now no longer be counted on if you were assuming...
+
+0:09:24.5 --> 0:09:28.4
+Especially the time stamp ones as well, because it's really like some of the median time spent.
+
+0:09:28.4 --> 0:09:36.5
+So both, it's like, now you're going to have a block array of every two minutes and a half.
+
+0:09:36.5 --> 0:09:39.3
+So 4x to the current block rate.
+
+0:09:39.3 --> 0:09:42.9
+Miners get four times as much subsidy.
+
+0:09:42.9 --> 0:09:49.7
+So twice as much as before the halving that would have occurred before they started coordinating.
+
+0:09:49.7 --> 0:09:51.7
+And...
+
+0:09:51.1 --> 0:09:55.0
+I would say short-sighted users,
+
+0:09:55.0 --> 0:09:59.2
+like potentially people using the blockchain
+
+0:09:59.2 --> 0:10:02.1
+and not efficiently or for
+
+0:10:02.1 --> 0:10:05.5
+usages that blockchain is not intended to be used for,
+
+0:10:05.5 --> 0:10:07.7
+now have much cheaper fees.
+
+0:10:07.7 --> 0:10:11.2
+They have four times as much block space in the same time interval.
+
+0:10:11.2 --> 0:10:15.9
+So they're happy and all this comes at
+
+0:10:15.9 --> 0:10:19.0
+the expense of the full-merged runners because they're
+
+0:10:19.0 --> 0:10:23.0
+the cost of the effectively increased block size
+
+0:10:23.0 --> 0:10:27.0
+with no constant whatsoever on their pod?
+
+0:10:27.0 --> 0:10:33.0
+Yeah, it's really nasty because, like you said,
+
+0:10:33.0 --> 0:10:36.0
+you not only have to worry about the increased risk
+
+0:10:36.0 --> 0:10:39.0
+from an external attacker, but just, like,
+
+0:10:39.0 --> 0:10:43.0
+the mining ecosystem right now is not what I would call
+
+0:10:43.0 --> 0:10:45.0
+the healthiest place.
+
+0:10:45.0 --> 0:10:48.0
+And you have a lot of these public companies,
+
+0:10:48.0 --> 0:10:53.0
+essentially operating on massive leverage, like drowning in debt.
+
+0:10:53.8 --> 0:10:56.3
+And that is the exact type of landscape
+
+0:10:56.3 --> 0:11:00.4
+where you would have a lot of independent players
+
+0:11:00.4 --> 0:11:04.3
+have that synchronous incentive to all do this,
+
+0:11:04.3 --> 0:11:07.3
+to pull some of the block rewards further
+
+0:11:07.3 --> 0:11:09.0
+or closer into the present
+
+0:11:09.0 --> 0:11:11.3
+so that they can all make more money now
+
+0:11:11.3 --> 0:11:13.7
+and not think about miners in the long term.
+
+0:11:13.7 --> 0:11:20.2
+Yeah, I don't like to think of miners as necessarily adversaries immediately.
+
+0:11:20.2 --> 0:11:24.3
+Like, I don't want to assume they're necessarily nefarious actors,
+
+0:11:24.3 --> 0:11:28.3
+but I also don't want the system to be trusting that they don't attack the system,
+
+0:11:28.3 --> 0:11:31.4
+because otherwise it's much less interesting.
+
+0:11:31.4 --> 0:11:33.5
+So, I agree.
+
+0:11:33.5 --> 0:11:39.3
+I think it's the same as for a time where I made the distinction between an externally motivated attacker
+
+0:11:39.3 --> 0:11:44.3
+that just wants to bring Bitcoin down or hurt the network
+
+0:11:45.8 --> 0:11:49.1
+and an attacker, an internal image reader attacker
+
+0:11:49.1 --> 0:11:53.1
+that benefits from the attack within the system.
+
+0:11:54.1 --> 0:11:58.8
+Both cases are possible also with this attack.
+
+0:11:58.8 --> 0:12:02.8
+So the attack consists in trading box
+
+0:12:02.8 --> 0:12:06.7
+that take a long time for full merge to validate.
+
+0:12:06.7 --> 0:12:11.4
+So since we have compact block nowadays,
+
+0:12:11.4 --> 0:12:15.4
+well, the attack consists of creating blocks.
+
+0:12:15.4 --> 0:12:18.9
+So it's a minor attack again,
+
+0:12:18.9 --> 0:12:22.4
+an attack coming from miners who would create blocks
+
+0:12:22.4 --> 0:12:25.1
+that take a long time to vary dates.
+
+0:12:25.1 --> 0:12:28.5
+That causes an issue again for resource consumption
+
+0:12:28.5 --> 0:12:29.8
+on full nodes.
+
+0:12:29.8 --> 0:12:34.3
+Obviously you want full validation to be broadly accessible.
+
+0:12:34.3 --> 0:12:39.3
+And if you have a bunch of very long-to-vided blocks,
+
+0:12:39.3 --> 0:12:41.7
+it makes this validation less accessible,
+
+0:12:41.7 --> 0:12:44.6
+and it increases initial block downloads times,
+
+0:12:44.6 --> 0:12:46.5
+if you go from full validation then.
+
+0:12:48.4 --> 0:12:51.9
+But the real issue with these slow blocks
+
+0:12:51.9 --> 0:12:55.5
+is that they delay other miners.
+
+0:12:55.5 --> 0:13:00.1
+It allows one miner to be wasting the hash rate
+
+0:13:00.1 --> 0:13:03.4
+of his competition by creating a block
+
+0:13:03.4 --> 0:13:05.2
+that is too slow.
+
+0:13:05.2 --> 0:13:09.3
+So if you take the case of an external image
+
+0:13:09.3 --> 0:13:13.1
+via the attacker that just want to hurt the network,
+
+0:13:13.1 --> 0:13:17.9
+you can create blocks that take as long as dozens
+
+0:13:17.9 --> 0:13:21.3
+of minutes on powerful hardware to validate
+
+0:13:21.3 --> 0:13:25.9
+and up to something like 10 hour on something
+
+0:13:25.9 --> 0:13:29.9
+like a Raspberry Pi that is produced that don't know.
+
+0:13:29.9 --> 0:13:31.7
+It's often the hardware that's shipped
+
+0:13:31.7 --> 0:13:35.6
+in the node in a box solution is often a Raspberry Pi.
+
+0:13:35.6 --> 0:13:40.6
+This is very low consumption hardware.
+
+0:13:41.1 --> 0:13:46.1
+And it is, yeah, it would be very hard for them
+
+0:13:47.3 --> 0:13:49.2
+in these conditions.
+
+0:13:49.2 --> 0:13:53.2
+But fortunately, miners, well, I hope miners
+
+0:13:53.2 --> 0:13:55.8
+not running behind a Raspberry Pi, the mining pool.
+
+0:13:55.8 --> 0:13:58.9
+So it would delay them by a few minutes.
+
+0:13:58.9 --> 0:14:03.6
+But the worst case is not the most optimal case.
+
+0:14:03.6 --> 0:14:06.8
+So in this case, it would be really someone that is either
+
+0:14:06.8 --> 0:14:10.9
+trying to profit from the outside of the system.
+
+0:14:10.9 --> 0:14:14.2
+So for instance, I create a block that is stalling the network
+
+0:14:14.2 --> 0:14:18.3
+for one hour after having shorted the BTC price
+
+0:14:18.3 --> 0:14:23.6
+and expect a reaction from the price to technical situation.
+
+0:14:23.6 --> 0:14:25.3
+That's a gamble.
+
+0:14:25.3 --> 0:14:27.2
+But it could pay off.
+
+0:14:27.2 --> 0:14:31.0
+or just somebody that is really trying to hurt the network
+
+0:14:31.0 --> 0:14:33.5
+and prune people from validating blogs and stuff.
+
+0:14:35.5 --> 0:14:38.5
+But where it gets really nasty is that
+
+0:14:39.6 --> 0:14:41.0
+you need to invest in the tech.
+
+0:14:41.0 --> 0:14:45.5
+It doesn't come for free to create this very expensive
+
+0:14:45.5 --> 0:14:47.1
+to validate the blocks.
+
+0:14:47.1 --> 0:14:48.0
+And
+
+0:14:48.6 --> 0:14:53.3
+The cost benefit to an attacker is much more on the
+
+0:14:56.1 --> 0:15:02.5
+smaller side like you create blocks that we take on a powerful hardware something like 10 seconds to validate
+
+0:15:03.1 --> 0:15:05.9
+but it also only costs you something like
+
+0:15:06.4 --> 0:15:10.4
+one block of preparation or two blocks of preparations of
+
+0:15:10.4 --> 0:15:16.5
+of block space because the preparation costs a measure it in terms of block space because you need
+
+0:15:16.5 --> 0:15:23.1
+transaction to prepare in order to spend them all at once in one block that is expensive to validate
+
+0:15:23.1 --> 0:15:32.7
+and see, yeah, let's say two blocks of preparation you can incur a 10 seconds lag on all your mining
+
+0:15:32.7 --> 0:15:38.9
+competition which is every time you mine you start mining on the next block and everyone has,
+
+0:15:38.9 --> 0:15:41.8
+you have a 10 seconds head start on everybody,
+
+0:15:42.8 --> 0:15:47.9
+which is a massive edge in the case of match of mining.
+
+0:15:48.7 --> 0:15:53.7
+So that's really where the main issue lies with this attack, I think.
+
+0:15:54.3 --> 0:15:59.4
+Yeah, it could have essentially become something analogous to ASIC Boost
+
+0:15:59.4 --> 0:16:03.6
+where it's like engaging in this could provide a competitive edge
+
+0:16:03.6 --> 0:16:05.4
+for the miner who's doing it.
+
+0:16:06.0 --> 0:16:07.2
+Yeah, I guess.
+
+0:16:07.2 --> 0:16:13.9
+I don't know how it would play out, but you can probably think that if there's not a lot
+
+0:16:13.9 --> 0:16:20.1
+of fee-paying transactions, and one miner starts, because if there's not a lot of fee-paying
+
+0:16:20.1 --> 0:16:25.8
+transactions, obviously the opportunity costs of creating the preparation blocks is very,
+
+0:16:25.8 --> 0:16:29.4
+very small.
+
+0:16:29.4 --> 0:16:34.8
+And one miner starts engaging in this type of behavior, then to stay competitive, all
+
+0:16:34.8 --> 0:16:37.5
+miners need to start doing it.
+
+0:16:37.5 --> 0:16:41.7
+And that obviously comes at the expense of users, because then
+
+0:16:41.7 --> 0:16:45.4
+maybe it's more, if you think on the margin, including one more
+
+0:16:45.4 --> 0:16:49.5
+preparation transaction might benefit miners more than
+
+0:16:49.5 --> 0:16:54.4
+including one more normal, feeping transaction from a user.
+
+0:16:54.4 --> 0:16:57.4
+I'm speculating here.
+
+0:16:57.4 --> 0:17:01.8
+It might not be the case, but we don't want this type of game
+
+0:17:01.8 --> 0:17:04.5
+theory in Bitcoin's consensus roles.
+
+0:17:04.5 --> 0:17:09.5
+Yeah, and I mean, that's a problem enough just in a vacuum looking at layer one.
+
+0:17:09.6 --> 0:17:16.2
+I think like that could potentially get more complicated and worse if you start
+
+0:17:16.3 --> 0:17:18.6
+taking layer two into consideration.
+
+0:17:18.7 --> 0:17:24.6
+If you could actually like especially interactive things like lightning or arc or
+
+0:17:24.6 --> 0:17:30.7
+state chains, like you could potentially engage in this attack after a long setup
+
+0:17:30.7 --> 0:17:41.7
+phase of opening channels or gaining the UTXOs and an Arc Tree and use that block and the
+
+0:17:41.7 --> 0:17:46.4
+disruption of the Layer 2s to try to attack and monetize that way.
+
+0:17:46.4 --> 0:17:53.1
+And that would be a lot less obvious that something is being set up than just creating the block
+
+0:17:53.1 --> 0:17:54.1
+on its own.
+
+0:17:54.1 --> 0:18:00.1
+So you might be looking at, oh, this miner is just trying to play a selfish mining game
+
+0:18:00.1 --> 0:18:03.6
+more just be disruptive and not even be aware
+
+0:18:03.6 --> 0:18:05.2
+there's this whole other elements
+
+0:18:05.2 --> 0:18:06.7
+that they're trying to game.
+
+0:18:06.7 --> 0:18:08.2
+Yeah.
+
+0:18:08.2 --> 0:18:11.2
+I think even in the worst case, it might be tight
+
+0:18:11.2 --> 0:18:12.2
+as an attacker.
+
+0:18:12.2 --> 0:18:14.3
+Like let's say you've got enlightening nodes
+
+0:18:14.3 --> 0:18:16.0
+on a RSPR pod.
+
+0:18:16.0 --> 0:18:20.4
+One hour, could you realistically steal an HTC?
+
+0:18:20.4 --> 0:18:23.8
+Maybe, or maybe you could just even crash the lightning nodes
+
+0:18:23.8 --> 0:18:27.6
+because right now you're a lightning software
+
+0:18:27.6 --> 0:18:29.5
+and you're underlying Bitcoin node
+
+0:18:29.5 --> 0:18:31.9
+is in a responsive for one hour.
+
+0:18:31.9 --> 0:18:33.4
+She'll be yogging to crash.
+
+0:18:34.8 --> 0:18:37.2
+After 30 seconds or something.
+
+0:18:37.2 --> 0:18:40.4
+Yeah, it starts pulling the node for information,
+
+0:18:40.4 --> 0:18:43.0
+or status on something, just hangs.
+
+0:18:43.0 --> 0:18:47.3
+The third issue, 64 byte transactions.
+
+0:18:48.3 --> 0:18:51.7
+Why are very small transactions like that bad?
+
+0:18:53.0 --> 0:18:54.7
+Well, not all very small ones.
+
+0:18:54.7 --> 0:18:58.7
+Only the 64 byte transactions ones are an issue,
+
+0:18:59.5 --> 0:19:06.9
+and there are only an issue because of how the local tree in the Bitcoin block's header is constructed.
+
+0:19:09.1 --> 0:19:15.2
+Maybe I can talk to the impact, so I can grab the interest of people more and then I'll explain
+
+0:19:15.2 --> 0:19:25.0
+how it works after. The impact is two-fold. Well, the first part was solved, but it caused a consensus
+
+0:19:25.0 --> 0:19:29.7
+failure issue in one-bit-game conversion because you could
+
+0:19:30.6 --> 0:19:35.2
+claim that there was a transaction in a block
+
+0:19:35.2 --> 0:19:38.4
+that existed in a block that actually did not exist.
+
+0:19:38.4 --> 0:19:40.5
+So you could have two blocks with
+
+0:19:40.5 --> 0:19:42.1
+a different set of transaction,
+
+0:19:42.1 --> 0:19:43.5
+but the same block hash,
+
+0:19:43.5 --> 0:19:46.0
+and you can have that today.
+
+0:19:46.0 --> 0:19:49.6
+So it could cause an issue in the past.
+
+0:19:49.6 --> 0:19:51.2
+It was solved in Bitcoin Core
+
+0:19:51.2 --> 0:19:53.8
+and in other implementations as well.
+
+0:19:53.8 --> 0:19:56.4
+It could cause a node that was cashing
+
+0:19:56.4 --> 0:20:00.3
+early failure in block validation to have seen
+
+0:20:00.3 --> 0:20:04.1
+the version of the block with many eight transactions.
+
+0:20:04.1 --> 0:20:08.7
+Therefore, discard all block with this block hash as invalid.
+
+0:20:08.7 --> 0:20:11.8
+Because surely the hash of the block.
+
+0:20:11.8 --> 0:20:14.2
+So if there is any other blocks that is
+
+0:20:14.2 --> 0:20:15.9
+announced with the same block hash,
+
+0:20:15.9 --> 0:20:19.0
+it must be the same block. Well, no, it wasn't.
+
+0:20:19.0 --> 0:20:20.9
+So you could have caused an issue,
+
+0:20:20.9 --> 0:20:23.3
+it was never exploited and it was fixed in,
+
+0:20:23.3 --> 0:20:28.3
+I think there are the 14 or something in this.
+
+0:20:28.3 --> 0:20:35.7
+And the second one is tail-on-shoot today because it's not at the Bitcoin core level,
+
+0:20:35.7 --> 0:20:41.0
+is that you can provide a merc-proof for transaction that is not in a block.
+
+0:20:41.0 --> 0:20:48.4
+So you can provide what we call the SPV-proves for transactions that are not actually part of the blockchain.
+
+0:20:48.4 --> 0:20:56.2
+Some applications rely on these SPV-proves for incoming payments.
+
+0:20:56.2 --> 0:21:01.8
+So in this case, you would fake making a payment to someone,
+
+0:21:01.8 --> 0:21:04.0
+someone that is not performing full validation,
+
+0:21:04.0 --> 0:21:06.1
+but is performing SPV validation.
+
+0:21:06.9 --> 0:21:09.0
+So it's not very common anymore.
+
+0:21:09.0 --> 0:21:12.4
+Nowadays, you have some wallets that still rely on SPV validation,
+
+0:21:12.4 --> 0:21:13.8
+for instance, Electrum,
+
+0:21:13.8 --> 0:21:15.8
+spell-forming SPV validation.
+
+0:21:15.8 --> 0:21:17.0
+It's using an extra node,
+
+0:21:17.0 --> 0:21:20.9
+but it's also syncing the chain of headers and double checking.
+
+0:21:21.6 --> 0:21:22.7
+Yeah, it's doing both.
+
+0:21:22.7 --> 0:21:29.3
+But more importantly, I think,
+
+0:21:29.3 --> 0:21:34.3
+is we see all these new applications popping up
+
+0:21:34.3 --> 0:21:40.0
+that both from SPP validations for bridges to site systems.
+
+0:21:40.0 --> 0:21:46.8
+Some of these applications were vulnerable in 2025,
+
+0:21:46.8 --> 0:21:50.5
+which is pretty bad for a site system,
+
+0:21:50.5 --> 0:21:53.5
+because it means that you can bridge into the site system
+
+0:21:53.5 --> 0:21:55.6
+with money that does not exist,
+
+0:21:55.6 --> 0:21:58.1
+and then withdraw money from the site system
+
+0:21:58.1 --> 0:22:00.4
+with money that was actually on the site system.
+
+0:22:00.4 --> 0:22:05.2
+So you can empty the site system this way.
+
+0:22:07.2 --> 0:22:11.0
+There is a simple mitigation that is available today,
+
+0:22:11.0 --> 0:22:15.4
+simple, it depends on what situation really.
+
+0:22:15.4 --> 0:22:18.2
+So there is an available mitigation for the issue.
+
+0:22:18.2 --> 0:22:23.7
+So it's not like you absolutely need a consensus change to fix the issue,
+
+0:22:23.7 --> 0:22:30.9
+but you do need a consensus change for people to not have to know that there is an issue in
+
+0:22:30.9 --> 0:22:38.2
+Merkproof in the first place, which is it has bitten Bitcoin experts,
+
+0:22:38.2 --> 0:22:40.5
+cryptography experts in the past.
+
+0:22:40.5 --> 0:22:50.5
+And it's just a massive foot gun, which I believe we should just prevent from being from existing at the consensus level,
+
+0:22:50.5 --> 0:22:57.5
+such as to not create the issue for upper layers.
+
+0:22:57.5 --> 0:23:02.5
+Yeah, essentially, especially in the context of the whole proposal.
+
+0:23:02.5 --> 0:23:09.5
+Like there's other much more serious issues, like the time warp attack, these attack blocks.
+
+0:23:09.5 --> 0:23:14.9
+You might as well fix something like this if we're also going to be dealing with more serious problems. Yeah, that's the
+
+0:23:15.7 --> 0:23:25.0
+The argument for the bundle, right? It's like fixing the 64-byte issue on its own. Is it worth changing Bitcoin's consensus rules for?
+
+0:23:26.3 --> 0:23:31.5
+Maybe not. There's good arguments on both side like it could be a discussion but
+
+0:23:32.0 --> 0:23:33.0
+having
+
+0:23:33.0 --> 0:23:36.8
+One software that fixes time work plus fixing slow blocks
+
+0:23:36.8 --> 0:23:42.2
+but fixes 64-bit transactions and then the next one I'm probably going to talk about
+
+0:23:42.5 --> 0:23:46.7
+gives you a nice cleanup for the fix for the picket transactions.
+
+0:23:47.7 --> 0:23:53.2
+I think it's starting to look like pretty good trade-off in my opinion.
+
+0:23:53.5 --> 0:23:57.3
+But yes, so in the context of we are already fixing
+
+0:23:57.8 --> 0:24:01.0
+more severe issues, let's fix this.
+
+0:24:01.5 --> 0:24:04.5
+somewhat severe issue, but at the same time.
+
+0:24:04.5 --> 0:24:10.5
+Hey everyone, it's Shinobi, and I'm here in front of the Chicago Fed to talk to you about the core issue at Bitcoin Knights.
+
+0:24:10.5 --> 0:24:16.5
+The last few years have been a bit of a communication breakdown between developers and people using Bitcoin.
+
+0:24:16.5 --> 0:24:22.5
+Bitcoin exists to be an alternative to this institution, but to do that, it needs people to actively maintain.
+
+0:24:22.5 --> 0:24:28.5
+If you actually want to hear from developers themselves how they approach their work and what they choose to work on,
+
+0:24:28.5 --> 0:24:34.2
+Go to Bitcoin Magazine dot com and get yourself a copy of the quotation.
+
+0:24:34.2 --> 0:24:41.1
+So let's get into the last problem the cleanup seeks to deal with and I'm sure this is going
+
+0:24:41.1 --> 0:24:44.6
+to confuse the hell out of some people.
+
+0:24:44.6 --> 0:24:52.2
+How on earth can you have two identical copies of the same transaction in different places
+
+0:24:52.2 --> 0:24:53.6
+on the blockchain?
+
+0:24:53.6 --> 0:24:58.9
+One thing that makes transaction unique today is the coins that they spent.
+
+0:24:58.9 --> 0:25:01.3
+You cannot spend the same coin twice.
+
+0:25:01.3 --> 0:25:06.1
+Therefore, two transactions must be unique and how it comes,
+
+0:25:06.1 --> 0:25:10.2
+how does it translate in the technical implementation?
+
+0:25:10.2 --> 0:25:13.5
+It means that you have an identifier for a coin,
+
+0:25:13.5 --> 0:25:16.5
+which is the TXID of the transaction,
+
+0:25:16.5 --> 0:25:19.6
+and then which of the outputs in the transaction it spends.
+
+0:25:19.6 --> 0:25:25.3
+And so you're like, all right, so why do we have unique GXADs?
+
+0:25:25.3 --> 0:25:29.3
+Well, it's because we have unique GXADs in the inputs.
+
+0:25:29.3 --> 0:25:32.0
+But this unique GXAD is in the inputs.
+
+0:25:32.0 --> 0:25:34.6
+How comes that we have unique GXADs in the input?
+
+0:25:34.6 --> 0:25:37.2
+Well, it's because of its own inputs.
+
+0:25:37.2 --> 0:25:39.5
+And so you go all the way down.
+
+0:25:39.5 --> 0:25:44.1
+And what is at the root of all coins that you spend?
+
+0:25:44.1 --> 0:25:45.4
+The coin base.
+
+0:25:45.4 --> 0:25:50.4
+And the coin-based transaction is structured,
+
+0:25:51.3 --> 0:25:55.4
+such as its format is that it spends exactly one input
+
+0:25:55.4 --> 0:25:58.0
+and what we call the private,
+
+0:25:58.0 --> 0:26:00.2
+which is the TXID of the coins it spends,
+
+0:26:00.2 --> 0:26:02.8
+because it creates them out of thin air,
+
+0:26:02.8 --> 0:26:05.5
+is zero, zero, zero, zero, zero.
+
+0:26:05.5 --> 0:26:10.5
+So you could have, and before in the protocol,
+
+0:26:11.2 --> 0:26:14.9
+you had two coin-based transactions
+
+0:26:14.9 --> 0:26:17.5
+provided that they pay to the same address,
+
+0:26:17.5 --> 0:26:20.6
+which is they have the same script up in the outputs,
+
+0:26:20.6 --> 0:26:23.0
+the same coin-based value,
+
+0:26:23.0 --> 0:26:26.9
+which is the sum of the block subsidy plus the fees,
+
+0:26:26.9 --> 0:26:30.2
+the same luck time and the same version,
+
+0:26:30.2 --> 0:26:32.4
+well, they are going to be exactly identical,
+
+0:26:32.4 --> 0:26:34.4
+and therefore have the same TXID,
+
+0:26:34.4 --> 0:26:39.3
+and therefore, one is going to overwrite the other
+
+0:26:39.3 --> 0:26:40.8
+in the UGXO set.
+
+0:26:40.8 --> 0:26:45.2
+So when that second transaction is mined with the identical ID,
+
+0:26:45.2 --> 0:26:49.2
+it deletes the old UTXO and essentially takes its place.
+
+0:26:49.2 --> 0:26:54.5
+Because only one UTXO with that ID can exist in the UTXO set.
+
+0:26:54.5 --> 0:26:55.6
+So exactly.
+
+0:26:55.6 --> 0:26:57.8
+So what will happen in Bitcoin Core
+
+0:26:57.8 --> 0:27:00.4
+is that it would overwrite the other one.
+
+0:27:00.4 --> 0:27:02.8
+So it would erase money.
+
+0:27:02.8 --> 0:27:07.4
+It would massively reduce the amount of proof work on a coin,
+
+0:27:07.4 --> 0:27:15.4
+which is you could then have attacks of the kind of re-awking the last block.
+
+0:27:15.4 --> 0:27:21.8
+You write a coin with one year of pro-work, and then it only has one block of pro-work,
+
+0:27:21.8 --> 0:27:26.4
+and you re-awk this block, and then Puth, the money has disappeared.
+
+0:27:26.4 --> 0:27:35.6
+And, chair in top, this mechanism of Puth, the money has disappeared during the re-awk,
+
+0:27:35.6 --> 0:27:38.2
+was actually not deterministic.
+
+0:27:38.2 --> 0:27:39.8
+So that could cause chain splits?
+
+0:27:39.8 --> 0:27:40.7
+Yes.
+
+0:27:40.7 --> 0:27:44.0
+So that was the big issue with the chain splits.
+
+0:27:44.0 --> 0:27:47.0
+Yeah, so one node thinks that this coin was erased
+
+0:27:47.0 --> 0:27:48.3
+and doesn't exist anymore.
+
+0:27:48.3 --> 0:27:49.6
+And this was like, oh, actually,
+
+0:27:49.6 --> 0:27:52.1
+there was still the old ones.
+
+0:27:52.1 --> 0:27:55.9
+I'm going to use the old one and a consensus failure.
+
+0:27:55.9 --> 0:27:58.6
+Yeah, that's really bad.
+
+0:27:58.6 --> 0:28:00.6
+So that was fixed very early on.
+
+0:28:00.6 --> 0:28:04.0
+It was found by Russell O'Connor.
+
+0:28:04.0 --> 0:28:10.0
+I think a really sang here of Bitcoin.
+
+0:28:10.0 --> 0:28:12.0
+He saved us there.
+
+0:28:12.0 --> 0:28:19.0
+He saved us with the Luke's version of P2SH that was bugged up evil.
+
+0:28:19.0 --> 0:28:23.0
+It was actually merged and set up to be sub-worked into Bitcoin.
+
+0:28:23.0 --> 0:28:27.0
+Russell kind of opened the niche on GitHub and said,
+
+0:28:27.0 --> 0:28:30.0
+hey guys, do you know that it's actually completely bugged?
+
+0:28:30.0 --> 0:28:35.2
+And the Bitcoin developers removed the stuff fork and released the new version,
+
+0:28:35.7 --> 0:28:41.2
+which is kind of insane to think about that all the way we've come to.
+
+0:28:41.2 --> 0:28:43.7
+That's the only time that's ever happened too, right?
+
+0:28:45.4 --> 0:28:48.2
+I think there was one stuff fork that was pushed back as well.
+
+0:28:48.2 --> 0:28:49.7
+I think it was CP2SH.
+
+0:28:50.9 --> 0:28:53.1
+I would say it was still not active.
+
+0:28:53.1 --> 0:28:55.2
+Let's just move the block height a bit more.
+
+0:28:59.0 --> 0:29:03.0
+Yeah, Gavin bad all days Gavin did some some things
+
+0:29:03.4 --> 0:29:06.9
+We'll just leave it at that. Yeah, it was a different era. I think I
+
+0:29:07.1 --> 0:29:09.6
+Can ask other people that were present at the time
+
+0:29:09.6 --> 0:29:13.3
+But I think they were thinking about Bitcoin very differently that we think about it today
+
+0:29:13.5 --> 0:29:20.4
+It's like pretty you talk you talk to them bad at Stein, but the 64-bit transaction issue like oh, yeah
+
+0:29:21.0 --> 0:29:24.4
+Like oh, yeah, we just have a massive consensus there just now
+
+0:29:24.4 --> 0:29:32.2
+Yeah. That was a lot smaller. You didn't have nation-states accumulating or presidents publicly
+
+0:29:32.2 --> 0:29:33.2
+talking about it.
+
+0:29:33.2 --> 0:29:39.6
+Well, just not as people relying on the system being just working. There's so many users, so
+
+0:29:39.6 --> 0:29:47.5
+many people that just don't follow a development stage. They don't follow the latest discussions
+
+0:29:47.5 --> 0:29:52.7
+in the Bitcoin community, but just rely on the money to work.
+
+0:29:52.7 --> 0:30:00.0
+And that's also the, I think it's the real angle to look at the Bit54 and the consensus
+
+0:30:00.0 --> 0:30:01.0
+cleanup.
+
+0:30:01.0 --> 0:30:06.5
+It's not an existential threat to Bitcoin today, but it's just a risk mitigation.
+
+0:30:06.5 --> 0:30:14.0
+It's just long-term thinking of we need to mitigate the risk today.
+
+0:30:14.0 --> 0:30:20.3
+It comes at the burden at the cost, short-term cost of a software and short-term risk of a
+
+0:30:20.3 --> 0:30:22.1
+software, of course.
+
+0:30:22.1 --> 0:30:28.3
+But it also mitigates so many long-term risk that I think is worth it, unbalance.
+
+0:30:28.3 --> 0:30:32.3
+So yeah, what we were saying was the duplicate.
+
+0:30:32.3 --> 0:30:42.4
+So what's fixed in 2012 with kind of an emergency software, I would say, where new consensus
+
+0:30:42.4 --> 0:30:52.5
+rules were introduced such as you may not have a block that contains a transaction such as its TxID
+
+0:30:54.4 --> 0:31:05.6
+is also in the UTX or set. So you could still write historical transactions as long as all
+
+0:31:05.6 --> 0:31:08.4
+all the coins of said transactions were spent.
+
+0:31:11.6 --> 0:31:15.0
+Later on, one year later, I think,
+
+0:31:15.9 --> 0:31:19.1
+people came up with the idea of B.34,
+
+0:31:19.1 --> 0:31:22.9
+which is instead of having this complicated validation,
+
+0:31:22.9 --> 0:31:24.6
+that is, we will learn later,
+
+0:31:24.6 --> 0:31:27.7
+not portable to alternative ways of performing
+
+0:31:27.7 --> 0:31:30.6
+full validation, such as with U3XO,
+
+0:31:30.6 --> 0:31:33.6
+or possibly other means that I'm not aware of,
+
+0:31:33.6 --> 0:31:37.4
+Let's just enforce that the coinbase transaction
+
+0:31:37.4 --> 0:31:38.8
+is themselves or unique.
+
+0:31:38.8 --> 0:31:41.8
+And so you have only one coinbase transaction per block.
+
+0:31:41.8 --> 0:31:44.9
+So what if we enforce that each coinbase transaction
+
+0:31:44.9 --> 0:31:47.9
+has the block height in it in somewhere?
+
+0:31:47.9 --> 0:31:49.8
+Because there is only one per block,
+
+0:31:49.8 --> 0:31:52.1
+they will have one difference always
+
+0:31:52.1 --> 0:31:54.9
+and therefore have a different checks IDs.
+
+0:31:54.9 --> 0:31:58.2
+So that was done unfortunately not in the locked time
+
+0:31:58.2 --> 0:32:02.4
+of transactions that was already there and unused and still unused.
+
+0:32:03.6 --> 0:32:08.2
+But it was done in the script SIG in a very hacky way.
+
+0:32:08.2 --> 0:32:12.1
+And it turns out in a poor way because there
+
+0:32:12.1 --> 0:32:15.7
+are some duplicates before it was activated.
+
+0:32:15.7 --> 0:32:18.1
+There were earlier co-inmissioned actions
+
+0:32:18.1 --> 0:32:23.8
+that had some, the minor were using the script SIG, which
+
+0:32:23.8 --> 0:32:27.4
+would later be used to store the block height with B2.34.
+
+0:32:27.4 --> 0:32:32.4
+So we're using this as a scratch space as an extra nouns.
+
+0:32:33.7 --> 0:32:36.5
+And it turns out some of these scratches
+
+0:32:36.5 --> 0:32:39.4
+actually deserialize to a valid block height.
+
+0:32:39.4 --> 0:32:43.3
+So now we are facing the issue that B.34,
+
+0:32:43.3 --> 0:32:47.7
+so the introduction of B.34 removes the need
+
+0:32:47.7 --> 0:32:49.7
+to perform B.30 validation.
+
+0:32:49.7 --> 0:32:53.8
+The initial, cumbersome, non-potable validation.
+
+0:32:53.8 --> 0:32:57.1
+But we will have to resume this validation
+
+0:32:57.1 --> 0:33:03.4
+10 years from now, because the BIP-34 fix was clumsy.
+
+0:33:03.4 --> 0:33:06.7
+So the consensus cleanup, because it's
+
+0:33:06.7 --> 0:33:11.1
+cleaning up, is proposing to have a cleanup for this fix,
+
+0:33:11.1 --> 0:33:13.7
+of committing to the block height in the lock time
+
+0:33:13.7 --> 0:33:16.5
+of coin mistransactions instead.
+
+0:33:16.5 --> 0:33:19.0
+And this makes it so we never have.
+
+0:33:19.0 --> 0:33:23.2
+We will never have to resume BIP-34 validations.
+
+0:33:23.2 --> 0:33:29.8
+Yeah, because the long forward block in the future that coincidentally is the black height
+
+0:33:29.8 --> 0:33:35.5
+from the long distant past header, that was just a freak fluke.
+
+0:33:35.5 --> 0:33:41.2
+Once you start enforcing that version with just the script sig in addition to the unlock
+
+0:33:41.2 --> 0:33:43.3
+time, that's never happened.
+
+0:33:43.3 --> 0:33:44.5
+And so that's just clear.
+
+0:33:44.5 --> 0:33:46.5
+We don't have to worry about this issue.
+
+0:33:46.5 --> 0:33:47.5
+Yes.
+
+0:33:47.4 --> 0:33:54.8
+Yeah, one need nerdy thing is that the luck time, for some reason, in the set of sheet
+
+0:33:54.9 --> 0:34:01.1
+implementation when he implemented Bitcoin for the first time, the luck time validation is actually enforced under coinbase transactions as well.
+
+0:34:01.9 --> 0:34:11.6
+And so in Bit54, we actually made it so the luck time is always enabled in coinbase transactions.
+
+0:34:12.2 --> 0:34:16.8
+And it makes it so because you have the block height in the end luck time,
+
+0:34:17.4 --> 0:34:19.4
+These coin-based transaction
+
+0:34:19.6 --> 0:34:22.8
+Cannot possibly have been valid at a previous block height
+
+0:34:23.3 --> 0:34:28.0
+So you know that even if there is a reorg or what not? Yeah
+
+0:34:28.8 --> 0:34:31.0
+these coin-based transaction has
+
+0:34:31.5 --> 0:34:34.2
+Never existed before and therefore is unique
+
+0:34:35.0 --> 0:34:36.3
+which is
+
+0:34:36.3 --> 0:34:40.8
+Not useful for all practical proposals, but it's pretty neat. I think
+
+0:34:41.6 --> 0:34:44.0
+All right, so these are the
+
+0:34:44.0 --> 0:34:51.2
+The four major consensus issues that Bit54 aims to deal with.
+
+0:34:51.2 --> 0:34:56.2
+And yeah, I think you put it well at the beginning.
+
+0:34:56.2 --> 0:35:03.8
+These are not things that are going to kill Bitcoin tomorrow or the next day, but long-term,
+
+0:35:03.8 --> 0:35:08.5
+these are very serious issues that present very serious threats to Bitcoin.
+
+0:35:08.5 --> 0:35:16.3
+And if we actually are trying to build a long-term system, like sound money for the next few
+
+0:35:16.3 --> 0:35:21.8
+centuries, then we need to take that long-term view and deal with those kinds of issues.
+
+0:35:21.8 --> 0:35:22.8
+Absolutely.
+
+0:35:22.8 --> 0:35:31.0
+It's taking care of the long-term at a slight short term cost of a software, as I said before.
+
+0:35:31.0 --> 0:35:33.2
+But it's risk mitigation.
+
+0:35:33.2 --> 0:35:41.3
+you want to limit any risk that could happen to your money in the future.
+
+0:35:41.3 --> 0:35:47.6
+And I think maybe to give some updates on the implementation work and the specification
+
+0:35:47.6 --> 0:35:53.8
+work, because as Shinobi said at the beginning, some of these issues have been known for decades.
+
+0:35:53.8 --> 0:35:58.3
+I think the earliest one is the 2017-64 by the issue.
+
+0:35:58.3 --> 0:36:01.7
+So that's the earliest one.
+
+0:36:01.7 --> 0:36:08.8
+The consensus cleanup bundle was first proposed by Matt Corraller in 2019, like that's seven
+
+0:36:08.8 --> 0:36:12.1
+years ago now.
+
+0:36:12.1 --> 0:36:15.0
+It was a different bundle then.
+
+0:36:15.0 --> 0:36:21.3
+There was no fix for the duplicate transaction issue.
+
+0:36:21.3 --> 0:36:26.9
+There was a different fix for the block validation time issue on which people raised concerns
+
+0:36:26.9 --> 0:36:35.2
+with confiscation. Those were addressed in BIP 54. So I resumed the research and
+
+0:36:35.8 --> 0:36:45.3
+screen up in 2023, published some stuff in 2024. Beginning of 2025, I published the BIP
+
+0:36:46.7 --> 0:36:53.9
+co-authored with Matt Corraller who had proposed the initial bundle. And we're now beginning of 2024.
+
+0:36:53.9 --> 0:36:59.6
+I've got an implementation, production already, implementation for Bitcoin Inquisition.
+
+0:36:59.6 --> 0:37:04.4
+Bitcoin Inquisition is a testbed for Bitcoin consensus changes.
+
+0:37:05.6 --> 0:37:14.8
+And yeah, I think it's ready for consideration by users, I would say. There is not much more that
+
+0:37:14.8 --> 0:37:23.2
+a developer can do for a software then choose where to spend his time and then make it available.
+
+0:37:23.2 --> 0:37:32.3
+but then users need to show support for software to be really used with an activation client or something.
+
+0:37:33.1 --> 0:37:41.9
+So that's on you guys now. There is more implementation but we need to start the process of voicing support
+
+0:37:41.9 --> 0:37:50.4
+or non-support for it if we want it to make forward progress. I can't do it on my own anymore at this point.
+
+0:37:50.4 --> 0:37:57.2
+Yeah, I mean you did your partner. You designed it, you implemented it, like people have to run it now.
+
+0:37:57.2 --> 0:38:02.8
+Like that's out of your hands. Yeah. All right, well thanks for sitting down and talking about
+
+0:38:02.8 --> 0:38:07.9
+everything, Antoine. That's fun. All right, hope you guys enjoyed.
